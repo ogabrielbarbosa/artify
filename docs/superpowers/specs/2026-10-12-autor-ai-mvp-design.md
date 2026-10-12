@@ -309,12 +309,13 @@ paralelo e só viram plano de frontend depois que o design estiver fechado.
 2. **Coleta:** pg-boss, clientes Apify e OpenAI, ingestão, sincronização
    diária, Reddit, análise de Reel e carrossel, tabela `job`, rotas de contas e
    subreddits.
-3. **Agente e pipeline:** tools do `core`, agente Mastra, `POST /v1/chat` em
-   streaming, rotas da pipeline, sugestão de rivais e subreddits a partir do
-   nicho.
-4. **MCP:** `apps/mcp`, tokens pessoais.
-5. **Frontend:** a partir das telas desenhadas no Pencil — onboarding,
-   Dashboard, Conexões, Biblioteca, Chat, Pipeline, Admin.
+3. **Frontend:** a partir das telas desenhadas no Pencil — onboarding,
+   Dashboard, Conexões, Biblioteca, Pipeline (CRUD manual, com as rotas da
+   pipeline), Admin. O Chat entra como tela vazia ou fica para o plano 4.
+4. **Agente e MCP:** tools do `core`, agente Mastra, `POST /v1/chat` em
+   streaming, tela de Chat, ações do agente na pipeline, sugestão de rivais e
+   subreddits a partir do nicho, `apps/mcp` com tokens pessoais. O agente não
+   depende do MCP: os dois consomem as mesmas tools do `core`.
 
 ## 9. Riscos e pontos em aberto
 
