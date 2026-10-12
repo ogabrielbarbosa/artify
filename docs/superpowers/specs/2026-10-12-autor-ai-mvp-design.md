@@ -298,18 +298,23 @@ feitas nesse modo carregam o `userId` do superadmin.
 
 ## 8. Ordem de construção
 
-Cada etapa vira um plano separado e entrega algo usável.
+Cada etapa vira um plano separado. O backend vem primeiro e é provado por testes
+e chamadas à API, sem tela. As telas são desenhadas no Pencil (`.pen`) em
+paralelo e só viram plano de frontend depois que o design estiver fechado.
 
-1. **Fundação:** monorepo, Supabase local, schema completo com RLS e superadmin,
-   testes de isolamento, auth, casca do `web` com login, onboarding (sem
-   coleta) e navegação.
+1. **Fundação:** monorepo, Supabase local, schema completo com RLS e
+   superadmin, testes de isolamento, Supabase Auth com criação de `profile` +
+   `company` no cadastro, esqueleto do `apps/api` com autenticação por JWT e
+   contexto `{ companyId, userId }`.
 2. **Coleta:** pg-boss, clientes Apify e OpenAI, ingestão, sincronização
-   diária, Reddit, análise de Reel e carrossel, `job` + Realtime, tela de
-   Conexões.
-3. **Leitura:** Dashboard e Biblioteca (3 abas e detalhe do post).
-4. **Agente e pipeline:** tools do `core`, agente Mastra, Chat, Kanban com os
-   editores de Reel e carrossel, sugestão de rivais e subreddits no onboarding.
-5. **MCP:** `apps/mcp`, tokens pessoais e a tela de gerenciamento.
+   diária, Reddit, análise de Reel e carrossel, tabela `job`, rotas de contas e
+   subreddits.
+3. **Agente e pipeline:** tools do `core`, agente Mastra, `POST /v1/chat` em
+   streaming, rotas da pipeline, sugestão de rivais e subreddits a partir do
+   nicho.
+4. **MCP:** `apps/mcp`, tokens pessoais.
+5. **Frontend:** a partir das telas desenhadas no Pencil — onboarding,
+   Dashboard, Conexões, Biblioteca, Chat, Pipeline, Admin.
 
 ## 9. Riscos e pontos em aberto
 
