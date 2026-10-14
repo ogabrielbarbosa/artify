@@ -345,6 +345,8 @@ subreddits ativos, roda o Apify `trudax/reddit-scraper-lite` em `/top/?t=day`
 
 ## 7. MCP
 
+> Detalhe completo (contratos das tools, prompts, erros, testes): `2026-10-14-mcp-design.md`.
+
 ### Autenticação
 
 - O Supabase Auth atua como **servidor OAuth 2.1** (PKCE obrigatório) com
