@@ -7,9 +7,17 @@
 
 O autor.ai organiza a criação de conteúdo de um criador. O backend coleta e
 analisa três fontes de ideia — **os próprios posts**, **os posts dos rivais** e
-**o que está em alta no Reddit** — e as expõe por um **servidor MCP**. A pessoa
-conecta esse MCP ao modelo que já usa (ChatGPT, Claude, Cursor…) e, por lá,
-pede coletas, lê as análises, gera ideias e preenche a pipeline de roteiros.
+**o que está em alta no Reddit**. A pessoa trabalha com esses dados por **dois
+canais equivalentes**:
+
+- **App web:** cria, edita, apaga e visualiza tudo — contas, subreddits, posts,
+  pipeline, configurações — com dashboards e a biblioteca de posts.
+- **Servidor MCP:** conectado ao modelo que a pessoa já usa (ChatGPT, Claude,
+  Cursor…), faz as mesmas ações em conversa e é onde as ideias e os roteiros são
+  gerados.
+
+Os dois canais chamam os mesmos casos de uso no backend; o que um faz, o outro
+enxerga na hora.
 
 **O autor.ai não tem chat próprio nem gera texto com IA para o usuário.** Quem
 pensa e escreve é o modelo da pessoa. O autor.ai entrega os dados, as ações e os
@@ -32,8 +40,9 @@ estrutura é herdado por padrão.
 - Análise por Gemini de cada post (vídeo inteiro ou slides).
 - Servidor MCP com OAuth (Supabase Auth), tools de leitura e de ação, e prompts
   portados do content-engine.
-- App web como painel: Dashboard, Conexões, Biblioteca, Pipeline, Admin, mais as
-  telas de login, consentimento OAuth e apps conectados.
+- App web completo (criar, editar, apagar e visualizar): Dashboard, Conexões,
+  Biblioteca, Pipeline, Configurações, Admin, mais as telas de login,
+  consentimento OAuth e apps conectados.
 - Registro de origem (`web`, `mcp`, `automation`, `api`) em tudo que é criado.
 
 ### Fora do MVP
@@ -57,6 +66,25 @@ sugestão de rivais por IA no onboarding.
 
 ## 3. Telas (app web)
 
+### O que cada canal faz
+
+| Entidade | App web | MCP |
+|---|---|---|
+| Company (nome, nicho) | ver, editar | ver |
+| Conta própria / rivais | adicionar, remover, sincronizar, ver status e progresso | `add_account`, `remove_account`, `sync_account`, `list_accounts`, `get_account_overview` |
+| Post avulso por link | analisar link | `analyze_post_url` |
+| Posts e análises | ver, filtrar, reanalisar, apagar | `list_posts`, `get_post`, `search_posts`, `top_outliers`, `reanalyze_post`, `delete_post` |
+| Subreddits | adicionar, remover, ativar/pausar | `add_subreddit`, `remove_subreddit` |
+| Posts do Reddit | ver, filtrar | `list_reddit_posts` |
+| Pipeline | criar, editar conteúdo, mover entre colunas, reordenar, ligar ao post publicado, apagar | `create_pipeline_card`, `update_pipeline_card`, `delete_pipeline_card`, `list_pipeline`, `get_pipeline_card` |
+| Jobs | ver progresso ao vivo (Realtime) | `get_job` |
+| Métricas | dashboards e gráficos | `posting_time_performance`, `get_account_overview` |
+| Apps conectados | ver, revogar | — |
+
+Gerar ideias e escrever roteiros com IA acontece só no MCP (modelo da pessoa).
+No app, a pessoa escreve e edita os cards à mão.
+
+
 ### Onboarding
 
 1. Criar conta → cria `profile`, `company` e `company_user` (owner).
@@ -72,9 +100,10 @@ para indicar o caminho do OAuth da Meta.
 | Tela | Conteúdo |
 |---|---|
 | **Dashboard** | Seguidores ao longo do tempo; views, curtidas e comentários por período; top posts e outliers recentes; desempenho por dia da semana e horário de publicação |
-| **Conexões** | Conta própria, rivais e referências: adicionar, remover, sincronizar, status, progresso e erro. Subreddits: adicionar e remover |
-| **Biblioteca** | Abas **Meus posts / Rivais / Referências / Reddit**. Lista filtrável e ordenável (views, outlier, data). Detalhe do post: métricas, curva de snapshots, score de outlier, transcrição ou slides, análise completa |
-| **Pipeline** | Kanban `Ideia → Roteiro → Pronto para gravar → Publicado`. Card de Reel: hook falado, hook na tela, batidas, CTA, instruções de gravação. Card de carrossel: editor slide a slide. Mostra a origem do card (ex.: "criado pelo ChatGPT"). Em "Publicado", o card se liga a um post real |
+| **Conexões** | Conta própria, rivais e referências: adicionar, remover, sincronizar, status, progresso e erro. Subreddits: adicionar, remover, ativar/pausar |
+| **Biblioteca** | Abas **Meus posts / Rivais / Referências / Reddit**. Lista filtrável e ordenável (views, outlier, data). Campo "analisar link". Detalhe do post: métricas, curva de snapshots, score de outlier, transcrição ou slides, análise completa; ações reanalisar, apagar e "criar card a partir deste post" |
+| **Pipeline** | Kanban `Ideia → Roteiro → Pronto para gravar → Publicado`, com criar, editar, arrastar, reordenar e apagar. Card de Reel: hook falado, hook na tela, batidas, CTA, instruções de gravação. Card de carrossel: editor slide a slide. Mostra a origem do card (ex.: "criado pelo ChatGPT"). Em "Publicado", o card se liga a um post real |
+| **Configurações** | Nome e nicho da company, dados do perfil |
 | **Conectar seu assistente** | URL do MCP, passo a passo para ChatGPT e Claude, lista de apps conectados com opção de revogar |
 | **Admin** (só superadmin) | Lista de companies, "entrar como", log de acessos |
 
@@ -110,7 +139,8 @@ supabase/        migrations, seed, config da CLI
   protegido pela RLS.
 - **Ações:** o `web` chama o `api`; o modelo da pessoa chama o `mcp`. Os dois
   apenas autenticam, montam o contexto e chamam o **mesmo caso de uso** em
-  `packages/core`. Nenhuma regra de negócio vive dentro de um transporte.
+  `packages/core`. Nenhuma regra de negócio vive dentro de um transporte. Toda
+  ação existe nos dois canais, salvo as exceções da tabela da seção 3.
 - **Acesso ao banco:** o `core` recebe o contexto da requisição e acessa o banco
   **como o usuário** (`role=authenticated` com as claims do JWT, por transação),
   então a RLS vale para o `api` e para o `mcp`. Só o `packages/jobs` (workers e
@@ -352,6 +382,8 @@ um caso de uso do `core`; o `mcp` só registra.
 | `remove_account` | ação | Remove uma conta e seus posts |
 | `sync_account` | ação | Força a sincronização de uma conta; devolve `jobId` |
 | `analyze_post_url` | ação | Coleta e analisa um post avulso por link; devolve `jobId` |
+| `reanalyze_post` | ação | Roda a análise de novo num post (com o modelo atual); devolve `jobId` |
+| `delete_post` | ação | Apaga um post e sua análise |
 | `get_job` | leitura | Status e progresso de um job; aceita `wait_seconds` (até 60) e espera terminar antes de responder |
 | `add_subreddit`, `remove_subreddit` | ação | Gerencia subreddits |
 | `create_pipeline_card` | ação | Cria um card a partir de uma ideia, com a origem da ideia |
@@ -405,8 +437,9 @@ Cada etapa vira um plano separado.
 3. **MCP:** teste de conexão OAuth com ChatGPT e Claude, `apps/mcp`, todas as
    tools e prompts, telas mínimas de login, consentimento e apps conectados no
    `web`.
-4. **Frontend:** painel desenhado no Pencil — onboarding, Dashboard, Conexões,
-   Biblioteca, Pipeline, Conectar seu assistente, Admin.
+4. **Frontend:** app completo desenhado no Pencil — onboarding, Dashboard,
+   Conexões, Biblioteca, Pipeline, Configurações, Conectar seu assistente,
+   Admin — com todas as ações de criar, editar e apagar.
 
 ## 10. Custos e limites
 

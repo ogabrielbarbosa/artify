@@ -5,11 +5,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 **autor.ai** — SaaS que organiza a criação de conteúdo de um criador. Coleta e
-analisa três fontes de ideia (próprios posts, posts de rivais, Reddit em alta) e
-as expõe por um **servidor MCP** que a pessoa conecta no próprio ChatGPT/Claude.
-**Não há chat no app**: quem gera ideias e roteiros é o modelo da pessoa; o
-backend só coleta, analisa (Gemini) e guarda. Não gera vídeo nem imagem e não
-publica.
+analisa três fontes de ideia (próprios posts, posts de rivais, Reddit em alta).
+A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
+apagar e visualizar tudo) e o **servidor MCP** conectado ao próprio
+ChatGPT/Claude (as mesmas ações em conversa, e é lá que ideias e roteiros são
+gerados). Não há chat no app. O backend só coleta, analisa (Gemini) e guarda;
+não gera vídeo nem imagem e não publica.
 
 O Gabriel vende mentoria/implementação por cima do SaaS, por isso existe o
 **superadmin** que entra em qualquer company.
