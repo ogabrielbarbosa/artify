@@ -4,10 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## O que é
 
-**autor.ai** — SaaS que organiza a criação de conteúdo de um criador. Junta três
-fontes de ideia (próprios posts, posts de rivais, Reddit em alta), analisa com
-IA e oferece um agente de chat que transforma ideias em roteiros numa pipeline.
-Não gera vídeo nem imagem e não publica.
+**autor.ai** — SaaS que organiza a criação de conteúdo de um criador. Coleta e
+analisa três fontes de ideia (próprios posts, posts de rivais, Reddit em alta) e
+as expõe por um **servidor MCP** que a pessoa conecta no próprio ChatGPT/Claude.
+**Não há chat no app**: quem gera ideias e roteiros é o modelo da pessoa; o
+backend só coleta, analisa (Gemini) e guarda. Não gera vídeo nem imagem e não
+publica.
 
 O Gabriel vende mentoria/implementação por cima do SaaS, por isso existe o
 **superadmin** que entra em qualquer company.
@@ -33,40 +35,43 @@ Superpowers, abaixo.
 | Caminho | O que é |
 |---|---|
 | `apps/web/` | Next.js (App Router) + Supabase Auth + Realtime |
-| `apps/api/` | Hono, servidor contínuo (Railway): `/v1`, chat em streaming, workers pg-boss |
-| `apps/mcp/` | Servidor MCP (Streamable HTTP), token pessoal |
-| `packages/core/` | Regras de domínio e **as tools** |
-| `packages/agent/` | Mastra: agente, prompts, workflows |
-| `packages/jobs/` | Jobs e agendamentos do pg-boss |
-| `packages/integrations/` | Apify (Instagram, Reddit) e OpenAI; nomes de modelo ficam aqui |
+| `apps/api/` | Hono, servidor contínuo (Railway): `/v1` para o web, workers pg-boss |
+| `apps/mcp/` | Servidor MCP (Streamable HTTP), OAuth 2.1 via Supabase Auth |
+| `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
+| `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
+| `packages/integrations/` | Apify (Instagram, Reddit) e Gemini; nomes de modelo vêm do env |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
 
 ### Regras que valem sempre
 
-- **Uma tool, dois consumidores.** Tools vivem em `packages/core`; o agente
-  Mastra as chama direto e o `apps/mcp` as expõe. `api` e `mcp` só autenticam e
-  delegam — nunca reimplementam tool ou regra.
+- **Um caso de uso, dois transportes.** Ações e consultas vivem em
+  `packages/core`; o `apps/api` (app web) e o `apps/mcp` (modelo da pessoa) só
+  autenticam, montam o `RequestContext` e delegam — nunca reimplementam regra.
 - **Tenancy por `company_id` + RLS** em toda tabela de domínio, via
   `current_company_ids()` (inclui todas se `profile.is_platform_admin`). O
-  `core` acessa o banco **como o usuário**; só os workers da fila usam service
-  role, e só para gravar dados coletados. Nenhuma tool usa service role.
+  `core` acessa o banco **como o usuário**; só `packages/jobs` (workers e
+  `enqueue*`) escreve com conexão privilegiada. Nenhuma tool usa service role.
+- **Origem em tudo que é criado:** `account`, `subreddit`, `pipeline_card` e
+  `job` gravam `origin` (`web`/`mcp`/`automation`/`api`), `origin_detail` e
+  `created_by`, vindos do `RequestContext`.
 - **Leitura pelo Supabase, ação pela API:** o `web` lê direto com o JWT; tudo
   com efeito colateral ou IA passa pelo `apps/api`.
 - **Séries temporais só crescem:** `account_snapshot` e `post_snapshot` usam
   `captured_at timestamptz` e nunca são sobrescritos; `post_analysis` é
   versionado por `model`.
 - **Drizzle descreve, Supabase CLI aplica.**
-- **IA é OpenAI** (via Mastra no chat). Não trocar de provedor sem decisão
-  explícita do Gabriel.
+- **IA é Gemini**, só para analisar posts (vídeo inteiro, slides, embeddings
+  de 1536 dimensões). Não há OpenAI, Mastra nem ffmpeg. Não trocar de provedor
+  sem decisão explícita do Gabriel.
 - Nomes de pacote neutros (`@repo/*`), sem o nome do produto.
-- Apify e OpenAI nunca são chamados em teste: use fixtures gravadas.
+- Apify e Gemini nunca são chamados em teste: use fakes com fixtures gravadas.
 
 ## Comandos (alvo)
 
 ```bash
 pnpm install
-pnpm dev                          # turbo dev — web + api
+pnpm dev                          # turbo dev
 pnpm turbo typecheck
 pnpm turbo test
 pnpm --filter @repo/api test -- path/to/file.test.ts   # um teste

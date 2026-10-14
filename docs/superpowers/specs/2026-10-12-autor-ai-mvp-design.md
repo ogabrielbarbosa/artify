@@ -1,14 +1,20 @@
 # autor.ai — MVP: design
 
-**Data:** 2026-10-12
+**Data:** 2026-10-12 (revisado em 2026-10-14: MCP no lugar do chat interno; Gemini no lugar de OpenAI)
 **Status:** em revisão
 
 ## 1. Objetivo
 
-O autor.ai é um SaaS que organiza a criação de conteúdo de um criador. Ele junta
-três fontes de ideia — **os próprios posts**, **os posts dos rivais** e **o que
-está em alta no Reddit** —, analisa tudo com IA e oferece um agente de chat que
-discute esses dados e transforma ideias em roteiros numa pipeline.
+O autor.ai organiza a criação de conteúdo de um criador. O backend coleta e
+analisa três fontes de ideia — **os próprios posts**, **os posts dos rivais** e
+**o que está em alta no Reddit** — e as expõe por um **servidor MCP**. A pessoa
+conecta esse MCP ao modelo que já usa (ChatGPT, Claude, Cursor…) e, por lá,
+pede coletas, lê as análises, gera ideias e preenche a pipeline de roteiros.
+
+**O autor.ai não tem chat próprio nem gera texto com IA para o usuário.** Quem
+pensa e escreve é o modelo da pessoa. O autor.ai entrega os dados, as ações e os
+frameworks do Gabriel (como prompts do MCP). A IA do nosso lado (Gemini) só
+analisa os posts coletados.
 
 O Gabriel vende mentoria e implementação por cima do SaaS (1 mês de suporte por
 WhatsApp + ~2 calls). Por isso ele precisa entrar na conta de qualquer cliente.
@@ -21,112 +27,159 @@ estrutura é herdado por padrão.
 
 - Um criador, uma marca, **só Instagram**, formatos **Reel e carrossel**.
 - Conta própria conectada **pelo @** (scraping via Apify).
-- Rivais e subreddits definidos no onboarding.
-- Coleta inicial + medição diária + Reddit diário.
-- Análise por IA de cada post (transcrição ou slides, hook, tema, estrutura, CTA,
-  embedding).
-- Dashboard, Conexões, Biblioteca, Chat, Pipeline, Admin.
-- Agente de chat (Mastra + OpenAI) com tools sobre os dados da company.
-- Servidor MCP expondo as mesmas tools, com token pessoal.
+- Rivais, contas de referência e subreddits.
+- Coleta inicial + medição diária + Reddit diário + análise de post avulso por link.
+- Análise por Gemini de cada post (vídeo inteiro ou slides).
+- Servidor MCP com OAuth (Supabase Auth), tools de leitura e de ação, e prompts
+  portados do content-engine.
+- App web como painel: Dashboard, Conexões, Biblioteca, Pipeline, Admin, mais as
+  telas de login, consentimento OAuth e apps conectados.
+- Registro de origem (`web`, `mcp`, `automation`, `api`) em tudo que é criado.
 
 ### Fora do MVP
 
-LinkedIn, OAuth da Meta (Graph API), publicar no Instagram, gerar vídeo ou
-imagem, organizações acima de company, convite de membros pela UI, cobrança e
-cotas, API keys para a API pública, OAuth no MCP, feed automático de ideias.
+Chat dentro do app, LinkedIn, OAuth da Meta (Graph API), publicar no Instagram,
+gerar vídeo ou imagem, organizações acima de company, convite de membros pela
+UI, cobrança e cotas, API keys para a API pública, feed automático de ideias,
+sugestão de rivais por IA no onboarding.
 
-## 2. Telas
+## 2. Como a pessoa usa
 
-### Onboarding (wizard)
+1. Cria a conta no app e informa o @ do Instagram. A ingestão começa.
+2. Adiciona rivais e subreddits (no app ou pedindo ao próprio ChatGPT).
+3. Em "Conectar seu assistente", copia a URL do MCP e adiciona no ChatGPT ou no
+   Claude. O cliente abre o login do autor.ai e a tela de consentimento.
+4. No ChatGPT: "quais Reels dos meus rivais performaram acima da média este mês?
+   Me dá 5 ideias e coloca as melhores na pipeline". O modelo chama as tools,
+   pensa e grava os cards.
+5. No app, a pessoa acompanha métricas, navega pela Biblioteca e organiza a
+   Pipeline.
+
+## 3. Telas (app web)
+
+### Onboarding
 
 1. Criar conta → cria `profile`, `company` e `company_user` (owner).
 2. Informar o @ do Instagram → a ingestão começa em segundo plano.
-3. Descrever o nicho em texto livre → a IA sugere 3–5 rivais e 3–5 subreddits;
-   a pessoa remove, edita ou adiciona. Cada @ e subreddit sugerido é conferido
-   (existe e é público) antes de ser salvo, porque o modelo pode inventar nomes.
+3. Adicionar rivais e subreddits manualmente (pode pular).
 4. Concluir → vai para o Dashboard, com o progresso da ingestão visível.
 
 Na etapa 2, um botão "Conectar com Instagram (em breve)" aparece desabilitado,
-para indicar o caminho do OAuth.
+para indicar o caminho do OAuth da Meta.
 
 ### Telas principais
 
 | Tela | Conteúdo |
 |---|---|
 | **Dashboard** | Seguidores ao longo do tempo; views, curtidas e comentários por período; top posts e outliers recentes; desempenho por dia da semana e horário de publicação |
-| **Conexões** | Conta própria e rivais: adicionar, remover, status da última sincronização, progresso de ingestão, erro da última falha. Subreddits: adicionar e remover. Tokens do MCP: gerar e revogar |
-| **Biblioteca** | Abas **Meus posts / Rivais / Reddit**. Lista filtrável e ordenável (views, outlier, data). Detalhe do post: métricas, curva de snapshots, score de outlier, transcrição (Reel) ou slides (carrossel), análise. Botão **"Discutir com o agente"** |
-| **Chat** | Conversa com o agente. Ideias aparecem como cards com o botão **"Mandar para a pipeline"**. Lista de threads |
-| **Pipeline** | Kanban `Ideia → Roteiro → Pronto para gravar → Publicado`. Card de Reel: hook falado, hook na tela, batidas, CTA, instruções de gravação. Card de carrossel: editor slide a slide. Botão para o agente escrever ou revisar o roteiro do card. Em "Publicado", o card se liga a um post real |
+| **Conexões** | Conta própria, rivais e referências: adicionar, remover, sincronizar, status, progresso e erro. Subreddits: adicionar e remover |
+| **Biblioteca** | Abas **Meus posts / Rivais / Referências / Reddit**. Lista filtrável e ordenável (views, outlier, data). Detalhe do post: métricas, curva de snapshots, score de outlier, transcrição ou slides, análise completa |
+| **Pipeline** | Kanban `Ideia → Roteiro → Pronto para gravar → Publicado`. Card de Reel: hook falado, hook na tela, batidas, CTA, instruções de gravação. Card de carrossel: editor slide a slide. Mostra a origem do card (ex.: "criado pelo ChatGPT"). Em "Publicado", o card se liga a um post real |
+| **Conectar seu assistente** | URL do MCP, passo a passo para ChatGPT e Claude, lista de apps conectados com opção de revogar |
 | **Admin** (só superadmin) | Lista de companies, "entrar como", log de acessos |
 
-## 3. Arquitetura
+### Telas do OAuth (necessárias para o MCP)
+
+| Tela | Conteúdo |
+|---|---|
+| **Login** | E-mail e senha (Supabase Auth). Usada pelo app e pelo fluxo OAuth |
+| **Consentimento** | "<Cliente> quer acessar sua conta do autor.ai", com o que ele poderá fazer, e os botões Permitir / Negar |
+
+## 4. Arquitetura
 
 Monorepo **pnpm workspaces + Turborepo**, TypeScript em tudo. Os nomes de pacote
 são neutros (`@repo/*`) para que o nome do produto possa mudar sem refactor.
 
 ```
 apps/
-  web/           Next.js (App Router) + Supabase Auth + Realtime
-  api/           Hono, servidor contínuo: rotas /v1, agente com chat em streaming, workers da fila
-  mcp/           servidor MCP (Streamable HTTP)
+  web/           Next.js (App Router) + Supabase Auth + Realtime: painel e telas do OAuth
+  api/           Hono, servidor contínuo: rotas /v1 para o web, workers da fila
+  mcp/           servidor MCP (Streamable HTTP), recurso protegido por OAuth
 packages/
   db/            schema Drizzle e client; dono único do schema
-  core/          regras de domínio e as tools
-  agent/         Mastra: agente de chat, prompts, workflows
-  jobs/          jobs do pg-boss e agendamentos
-  integrations/  clientes Apify (Instagram, Reddit) e OpenAI (transcrição, visão, embeddings, chat)
-  config/        tsconfig e eslint base
+  core/          casos de uso (ações e consultas) e definição das tools e prompts do MCP
+  jobs/          jobs do pg-boss, análise e agendamentos
+  integrations/  clientes Apify (Instagram, Reddit) e Gemini (análise, embeddings)
+  config/        tsconfig base
 supabase/        migrations, seed, config da CLI
 ```
 
 ### Fronteiras
 
-- **Leitura:** o `web` lê direto do Supabase com o JWT do usuário, protegido
-  pela RLS.
-- **Ações:** o `web` chama o `api` para tudo que tem efeito colateral ou envolve
-  IA: ingerir, adicionar rival, chat, escrever roteiro.
-- **Lógica:** `api` e `mcp` só autenticam e chamam o `core`. Nenhuma tool ou
-  regra de negócio vive dentro de um transporte.
-- **Acesso ao banco:** o `core` recebe `{ companyId, userId }` e acessa o banco
+- **Leitura no app:** o `web` lê direto do Supabase com o JWT do usuário,
+  protegido pela RLS.
+- **Ações:** o `web` chama o `api`; o modelo da pessoa chama o `mcp`. Os dois
+  apenas autenticam, montam o contexto e chamam o **mesmo caso de uso** em
+  `packages/core`. Nenhuma regra de negócio vive dentro de um transporte.
+- **Acesso ao banco:** o `core` recebe o contexto da requisição e acessa o banco
   **como o usuário** (`role=authenticated` com as claims do JWT, por transação),
-  então a RLS vale para o agente e para o MCP. Só o `packages/jobs` (workers e
+  então a RLS vale para o `api` e para o `mcp`. Só o `packages/jobs` (workers e
   as funções `enqueue*` que criam a linha de `job`) escreve com conexão
   privilegiada, para gravar dados coletados.
 - **Schema:** o Drizzle descreve o schema; a Supabase CLI aplica as migrations
   numeradas em `supabase/migrations/`, que são a fonte da verdade.
-- **API pública:** o próprio `apps/api`, versionada em `/v1`. No MVP ela atende
-  o frontend autenticado por JWT.
+- **API:** o próprio `apps/api`, versionada em `/v1`. No MVP ela atende só o
+  frontend, autenticado por JWT.
+
+### Contexto da requisição e origem
+
+```ts
+type RequestContext = {
+  userId: string
+  companyId: string
+  isPlatformAdmin: boolean
+  actingAsAdmin: boolean
+  origin: 'web' | 'mcp' | 'automation' | 'api'
+  originDetail: string | null   // ex.: 'ChatGPT', 'Claude', 'daily_sync'
+}
+```
+
+- O `api` monta o contexto com `origin = 'web'`.
+- O `mcp` monta com `origin = 'mcp'` e `originDetail` = nome que o cliente
+  informa no `initialize` do MCP (ou o `client_id` do token, se não houver nome).
+  É confiável para métrica, não para segurança.
+- Os workers usam `origin = 'automation'` e `originDetail` = código da rotina
+  (`daily_sync`, `daily_reddit`).
+- Toda linha criada em `account`, `subreddit`, `pipeline_card` e `job` grava
+  `origin`, `origin_detail` e `created_by`.
 
 ### Deploy
 
 - `web` no Vercel.
 - `api` e `mcp` no Railway (dois serviços, mesmo repo).
-- Supabase na nuvem.
+- Supabase na nuvem, com o servidor OAuth 2.1 e o registro dinâmico de clientes
+  ligados.
 - Local: `supabase start` (Docker).
 
-### Stack de IA
+### IA
 
-- **Mastra** para o agente, a memória e os workflows.
-- **OpenAI** para tudo: modelo principal no chat; modelo mini nas análises em
-  massa (hook, tema, estrutura, leitura de slides por visão); modelo de
-  transcrição da OpenAI para os Reels; embeddings de 1536 dimensões.
-- Os nomes exatos dos modelos ficam em configuração (`packages/integrations`),
-  não espalhados pelo código.
+- **Gemini para tudo:** análise de Reel (vídeo inteiro, áudio e imagem numa
+  chamada), análise de carrossel (imagens dos slides) e embeddings (1536
+  dimensões).
+- Não há OpenAI, Mastra nem ffmpeg no projeto.
+- Os nomes dos modelos ficam em variáveis de ambiente, lidas em
+  `packages/integrations`.
 
-## 4. Modelo de dados
+## 5. Modelo de dados
 
 Toda tabela de domínio tem `company_id NOT NULL`, RLS ligada e policies que usam
 `current_company_ids()`. Essa função `security definer` devolve as companies do
 usuário, ou todas se `profile.is_platform_admin`. O papel `anon` não tem acesso
-a nada.
+a nada. Como o superadmin enxerga tudo, toda query de app filtra explicitamente
+por `company_id`: a RLS é um teto, não um filtro.
+
+### Origem (colunas comuns)
+
+`origin` (enum `web` / `mcp` / `automation` / `api`), `origin_detail text`,
+`created_by uuid → profile` (nulo em automação). Presentes em `account`,
+`subreddit`, `pipeline_card` e `job`.
 
 ### Tenancy
 
 | Tabela | Colunas-chave |
 |---|---|
-| `profile` | `id` (= `auth.users.id`), `name`, `is_platform_admin` |
-| `company` | `id`, `name`, `niche` (texto livre do onboarding) |
+| `profile` | `id` (= `auth.users.id`), `email`, `name`, `is_platform_admin` |
+| `company` | `id`, `name`, `niche` |
 | `company_user` | `company_id`, `profile_id`, `role` (owner/admin/member) |
 | `admin_access_log` | `admin_profile_id`, `company_id`, `action`, `created_at` |
 
@@ -137,27 +190,32 @@ tabelas de dados.
 
 | Tabela | Colunas-chave |
 |---|---|
-| `account` | `kind` (own/rival), `platform` (enum; só `instagram` no MVP), `handle`, `external_id`, `display_name`, `avatar_url`, `status` (active/not_found/paused), `last_synced_at`. Única por (`company_id`, `platform`, `handle`) |
+| `account` | `kind` (`own` / `rival` / `reference`), `platform` (só `instagram` no MVP), `handle`, `external_id`, `display_name`, `avatar_url`, `status` (active/not_found/paused), `last_synced_at`, colunas de origem. Única por (`company_id`, `platform`, `handle`); no máximo uma `own` por company |
 | `account_snapshot` | `account_id`, `captured_at timestamptz`, `followers`, `following`, `post_count` |
+
+Conta `reference` existe para guardar posts analisados avulsos. Ela **não entra
+na medição diária** nem na ingestão dos 50 posts.
 
 ### Posts
 
 | Tabela | Colunas-chave |
 |---|---|
-| `post` | `account_id`, `external_id`, `format` (reel/carousel/image), `url`, `thumbnail_url`, `caption`, `posted_at`, `duration_seconds`, `is_pinned`, métricas mais recentes (`views`, `likes`, `comments`, `shares` — todas anuláveis: conta pode esconder curtidas e o Apify nem sempre traz shares), `metrics_updated_at`, `analysis_status` (pending/done/failed), `analysis_error`. Único por (`company_id`, `platform`, `external_id`) |
-| `post_snapshot` | `post_id`, `captured_at timestamptz`, `views`, `likes`, `comments`, `shares`. Só cresce; nunca é sobrescrito |
-| `post_analysis` | `post_id`, `model`, `transcript` (Reel), `slides jsonb` (carrossel/imagem), `spoken_hook`, `hook_framework`, `hook_structure`, `text_hook`, `visual_hook_graphic`, `visual_hook_movement`, `visual_hook_layout`, `visual_format`, `audio_hook_structure`, `audio_hook_specifics`, `topic`, `topic_summary`, `content_structure`, `cta`, `embedding vector(1536)`. Re-análise cria linha nova. Campos seguem o `analyze-content` do content-engine |
+| `post` | `account_id`, `external_id`, `format` (reel/carousel/image), `url`, `thumbnail_url`, `caption`, `posted_at`, `duration_seconds`, `is_pinned`, métricas mais recentes (`views`, `likes`, `comments`, `shares`, todas anuláveis), `metrics_updated_at`, `analysis_status` (pending/done/failed), `analysis_error`, `first_job_id → job`. Único por (`company_id`, `platform`, `external_id`) |
+| `post_snapshot` | `post_id`, `captured_at timestamptz`, `views`, `likes`, `comments`, `shares`. Só cresce |
+| `post_analysis` | `post_id`, `model`, `transcript`, `slides jsonb`, `spoken_hook`, `hook_framework`, `hook_structure`, `text_hook`, `visual_hook_graphic`, `visual_hook_movement`, `visual_hook_layout`, `visual_format`, `audio_hook_structure`, `audio_hook_specifics`, `topic`, `topic_summary`, `content_structure`, `cta`, `embedding vector(1536)`. Único por (`post_id`, `model`) |
+
+A origem de um post sai do job que o trouxe (`first_job_id`).
 
 A view `post_with_score` (`security_invoker`) calcula o outlier: views do post
 dividido pela mediana das views dos 20 posts anteriores da mesma conta. Com
 menos de 5 posts anteriores, o score é nulo ("sem base"). Faixas: ≥5 viral,
-≥2 hit, ≥1.5 acima da média.
+≥2 hit, ≥1.5 acima da média, ≥0.5 média, abaixo disso abaixo da média.
 
 ### Reddit
 
 | Tabela | Colunas-chave |
 |---|---|
-| `subreddit` | `name`, `is_active` |
+| `subreddit` | `name`, `is_active`, colunas de origem |
 | `reddit_post` | `subreddit_id`, `external_id`, `title`, `body`, `score`, `num_comments`, `url`, `posted_at`. Único por (`company_id`, `external_id`) |
 
 ### Pipeline
@@ -167,182 +225,220 @@ menos de 5 posts anteriores, o score é nulo ("sem base"). Faixas: ≥5 viral,
 | `status` | `idea` / `script` / `ready` / `published` |
 | `format` | `reel` / `carousel` |
 | `title` | — |
-| `source_type` | `own` / `rival` / `reddit` / `free` |
-| `source_post_id`, `source_reddit_post_id` | origem da ideia, quando houver |
+| `source_type` | `own` / `rival` / `reference` / `reddit` / `free` |
+| `source_post_id`, `source_reddit_post_id` | de onde veio a ideia, quando houver |
 | `content jsonb` | Reel: `{ spoken_hook, on_screen_hook, beats[], cta, recording_notes }`. Carrossel: `{ slides: [{ title, body }], cta }` |
 | `published_post_id` | liga o card ao post real |
 | `position` | ordem dentro da coluna |
+| colunas de origem | quem criou: app, MCP (e qual cliente) ou automação |
 
 O formato de `content` é validado por um schema Zod em `packages/core`.
-
-### Agente
-
-Threads e mensagens ficam na memória do Mastra, gravada no mesmo Postgres. O
-`resourceId` de cada thread é o `companyId`. Não há tabela própria de chat.
 
 ### Operação
 
 | Tabela | Colunas-chave |
 |---|---|
-| `job` | `kind`, `status` (queued/running/succeeded/failed), `progress`, `total`, `error`, `account_id` (opcional), `started_at`, `finished_at` |
-| `mcp_token` | `profile_id`, `token_hash`, `name`, `last_used_at`, `revoked_at` |
-| `mcp_audit_log` | `token_id`, `tool`, `created_at` |
+| `job` | `kind` (`ingest_account` / `sync_account` / `analyze_url` / `sync_reddit`), `status` (queued/running/succeeded/failed), `progress`, `total`, `error`, `account_id`, `started_at`, `finished_at`, colunas de origem |
+| `mcp_audit_log` | `profile_id`, `client_id`, `client_name`, `tool`, `created_at` |
 
-A fila é o pg-boss, que vive no seu próprio schema. A tabela `job` existe para a
-UI acompanhar o progresso pelo Realtime.
+A fila é o pg-boss, que vive no seu próprio schema. A tabela `job` existe para o
+app acompanhar o progresso pelo Realtime e para o MCP responder `get_job`.
 
-## 5. Fluxos de coleta
+## 6. Fluxos de coleta
 
 ### Ingestão de conta (própria ou rival)
 
-1. `POST /v1/accounts` cria a `account` e um `job` do tipo `ingest_account`, e
-   enfileira.
-2. O worker chama o Apify `instagram-scraper` (perfil + últimos **50** posts).
-   Grava `account_snapshot`, faz upsert de `post` e grava o primeiro
-   `post_snapshot` de cada post.
-3. Para cada post, enfileira um `analyze_post` separado:
-   - **Reel (análise completa):** baixa o vídeo; transcreve o áudio
-     (`audioUrl` do Apify); extrai com ffmpeg 3 frames dos primeiros 3 s e
-     1 frame a cada 5 s depois disso, até 10 frames; o modelo mini com visão
-     lê transcrição, legenda e frames e devolve os campos de `post_analysis`
-     (hook falado, framework e estrutura do hook, hook em texto, hook visual,
-     formato visual, hook de áudio, tema, resumo, estrutura, CTA).
-   - **Carrossel:** o modelo mini lê as imagens dos slides por visão e extrai
-     texto e estrutura de cada slide, além de tema, resumo e CTA.
-   - **Imagem única:** tratada como carrossel de um slide.
-   - Gera o embedding (de `topic_summary` + hook) e grava `post_analysis`.
-4. `job.progress` sobe a cada post analisado.
+1. A ação `addAccount` (chamada pelo `api` ou pelo `mcp`) cria a `account` e um
+   `job` do tipo `ingest_account`, e enfileira.
+2. O worker chama o Apify `apify/instagram-scraper` (perfil + últimos **50**
+   posts). Grava `account_snapshot`, faz upsert de `post` (com `first_job_id`) e
+   grava o primeiro `post_snapshot` de cada post.
+3. Para cada post novo, enfileira um `analyze_post` (ver Análise).
+4. `job.progress` sobe a cada post analisado; o job termina quando todos
+   terminam, com sucesso ou falha.
 
-O vídeo é baixado para um diretório temporário, processado e apagado; só a URL
-e a análise ficam guardadas. Como o link do vídeo expira, a análise roda logo
-depois da coleta. O `apps/api` roda num container com ffmpeg instalado.
+### Post avulso por link
+
+1. A ação `analyzePostUrl(url)` normaliza o link (`/p/` ou `/reel/`), cria um
+   `job` do tipo `analyze_url` e enfileira.
+2. O worker busca aquele post no Apify (`directUrls: [url]`, 1 resultado). Acha
+   ou cria a conta do autor do post: se ela já existe na company (própria, rival
+   ou referência), usa; senão, cria como `reference`.
+3. Faz upsert do post e enfileira `analyze_post` com o `job` como pai (`total = 1`).
+
+### Análise de post
+
+- **Reel:** baixa o vídeo para um diretório temporário e envia o **vídeo
+  inteiro** ao Gemini, com a legenda, numa única chamada com saída estruturada.
+  Ela devolve transcrição e todos os campos de `post_analysis`. O arquivo é
+  apagado em seguida.
+- **Carrossel e imagem única:** envia as imagens dos slides ao Gemini, que
+  devolve o texto e o papel de cada slide, mais tema, resumo, estrutura e CTA.
+- Gera o embedding (Gemini, 1536 dimensões) de `topic_summary` + hook e grava
+  `post_analysis` com o nome do modelo.
+- Os prompts são portados de `../gabriel-ai/apps/api/src/flows/analyze-video.ts`
+  e de `../gabriel-ai/workspace/systems/content-engine/reference/framework.md`.
+
+O link do vídeo do Apify expira, então a análise roda logo depois da coleta.
+Nenhuma mídia fica guardada.
 
 ### Sincronização diária
 
-Agendada no pg-boss (por exemplo, 4h no fuso de São Paulo).
+Agendada no pg-boss às 4h (America/Sao_Paulo), com origem
+`automation / daily_sync`.
 
-1. Enfileira um `sync_account` para cada `account` com `status = active`.
+1. Enfileira um `sync_account` para cada `account` com `status = active` e
+   `kind` em (`own`, `rival`).
 2. O worker busca os posts recentes no Apify. Grava `account_snapshot` e um
    `post_snapshot` para cada post publicado nos **últimos 30 dias**. Posts mais
    antigos não são mais medidos.
-3. Posts novos ganham `analyze_post`. Se um post novo da conta própria for
-   publicado e houver cards em `ready`, a UI sugere a ligação.
+3. Posts novos ganham `analyze_post`. Se um post novo da conta própria aparece e
+   há cards em `ready`, o app sugere a ligação.
 
 ### Reddit diário
 
-Para cada `subreddit` ativo, roda o Apify `trudax/reddit-scraper-lite` em
-`/top/?t=day` (**10** posts) e faz upsert em `reddit_post`. Não há análise por IA nessa
-etapa: o agente filtra quando a pessoa conversa.
+Às 4h30, com origem `automation / daily_reddit`. Para cada company com
+subreddits ativos, roda o Apify `trudax/reddit-scraper-lite` em `/top/?t=day`
+(**10** posts por subreddit, uma execução por company) e faz upsert em
+`reddit_post`. Não há análise por IA.
 
 ### Falhas
 
-- Cada job tenta até 3 vezes, com backoff exponencial.
-- Depois disso, `job.status = failed` e o erro aparece em Conexões.
+- Cada job tenta até 3 vezes, com backoff exponencial. Depois disso,
+  `job.status = failed` com o erro.
+- Download de vídeo negado (link expirado) é falha definitiva: o post fica
+  `analysis_status = failed` e o job pai segue.
 - Perfil privado ou inexistente: a conta vira `status = not_found` e sai da
-  sincronização.
-- Os números (50 posts, 30 dias, 10 por subreddit, horário) ficam em
+  sincronização, sem retry.
+- Os números (50 posts, 30 dias, 10 por subreddit, horários) ficam em
   configuração.
 
-## 6. Agente, tools e MCP
+## 7. MCP
+
+### Autenticação
+
+- O Supabase Auth atua como **servidor OAuth 2.1** (PKCE obrigatório) com
+  **registro dinâmico de clientes** ligado. É o que ChatGPT, Claude.ai, Claude
+  Code e Cursor usam para conectar.
+- O `apps/mcp` é o recurso protegido: publica
+  `/.well-known/oauth-protected-resource` apontando para o Supabase Auth e
+  responde 401 com `WWW-Authenticate` quando falta token.
+- O token recebido é um JWT do Supabase (com `client_id`). O `mcp` o valida como
+  o `api` valida qualquer JWT e acessa o banco como o usuário, sob RLS.
+- O `web` implementa a tela de consentimento usando os endpoints de aprovação e
+  negação do Supabase, e a lista de apps conectados com revogação.
+- Company: as tools usam a única company da pessoa; se ela tiver mais de uma
+  (ou for superadmin), aceitam `company_id` opcional. Superadmin agindo numa
+  company alheia grava `admin_access_log`.
+- Cada chamada de tool grava `mcp_audit_log`.
 
 ### Tools
 
-Ficam em `packages/core/tools`. Cada uma tem schema Zod de entrada e saída e
-recebe `{ companyId, userId }`.
+Definidas em `packages/core`, com schema Zod de entrada e saída. Cada tool chama
+um caso de uso do `core`; o `mcp` só registra.
 
-| Tool | Faz |
-|---|---|
-| `get_account_overview` | Seguidores e crescimento no período, para a conta própria ou um rival |
-| `list_posts` | Filtro por conta, origem, formato e período; ordenação por views, outlier ou data |
-| `get_post` | Post completo: métricas, curva de snapshots e análise |
-| `search_posts` | Busca por semelhança via embedding |
-| `top_outliers` | Melhores posts acima da mediana, próprios ou de rivais, num período |
-| `posting_time_performance` | Desempenho por dia da semana e horário de publicação |
-| `list_reddit_posts` | Posts recentes, filtrável por subreddit e score |
-| `list_pipeline`, `get_pipeline_card` | Lê a pipeline |
-| `create_pipeline_card` | Cria um card a partir de uma ideia, com a origem |
-| `update_pipeline_card` | Escreve ou revisa o conteúdo e muda o status |
-| `add_rival` | Adiciona um rival e dispara a ingestão |
+| Tool | Tipo | Faz |
+|---|---|---|
+| `list_accounts` | leitura | Conta própria, rivais e referências, com status e última sincronização |
+| `get_account_overview` | leitura | Seguidores e crescimento no período |
+| `list_posts` | leitura | Filtro por conta, tipo de conta, formato e período; ordena por views, outlier ou data |
+| `get_post` | leitura | Post completo: métricas, curva de snapshots e análise |
+| `search_posts` | leitura | Busca por semelhança (embedding da pergunta via Gemini) |
+| `top_outliers` | leitura | Melhores posts acima da mediana, próprios ou de rivais, num período |
+| `posting_time_performance` | leitura | Desempenho por dia da semana e horário de publicação |
+| `list_reddit_posts` | leitura | Posts recentes, filtráveis por subreddit e score |
+| `list_pipeline`, `get_pipeline_card` | leitura | Lê a pipeline |
+| `add_account` | ação | Adiciona conta própria ou rival e dispara a ingestão; devolve `jobId` |
+| `remove_account` | ação | Remove uma conta e seus posts |
+| `sync_account` | ação | Força a sincronização de uma conta; devolve `jobId` |
+| `analyze_post_url` | ação | Coleta e analisa um post avulso por link; devolve `jobId` |
+| `get_job` | leitura | Status e progresso de um job; aceita `wait_seconds` (até 60) e espera terminar antes de responder |
+| `add_subreddit`, `remove_subreddit` | ação | Gerencia subreddits |
+| `create_pipeline_card` | ação | Cria um card a partir de uma ideia, com a origem da ideia |
+| `update_pipeline_card` | ação | Escreve ou revisa o conteúdo e muda o status |
+| `delete_pipeline_card` | ação | Remove um card |
 
-Nenhuma tool usa service role.
+### Prompts e recursos
 
-### Agente de chat
+As skills do content-engine viram **prompts do MCP**: comandos prontos que
+aparecem no cliente da pessoa e orientam o modelo dela a usar as tools certas
+com os frameworks do Gabriel.
 
-- Fica em `packages/agent` e roda dentro do `apps/api`.
-- O prompt de sistema reúne o nicho da company, um resumo da conta e os
-  frameworks portados de
-  `../gabriel-ai/workspace/systems/content-engine/reference/` (psicologia de
-  hook, regra das 3 batidas, estrutura de Reel e de carrossel).
-- Ideias saem como bloco estruturado (`{ title, format, angle, source }`). O
-  frontend as mostra como card com "Mandar para a pipeline", que chama
-  `create_pipeline_card`.
-- "Discutir com o agente" na Biblioteca abre um thread novo com o post anexado.
-- O chat responde em streaming por `POST /v1/chat`.
+| Prompt | Vem de | Orienta o modelo a |
+|---|---|---|
+| `gerar_ideias` | `content-ideator` | Ler outliers próprios e de rivais e o Reddit, propor ideias e criar cards |
+| `escrever_roteiro_reel` | `content-scripter` | Escrever o roteiro de um card de Reel com a fórmula de hook e a regra das 3 batidas |
+| `escrever_carrossel` | `content-scripter` (adaptado) | Escrever um carrossel slide a slide |
+| `analisar_meu_conteudo` | `content-analyst` | Diagnosticar o que funciona nos próprios posts |
+| `analisar_rivais` | `competitor-analyst` | Comparar rivais com a conta própria e achar lacunas |
+| `pesquisa_do_dia` | `daily-content-researcher` | Cruzar o Reddit do dia com o nicho e sugerir pautas |
+| `descobrir_rivais` | — | Sugerir rivais do nicho e cadastrá-los com `add_account` |
 
-### Servidor MCP
+Os frameworks de `content-engine/reference/` (hooks, roteiro, psicologia) são
+expostos como **recursos** do MCP e embutidos nos prompts que precisam deles.
 
-- Expõe exatamente as tools do `core`.
-- Auth no MVP: token pessoal gerado em Conexões. Só o hash fica no banco, e o
-  token vale para uma company. O MCP resolve token → `profile` + `company` e
-  chama as tools como esse usuário.
-- Cada chamada vai para `mcp_audit_log`.
-
-### Superadmin
-
-Quando o superadmin usa "entrar como", o `web` passa a operar na company
-escolhida e grava uma linha em `admin_access_log`. As ações do agente e das tools
-feitas nesse modo carregam o `userId` do superadmin.
-
-## 7. Testes
+## 8. Testes
 
 - **Isolamento:** um usuário da company A não lê nem escreve nada da B; o
   superadmin lê, e o acesso fica registrado. Roda contra o Supabase local.
-- **Tools:** cada tool é testada contra um banco com seed.
-- **Workers:** Apify e OpenAI são substituídos por fixtures gravadas. Cobre
-  ingestão, sincronização, Reddit, retry e `not_found`.
-- **Agente:** teste de fumaça garantindo que as tools estão registradas com
-  schema válido. A qualidade das respostas é avaliada manualmente no MVP.
+- **Casos de uso e tools:** cada um testado contra o banco local com tenants
+  criados pelo próprio teste.
+- **Workers:** Apify e Gemini são substituídos por fakes com fixtures gravadas.
+  Cobre ingestão, sincronização, post avulso, Reddit, retry e `not_found`.
+- **MCP:** teste de protocolo (listar tools e prompts, chamar tool com token
+  válido, 401 sem token) e um teste manual de conexão real com ChatGPT e Claude.
+- **Qualidade da análise:** no smoke test da coleta, 10 Reels já analisados no
+  gabriel-ai são analisados de novo e comparados lado a lado (transcrição e
+  hooks). Se a transcrição do Gemini perder feio, o Whisper volta só para a
+  transcrição.
 
-## 8. Ordem de construção
+## 9. Ordem de construção
 
-Cada etapa vira um plano separado. O backend vem primeiro e é provado por testes
-e chamadas à API, sem tela. As telas são desenhadas no Pencil (`.pen`) em
-paralelo e só viram plano de frontend depois que o design estiver fechado.
+Cada etapa vira um plano separado.
 
-1. **Fundação:** monorepo, Supabase local, schema completo com RLS e
-   superadmin, testes de isolamento, Supabase Auth com criação de `profile` +
-   `company` no cadastro, esqueleto do `apps/api` com autenticação por JWT e
-   contexto `{ companyId, userId }`.
-2. **Coleta:** pg-boss, clientes Apify e OpenAI, ingestão, sincronização
-   diária, Reddit, análise de Reel e carrossel, tabela `job`, rotas de contas e
-   subreddits.
-3. **Frontend:** a partir das telas desenhadas no Pencil — onboarding,
-   Dashboard, Conexões, Biblioteca, Pipeline (CRUD manual, com as rotas da
-   pipeline), Admin. O Chat entra como tela vazia ou fica para o plano 4.
-4. **Agente e MCP:** tools do `core`, agente Mastra, `POST /v1/chat` em
-   streaming, tela de Chat, ações do agente na pipeline, sugestão de rivais e
-   subreddits a partir do nicho, `apps/mcp` com tokens pessoais. O agente não
-   depende do MCP: os dois consomem as mesmas tools do `core`.
+1. **Fundação:** monorepo, Supabase local, schema completo com RLS, superadmin e
+   origem, testes de isolamento, cadastro criando `profile` + `company`,
+   esqueleto do `apps/api` com autenticação e contexto.
+2. **Coleta:** pg-boss, Apify, Gemini, ingestão, sincronização diária, post
+   avulso, Reddit, análise, ações de contas e subreddits no `core` com rotas no
+   `api`, smoke test com comparação.
+3. **MCP:** teste de conexão OAuth com ChatGPT e Claude, `apps/mcp`, todas as
+   tools e prompts, telas mínimas de login, consentimento e apps conectados no
+   `web`.
+4. **Frontend:** painel desenhado no Pencil — onboarding, Dashboard, Conexões,
+   Biblioteca, Pipeline, Conectar seu assistente, Admin.
 
-## 9. Custos e limites
+## 10. Custos e limites
 
 - Preços do Apify (plano Bronze, 2026-10): `apify/instagram-scraper` US$ 0,0023
   por resultado; `trudax/reddit-scraper-lite` US$ 0,0038 por resultado + US$ 0,02
   por execução.
 - Estimativa: entrada de uma conta ~US$ 0,12; medição diária ~US$ 2 por conta
-  por mês; Reddit ~US$ 6 por company por mês com 5 subreddits.
-- **Sem limite de rivais ou subreddits no MVP** (decisão do Gabriel). Os custos
-  são acompanhados e um limite entra depois, se precisar.
+  por mês; Reddit ~US$ 6 por company por mês com 5 subreddits; post avulso
+  ~US$ 0,002 mais a análise.
+- Gemini: uma chamada por post analisado e uma por busca semântica. O custo real
+  é medido no smoke test.
+- O texto que o modelo da pessoa gera (ideias, roteiros) não custa nada para o
+  autor.ai.
+- **Sem limite de rivais ou subreddits no MVP.** Os custos são acompanhados e um
+  limite entra depois, se precisar.
 - O Reddit pode ser descontinuado: fica isolado (jobs, cliente e rotas
-  próprios) para sair sem mexer no resto da coleta.
+  próprios) para sair sem mexer no resto.
 
-## 10. Riscos e pontos em aberto
+## 11. Riscos e pontos em aberto
 
-- **Custo do Apify:** 50 posts na ingestão mais a medição diária de 30 dias, por
-  conta, por company. Precisamos medir o custo real no plano 2 antes de definir
-  o preço do produto.
-- **Instagram bloquear o scraping:** se o actor do Apify parar, a coleta para.
-  O caminho de saída é o OAuth da Meta para a conta própria; para rivais não
-  há alternativa oficial.
-- **Download de vídeo:** a URL de vídeo do scraping expira; a análise precisa
-  rodar logo depois da coleta.
+- **Plano do ChatGPT:** conectores MCP próprios no ChatGPT exigem o "Developer
+  Mode", que segundo fontes de terceiros só existe em alguns planos pagos.
+  Verificar com o plano que os clientes usam antes de vender. No Claude.ai,
+  conectores próprios também dependem do plano.
+- **OAuth do Supabase é recente:** o plano do MCP começa com um teste real de
+  conexão antes de construir as tools.
+- **Jobs longos no MCP:** o modelo precisa acompanhar o job com `get_job`. Se o
+  ChatGPT se perder nisso no teste real, reavaliamos (inclusive um chat interno).
+- **Custo do Apify:** medido no smoke test da coleta antes de definir preço.
+- **Instagram bloquear o scraping:** se o actor parar, a coleta para. Saída para
+  a conta própria: OAuth da Meta. Para rivais não há alternativa oficial.
+- **Download de vídeo:** a URL expira; a análise precisa rodar logo depois da
+  coleta.
+- **Tamanho do vídeo no Gemini:** vídeos acima do limite de envio direto vão
+  pela API de arquivos do Gemini.
