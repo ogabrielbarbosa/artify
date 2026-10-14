@@ -143,9 +143,9 @@ tabelas de dados.
 
 | Tabela | Colunas-chave |
 |---|---|
-| `post` | `account_id`, `external_id`, `format` (reel/carousel/image), `url`, `caption`, `posted_at`, métricas mais recentes (`views`, `likes`, `comments`), `metrics_updated_at`. Único por (`company_id`, `platform`, `external_id`) |
-| `post_snapshot` | `post_id`, `captured_at timestamptz`, `views`, `likes`, `comments`. Só cresce; nunca é sobrescrito |
-| `post_analysis` | `post_id`, `model`, `transcript` (Reel), `slides jsonb` (carrossel), `hook`, `topic`, `structure`, `cta`, `embedding vector(1536)`. Re-análise cria linha nova |
+| `post` | `account_id`, `external_id`, `format` (reel/carousel/image), `url`, `thumbnail_url`, `caption`, `posted_at`, `duration_seconds`, `is_pinned`, métricas mais recentes (`views`, `likes`, `comments`, `shares` — todas anuláveis: conta pode esconder curtidas e o Apify nem sempre traz shares), `metrics_updated_at`, `analysis_status` (pending/done/failed), `analysis_error`. Único por (`company_id`, `platform`, `external_id`) |
+| `post_snapshot` | `post_id`, `captured_at timestamptz`, `views`, `likes`, `comments`, `shares`. Só cresce; nunca é sobrescrito |
+| `post_analysis` | `post_id`, `model`, `transcript` (Reel), `slides jsonb` (carrossel/imagem), `spoken_hook`, `hook_framework`, `hook_structure`, `text_hook`, `visual_hook_graphic`, `visual_hook_movement`, `visual_hook_layout`, `visual_format`, `audio_hook_structure`, `audio_hook_specifics`, `topic`, `topic_summary`, `content_structure`, `cta`, `embedding vector(1536)`. Re-análise cria linha nova. Campos seguem o `analyze-content` do content-engine |
 
 A view `post_with_score` (`security_invoker`) calcula o outlier: views do post
 dividido pela mediana das views dos 20 posts anteriores da mesma conta. Com
@@ -200,15 +200,21 @@ UI acompanhar o progresso pelo Realtime.
    Grava `account_snapshot`, faz upsert de `post` e grava o primeiro
    `post_snapshot` de cada post.
 3. Para cada post, enfileira um `analyze_post` separado:
-   - **Reel:** baixa o vídeo, extrai o áudio, transcreve, e o modelo mini
-     extrai hook, tema, estrutura e CTA.
+   - **Reel (análise completa):** baixa o vídeo; transcreve o áudio
+     (`audioUrl` do Apify); extrai com ffmpeg 3 frames dos primeiros 3 s e
+     1 frame a cada 5 s depois disso, até 10 frames; o modelo mini com visão
+     lê transcrição, legenda e frames e devolve os campos de `post_analysis`
+     (hook falado, framework e estrutura do hook, hook em texto, hook visual,
+     formato visual, hook de áudio, tema, resumo, estrutura, CTA).
    - **Carrossel:** o modelo mini lê as imagens dos slides por visão e extrai
-     texto e estrutura de cada slide.
+     texto e estrutura de cada slide, além de tema, resumo e CTA.
    - **Imagem única:** tratada como carrossel de um slide.
-   - Gera o embedding e grava `post_analysis`.
+   - Gera o embedding (de `topic_summary` + hook) e grava `post_analysis`.
 4. `job.progress` sobe a cada post analisado.
 
-O vídeo é processado e descartado; só a URL e a análise ficam guardadas.
+O vídeo é baixado para um diretório temporário, processado e apagado; só a URL
+e a análise ficam guardadas. Como o link do vídeo expira, a análise roda logo
+depois da coleta. O `apps/api` roda num container com ffmpeg instalado.
 
 ### Sincronização diária
 
@@ -223,8 +229,8 @@ Agendada no pg-boss (por exemplo, 4h no fuso de São Paulo).
 
 ### Reddit diário
 
-Para cada `subreddit` ativo, roda o Apify `reddit-scraper` em `/top/?t=day`
-(cerca de 25 posts) e faz upsert em `reddit_post`. Não há análise por IA nessa
+Para cada `subreddit` ativo, roda o Apify `trudax/reddit-scraper-lite` em
+`/top/?t=day` (**10** posts) e faz upsert em `reddit_post`. Não há análise por IA nessa
 etapa: o agente filtra quando a pessoa conversa.
 
 ### Falhas
@@ -233,7 +239,7 @@ etapa: o agente filtra quando a pessoa conversa.
 - Depois disso, `job.status = failed` e o erro aparece em Conexões.
 - Perfil privado ou inexistente: a conta vira `status = not_found` e sai da
   sincronização.
-- Os números (50 posts, 30 dias, 25 por subreddit, horário) ficam em
+- Os números (50 posts, 30 dias, 10 por subreddit, horário) ficam em
   configuração.
 
 ## 6. Agente, tools e MCP
@@ -317,7 +323,19 @@ paralelo e só viram plano de frontend depois que o design estiver fechado.
    subreddits a partir do nicho, `apps/mcp` com tokens pessoais. O agente não
    depende do MCP: os dois consomem as mesmas tools do `core`.
 
-## 9. Riscos e pontos em aberto
+## 9. Custos e limites
+
+- Preços do Apify (plano Bronze, 2026-10): `apify/instagram-scraper` US$ 0,0023
+  por resultado; `trudax/reddit-scraper-lite` US$ 0,0038 por resultado + US$ 0,02
+  por execução.
+- Estimativa: entrada de uma conta ~US$ 0,12; medição diária ~US$ 2 por conta
+  por mês; Reddit ~US$ 6 por company por mês com 5 subreddits.
+- **Sem limite de rivais ou subreddits no MVP** (decisão do Gabriel). Os custos
+  são acompanhados e um limite entra depois, se precisar.
+- O Reddit pode ser descontinuado: fica isolado (jobs, cliente e rotas
+  próprios) para sair sem mexer no resto da coleta.
+
+## 10. Riscos e pontos em aberto
 
 - **Custo do Apify:** 50 posts na ingestão mais a medição diária de 30 dias, por
   conta, por company. Precisamos medir o custo real no plano 2 antes de definir
