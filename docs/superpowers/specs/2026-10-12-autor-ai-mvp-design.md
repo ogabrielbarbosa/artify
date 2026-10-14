@@ -434,12 +434,13 @@ Cada etapa vira um plano separado.
 2. **Coleta:** pg-boss, Apify, Gemini, ingestão, sincronização diária, post
    avulso, Reddit, análise, ações de contas e subreddits no `core` com rotas no
    `api`, smoke test com comparação.
-3. **MCP:** teste de conexão OAuth com ChatGPT e Claude, `apps/mcp`, todas as
-   tools e prompts, telas mínimas de login, consentimento e apps conectados no
-   `web`.
-4. **Frontend:** app completo desenhado no Pencil — onboarding, Dashboard,
-   Conexões, Biblioteca, Pipeline, Configurações, Conectar seu assistente,
-   Admin — com todas as ações de criar, editar e apagar.
+3. **Frontend:** app completo desenhado no Pencil — onboarding, Dashboard,
+   Conexões, Biblioteca, Pipeline, Configurações, Admin — com as ações que
+   faltam no `core` e no `api` (pipeline, reanalisar e apagar post, editar
+   company).
+4. **MCP:** por último, porque só orquestra os casos de uso que já existem.
+   Teste de conexão OAuth com ChatGPT e Claude, `apps/mcp`, tools e prompts,
+   telas de consentimento, apps conectados e "Conectar seu assistente".
 
 ## 10. Custos e limites
 
