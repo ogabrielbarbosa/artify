@@ -90,8 +90,9 @@ supabase/        migrations, seed, config da CLI
   regra de negócio vive dentro de um transporte.
 - **Acesso ao banco:** o `core` recebe `{ companyId, userId }` e acessa o banco
   **como o usuário** (`role=authenticated` com as claims do JWT, por transação),
-  então a RLS vale para o agente e para o MCP. Só os workers da fila usam
-  service role, para gravar dados coletados.
+  então a RLS vale para o agente e para o MCP. Só o `packages/jobs` (workers e
+  as funções `enqueue*` que criam a linha de `job`) escreve com conexão
+  privilegiada, para gravar dados coletados.
 - **Schema:** o Drizzle descreve o schema; a Supabase CLI aplica as migrations
   numeradas em `supabase/migrations/`, que são a fonte da verdade.
 - **API pública:** o próprio `apps/api`, versionada em `/v1`. No MVP ela atende
