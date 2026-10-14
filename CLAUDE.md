@@ -27,6 +27,15 @@ herdado por padrão.
 > **Estado:** nada foi scaffoldado ainda. Os comandos abaixo são o alvo;
 > confirme que existem antes de citá-los como funcionando.
 
+## Supabase
+
+- **Local** (desenvolvimento e testes): `pnpm exec supabase start`.
+- **Nuvem:** projeto `autor-ai`, ref `nvswhfklyjhkyplpzlop`, região `sa-east-1`,
+  org Personal. URL e publishable key em `.env.cloud` (gitignored); a senha do
+  banco e a secret key o Gabriel preenche lá. Migrations chegam na nuvem com
+  `supabase link --project-ref nvswhfklyjhkyplpzlop` + `supabase db push`, nunca
+  editando o banco remoto à mão.
+
 ## Arquitetura
 
 Monorepo **pnpm workspaces + Turborepo**, TypeScript. **Não usa o devkit** do
