@@ -1,8 +1,8 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell'
 import { StepOwnAccount, type OwnAccountRef } from '@/components/onboarding/StepOwnAccount'
 import { StepRivals } from '@/components/onboarding/StepRivals'
@@ -17,19 +17,33 @@ const OWN_FORM_ID = 'onboarding-own-account'
 export default function OnboardingPage() {
   return (
     <AppProviders>
-      <OnboardingFlow />
+      {/* useSearchParams numa página estática pede um limite de Suspense. */}
+      <Suspense fallback={null}>
+        <OnboardingFlow />
+      </Suspense>
     </AppProviders>
   )
+}
+
+/** `?passo=N` → 1..3 (padrão 1). */
+function stepFrom(param: string | null): number {
+  const n = Math.trunc(Number(param))
+  return Number.isFinite(n) ? Math.min(3, Math.max(1, n || 1)) : 1
 }
 
 function OnboardingFlow() {
   const ws = useWorkspace()
   const router = useRouter()
-  // Decide na entrada: a conta própria criada no passo 1 não tira a pessoa do onboarding.
-  const [alreadyOnboarded] = useState(() => ws.ownAccount !== null)
-  const [step, setStep] = useState(1)
+  const params = useSearchParams()
+  const step = stepFrom(params.get('passo'))
+  // Decide na entrada: com `passo` na URL (recarregou no meio) fica; a conta própria criada no
+  // passo 1 também não tira a pessoa do onboarding.
+  const [alreadyOnboarded] = useState(() => ws.ownAccount !== null && !params.has('passo'))
   const [own, setOwn] = useState<OwnAccountRef | null>(null)
   const [savingOwn, setSavingOwn] = useState(false)
+  const setStep = (n: number) => router.replace(`/onboarding?passo=${n}`)
+  // Depois de recarregar, a conta própria vem do /v1/me: voltar ao passo 1 não duplica.
+  const currentOwn = own ?? (ws.ownAccount ? { id: ws.ownAccount.id, handle: ws.ownAccount.handle } : null)
 
   useEffect(() => {
     if (alreadyOnboarded) router.replace('/')
@@ -53,7 +67,7 @@ function OnboardingFlow() {
       >
         <StepOwnAccount
           formId={OWN_FORM_ID}
-          current={own}
+          current={currentOwn}
           onPendingChange={setSavingOwn}
           onDone={(account) => {
             setOwn(account)

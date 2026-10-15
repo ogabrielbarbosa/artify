@@ -7,6 +7,7 @@ import { formatCompact } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
 import {
   connectionErrorMessage,
+  looseHandle,
   useAccounts,
   useAddAccount,
   useRemoveAccount,
@@ -28,7 +29,7 @@ function rivalDetail(a: AccountListItem): string {
 
 /** Passo 2: adicionar (`addAccount rival`) e remover rivais, com a dica do ChatGPT. */
 export function StepRivals() {
-  const { companyId } = useWorkspace()
+  const { companyId, ownAccount } = useWorkspace()
   const rivals = useAccounts(companyId, 'rival')
   const add = useAddAccount()
   const remove = useRemoveAccount()
@@ -37,6 +38,10 @@ export function StepRivals() {
 
   async function onAdd(handle: string) {
     setError(null)
+    if (ownAccount && looseHandle(handle) === ownAccount.handle) {
+      setError('Essa é a sua conta')
+      return false
+    }
     try {
       await add.mutateAsync({ handle, kind: 'rival' })
       return true
@@ -66,6 +71,12 @@ export function StepRivals() {
         onAdd={onAdd}
         onChange={() => setError(null)}
       />
+
+      {rivals.isError && (
+        <p role="alert" className="text-caption text-error">
+          Não conseguimos carregar seus rivais. Recarregue a página.
+        </p>
+      )}
 
       {list.length > 0 && (
         <AddedList

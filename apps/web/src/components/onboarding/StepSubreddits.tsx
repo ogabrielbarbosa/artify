@@ -74,6 +74,12 @@ export function StepSubreddits() {
         onChange={() => setError(null)}
       />
 
+      {subreddits.isError && (
+        <p role="alert" className="text-caption text-error">
+          Não conseguimos carregar seus subreddits. Recarregue a página.
+        </p>
+      )}
+
       {list.length > 0 && (
         <AddedList
           title={list.length === 1 ? '1 subreddit adicionado' : `${list.length} subreddits adicionados`}

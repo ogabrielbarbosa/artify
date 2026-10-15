@@ -67,6 +67,19 @@ export function connectionErrorMessage(err: unknown): string {
   return 'Não deu para salvar agora. Tente de novo.'
 }
 
+/**
+ * `@Fulano`, `fulano` ou o link do perfil → `fulano`, só para comparar na tela com um @ já salvo
+ * (quem valida e normaliza de verdade é o core).
+ */
+export function looseHandle(input: string): string {
+  return input
+    .trim()
+    .replace(/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^@/, '')
+    .toLowerCase()
+}
+
 type AccountQueryRow = Omit<AccountListItem, 'followers' | 'postCount' | 'job'> & {
   snapshots: { followers: number | null; captured_at: string }[] | null
   jobs: AccountJob[] | null

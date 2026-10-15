@@ -1,16 +1,42 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/onboarding',
-  useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
-}))
+/** Router falso com a query da URL observável: `replace('/onboarding?passo=2')` re-renderiza a tela. */
+const nav = vi.hoisted(() => {
+  let search = ''
+  const listeners = new Set<() => void>()
+  return {
+    getSearch: () => search,
+    setSearch(next: string) {
+      search = next
+      listeners.forEach((l) => l())
+    },
+    subscribe(l: () => void) {
+      listeners.add(l)
+      return () => void listeners.delete(l)
+    },
+    push: vi.fn(),
+    replace: vi.fn(),
+  }
+})
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react')
+  return {
+    usePathname: () => '/onboarding',
+    useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(nav.subscribe, nav.getSearch)),
+  }
+})
 
 type Row = Record<string, unknown>
 /** "Banco" lido pelo Supabase falso; a api falsa (fetch) escreve nele. */
-const db = vi.hoisted(() => ({ account: [] as Row[], subreddit: [] as Row[], filters: [] as [string, string, unknown][] }))
+const db = vi.hoisted(() => ({
+  account: [] as Row[],
+  subreddit: [] as Row[],
+  filters: [] as [string, string, unknown][],
+  failTable: null as string | null,
+}))
 
 vi.mock('../../src/lib/supabase-browser', () => {
   function builder(table: string) {
@@ -29,6 +55,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
         const rows = (db[table as 'account' | 'subreddit'] ?? []).filter((r) =>
           eqs.every(([col, v]) => col === 'company_id' || r[col] === v),
         )
+        if (db.failTable === table) return Promise.resolve({ data: null, error: new Error('boom') }).then(resolve as never)
         return Promise.resolve({ data: rows, error: null }).then(resolve)
       },
     }
@@ -149,8 +176,14 @@ beforeEach(() => {
   db.account = []
   db.subreddit = []
   db.filters = []
+  db.failTable = null
   nav.push.mockReset()
   nav.replace.mockReset()
+  nav.setSearch('')
+  nav.replace.mockImplementation((href: string) => {
+    const url = new URL(href, 'http://web.test')
+    if (url.pathname === '/onboarding') act(() => nav.setSearch(url.search))
+  })
 })
 
 afterEach(() => {
@@ -197,7 +230,8 @@ describe('Onboarding', () => {
     expect(bodyOf(patch!)).toEqual({ niche: 'marketing para dentistas' })
     expect(screen.getByText('PASSO 2 DE 3')).toBeInTheDocument()
     // Segue sem esperar a coleta e sem sair do onboarding (agora já há conta própria).
-    expect(nav.replace).not.toHaveBeenCalled()
+    expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=2')
+    expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
   it('passo 2 adiciona e remove rival; Pular vai ao passo 3', async () => {
@@ -217,6 +251,15 @@ describe('Onboarding', () => {
     await user.type(screen.getByLabelText('Adicionar rival'), 'dr.paulo.odonto')
     await user.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(await screen.findByText('Essa conta já foi adicionada')).toBeInTheDocument()
+
+    // A própria conta não entra como rival (nem pelo link).
+    await user.clear(screen.getByLabelText('Adicionar rival'))
+    await user.type(screen.getByLabelText('Adicionar rival'), 'instagram.com/ClinicaSorriso')
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(await screen.findByText('Essa é a sua conta')).toBeInTheDocument()
+    // own + rival + rival duplicado; a própria não chega à api.
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(3)
+    await user.clear(screen.getByLabelText('Adicionar rival'))
 
     await user.click(screen.getByRole('button', { name: 'Remover @dr.paulo.odonto' }))
     await waitFor(() => expect(screen.queryByText('@dr.paulo.odonto')).not.toBeInTheDocument())
@@ -266,5 +309,55 @@ describe('Onboarding', () => {
     render(<OnboardingPage />)
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
     expect(screen.queryByRole('heading', { name: 'Sua conta do Instagram' })).not.toBeInTheDocument()
+  })
+
+  it('?passo=2 com conta própria fica no passo 2; Voltar mostra a conta já salva sem duplicar', async () => {
+    ownAccount = { id: 'a-0', handle: 'clinicasorriso', status: 'active' }
+    db.account.push({ ...accountRow('clinicasorriso', 'own'), id: 'a-0' })
+    nav.setSearch('?passo=2')
+    const user = userEvent.setup()
+    render(<OnboardingPage />)
+    await screen.findByRole('heading', { name: 'Seus rivais' })
+
+    await user.click(screen.getByRole('button', { name: 'Voltar' }))
+    await screen.findByRole('heading', { name: 'Sua conta do Instagram' })
+    expect(screen.getByLabelText('@ do seu Instagram')).toHaveValue('@clinicasorriso')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await screen.findByRole('heading', { name: 'Seus rivais' })
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
+    expect(nav.replace).not.toHaveBeenCalledWith('/')
+  })
+
+  it('recarregar no passo 3 continua no passo 3', async () => {
+    ownAccount = { id: 'a-0', handle: 'clinicasorriso', status: 'active' }
+    nav.setSearch('?passo=3')
+    render(<OnboardingPage />)
+    expect(await screen.findByRole('heading', { name: 'Subreddits' })).toBeInTheDocument()
+    expect(screen.getByText('PASSO 3 DE 3')).toBeInTheDocument()
+    expect(nav.replace).not.toHaveBeenCalledWith('/')
+  })
+
+  it('passo fora de 1–3 é limitado', async () => {
+    nav.setSearch('?passo=9')
+    render(<OnboardingPage />)
+    expect(await screen.findByRole('heading', { name: 'Subreddits' })).toBeInTheDocument()
+  })
+
+  // O query client do app repete 2× erros que não são da api (≈3 s de espera) antes de falhar.
+  it('erro ao carregar os rivais aparece na tela', { timeout: 10_000 }, async () => {
+    nav.setSearch('?passo=2')
+    db.failTable = 'account'
+    render(<OnboardingPage />)
+    expect(
+      await screen.findByText('Não conseguimos carregar seus rivais. Recarregue a página.', {}, { timeout: 8000 }),
+    ).toBeInTheDocument()
+  })
+
+  it('com erro, o helper do @ aparece uma vez só', async () => {
+    const user = await renderOnboarding()
+    await user.type(screen.getByLabelText('@ do seu Instagram'), 'clinica sorriso!!')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await screen.findByText('Esse @ não parece válido')
+    expect(screen.getAllByText('Aceita @usuario, nome do perfil ou link (instagram.com/usuario).')).toHaveLength(1)
   })
 })

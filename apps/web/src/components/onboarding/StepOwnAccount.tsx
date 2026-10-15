@@ -6,11 +6,14 @@ import { Button, Input, InstagramIcon } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import {
   connectionErrorMessage,
+  looseHandle,
   useAddAccount,
   useRemoveAccount,
   useUpdateCompany,
 } from '@/lib/queries/connections'
 import { useWorkspace } from '@/lib/workspace'
+
+const HANDLE_HELPER = 'Aceita @usuario, nome do perfil ou link (instagram.com/usuario).'
 
 export type OwnAccountRef = { id: string; handle: string }
 
@@ -22,9 +25,6 @@ export type StepOwnAccountProps = {
   onDone: (account: OwnAccountRef) => void
   onPendingChange?: (pending: boolean) => void
 }
-
-/** Só para comparar com o @ já salvo (o core é quem valida e normaliza). */
-const looseHandle = (s: string) => s.trim().replace(/^@/, '').toLowerCase()
 
 /**
  * Formulário "Sua conta do Instagram": @ (aceita @, nome ou link), Conectar com Instagram (em breve)
@@ -92,11 +92,15 @@ export function StepOwnAccount({ formId, current, onDone, onPendingChange }: Ste
         autoCapitalize="none"
         spellCheck={false}
         className="h-11"
+        // Com erro, o helper continua logo abaixo (uma vez só, na mesma descrição do campo).
         error={
           handleError && (
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <CircleAlert aria-hidden className="size-3.5" />
-              {handleError}
+            <span className="flex flex-col gap-1">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CircleAlert aria-hidden className="size-3.5" />
+                {handleError}
+              </span>
+              <span className="text-text-tertiary">{HANDLE_HELPER}</span>
             </span>
           )
         }
@@ -115,13 +119,8 @@ export function StepOwnAccount({ formId, current, onDone, onPendingChange }: Ste
             </button>
           )
         }
-        helper="Aceita @usuario, nome do perfil ou link (instagram.com/usuario)."
+        helper={HANDLE_HELPER}
       />
-      {handleError && (
-        <p className="-mt-5 text-caption text-text-tertiary">
-          Aceita @usuario, nome do perfil ou link (instagram.com/usuario).
-        </p>
-      )}
 
       <div className="flex items-center gap-3 text-caption text-text-tertiary" aria-hidden>
         <span className="h-px flex-1 bg-border" />
