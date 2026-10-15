@@ -3,7 +3,14 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from './lib/database.types'
 
 /** Rotas abertas sem sessão. */
-const PUBLIC_PATHS = ['/login', '/cadastro', '/recuperar-senha', '/redefinir-senha']
+const PUBLIC_PATHS = [
+  '/login',
+  '/cadastro',
+  '/recuperar-senha',
+  '/redefinir-senha',
+  // Vitrine do design system; em produção a página responde 404.
+  ...(process.env.NODE_ENV === 'production' ? [] : ['/ui']),
+]
 /** Com sessão, estas mandam para o Dashboard. */
 const GUEST_ONLY_PATHS = ['/login', '/cadastro']
 

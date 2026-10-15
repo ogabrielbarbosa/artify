@@ -47,6 +47,8 @@
   --color-outlier-above: #5f6e2b;
   --color-outlier-average: #3f3f46;
   --color-outlier-below: #27272a;
+  /* literal do badge "Acima da média" no .pen (não é variável lá) */
+  --color-outlier-above-fg: #c8d68f;
 
   /* semantic */
   --color-success: #22c55e;  --color-success-muted: #22c55e1f;
@@ -74,6 +76,13 @@
   --shadow-overlay: 0 16px 48px #00000099, 0 2px 6px #0000004d;
   --shadow-job: 0 12px 32px #00000099;
   --shadow-focus: 0 0 8px #3b82f640;
+
+  /* animations (derivadas; o .pen não tem estados animados) */
+  --animate-progress-indeterminate: progress-indeterminate 1.4s ease-in-out infinite;
+  @keyframes progress-indeterminate {
+    from { left: -33%; }
+    to { left: 100%; }
+  }
 
   /* type scale */
   --text-display: 48px;  --text-display--line-height: 53px;  --text-display--letter-spacing: -1.2px;

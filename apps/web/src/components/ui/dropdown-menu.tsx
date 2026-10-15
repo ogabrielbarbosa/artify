@@ -1,0 +1,72 @@
+'use client'
+
+import type { LucideIcon } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { DropdownMenu as Menu } from 'radix-ui'
+import type { ComponentProps, ReactNode } from 'react'
+import { cn } from '@/lib/cn'
+
+export const DropdownMenu = Menu.Root
+export const DropdownMenuTrigger = Menu.Trigger
+export const DropdownMenuRadioGroup = Menu.RadioGroup
+
+export const popoverPanelClass = 'z-50 rounded-md border border-border bg-popover shadow-raised outline-none'
+
+export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', ...props }: ComponentProps<typeof Menu.Content>) {
+  return (
+    <Menu.Portal>
+      <Menu.Content
+        sideOffset={sideOffset}
+        align={align}
+        className={cn(popoverPanelClass, 'flex w-60 flex-col gap-0.5 p-1.5', className)}
+        {...props}
+      />
+    </Menu.Portal>
+  )
+}
+
+const itemClass = cn(
+  'flex h-8.5 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-body text-text-primary outline-none select-none',
+  'data-[highlighted]:bg-accent-surface data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+  '[&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-text-secondary',
+)
+
+export type DropdownMenuItemProps = ComponentProps<typeof Menu.Item> & {
+  icon?: LucideIcon
+  shortcut?: string
+  destructive?: boolean
+}
+
+export function DropdownMenuItem({ icon: Icon, shortcut, destructive, className, children, ...props }: DropdownMenuItemProps) {
+  return (
+    <Menu.Item className={cn(itemClass, destructive && 'text-error [&>svg]:text-error', className)} {...props}>
+      {Icon && <Icon aria-hidden />}
+      <span className="flex-1 truncate">{children}</span>
+      {shortcut && <span className="text-caption text-text-tertiary">{shortcut}</span>}
+    </Menu.Item>
+  )
+}
+
+/** Opção de um grupo exclusivo (ex.: "Ordenar por"); a atual ganha "✓". */
+export function DropdownMenuRadioItem({ className, children, ...props }: ComponentProps<typeof Menu.RadioItem>) {
+  return (
+    <Menu.RadioItem className={cn(itemClass, className)} {...props}>
+      <span className="flex-1 truncate">{children}</span>
+      <Menu.ItemIndicator>
+        <Check aria-hidden className="size-3.5 text-text-primary" />
+      </Menu.ItemIndicator>
+    </Menu.RadioItem>
+  )
+}
+
+export function DropdownMenuLabel({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-micro font-medium text-text-tertiary uppercase', className)}>
+      {children}
+    </Menu.Label>
+  )
+}
+
+export function DropdownMenuSeparator({ className }: { className?: string }) {
+  return <Menu.Separator className={cn('mx-0 my-1 h-px bg-border', className)} />
+}
