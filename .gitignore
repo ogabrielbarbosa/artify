@@ -1,2 +1,8 @@
 .env*
 !.env.example
+node_modules
+dist
+.turbo
+supabase/.temp
+.superpowers/
+.worktrees/
