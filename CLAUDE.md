@@ -126,6 +126,39 @@ em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
 centavos no Apify):
 `APIFY_TOKEN=... IG_PRIVATE_HANDLE=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`.
 
+### Web (`apps/web`)
+
+Next.js **16** (App Router): a API mudou em relação ao que você conhece (ex.:
+`src/proxy.ts` no lugar de `middleware.ts`). Antes de escrever código Next, leia
+o guia em `apps/web/node_modules/next/dist/docs/` e respeite as depreciações.
+
+```bash
+pnpm --filter web dev          # :3000 (precisa da api em :8787 e da stack local)
+pnpm --filter web test         # vitest (Supabase e api mockados)
+pnpm --filter web e2e          # Playwright/chromium; sobe api (ENABLE_WORKERS=false) e web, ou reaproveita os de pé
+pnpm --filter web gen:types    # src/lib/database.types.ts a partir da stack local
+pnpm seed:dev                  # usuário de teste + superadmin com dados; imprime as senhas
+```
+
+- **O web lê pelo Supabase e age pela API:** leituras direto no PostgREST com o
+  JWT (sempre filtrando por `company_id` do workspace: a RLS é teto, não
+  filtro, e o superadmin enxerga todas); toda escrita é `fetch` para o
+  `apps/api` (`authenticated` não escreve).
+- Env em `apps/web/.env.local` (modelo em `apps/web/.env.example`):
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e
+  `NEXT_PUBLIC_API_URL` (`http://localhost:8787`). A api libera a origem do web
+  no CORS por `WEB_ORIGIN`.
+- `pnpm seed:dev` apaga e recria `dev@teste.dev` (company com conta própria,
+  rivais, referência, subreddits e cards) e `dev-admin@teste.dev` (superadmin
+  com outra company), e grava `DEV_USER_EMAIL`/`DEV_USER_PASSWORD` (e as do
+  admin) no `.env.local`, que é gitignored. O seed é `apps/web/e2e/seed.ts`.
+- **E2E:** a stack local tem de estar de pé e os pacotes construídos
+  (`pnpm build`). O global-setup refaz o seed `e2e-…@teste.dev` a cada rodada e
+  salva as sessões em `apps/web/e2e/.auth/` (gitignored). Sem workers, jobs
+  ficam na fila: o E2E confere o estado "na fila", não a coleta.
+- Mudou `[auth]` no `supabase/config.toml` (ex.: redirects)? Reinicie a stack
+  do creatorhub: `pnpm exec supabase stop && pnpm exec supabase start`.
+
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),
 `update public.profile set is_platform_admin = true where email = '...';`

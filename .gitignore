@@ -6,3 +6,6 @@ dist
 supabase/.temp
 .superpowers/
 .worktrees/
+
+# Sessões salvas pelo global-setup do E2E
+apps/web/e2e/.auth
