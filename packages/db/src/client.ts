@@ -7,7 +7,7 @@ import * as schema from './schema/index.js'
 type Schema = typeof schema
 
 export type Sql = postgres.Sql
-/** Drizzle sobre a transação aberta por `withUser`, rodando como `authenticated`. */
+/** Drizzle sobre a transação aberta por `withUser`, rodando como `app_user`. */
 export type Tx = PgTransaction<PostgresJsQueryResultHKT, Schema, ExtractTablesWithRelations<Schema>>
 
 // O drizzle não aceita o `TransactionSql` do postgres.js (falta `options`), então
@@ -26,23 +26,44 @@ function databaseFor(sql: Sql): PostgresJsDatabase<Schema> {
   return db
 }
 
-export function createSql(url: string): Sql {
-  const sql = postgres(url)
+/** Opções do postgres.js repassadas ao client (ex.: `prepare`, `max`). */
+export type SqlOptions = postgres.Options<Record<string, postgres.PostgresType>>
+
+/**
+ * Client do postgres.js com o drizzle já acoplado. Na nuvem, use o session pooler
+ * do Supabase; no transaction pooler (porta 6543) passe `{ prepare: false }`.
+ *
+ * Atenção: como o drizzle é acoplado aqui, consultas cruas (template do
+ * postgres.js) feitas com este client devolvem timestamp/date e json/jsonb como
+ * string, não como `Date`/objeto.
+ */
+export function createSql(url: string, opts: SqlOptions = {}): Sql {
+  const sql = postgres(url, opts)
   databaseFor(sql)
   return sql
 }
 
 /**
- * Roda `fn` numa transação como o usuário: claims do JWT + papel `authenticated`,
- * para que a RLS decida o que ele enxerga. Os dois `set_config` usam
- * `is_local = true`, então valem só até o fim da transação e não vazam para
- * a próxima consulta da mesma conexão do pool.
+ * Drizzle sobre a conexão privilegiada (ignora a RLS). Só `packages/jobs`
+ * (workers e `enqueue*`) e testes; casos de uso do `core` usam `withUser`.
+ */
+export function createServiceDb(sql: Sql): PostgresJsDatabase<Schema> {
+  return databaseFor(sql)
+}
+
+/**
+ * Roda `fn` numa transação como o usuário: claims do JWT (role `authenticated`,
+ * como o PostgREST) e papel `app_user`, o único que escreve como usuário, para
+ * que a RLS decida o que ele enxerga e altera. `auth.uid()` lê as claims, então
+ * as policies funcionam igual. Os dois `set_config` usam `is_local = true`,
+ * então valem só até o fim da transação e não vazam para a próxima consulta da
+ * mesma conexão do pool.
  */
 export function withUser<T>(sql: Sql, userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const claims = JSON.stringify({ sub: userId, role: 'authenticated' })
   return databaseFor(sql).transaction(async (tx) => {
     await tx.execute(dsql`select set_config('request.jwt.claims', ${claims}, true)`)
-    await tx.execute(dsql`select set_config('role', 'authenticated', true)`)
+    await tx.execute(dsql`select set_config('role', 'app_user', true)`)
     return fn(tx)
   })
 }

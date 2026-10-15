@@ -64,6 +64,12 @@ Superpowers, abaixo.
   `current_company_ids()` (inclui todas se `profile.is_platform_admin`). O
   `core` acessa o banco **como o usuário**; só `packages/jobs` (workers e
   `enqueue*`) escreve com conexão privilegiada. Nenhuma tool usa service role.
+- **Papéis no banco:** o `core` escreve como `app_user` (via `withUser`, com as
+  claims do usuário); `authenticated` (PostgREST/web) só lê. Coluna nova
+  editável precisa de `grant update (col) ... to app_user`; view nova precisa de
+  `security_invoker = true`. Policies: select `to authenticated, app_user`,
+  escrita `to app_user`, e usam `public.current_profile_id()` (o `app_user` não
+  enxerga o schema `auth`, então nada de `auth.uid()` direto).
 - **Origem em tudo que é criado:** `account`, `subreddit`, `pipeline_card` e
   `job` gravam `origin` (`web`/`mcp`/`automation`/`api`), `origin_detail` e
   `created_by`, vindos do `RequestContext`.

@@ -252,39 +252,40 @@ end;
 $$;
 
 -- Só roda como trigger; ninguém chama direto.
-revoke all on function public.set_updated_at() from public, anon, authenticated;
+revoke all on function public.set_updated_at() from public, anon, authenticated, app_user;
 
 create trigger pipeline_card_set_updated_at
   before update on public.pipeline_card
   for each row execute function public.set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Grants: authenticated escreve só o que é dele; o resto vem dos workers
--- (conexão privilegiada). anon não recebe nada (default privileges da tenancy).
+-- Grants: authenticated (web) só lê; app_user (core) escreve só o que é do
+-- usuário; o resto vem dos workers (conexão privilegiada). anon não recebe nada.
 -- ---------------------------------------------------------------------------
 
 revoke all on
   public.account, public.account_snapshot, public.job, public.post, public.post_snapshot,
   public.post_analysis, public.subreddit, public.reddit_post, public.pipeline_card,
   public.mcp_audit_log
-from anon, authenticated;
+from anon, authenticated, app_user;
 
-grant select, insert, delete on public.account, public.subreddit, public.pipeline_card to authenticated;
+grant select on
+  public.account, public.account_snapshot, public.job, public.post, public.post_snapshot,
+  public.post_analysis, public.subreddit, public.reddit_post, public.pipeline_card,
+  public.mcp_audit_log
+to authenticated, app_user;
+
+grant insert, delete on public.account, public.subreddit, public.pipeline_card to app_user;
 
 -- Update só nas colunas editáveis: id, company_id, created_at, created_by, origin
--- e origin_detail ficam como foram gravados no insert.
-grant update (kind, platform, handle, external_id, display_name, avatar_url, status, last_synced_at)
-  on public.account to authenticated;
-grant update (name, is_active) on public.subreddit to authenticated;
+-- e origin_detail ficam como foram gravados no insert. Em account, external_id,
+-- display_name, avatar_url e last_synced_at são do worker (vêm da coleta).
+grant update (kind, platform, handle, status) on public.account to app_user;
+grant update (name, is_active) on public.subreddit to app_user;
 grant update (
   status, format, title, source_type, source_post_id, source_reddit_post_id, content,
   published_post_id, position, updated_at
-) on public.pipeline_card to authenticated;
-
-grant select on
-  public.account_snapshot, public.job, public.post, public.post_snapshot, public.post_analysis,
-  public.reddit_post, public.mcp_audit_log
-to authenticated;
+) on public.pipeline_card to app_user;
 
 -- ---------------------------------------------------------------------------
 -- RLS
@@ -304,84 +305,84 @@ alter table public.mcp_audit_log enable row level security;
 -- Escrita pelo usuário: tudo pela company; o insert também exige created_by nulo
 -- ou o próprio usuário. No update, autoria e origem não mudam (grants por coluna).
 create policy account_select on public.account
-  for select to authenticated
+  for select to authenticated, app_user
   using (company_id in (select public.current_company_ids()));
 
 create policy account_insert on public.account
-  for insert to authenticated
+  for insert to app_user
   with check (
     company_id in (select public.current_company_ids())
-    and (created_by is null or created_by = (select auth.uid()))
+    and (created_by is null or created_by = (select public.current_profile_id()))
   );
 
 create policy account_update on public.account
-  for update to authenticated
+  for update to app_user
   using (company_id in (select public.current_company_ids()))
   with check (company_id in (select public.current_company_ids()));
 
 create policy account_delete on public.account
-  for delete to authenticated
+  for delete to app_user
   using (company_id in (select public.current_company_ids()));
 
 create policy subreddit_select on public.subreddit
-  for select to authenticated
+  for select to authenticated, app_user
   using (company_id in (select public.current_company_ids()));
 
 create policy subreddit_insert on public.subreddit
-  for insert to authenticated
+  for insert to app_user
   with check (
     company_id in (select public.current_company_ids())
-    and (created_by is null or created_by = (select auth.uid()))
+    and (created_by is null or created_by = (select public.current_profile_id()))
   );
 
 create policy subreddit_update on public.subreddit
-  for update to authenticated
+  for update to app_user
   using (company_id in (select public.current_company_ids()))
   with check (company_id in (select public.current_company_ids()));
 
 create policy subreddit_delete on public.subreddit
-  for delete to authenticated
+  for delete to app_user
   using (company_id in (select public.current_company_ids()));
 
 create policy pipeline_card_select on public.pipeline_card
-  for select to authenticated
+  for select to authenticated, app_user
   using (company_id in (select public.current_company_ids()));
 
 create policy pipeline_card_insert on public.pipeline_card
-  for insert to authenticated
+  for insert to app_user
   with check (
     company_id in (select public.current_company_ids())
-    and (created_by is null or created_by = (select auth.uid()))
+    and (created_by is null or created_by = (select public.current_profile_id()))
   );
 
 create policy pipeline_card_update on public.pipeline_card
-  for update to authenticated
+  for update to app_user
   using (company_id in (select public.current_company_ids()))
   with check (company_id in (select public.current_company_ids()));
 
 create policy pipeline_card_delete on public.pipeline_card
-  for delete to authenticated
+  for delete to app_user
   using (company_id in (select public.current_company_ids()));
 
 -- Só worker escreve; usuário lê.
 create policy account_snapshot_select on public.account_snapshot
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 create policy job_select on public.job
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 create policy post_select on public.post
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 create policy post_snapshot_select on public.post_snapshot
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 create policy post_analysis_select on public.post_analysis
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 create policy reddit_post_select on public.reddit_post
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 -- Auditoria: escrita pelo servidor MCP com conexão privilegiada.
 create policy mcp_audit_log_select on public.mcp_audit_log
-  for select to authenticated using (company_id in (select public.current_company_ids()));
+  for select to authenticated, app_user using (company_id in (select public.current_company_ids()));

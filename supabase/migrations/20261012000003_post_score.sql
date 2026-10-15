@@ -39,5 +39,5 @@ left join lateral (
   ) w
 ) b on true;
 
-revoke all on public.post_with_score from public, anon, authenticated;
-grant select on public.post_with_score to authenticated;
+revoke all on public.post_with_score from public, anon, authenticated, app_user;
+grant select on public.post_with_score to authenticated, app_user;

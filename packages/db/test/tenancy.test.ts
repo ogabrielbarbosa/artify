@@ -1,9 +1,10 @@
 import { sql as dsql, eq } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createSql, schema, withUser, type Sql } from '../src/index.js'
+import { createServiceDb, createSql, schema, withUser, type Sql } from '../src/index.js'
 import {
   adminSql,
+  asAuthenticated,
   createTestUser,
   databaseUrl,
   deleteTestUsers,
@@ -127,7 +128,7 @@ describe('isolamento', () => {
         ),
       )
       expect(JSON.parse(inside[0]!.c).sub).toBe(a.userId)
-      expect(inside[0]!.r).toBe('authenticated')
+      expect(inside[0]!.r).toBe('app_user')
 
       await withUser(single, a.userId, async (tx) => tx.select().from(schema.company))
       const rows = await single`select current_setting('request.jwt.claims', true) as c, current_user as r`
@@ -155,27 +156,47 @@ describe('isolamento', () => {
     }
   })
 
-  it('authenticated e anon não têm TRUNCATE/REFERENCES/TRIGGER em public (nem em tabela nova)', async () => {
+  it('privilégios em public: authenticated/anon só leem; app_user sem TRUNCATE/REFERENCES/TRIGGER (nem em tabela nova)', async () => {
     const offending = (tx: Sql | postgres.TransactionSql) => tx<{ rel: string; role: string; priv: string }[]>`
       select c.relname as rel, r.role, p.priv
       from pg_class c
-      cross join (values ('authenticated'), ('anon')) r(role)
-      cross join (values ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(priv)
+      cross join (values ('authenticated'), ('anon'), ('app_user')) r(role)
+      cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(priv)
       where c.relnamespace = 'public'::regnamespace
         and c.relkind in ('r', 'p', 'v', 'm', 'f')
-        and has_table_privilege(r.role, c.oid, p.priv)
+        and (r.role <> 'app_user' or p.priv in ('TRUNCATE', 'REFERENCES', 'TRIGGER'))
+        and (
+          has_table_privilege(r.role, c.oid, p.priv)
+          or (p.priv in ('INSERT', 'UPDATE', 'REFERENCES') and has_any_column_privilege(r.role, c.oid, p.priv))
+        )
     `
     expect(await offending(adminSql)).toEqual([])
 
-    // Tabela criada agora (como as migrations futuras) herda os default privileges.
+    // Tabela criada agora (como as migrations futuras) herda os default privileges:
+    // ninguém escreve nela sem grant explícito.
     const ROLLBACK = new Error('rollback')
     await expect(
       adminSql.begin(async (tx) => {
         await tx`create table public.__acl_probe (id int)`
         expect(await offending(tx)).toEqual([])
+        const [w] = await tx<{ n: number }[]>`
+          select count(*)::int as n
+          from (values ('app_user')) r(role)
+          cross join (values ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
+          where has_table_privilege(r.role, 'public.__acl_probe', p.priv)`
+        expect(w!.n).toBe(0)
         throw ROLLBACK
       }),
     ).rejects.toBe(ROLLBACK)
+  })
+
+  it('app_user não faz login e só postgres assume o papel (PostgREST não)', async () => {
+    const [r] = await adminSql<{ login: boolean; inherit: boolean; postgres: boolean; authenticator: boolean }[]>`
+      select rolcanlogin as login, rolinherit as inherit,
+             pg_has_role('postgres', 'app_user', 'set') as postgres,
+             pg_has_role('authenticator', 'app_user', 'member') as authenticator
+      from pg_roles where rolname = 'app_user'`
+    expect(r).toEqual({ login: false, inherit: false, postgres: true, authenticator: false })
   })
 
   it('anon não lê company', async () => {
@@ -191,5 +212,69 @@ describe('isolamento', () => {
         return tx`select * from public.current_company_ids()`
       }),
     ).rejects.toThrow(/permission denied/)
+  })
+})
+
+describe('papéis: web lê, core escreve', () => {
+  it('authenticated (PostgREST) lê a própria company', async () => {
+    const rows = await asAuthenticated(sql, a.userId, (tx) => tx`select id from company`)
+    expect(rows.map((r) => r.id)).toEqual([a.companyId])
+  })
+
+  it('authenticated (PostgREST) não altera company nem profile', async () => {
+    const company = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) => tx`update company set name = 'x' where id = ${a.companyId}`),
+    )
+    expect(company).toMatch(/permission denied/)
+    const profile = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) => tx`update profile set name = 'x' where id = ${a.userId}`),
+    )
+    expect(profile).toMatch(/permission denied/)
+  })
+
+  it('authenticated (PostgREST) não chama log_admin_access', async () => {
+    const msg = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) => tx`select public.log_admin_access(${b.companyId}::uuid, 'x')`),
+    )
+    expect(msg).toMatch(/permission denied for function/)
+  })
+
+  it('withUser (app_user) altera company e o próprio profile', async () => {
+    const c = await newUser({ companyName: 'Antes', name: 'Antes' })
+    await withUser(sql, c.userId, async (tx) => {
+      await tx.update(schema.company).set({ name: 'Depois', niche: 'fitness' }).where(eq(schema.company.id, c.companyId))
+      await tx.update(schema.profile).set({ name: 'Depois' }).where(eq(schema.profile.id, c.userId))
+    })
+    const [co] = await adminSql`select name, niche from company where id = ${c.companyId}`
+    expect(co).toEqual({ name: 'Depois', niche: 'fitness' })
+    const [p] = await adminSql`select name from profile where id = ${c.userId}`
+    expect(p!.name).toBe('Depois')
+  })
+
+  it('withUser (app_user) não altera profile de outro usuário', async () => {
+    const rows = await withUser(sql, a.userId, (tx) =>
+      tx.update(schema.profile).set({ name: 'invasor' }).where(eq(schema.profile.id, b.userId)).returning(),
+    )
+    expect(rows).toHaveLength(0)
+  })
+})
+
+describe('createSql e createServiceDb', () => {
+  it('createSql repassa opções do postgres.js (prepare, max)', async () => {
+    const s = createSql(databaseUrl, { prepare: false, max: 1 })
+    try {
+      expect(s.options.prepare).toBe(false)
+      expect(s.options.max).toBe(1)
+      const companies = await withUser(s, a.userId, (tx) => tx.select().from(schema.company))
+      expect(companies.map((c) => c.id)).toEqual([a.companyId])
+    } finally {
+      await s.end()
+    }
+  })
+
+  it('createServiceDb ignora a RLS (conexão privilegiada, só jobs)', async () => {
+    const ids = (await createServiceDb(sql).select({ id: schema.company.id }).from(schema.company)).map((c) => c.id)
+    expect(ids).toContain(a.companyId)
+    expect(ids).toContain(b.companyId)
   })
 })

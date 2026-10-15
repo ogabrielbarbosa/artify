@@ -88,6 +88,33 @@ describe('post_with_score', () => {
     expect(last.outlier_tier).toBe('viral')
   })
 
+  it('janela é exatamente 20: um post a mais ou a menos muda a mediana', async () => {
+    const acc = await newAccount(a.companyId, a.userId, 'score_vinte')
+    // Anteriores ao alvo, do mais antigo ao mais novo: 1000, 10×10, 10×100.
+    // 20 anteriores (sem o 1000) → mediana (10 + 100) / 2 = 55.
+    // Com 21 (entra o 1000) ou 19 (sai também um 10) a mediana seria 100.
+    await insertPosts(a.companyId, acc, 'vinte', [1000, ...Array(10).fill(10), ...Array(10).fill(100), 110])
+    const rows = await scoresOf(a.userId, acc)
+    const last = rows[rows.length - 1]!
+    expect(Number(last.baseline_median)).toBe(55)
+    expect(Number(last.outlier_score)).toBe(2)
+    expect(last.outlier_tier).toBe('hit') // 2.0 exato é hit
+  })
+
+  it('limites exatos: 2.0 é hit, 0.5 é average', async () => {
+    const accHit = await newAccount(a.companyId, a.userId, 'score_limite_hit')
+    await insertPosts(a.companyId, accHit, 'limite_hit', [100, 100, 100, 100, 100, 200])
+    const hit = (await scoresOf(a.userId, accHit))[5]!
+    expect(Number(hit.outlier_score)).toBe(2)
+    expect(hit.outlier_tier).toBe('hit')
+
+    const accAvg = await newAccount(a.companyId, a.userId, 'score_limite_avg')
+    await insertPosts(a.companyId, accAvg, 'limite_avg', [100, 100, 100, 100, 100, 50])
+    const avg = (await scoresOf(a.userId, accAvg))[5]!
+    expect(Number(avg.outlier_score)).toBe(0.5)
+    expect(avg.outlier_tier).toBe('average')
+  })
+
   it('ignora posts sem views na janela e na contagem', async () => {
     const acc = await newAccount(a.companyId, a.userId, 'score_nulos')
     await insertPosts(a.companyId, acc, 'nulos', [100, null, 100, null, 100, 100, 200])
@@ -134,12 +161,11 @@ describe('post_with_score', () => {
     expect(rows.filter((r) => r.company_id === a.companyId)).toHaveLength(0)
   })
 
-  it('anon não lê a view', async () => {
-    const [anonRow] = await adminSql<{ ok: boolean }[]>`
-      select has_table_privilege('anon', 'public.post_with_score', 'select') as ok`
-    expect(anonRow?.ok).toBe(false)
-    const [authRow] = await adminSql<{ ok: boolean }[]>`
-      select has_table_privilege('authenticated', 'public.post_with_score', 'select') as ok`
-    expect(authRow?.ok).toBe(true)
+  it('anon não lê a view; authenticated e app_user leem', async () => {
+    const [row] = await adminSql<{ anon: boolean; authenticated: boolean; app_user: boolean }[]>`
+      select has_table_privilege('anon', 'public.post_with_score', 'select') as anon,
+             has_table_privilege('authenticated', 'public.post_with_score', 'select') as authenticated,
+             has_table_privilege('app_user', 'public.post_with_score', 'select') as app_user`
+    expect(row).toEqual({ anon: false, authenticated: true, app_user: true })
   })
 })

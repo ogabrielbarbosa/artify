@@ -1,7 +1,7 @@
 import { sql as dsql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+import { adminSql, asAuthenticated, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
 
 type TestUser = { userId: string; companyId: string }
 type Seeded = TestUser & { accountId: string; postId: string; subredditId: string; redditPostId: string }
@@ -153,7 +153,7 @@ describe('RLS do domínio', () => {
   })
 
   it.each(USER_WRITABLE.flatMap((t) => ['created_by', 'origin', 'origin_detail', 'company_id'].map((c) => [t, c])))(
-    '%s.%s é imutável para authenticated',
+    '%s.%s é imutável para app_user',
     async (table, column) => {
       const value = { created_by: a.userId, origin: 'mcp', origin_detail: 'x', company_id: a.companyId }[column]
       const msg = await pgErrorOf(
@@ -167,7 +167,7 @@ describe('RLS do domínio', () => {
     },
   )
 
-  it.each(WORKER_ONLY)('%s: authenticated não escreve', async (table) => {
+  it.each(WORKER_ONLY)('%s: app_user não escreve', async (table) => {
     const msg = await pgErrorOf(
       withUser(sql, a.userId, (tx) =>
         tx.execute(dsql`insert into ${dsql.identifier(table)} (company_id) values (${a.companyId})`),
@@ -178,7 +178,7 @@ describe('RLS do domínio', () => {
 
   it('A não altera nem apaga linhas de B', async () => {
     const updated = await withUser(sql, a.userId, (tx) =>
-      tx.execute(dsql`update account set display_name = 'x' where company_id = ${b.companyId} returning id`),
+      tx.execute(dsql`update account set status = 'paused' where company_id = ${b.companyId} returning id`),
     )
     expect(updated).toHaveLength(0)
     const deleted = await withUser(sql, a.userId, (tx) =>
@@ -187,6 +187,68 @@ describe('RLS do domínio', () => {
     expect(deleted).toHaveLength(0)
     const [row] = await adminSql`select count(*)::int as n from subreddit where company_id = ${b.companyId}`
     expect(row!.n).toBe(1)
+  })
+})
+
+describe('papéis: web lê, core escreve', () => {
+  const editable: Record<string, string> = { account: 'handle', subreddit: 'name', pipeline_card: 'title' }
+
+  it.each(ALL)('%s: authenticated (PostgREST) lê só linhas de A', async (table) => {
+    const rows = await asAuthenticated(sql, a.userId, (tx) => tx`select company_id from ${tx(table)}`)
+    expect(rows.length).toBeGreaterThanOrEqual(1)
+    expect(rows.every((r) => r.company_id === a.companyId)).toBe(true)
+  })
+
+  it.each(USER_WRITABLE)('%s: authenticated (PostgREST) não insere, altera nem apaga', async (table) => {
+    // Mesmo insert válido que o app_user faz em `userInsert`.
+    const columns = { account: 'kind, handle', subreddit: 'name', pipeline_card: 'title' }[table]!
+    const values = { account: "'rival', 'rival_pgrst'", subreddit: "'sub_pgrst'", pipeline_card: "'card pgrst'" }[table]!
+    const insert = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) =>
+        tx.unsafe(
+          `insert into ${table} (company_id, ${columns}, origin, created_by) values ($1, ${values}, 'web', $2)`,
+          [a.companyId, a.userId],
+        ),
+      ),
+    )
+    expect(insert).toMatch(/permission denied/)
+    const update = await pgErrorOf(
+      asAuthenticated(
+        sql,
+        a.userId,
+        (tx) => tx`update ${tx(table)} set ${tx(editable[table]!)} = 'x' where company_id = ${a.companyId}`,
+      ),
+    )
+    expect(update).toMatch(/permission denied/)
+    const del = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) => tx`delete from ${tx(table)} where company_id = ${a.companyId}`),
+    )
+    expect(del).toMatch(/permission denied/)
+    const [row] = await adminSql`select count(*)::int as n from ${adminSql(table)} where company_id = ${a.companyId}`
+    expect(row!.n).toBeGreaterThanOrEqual(1)
+  })
+
+  it.each(['external_id', 'display_name', 'avatar_url', 'last_synced_at'])(
+    'account.%s é do worker: app_user não altera',
+    async (column) => {
+      const value = column === 'last_synced_at' ? new Date().toISOString() : 'x'
+      const msg = await pgErrorOf(
+        withUser(sql, a.userId, (tx) =>
+          tx.execute(dsql`update account set ${dsql.identifier(column)} = ${value} where id = ${a.accountId}`),
+        ),
+      )
+      expect(msg).toMatch(/permission denied/)
+    },
+  )
+
+  it('app_user pausa a conta (status editável)', async () => {
+    const [acc] = await adminSql`
+      insert into account (company_id, kind, platform, handle, origin)
+      values (${a.companyId}, 'reference', 'instagram', ${`pausavel_${a.userId}`}, 'web') returning id`
+    const rows = await withUser(sql, a.userId, (tx) =>
+      tx.execute<{ status: string }>(dsql`update account set status = 'paused' where id = ${acc!.id} returning status`),
+    )
+    expect(rows.map((r) => r.status)).toEqual(['paused'])
   })
 })
 
@@ -260,5 +322,19 @@ describe('integridade', () => {
       where n.nspname = 'public' and c.relkind in ('r', 'p')
         and (not c.relrowsecurity or not exists (select 1 from pg_policy p where p.polrelid = c.oid))`
     expect(rows.map((r) => r.relname)).toEqual([])
+  })
+})
+
+describe('views', () => {
+  it('toda view de public tem security_invoker = true e não há materialized view', async () => {
+    const rows = await adminSql<{ relname: string; relkind: string }[]>`
+      select c.relname, c.relkind from pg_class c
+      where c.relnamespace = 'public'::regnamespace
+        and (c.relkind = 'm'
+          or (c.relkind = 'v' and not coalesce('security_invoker=true' = any (c.reloptions), false)))`
+    expect(rows).toEqual([])
+    const [views] = await adminSql<{ n: number }[]>`
+      select count(*)::int as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'v'`
+    expect(views!.n).toBeGreaterThanOrEqual(1)
   })
 })

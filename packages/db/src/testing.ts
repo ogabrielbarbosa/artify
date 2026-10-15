@@ -47,3 +47,21 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await tx`delete from auth.users where id in ${tx(ids)}`
   })
 }
+
+/**
+ * Simula uma requisição do PostgREST (web/Realtime): claims do JWT + papel
+ * `authenticated`, numa transação crua. Diferente de `withUser`, que roda como
+ * `app_user`.
+ */
+export function asAuthenticated<T>(
+  sql: Sql,
+  userId: string,
+  fn: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  const claims = JSON.stringify({ sub: userId, role: 'authenticated' })
+  return sql.begin(async (tx) => {
+    await tx`select set_config('request.jwt.claims', ${claims}, true)`
+    await tx`select set_config('role', 'authenticated', true)`
+    return fn(tx)
+  }) as Promise<T>
+}
