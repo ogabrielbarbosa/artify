@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { schema, withUser, type Sql } from '@repo/db'
 import { Hono } from 'hono'
 import type { AppEnv } from '../app.js'
@@ -30,7 +30,13 @@ export function meRoutes(sql: Sql) {
         .where(eq(schema.companyUser.profileId, ctx.userId))
         .orderBy(asc(schema.company.name))
 
-      return { user, company, actingAsAdmin: ctx.actingAsAdmin, companies }
+      // Sem conta própria o web manda para o onboarding.
+      const [ownAccount] = await tx
+        .select({ id: schema.account.id, handle: schema.account.handle, status: schema.account.status })
+        .from(schema.account)
+        .where(and(eq(schema.account.companyId, ctx.companyId), eq(schema.account.kind, 'own')))
+
+      return { user, company, actingAsAdmin: ctx.actingAsAdmin, companies, ownAccount: ownAccount ?? null }
     })
     // resolveRequestContext acabou de ver as duas linhas; sumir aqui é corrida, não regra.
     if (!body.user || !body.company) throw new Error('me: profile ou company sumiu')

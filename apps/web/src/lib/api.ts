@@ -1,4 +1,5 @@
 import { getSupabaseBrowser } from './supabase-browser'
+import { safeNext } from './safe-next'
 
 /** Erro de uma chamada à api: `code` é o `{ error }` do corpo (ex.: 'conflict', 'invalid_post'). */
 export class ApiError extends Error {
@@ -36,10 +37,11 @@ function send(path: string, init: ApiInit, token: string | undefined): Promise<R
 }
 
 function redirectToLogin(): void {
-  const next = `${window.location.pathname}${window.location.search}`
+  const next = safeNext(`${window.location.pathname}${window.location.search}`)
   // Fora do React (sem router): recarregar em /login também limpa o estado da sessão vencida.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign(`/login?next=${encodeURIComponent(next)}`)
+  // Numa tela de auth (ou com rota inválida) não leva `next`: nada de /login?next=/login.
+  const to = next === '/' && window.location.pathname !== '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`
+  window.location.assign(to)
 }
 
 async function errorFrom(res: Response): Promise<ApiError> {

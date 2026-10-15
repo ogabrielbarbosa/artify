@@ -145,6 +145,28 @@ describe('apps/api', () => {
     expect(body.company).toEqual({ id: a.companyId, name: 'Estúdio Teste', niche: null })
     expect(body.actingAsAdmin).toBe(false)
     expect(body.companies).toEqual([{ id: a.companyId, name: 'Estúdio Teste', role: 'owner' }])
+    expect(body.ownAccount).toBeNull()
+  })
+
+  it('GET /v1/me inclui ownAccount', async () => {
+    // Um rival na mesma company não conta como conta própria.
+    await adminSql`
+      insert into public.account (company_id, kind, handle, origin)
+      values (${b.companyId}, 'rival', 'rival.da.b', 'web')
+    `
+    const [own] = await adminSql<{ id: string }[]>`
+      insert into public.account (company_id, kind, handle, status, origin)
+      values (${b.companyId}, 'own', 'conta.da.b', 'not_found', 'web')
+      returning id
+    `
+    const res = await get('/v1/me', bearer(b))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.ownAccount).toEqual({ id: own!.id, handle: 'conta.da.b', status: 'not_found' })
+
+    // O superadmin dentro da company vê a conta própria dela; a dele não tem.
+    const mine = await (await get('/v1/me', bearer(admin))).json()
+    expect(mine.ownAccount).toBeNull()
   })
 
   it('x-company-id de outra company → 403', async () => {
@@ -162,6 +184,7 @@ describe('apps/api', () => {
     expect(body.actingAsAdmin).toBe(true)
     // Só as companies de que é membro, mesmo enxergando todas pela RLS.
     expect(body.companies).toEqual([{ id: admin.companyId, name: 'Company do Admin', role: 'owner' }])
+    expect(body.ownAccount).toMatchObject({ handle: 'conta.da.b', status: 'not_found' })
 
     const logs = await adminSql`
       select action from public.admin_access_log

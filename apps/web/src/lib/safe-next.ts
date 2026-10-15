@@ -1,0 +1,22 @@
+/** Telas de auth: voltar para elas depois do login só cria laço (`/login?next=/login`). */
+const AUTH_PATHS = ['/login', '/cadastro', '/recuperar-senha', '/redefinir-senha']
+
+export const isAuthPath = (pathname: string) =>
+  AUTH_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+
+/**
+ * Destino depois do login (`?next=`): só caminho relativo do próprio site, começando por `/`
+ * e fora das telas de auth. Qualquer outra coisa vira `/`.
+ */
+export function safeNext(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/'
+  const base = 'http://same.origin'
+  let url: URL
+  try {
+    url = new URL(raw, base)
+  } catch {
+    return '/'
+  }
+  if (url.origin !== base || isAuthPath(url.pathname)) return '/'
+  return `${url.pathname}${url.search}${url.hash}`
+}

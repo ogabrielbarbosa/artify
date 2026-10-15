@@ -106,6 +106,17 @@ describe('apiFetch', () => {
     expect(assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent('/')}`)
   })
 
+  it('401 numa rota de auth não leva next (nada de /login?next=/login)', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, pathname: '/login', search: '?next=%2F', assign })
+    auth.refreshSession.mockResolvedValue({ data: { session: null }, error: new Error('expired') })
+    fetchMock.mockResolvedValue(json(401, { error: 'unauthorized' }))
+
+    await expect(apiFetch('/v1/me')).rejects.toBeInstanceOf(ApiError)
+
+    expect(assign).toHaveBeenCalledWith('/login')
+  })
+
   it('converte { error } em ApiError(code)', async () => {
     fetchMock.mockResolvedValueOnce(json(409, { error: 'conflict' }))
 
