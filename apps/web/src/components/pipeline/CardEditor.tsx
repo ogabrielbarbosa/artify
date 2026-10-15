@@ -39,7 +39,6 @@ import {
   SourceBadge,
   useToast,
 } from '@/components/ui'
-import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
 import { LABELS, originLabel, type CardFormat, type CardStatus } from '@/lib/labels'
@@ -53,7 +52,6 @@ import {
   useUpdateCard,
   type ApiCard,
   type CardContent,
-  type CardPatch,
   type CarouselContent,
   type PipelineCardFull,
   type PublishablePost,
@@ -61,14 +59,13 @@ import {
 } from '@/lib/queries/pipeline'
 import { useWorkspace } from '@/lib/workspace'
 import { CarouselFields } from './CarouselFields'
+import { useCardSaver, type Draft, type SaveState } from './useCardSaver'
 import { STATUS_DOT } from './Column'
 import { PublishedPostPicker, type LinkedPost } from './PublishedPostPicker'
 import { ReelFields } from './ReelFields'
 
 /** O que abrir: um card existente (`cardId`) ou um novo (`null`, com a coluna de destino). */
 export type EditorTarget = { session: number; cardId: string | null; status?: CardStatus; openPicker?: boolean }
-
-const SAVE_DEBOUNCE_MS = 800
 
 /** Texto que "Abrir no seu assistente" copia. */
 export const assistantPrompt = (cardId: string) => `Escreva o roteiro do card ${cardId} no autor.ai`
@@ -91,6 +88,17 @@ export function CardEditor({
   const [version, setVersion] = useState(0)
   const card = useCard(companyId, cardId ?? '')
   const waiting = cardId !== null && !createdHere
+  // Fechado (desmontado): o POST de um card novo que termina depois não reabre nada.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  // O corpo decide se pode fechar (com alterações não salvas, pede confirmação).
+  const closeHandler = useRef<(() => void) | null>(null)
+  const requestClose = () => (closeHandler.current ? closeHandler.current() : onClose())
 
   let body: ReactNode
   if (waiting && card.isPending) body = <EditorLoading />
@@ -103,7 +111,11 @@ export function CardEditor({
         initialStatus={target.status}
         openPicker={target.openPicker}
         onClose={onClose}
+        setCloseHandler={(fn) => {
+          closeHandler.current = fn
+        }}
         onCreated={(c) => {
+          if (!mounted.current) return
           setCreatedHere(true)
           setCardId(c.id)
           onCreated(c.id)
@@ -118,7 +130,7 @@ export function CardEditor({
   }
 
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Root open onOpenChange={(open) => !open && requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-bg-deep/70" />
         <Dialog.Content
@@ -179,144 +191,6 @@ function CloseButton() {
   )
 }
 
-type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
-type Patch = Omit<CardPatch, 'expectedUpdatedAt'>
-type Draft = { title: string; format: CardFormat; status: CardStatus; content: CardContent }
-
-const isEmpty = (p: Patch) => Object.keys(p).length === 0
-
-/** Junta patches na ordem: o mais novo vence; trocar o formato descarta o conteúdo do formato antigo. */
-function merge(older: Patch, newer: Patch): Patch {
-  const base = { ...older }
-  if (newer.format !== undefined) delete base.content
-  return { ...base, ...newer }
-}
-
-type SaverDeps = {
-  create: (input: Draft & { title: string }) => Promise<ApiCard>
-  update: (v: { id: string; patch: CardPatch }) => Promise<ApiCard>
-  getDraft: () => Draft
-  onCreated: (card: ApiCard) => void
-  onConflict: () => void
-  onInvalidPost: () => void
-}
-
-/**
- * Salvamento automático: junta as edições e manda um PATCH depois de 800 ms parados (ou na hora,
- * para formato/status/post), sempre com o `updated_at` conhecido em `expectedUpdatedAt`. Um PATCH
- * por vez; o que chega no meio vai no seguinte. Em `409 conflict` para de salvar de vez (até
- * recarregar, que remonta o editor). Card novo: o primeiro salvamento (com título) é o POST.
- */
-function useCardSaver(init: { id: string | null; updatedAt: string | null }, deps: SaverDeps) {
-  const [state, setState] = useState<SaveState>(init.id ? 'saved' : 'idle')
-  const [savedAt, setSavedAt] = useState<Date | null>(null)
-  const depsRef = useRef(deps)
-  useEffect(() => {
-    depsRef.current = deps
-  })
-
-  const [saver] = useState(() => {
-    const s = {
-      id: init.id,
-      updatedAt: init.updatedAt,
-      pending: {} as Patch,
-      timer: undefined as ReturnType<typeof setTimeout> | undefined,
-      busy: false,
-      stopped: false,
-    }
-
-    function settle() {
-      s.busy = false
-      if (s.stopped) return
-      if (!isEmpty(s.pending)) void run()
-      else setState('saved')
-    }
-
-    async function run(): Promise<void> {
-      clearTimeout(s.timer)
-      s.timer = undefined
-      if (s.busy || s.stopped) return
-      const d = depsRef.current
-
-      if (!s.id) {
-        const draft = d.getDraft()
-        s.pending = {}
-        // Sem título o card não existe ainda.
-        if (!draft.title.trim()) return setState('idle')
-        s.busy = true
-        setState('saving')
-        try {
-          const card = await d.create({ ...draft, title: draft.title.trim() })
-          s.id = card.id
-          s.updatedAt = card.updatedAt
-          setSavedAt(new Date())
-          d.onCreated(card)
-        } catch {
-          s.busy = false
-          return setState('error')
-        }
-        return settle()
-      }
-
-      if (isEmpty(s.pending)) return setState('saved')
-      const sent = s.pending
-      s.pending = {}
-      s.busy = true
-      setState('saving')
-      try {
-        const card = await d.update({ id: s.id, patch: { ...sent, expectedUpdatedAt: s.updatedAt ?? undefined } })
-        s.updatedAt = card.updatedAt
-        setSavedAt(new Date())
-      } catch (err) {
-        if (err instanceof ApiError && err.code === 'conflict') {
-          s.busy = false
-          s.stopped = true
-          s.pending = {}
-          setState('conflict')
-          d.onConflict()
-          return
-        }
-        if (err instanceof ApiError && err.code === 'invalid_post') {
-          // O post recusado sai; o resto do que ia junto segue.
-          const rest = { ...sent }
-          delete rest.publishedPostId
-          s.pending = merge(rest, s.pending)
-          d.onInvalidPost()
-          return settle()
-        }
-        // Falha passageira: guarda o que não foi e tenta de novo na próxima edição.
-        s.pending = merge(sent, s.pending)
-        s.busy = false
-        return setState('error')
-      }
-      settle()
-    }
-
-    return {
-      queue(patch: Patch, immediate = false) {
-        if (s.stopped) return
-        s.pending = merge(s.pending, patch)
-        setState('pending')
-        clearTimeout(s.timer)
-        if (immediate) void run()
-        else s.timer = setTimeout(() => void run(), SAVE_DEBOUNCE_MS)
-      },
-      /** Fechar o editor não perde o que estava esperando o debounce. */
-      flushNow() {
-        if (s.timer !== undefined) void run()
-      },
-      /** Apagou o card: nada mais sai. */
-      stop() {
-        clearTimeout(s.timer)
-        s.stopped = true
-      },
-    }
-  })
-
-  useEffect(() => () => saver.flushNow(), [saver])
-  return { state, savedAt, queue: saver.queue, stop: saver.stop }
-}
-
 function linkedOf(card: PipelineCardFull | null): LinkedPost | null {
   const p = card?.publishedPost
   return p ? { id: p.id, caption: p.caption, views: p.views, thumbnail_url: p.thumbnail_url } : null
@@ -327,6 +201,7 @@ function EditorBody({
   initialStatus,
   openPicker,
   onClose,
+  setCloseHandler,
   onCreated,
   refetch,
   onReload,
@@ -336,6 +211,8 @@ function EditorBody({
   initialStatus?: CardStatus
   openPicker?: boolean
   onClose: () => void
+  /** Registra quem decide o fechamento (Esc, X, clique fora). */
+  setCloseHandler: (fn: (() => void) | null) => void
   onCreated: (card: ApiCard) => void
   refetch: () => Promise<PipelineCardFull | null>
   onReload: () => Promise<void>
@@ -354,6 +231,7 @@ function EditorBody({
   const [pickerOpen, setPickerOpen] = useState(Boolean(openPicker))
   const [confirmFormat, setConfirmFormat] = useState<CardFormat | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   // A versão do card que mudou por fora (para o aviso de conflito).
   const [conflict, setConflict] = useState<PipelineCardFull | null>(null)
   const [reloading, setReloading] = useState(false)
@@ -386,6 +264,12 @@ function EditorBody({
       },
     },
   )
+
+  // Fechar com um salvamento que falhou pede confirmação; senão fecha e o pendente sai no unmount.
+  useEffect(() => {
+    setCloseHandler(() => (saver.state === 'error' ? setConfirmDiscard(true) : onClose()))
+    return () => setCloseHandler(null)
+  })
 
   function changeTitle(value: string) {
     setTitle(value)
@@ -517,7 +401,7 @@ function EditorBody({
         {conflict && (
           <Alert
             tone="warning"
-            title={`Este card foi alterado por ${originLabel(conflict.origin, conflict.origin_detail)} ${formatRelative(conflict.updated_at)}`}
+            title={`Este card foi alterado em outro lugar ${formatRelative(conflict.updated_at)}`}
             description={
               <div className="flex flex-col items-start gap-3">
                 <p>
@@ -642,6 +526,20 @@ function EditorBody({
         onConfirm={() => {
           if (confirmFormat) applyFormat(confirmFormat)
           setConfirmFormat(null)
+        }}
+      />
+      <ConfirmDialog
+        open={confirmDiscard}
+        onOpenChange={setConfirmDiscard}
+        title="Descartar alterações não salvas?"
+        description="Não conseguimos salvar suas últimas alterações. Se fechar agora, elas se perdem."
+        confirmLabel="Descartar e fechar"
+        cancelLabel="Continuar editando"
+        destructive
+        onConfirm={() => {
+          saver.stop()
+          setConfirmDiscard(false)
+          onClose()
         }}
       />
       <ConfirmDialog

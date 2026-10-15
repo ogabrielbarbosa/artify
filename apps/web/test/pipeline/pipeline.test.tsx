@@ -45,7 +45,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
         preds.push((r) => read(r, col) != null)
         return b
       },
-      gte: () => b,
+      gt: () => b,
       order: (col: string, opts?: { ascending?: boolean }) => {
         sorts.push([col, opts?.ascending !== false])
         return b
@@ -116,6 +116,9 @@ function card(n: number, over: Row = {}): Row {
 }
 
 /** A api falsa: PATCH respeita `expectedUpdatedAt` contra o `updated_at` do "banco". */
+/** Controles da api falsa: segurar o PATCH (salvamento em andamento) ou fazê-lo falhar. */
+const ctl = { patchGate: null as Promise<void> | null, patchFails: false }
+
 async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(String(input))
   const method = init?.method ?? 'GET'
@@ -127,6 +130,11 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
       actingAsAdmin: false,
       ownAccount: { id: 'a-own', handle: 'clinicasorriso', status: 'active' },
     })
+  }
+  if (method === 'POST' && url.pathname === '/v1/pipeline') {
+    const row = card(99, { title: body.title, format: body.format, status: body.status ?? 'idea', content: body.content ?? {} })
+    db.tables.pipeline_card!.push(row)
+    return json(201, { card: { ...row, updatedAt: row.updated_at } })
   }
   const m = url.pathname.match(/^\/v1\/pipeline\/([^/]+)(\/move)?$/)
   if (m) {
@@ -142,6 +150,8 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
       return json(200, { card: { ...row, updatedAt: row.updated_at } })
     }
     if (method === 'PATCH') {
+      if (ctl.patchGate) await ctl.patchGate
+      if (ctl.patchFails) return json(500, { error: 'internal' })
       if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== row.updated_at) {
         return json(409, { error: 'conflict' })
       }
@@ -169,6 +179,8 @@ beforeEach(() => {
   db.tables = { pipeline_card: [], post: [] }
   db.filters = []
   dnd.contexts = {}
+  ctl.patchGate = null
+  ctl.patchFails = false
   nav.push.mockReset()
   nav.replace.mockReset()
   nav.params = new URLSearchParams()
@@ -216,6 +228,8 @@ describe('Pipeline — quadro', () => {
     )
     await renderPage()
     expect(within(await findColumn('Ideia')).getByText('Ideia solta')).toBeInTheDocument()
+    // RLS é teto, não filtro: a leitura do quadro filtra pela company do workspace.
+    expect(db.filters).toContainEqual(['pipeline_card', 'company_id', 'c-1'])
 
     // Leva o card de Ideia até o "Roteiro B": entra entre A (acima) e B (abaixo).
     drag('board', id(1), id(3), id(1))
@@ -287,7 +301,8 @@ describe('Pipeline — editor', () => {
 
     await user.type(within(editor).getByLabelText('Hook falado'), 'Primeira versão')
     const alert = await within(editor).findByRole('alert', {}, { timeout: 3000 })
-    expect(alert).toHaveTextContent('Este card foi alterado por ChatGPT há 1 min')
+    expect(alert).toHaveTextContent('Este card foi alterado em outro lugar há 1 min')
+    expect(alert).not.toHaveTextContent('ChatGPT')
     expect(within(alert).getByRole('button', { name: 'Recarregar' })).toBeInTheDocument()
     expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1)
 
@@ -372,5 +387,83 @@ describe('Pipeline — editor', () => {
       { title: 'Mito 3', body: '' },
       { title: 'Mito 2', body: 'É caro' },
     ])
+  })
+
+  it('edições durante um PATCH em andamento saem num segundo PATCH com o updated_at novo', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?' }))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento dói?' })
+    let release!: () => void
+    ctl.patchGate = new Promise((r) => (release = r))
+
+    await user.type(within(editor).getByLabelText('Hook falado'), 'Primeira')
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1), { timeout: 3000 })
+    // O primeiro ainda não voltou: esta edição espera por ele.
+    await user.type(within(editor).getByLabelText('CTA'), 'Comenta DOR')
+    await new Promise((r) => setTimeout(r, 900))
+    expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1)
+
+    ctl.patchGate = null
+    release()
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(2), { timeout: 3000 })
+    const [first, second] = callsTo('PATCH', `/v1/pipeline/${id(1)}`).map(bodyOf)
+    expect(first!.expectedUpdatedAt).toBe(CREATED)
+    // O `updated_at` que o primeiro PATCH devolveu.
+    expect(second!.expectedUpdatedAt).toBe(new Date(Date.parse(CREATED) + 1000).toISOString())
+    expect(second!.content).toMatchObject({ spoken_hook: 'Primeira', cta: 'Comenta DOR' })
+    expect(await within(editor).findByText('Salvo')).toBeInTheDocument()
+    expect(within(editor).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('fechar o editor manda as edições pendentes', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?' }))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento dói?' })
+
+    await user.type(within(editor).getByLabelText('Hook falado'), 'Antes de fechar')
+    await user.click(within(editor).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1))
+    expect(bodyOf(callsTo('PATCH', `/v1/pipeline/${id(1)}`)[0]!).content).toMatchObject({ spoken_hook: 'Antes de fechar' })
+    expect(nav.replace).toHaveBeenLastCalledWith('/pipeline', { scroll: false })
+  })
+
+  it('fechar depois de um salvamento que falhou pede para descartar', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?' }))
+    ctl.patchFails = true
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento dói?' })
+
+    await user.type(within(editor).getByLabelText('Hook falado'), 'Vai falhar')
+    expect(await within(editor).findByText('Não salvo', {}, { timeout: 3000 })).toBeInTheDocument()
+    await user.click(within(editor).getByRole('button', { name: 'Fechar' }))
+    const confirm = await screen.findByRole('alertdialog', { name: 'Descartar alterações não salvas?' })
+    await user.click(within(confirm).getByRole('button', { name: 'Continuar editando' }))
+    expect(screen.getByRole('dialog', { name: 'Clareamento dói?' })).toBeInTheDocument()
+
+    await user.click(within(editor).getByRole('button', { name: 'Fechar' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Descartar e fechar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 100))
+    // Descartado: nada além do PATCH que falhou.
+    expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1)
+  })
+
+  it('fechar um card novo logo depois de digitar o título não reabre o editor', async () => {
+    const user = await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Novo card' }))
+    const editor = await screen.findByRole('dialog', { name: 'Novo card' })
+    await user.type(within(editor).getByLabelText('Título'), 'Ideia rápida')
+    await user.click(within(editor).getByRole('button', { name: 'Fechar' }))
+
+    // O card é criado (o pendente sai no fechamento), mas o editor não volta.
+    await waitFor(() => expect(callsTo('POST', '/v1/pipeline')).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toMatchObject({ title: 'Ideia rápida', status: 'idea' })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(nav.replace).toHaveBeenLastCalledWith('/pipeline', { scroll: false })
+    expect(nav.replace).not.toHaveBeenCalledWith(`/pipeline?card=${id(99)}`, expect.anything())
+    // O quadro recarrega e mostra o card.
+    expect(await within(await findColumn('Ideia')).findByText('Ideia rápida')).toBeInTheDocument()
   })
 })

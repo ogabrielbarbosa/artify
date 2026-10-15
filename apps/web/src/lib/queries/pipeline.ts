@@ -264,7 +264,7 @@ export function usePublishablePosts(companyId: string, since: string, enabled: b
           .select('id, caption, posted_at, views, format, thumbnail_url, account:account!post_company_id_account_id_fkey!inner(kind)')
           .eq('company_id', companyId)
           .eq('account.kind', 'own')
-          .gte('posted_at', since)
+          .gt('posted_at', since)
           .order('posted_at', { ascending: false })
           .limit(50),
         supabase
