@@ -1,11 +1,12 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { ApiError, apiFetch } from '../api'
 import type { AccountKind, AccountStatus, JobKind, JobStatus, Origin } from '../labels'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
-import { activeJobsKey } from './jobs'
+import { activeJobsKey, type JobRow } from './jobs'
 
 /** Último job da conta (ativo ou o mais recente). */
 export type AccountJob = {
@@ -16,6 +17,8 @@ export type AccountJob = {
   total: number | null
   error: string | null
   created_at: string
+  started_at: string | null
+  finished_at: string | null
 }
 
 export type AccountListItem = {
@@ -52,6 +55,7 @@ export type ApiCompany = { id: string; name: string; niche: string | null }
 
 export const accountsKey = (companyId: string) => ['accounts', companyId] as const
 export const subredditsKey = (companyId: string) => ['subreddits', companyId] as const
+export const jobHistoryKey = (companyId: string) => ['jobs', 'history', companyId] as const
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_handle: 'Esse @ não parece válido',
@@ -92,7 +96,7 @@ async function fetchAccounts(companyId: string, kind?: AccountKind): Promise<Acc
     .select(
       'id, handle, kind, status, display_name, avatar_url, origin, origin_detail, created_at, last_synced_at, ' +
         'snapshots:account_snapshot!account_snapshot_company_id_account_id_fkey(followers, captured_at), ' +
-        'jobs:job!job_company_id_account_id_fkey(id, kind, status, progress, total, error, created_at), ' +
+        'jobs:job!job_company_id_account_id_fkey(id, kind, status, progress, total, error, created_at, started_at, finished_at), ' +
         'posts:post!post_company_id_account_id_fkey(count)',
     )
     // RLS é teto, não filtro: o superadmin enxerga todas as companies.
@@ -173,7 +177,12 @@ export function useAddAccount(): UseMutationResult<
     (companyId, json: { handle: string; kind: 'own' | 'rival' }) =>
       apiFetch<{ account: ApiAccount; jobId: string }>('/v1/accounts', { method: 'POST', json, companyId }),
     // A conta própria vive também no /v1/me (guard do onboarding).
-    (companyId, vars) => [accountsKey(companyId), activeJobsKey(companyId), ...(vars.kind === 'own' ? [['me']] : [])],
+    (companyId, vars) => [
+      accountsKey(companyId),
+      activeJobsKey(companyId),
+      jobHistoryKey(companyId),
+      ...(vars.kind === 'own' ? [['me']] : []),
+    ],
   )
 }
 
@@ -183,7 +192,7 @@ export function useRemoveAccount(): UseMutationResult<void, ApiError, { id: stri
       apiFetch<void>(`/v1/accounts/${encodeURIComponent(id)}`, { method: 'DELETE', companyId }),
     // Sem `['me']`: "Trocar @" remove e adiciona a própria em sequência, e um /v1/me sem conta
     // no meio mandaria o shell para o onboarding. Quem remove a própria sem trocar invalida o `me`.
-    (companyId) => [accountsKey(companyId), activeJobsKey(companyId)],
+    (companyId) => [accountsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
   )
 }
 
@@ -191,7 +200,7 @@ export function useSyncAccount(): UseMutationResult<{ jobId: string }, ApiError,
   return useConnectionMutation(
     (companyId, { id }: { id: string }) =>
       apiFetch<{ jobId: string }>(`/v1/accounts/${encodeURIComponent(id)}/sync`, { method: 'POST', companyId }),
-    (companyId) => [accountsKey(companyId), activeJobsKey(companyId)],
+    (companyId) => [accountsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
   )
 }
 
@@ -230,7 +239,7 @@ export function useSetSubredditActive(): UseMutationResult<
 export function useSyncReddit(): UseMutationResult<{ jobId: string }, ApiError, void> {
   return useConnectionMutation(
     (companyId) => apiFetch<{ jobId: string }>('/v1/reddit/sync', { method: 'POST', companyId }),
-    (companyId) => [subredditsKey(companyId), activeJobsKey(companyId)],
+    (companyId) => [subredditsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
   )
 }
 
@@ -244,4 +253,70 @@ export function useUpdateCompany(): UseMutationResult<
       apiFetch<{ company: ApiCompany }>('/v1/company', { method: 'PATCH', json, companyId }),
     () => [['me']],
   )
+}
+
+/** Linha do histórico de coletas: o job com o @ da conta (quando há). */
+export type JobHistoryItem = {
+  id: string
+  kind: JobKind
+  status: JobStatus
+  progress: number
+  total: number | null
+  error: string | null
+  origin: Origin
+  origin_detail: string | null
+  account_id: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  account: { handle: string } | null
+}
+
+export const JOB_HISTORY_LIMIT = 50
+
+async function fetchJobHistory(companyId: string): Promise<JobHistoryItem[]> {
+  const { data, error } = await getSupabaseBrowser()
+    .from('job')
+    .select(
+      'id, kind, status, progress, total, error, origin, origin_detail, account_id, created_at, started_at, finished_at, ' +
+        'account:account!job_company_id_account_id_fkey(handle)',
+    )
+    .eq('company_id', companyId)
+    .order('created_at', { ascending: false })
+    .limit(JOB_HISTORY_LIMIT)
+  if (error) throw error
+  return (data ?? []) as unknown as JobHistoryItem[]
+}
+
+/** Últimos 50 jobs da company (mais recentes primeiro), com o @ da conta. */
+export function useJobHistory(companyId: string): UseQueryResult<JobHistoryItem[]> {
+  return useQuery({
+    queryKey: jobHistoryKey(companyId),
+    queryFn: () => fetchJobHistory(companyId),
+    enabled: Boolean(companyId),
+  })
+}
+
+/**
+ * O Realtime só atualiza a lista de jobs ativos. Quando um job entra (ex.: disparado pelo
+ * ChatGPT) ou sai dela (terminou), recarrega o que ele muda: contas, subreddits e o histórico.
+ */
+export function useRefreshOnJobChanges(companyId: string, activeJobs: JobRow[]): void {
+  const qc = useQueryClient()
+  const previous = useRef<Set<string> | null>(null)
+  const ids = activeJobs.map((j) => j.id).sort().join(',')
+
+  useEffect(() => {
+    const current = new Set(ids ? ids.split(',') : [])
+    const prev = previous.current
+    previous.current = current
+    if (!prev) return
+    const finished = [...prev].some((id) => !current.has(id))
+    const started = [...current].some((id) => !prev.has(id))
+    if (finished) {
+      void qc.invalidateQueries({ queryKey: accountsKey(companyId) })
+      void qc.invalidateQueries({ queryKey: subredditsKey(companyId) })
+    }
+    if (finished || started) void qc.invalidateQueries({ queryKey: jobHistoryKey(companyId) })
+  }, [ids, companyId, qc])
 }

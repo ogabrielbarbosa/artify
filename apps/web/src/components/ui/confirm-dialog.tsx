@@ -1,5 +1,6 @@
 'use client'
 
+import type { LucideIcon } from 'lucide-react'
 import { AlertDialog } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
@@ -12,6 +13,10 @@ export type ConfirmDialogProps = {
   title: ReactNode
   description: ReactNode
   confirmLabel: string
+  /** Ícone lucide do botão de confirmar (ex.: `Trash2`). */
+  confirmIcon?: LucideIcon
+  /** Confirmar bloqueado (ex.: até digitar o @ que será apagado). */
+  confirmDisabled?: boolean
   cancelLabel?: string
   /** Botão de confirmar vermelho (apagar, remover). */
   destructive?: boolean
@@ -28,6 +33,8 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  confirmIcon,
+  confirmDisabled = false,
   cancelLabel = 'Cancelar',
   destructive = false,
   loading = false,
@@ -53,6 +60,8 @@ export function ConfirmDialog({
             <Button
               variant={destructive ? 'destructive' : 'primary'}
               loading={loading}
+              icon={confirmIcon}
+              disabled={confirmDisabled}
               onClick={onConfirm}
             >
               {confirmLabel}

@@ -88,3 +88,30 @@ export type Metric = 'views' | 'likes' | 'comments' | 'shares'
 export function nullMetricHint(metric: Metric): string {
   return metric === 'likes' ? 'Curtidas ocultas pela conta' : 'Não disponível'
 }
+
+/** 'hoje, 10:42' / 'ontem, 04:00' (dias de SP); antes disso, `formatDay` ('12 out'). */
+export function formatDayTime(d: Date | string, now: Date = new Date()): string {
+  const date = toDate(d)
+  const p = inSaoPaulo(date)
+  const today = inSaoPaulo(now)
+  // Diferença em dias de calendário de SP (as datas de parede viram UTC só para subtrair).
+  const days = Math.round(
+    (Date.UTC(today.year, today.month - 1, today.day) - Date.UTC(p.year, p.month - 1, p.day)) / 86_400_000,
+  )
+  const time = `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
+  if (days === 0) return `hoje, ${time}`
+  if (days === 1) return `ontem, ${time}`
+  return formatDay(date, now)
+}
+
+/** Duração legível: '12 s', '3 min', '1 h', '1 h 5 min'; null → '—'. */
+export function formatElapsed(seconds: number | null): string {
+  if (seconds === null || Number.isNaN(seconds)) return NULL_TEXT
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total} s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m > 0 ? `${h} h ${m} min` : `${h} h`
+}

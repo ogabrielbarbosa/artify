@@ -3,7 +3,9 @@ import {
   formatCompact,
   formatDateTime,
   formatDay,
+  formatDayTime,
   formatDuration,
+  formatElapsed,
   formatMultiplier,
   formatRelative,
   nullMetricHint,
@@ -84,5 +86,31 @@ describe('nullMetricHint', () => {
     expect(nullMetricHint('shares')).toBe('Não disponível')
     expect(nullMetricHint('views')).toBe('Não disponível')
     expect(nullMetricHint('comments')).toBe('Não disponível')
+  })
+})
+
+describe('formatDayTime', () => {
+  const now = new Date('2026-10-15T15:00:00Z') // 12:00 em SP
+  it('hoje e ontem com a hora (SP)', () => {
+    expect(formatDayTime('2026-10-15T13:42:00Z', now)).toBe('hoje, 10:42')
+    expect(formatDayTime('2026-10-15T03:00:00Z', now)).toBe('hoje, 00:00')
+    expect(formatDayTime('2026-10-15T02:59:00Z', now)).toBe('ontem, 23:59')
+    expect(formatDayTime('2026-10-14T07:00:00Z', now)).toBe('ontem, 04:00')
+  })
+  it('antes disso, só o dia', () => {
+    expect(formatDayTime('2026-10-12T13:00:00Z', now)).toBe('12 out')
+  })
+})
+
+describe('formatElapsed', () => {
+  it('segundos, minutos e horas', () => {
+    expect(formatElapsed(12)).toBe('12 s')
+    expect(formatElapsed(48.4)).toBe('48 s')
+    expect(formatElapsed(180)).toBe('3 min')
+    expect(formatElapsed(3600)).toBe('1 h')
+    expect(formatElapsed(3900)).toBe('1 h 5 min')
+  })
+  it('nulo vira travessão', () => {
+    expect(formatElapsed(null)).toBe('—')
   })
 })

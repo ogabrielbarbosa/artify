@@ -11,10 +11,23 @@ export type ProgressProps = {
   valueText?: string
   /** default: trilha H6 com gradiente · job: H4 lime (coletas). */
   variant?: 'default' | 'job'
+  /** Cor da barra `job`: em andamento (lime), concluído (verde) ou falhou (vermelho). */
+  tone?: 'active' | 'success' | 'error'
   className?: string
 }
 
-export function Progress({ value, max, label, showLabel = false, valueText, variant = 'default', className }: ProgressProps) {
+const jobTones = { active: 'bg-brand-lime', success: 'bg-success', error: 'bg-error' } as const
+
+export function Progress({
+  value,
+  max,
+  label,
+  showLabel = false,
+  valueText,
+  variant = 'default',
+  tone = 'active',
+  className,
+}: ProgressProps) {
   const indeterminate = max === null || max <= 0
   const pct = indeterminate ? 0 : Math.min(100, Math.max(0, (value / max) * 100))
   return (
@@ -39,7 +52,7 @@ export function Progress({ value, max, label, showLabel = false, valueText, vari
         <div
           className={cn(
             'h-full rounded-[inherit]',
-            variant === 'default' ? 'bg-linear-to-r from-brand-blue to-brand-lime' : 'bg-brand-lime',
+            variant === 'default' ? 'bg-linear-to-r from-brand-blue to-brand-lime' : jobTones[tone],
             indeterminate ? 'absolute w-1/3 animate-progress-indeterminate' : 'transition-[width]',
           )}
           style={indeterminate ? undefined : { width: `${pct}%` }}

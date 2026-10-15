@@ -67,3 +67,17 @@ export function originLabel(origin: Origin, originDetail: string | null): string
       return 'API'
   }
 }
+
+/**
+ * Texto do `job.error` (códigos dos workers: `not_found`, `account_deleted`, `retries_exhausted: …`).
+ * `short` é a versão da linha de conta ("Conta privada"); a tabela do histórico usa a longa.
+ */
+export function jobErrorLabel(kind: JobKind, error: string | null, short = false): string | null {
+  if (!error) return null
+  if (error === 'not_found') {
+    if (kind === 'analyze_url' || kind === 'reanalyze_post') return 'Post não encontrado'
+    return short ? 'Conta privada' : 'Conta privada ou inexistente'
+  }
+  if (error === 'account_deleted') return 'Conta removida'
+  return short ? 'Erro na coleta' : 'A coleta falhou depois de várias tentativas'
+}

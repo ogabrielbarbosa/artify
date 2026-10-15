@@ -1,0 +1,354 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/conexoes',
+  useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
+type Row = Record<string, unknown>
+/** "Banco" lido pelo Supabase falso; a api falsa (fetch) escreve nele. */
+const db = vi.hoisted(() => ({
+  account: [] as Row[],
+  subreddit: [] as Row[],
+  job: [] as Row[],
+  filters: [] as [string, string, unknown][],
+}))
+
+vi.mock('../../src/lib/supabase-browser', () => {
+  function builder(table: string) {
+    const eqs: [string, unknown][] = []
+    const ins: [string, unknown[]][] = []
+    const b = {
+      select: () => b,
+      eq: (col: string, value: unknown) => {
+        eqs.push([col, value])
+        db.filters.push([table, col, value])
+        return b
+      },
+      in: (col: string, values: unknown[]) => {
+        ins.push([col, values])
+        return b
+      },
+      order: () => b,
+      limit: () => b,
+      then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
+        const rows = (db[table as 'account' | 'subreddit' | 'job'] ?? []).filter(
+          (r) =>
+            eqs.every(([col, v]) => col === 'company_id' || r[col] === v) &&
+            ins.every(([col, vs]) => vs.includes(r[col])),
+        )
+        return Promise.resolve({ data: rows, error: null }).then(resolve)
+      },
+    }
+    return b
+  }
+  const channel = { on: () => channel, subscribe: () => channel }
+  return {
+    getSupabaseBrowser: () => ({
+      auth: {
+        getSession: async () => ({ data: { session: { access_token: 'tok' } }, error: null }),
+        refreshSession: async () => ({ data: { session: null }, error: new Error('no') }),
+        signOut: async () => ({ error: null }),
+      },
+      from: (table: string) => builder(table),
+      channel: () => channel,
+      removeChannel: async () => {},
+    }),
+  }
+})
+
+import ConexoesPage from '../../src/app/(app)/conexoes/page'
+import { AppProviders } from '../../src/components/shell/AppShell'
+import { setActingCompany } from '../../src/lib/api'
+
+const fetchMock = vi.fn<typeof fetch>()
+const json = (status: number, body: unknown) =>
+  new Response(body === null ? null : JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+
+let seq = 0
+let failOwnAdd = false
+
+function account(handle: string, kind: string, over: Row = {}): Row {
+  seq += 1
+  return {
+    id: `a-${seq}`,
+    handle,
+    kind,
+    status: 'active',
+    display_name: null,
+    avatar_url: null,
+    origin: 'web',
+    origin_detail: null,
+    created_at: new Date(2026, 9, 1, 10, seq).toISOString(),
+    last_synced_at: '2026-10-15T10:00:00Z',
+    snapshots: [{ followers: 12_400, captured_at: '2026-10-15T10:00:00Z' }],
+    jobs: [],
+    posts: [{ count: 0 }],
+    ...over,
+  }
+}
+
+function subreddit(name: string, over: Row = {}): Row {
+  seq += 1
+  return {
+    id: `s-${seq}`,
+    name,
+    is_active: true,
+    origin: 'web',
+    origin_detail: null,
+    created_at: new Date(2026, 9, 1, 11, seq).toISOString(),
+    posts: [{ count: 1284 }],
+    ...over,
+  }
+}
+
+function job(over: Row = {}): Row {
+  seq += 1
+  return {
+    id: `j-${seq}`,
+    kind: 'sync_account',
+    status: 'succeeded',
+    progress: 50,
+    total: 50,
+    error: null,
+    origin: 'web',
+    origin_detail: null,
+    account_id: null,
+    created_at: '2026-10-15T07:00:00Z',
+    started_at: '2026-10-15T07:00:00Z',
+    finished_at: '2026-10-15T07:03:00Z',
+    account: null,
+    ...over,
+  }
+}
+
+/** api falsa, com as regras do core que os testes exercitam. */
+async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(String(input))
+  const method = init?.method ?? 'GET'
+  const body = init?.body ? (JSON.parse(String(init.body)) as Row) : {}
+  const route = `${method} ${url.pathname}`
+  const own = db.account.find((a) => a.kind === 'own')
+
+  if (route === 'GET /v1/me') {
+    return json(200, {
+      user: { id: 'u-1', email: 'ana@clinica.com', name: 'Ana', isPlatformAdmin: false },
+      company: { id: 'c-1', name: 'Clínica Sorriso', niche: null },
+      actingAsAdmin: false,
+      companies: [],
+      ownAccount: own ? { id: own.id, handle: own.handle, status: own.status } : null,
+    })
+  }
+  if (route === 'POST /v1/accounts') {
+    const handle = String(body.handle).trim().replace(/^@/, '').toLowerCase()
+    if (body.kind === 'own' && failOwnAdd) return json(400, { error: 'invalid_handle' })
+    const existing = db.account.find((a) => a.handle === handle)
+    if (existing && existing.kind !== 'reference') return json(409, { error: 'account_exists' })
+    if (existing) existing.kind = body.kind
+    const row = existing ?? account(handle, String(body.kind))
+    if (!existing) db.account.push(row)
+    return json(201, { account: { id: row.id, handle, kind: body.kind, status: 'active', companyId: 'c-1' }, jobId: 'j' })
+  }
+  if (method === 'DELETE' && url.pathname.startsWith('/v1/accounts/')) {
+    const id = url.pathname.split('/').pop()
+    db.account = db.account.filter((a) => a.id !== id)
+    return new Response(null, { status: 204 })
+  }
+  if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/sync$/.test(url.pathname)) return json(202, { jobId: 'j-sync' })
+  if (method === 'PATCH' && url.pathname.startsWith('/v1/subreddits/')) {
+    const id = url.pathname.split('/').pop()
+    const sub = db.subreddit.find((s) => s.id === id)!
+    sub.is_active = body.isActive
+    return json(200, { subreddit: { id, name: sub.name, isActive: body.isActive, companyId: 'c-1' } })
+  }
+  if (route === 'POST /v1/reddit/sync') return json(202, { jobId: 'j-reddit' })
+  return json(404, { error: 'not_found' })
+}
+
+function callsTo(method: string, path: string) {
+  return fetchMock.mock.calls.filter(([u, i]) => new URL(String(u)).pathname === path && (i?.method ?? 'GET') === method)
+}
+const bodyOf = (call: Parameters<typeof fetch>) => JSON.parse(String(call[1]!.body)) as Row
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test')
+  fetchMock.mockImplementation(api)
+  vi.stubGlobal('fetch', fetchMock)
+  setActingCompany(null)
+  seq = 0
+  failOwnAdd = false
+  db.account = []
+  db.subreddit = []
+  db.job = []
+  db.filters = []
+  nav.push.mockReset()
+  nav.replace.mockReset()
+})
+
+afterEach(() => {
+  fetchMock.mockReset()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+async function renderPage() {
+  const user = userEvent.setup()
+  render(
+    <AppProviders>
+      <ConexoesPage />
+    </AppProviders>,
+  )
+  await screen.findByRole('heading', { name: 'Conexões' })
+  return user
+}
+
+describe('Conexões', () => {
+  it('remover rival pede confirmação com a contagem de posts', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { posts: [{ count: 50 }] }))
+    const user = await renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Ações de @dra.julianasmile' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Remover' }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remover @dra.julianasmile?' })
+    expect(within(dialog).getByText(/Os 50 posts coletados de @dra\.julianasmile serão apagados/)).toBeInTheDocument()
+    const confirm = within(dialog).getByRole('button', { name: 'Remover rival' })
+    // Só confirma depois de digitar o @ real.
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Digite @dra.julianasmile para confirmar'), 'dra.juliana')
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Digite @dra.julianasmile para confirmar'), 'smile')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    await waitFor(() => expect(callsTo('DELETE', '/v1/accounts/a-2')).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByText('@dra.julianasmile')).not.toBeInTheDocument())
+  })
+
+  it('conta own not_found mostra o alerta e o botão Trocar @', async () => {
+    db.account.push(
+      account('clinicasorriso', 'own', {
+        status: 'not_found',
+        last_synced_at: null,
+        snapshots: [],
+        jobs: [
+          {
+            id: 'j-x',
+            kind: 'ingest_account',
+            status: 'failed',
+            progress: 0,
+            total: null,
+            error: 'not_found',
+            created_at: '2026-10-15T07:00:00Z',
+            started_at: '2026-10-15T07:00:00Z',
+            finished_at: '2026-10-15T07:00:12Z',
+          },
+        ],
+      }),
+    )
+    await renderPage()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Não encontramos @clinicasorriso ou a conta é privada')
+    expect(within(alert).getByRole('button', { name: 'Trocar @' })).toBeInTheDocument()
+  })
+
+  it('Trocar @ remove a própria e adiciona a nova; se a nova falhar, fica no formulário de Conexões', async () => {
+    db.account.push(account('clinicasorriso', 'own', { posts: [{ count: 50 }] }))
+    const user = await renderPage()
+    const meCalls = () => callsTo('GET', '/v1/me').length
+    await screen.findByText('@clinicasorriso')
+    const meBefore = meCalls()
+
+    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
+    expect(dialog).toHaveTextContent('Os posts de @clinicasorriso serão apagados')
+    failOwnAdd = true
+    await user.type(within(dialog).getByLabelText('Novo @'), '@clinica.nova')
+    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
+
+    await waitFor(() => expect(callsTo('DELETE', '/v1/accounts/a-1')).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ handle: '@clinica.nova', kind: 'own' })
+    // Sem conta: o formulário do onboarding, com o erro, sem ir para o onboarding.
+    expect(await screen.findByLabelText('@ do seu Instagram')).toBeInTheDocument()
+    expect(screen.getByText(/Não deu para adicionar @clinica\.nova/)).toBeInTheDocument()
+    expect(nav.replace).not.toHaveBeenCalled()
+    expect(meCalls()).toBe(meBefore)
+  })
+
+  it('sem conta própria mostra o formulário do onboarding', async () => {
+    await renderPage()
+    expect(await screen.findByLabelText('@ do seu Instagram')).toBeInTheDocument()
+  })
+
+  it('promover referência chama addAccount rival', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('marketingodonto', 'reference', { posts: [{ count: 3 }] }))
+    const user = await renderPage()
+
+    expect(await screen.findByText('3 posts analisados')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Promover @marketingodonto a rival' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Promover @marketingodonto a rival?' })
+    expect(dialog).toHaveTextContent('50 posts')
+    await user.click(within(dialog).getByRole('button', { name: 'Promover a rival' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ handle: 'marketingodonto', kind: 'rival' })
+  })
+
+  it('switch do subreddit chama setSubredditActive', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.subreddit.push(subreddit('Dentistry'))
+    const user = await renderPage()
+
+    expect(await screen.findByText('1.284 posts coletados')).toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: 'Ativo' }))
+
+    await waitFor(() => expect(callsTo('PATCH', '/v1/subreddits/s-2')).toHaveLength(1))
+    expect(bodyOf(callsTo('PATCH', '/v1/subreddits/s-2')[0]!)).toEqual({ isActive: false })
+    expect(await screen.findByRole('switch', { name: 'Pausado' })).not.toBeChecked()
+  })
+
+  it('histórico mostra origem "Automático" para automation', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.job.push(job({ origin: 'automation', account: { handle: 'clinicasorriso' } }))
+    db.job.push(
+      job({
+        kind: 'ingest_account',
+        status: 'failed',
+        progress: 0,
+        error: 'not_found',
+        origin: 'mcp',
+        origin_detail: 'ChatGPT',
+        account: { handle: 'dentistadoamor' },
+        finished_at: '2026-10-15T07:00:12Z',
+      }),
+    )
+    await renderPage()
+
+    const table = await screen.findByRole('table')
+    const rows = within(table).getAllByRole('row')
+    expect(rows).toHaveLength(3)
+    expect(rows[1]).toHaveTextContent('Atualização')
+    expect(rows[1]).toHaveTextContent('@clinicasorriso')
+    expect(rows[1]).toHaveTextContent('Concluído')
+    expect(rows[1]).toHaveTextContent('50 de 50')
+    expect(rows[1]).toHaveTextContent('Automático')
+    expect(rows[1]).toHaveTextContent('3 min')
+    expect(rows[2]).toHaveTextContent('Coleta inicial')
+    expect(rows[2]).toHaveTextContent('ChatGPT')
+    expect(rows[2]).toHaveTextContent('12 s')
+    expect(rows[2]).toHaveTextContent('Conta privada ou inexistente')
+    // Nenhum enum cru na tela.
+    expect(table).not.toHaveTextContent('automation')
+    expect(db.filters).toContainEqual(['job', 'company_id', 'c-1'])
+  })
+})
