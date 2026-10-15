@@ -69,6 +69,20 @@ export function originLabel(origin: Origin, originDetail: string | null): string
 }
 
 /**
+ * Nome do assistente a partir do `client_name` do cliente OAuth — a mesma regra do
+ * `origin_detail` no MCP (`clientLabel` do core): "chatgpt"/"openai" → ChatGPT;
+ * "claude" → Claude; senão o nome; sem nome → 'Assistente'.
+ */
+export function assistantLabel(clientName: string | null): string {
+  const n = clientName?.trim()
+  if (!n) return 'Assistente'
+  const lower = n.toLowerCase()
+  if (lower.includes('chatgpt') || lower.includes('openai')) return 'ChatGPT'
+  if (lower.includes('claude')) return 'Claude'
+  return n
+}
+
+/**
  * Texto do `job.error` (códigos dos workers: `not_found`, `account_deleted`, `retries_exhausted: …`).
  * `short` é a versão da linha de conta ("Conta privada"); a tabela do histórico usa a longa.
  */

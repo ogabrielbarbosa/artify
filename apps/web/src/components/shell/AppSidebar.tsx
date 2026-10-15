@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Avatar, Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui'
+import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { useWorkspace, type Workspace } from '@/lib/workspace'
@@ -57,20 +57,23 @@ export function SidebarLink({ item, pathname, onNavigate }: { item: NavItem; pat
   )
 }
 
-/** CTA "Conectar assistente" — a tela vem no plano do MCP; até lá, desabilitado. */
-export function ConnectAssistantSoon() {
+/** CTA "Conectar assistente" → `/conectar`: H40, borda e fundo da marca, texto lime. */
+export function ConnectAssistantLink({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const active = isActivePath(pathname, '/conectar')
   return (
-    <div
-      aria-disabled="true"
-      className="relative flex h-10 w-full cursor-not-allowed items-center gap-2.5 rounded-sm border border-brand-border bg-brand/6 px-2.5 text-body font-medium text-outlier-viral"
+    <Link
+      href="/conectar"
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex h-10 w-full items-center gap-2.5 rounded-sm border border-brand-border px-2.5 text-body font-medium text-outlier-viral transition-colors',
+        'outline-none focus-visible:outline-2 focus-visible:outline-ring',
+        active ? 'bg-brand/14' : 'bg-brand/6 hover:bg-brand/10',
+      )}
     >
       <Sparkles aria-hidden className="size-4 shrink-0" />
       <span className="flex-1 truncate">Conectar assistente</span>
-      {/* Selo no canto: na largura da barra (240) não cabe ao lado do texto. */}
-      <Badge tone="brand" size="sm" className="absolute -top-2 right-2 h-4.5 px-1.5 text-[10px]">
-        Em breve
-      </Badge>
-    </div>
+    </Link>
   )
 }
 
@@ -78,7 +81,7 @@ export function ConnectAssistantSoon() {
 export function FooterNav({ ws, pathname, onNavigate }: { ws: Workspace; pathname: string; onNavigate?: () => void }) {
   return (
     <>
-      <ConnectAssistantSoon />
+      <ConnectAssistantLink pathname={pathname} onNavigate={onNavigate} />
       <SidebarLink item={{ href: '/configuracoes', label: 'Configurações', icon: Settings }} pathname={pathname} onNavigate={onNavigate} />
       {ws.isPlatformAdmin && (
         <SidebarLink item={{ href: '/admin', label: 'Admin', icon: Shield }} pathname={pathname} onNavigate={onNavigate} />

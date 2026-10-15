@@ -155,9 +155,13 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
   filtro, e o superadmin enxerga todas); toda escrita é `fetch` para o
   `apps/api` (`authenticated` não escreve).
 - Env em `apps/web/.env.local` (modelo em `apps/web/.env.example`):
-  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e
-  `NEXT_PUBLIC_API_URL` (`http://localhost:8787`). A api libera a origem do web
-  no CORS por `WEB_ORIGIN`.
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `NEXT_PUBLIC_API_URL` (`http://localhost:8787`) e `NEXT_PUBLIC_MCP_URL`
+  (`http://localhost:8788/mcp`, mostrada em `/conectar`). A api libera a origem
+  do web no CORS por `WEB_ORIGIN`.
+- **Apps conectados** (`/conectar`) usam a API de grants do Supabase Auth com a
+  sessão do próprio usuário (`auth.oauth.listGrants`/`revokeGrant`), sem chave
+  de serviço; o último uso vem do `mcp_audit_log` filtrado por `profile_id`.
 - `pnpm seed:dev` apaga e recria `dev@teste.dev` (company com conta própria,
   rivais, referência, subreddits e cards) e `dev-admin@teste.dev` (superadmin
   com outra company), e grava `DEV_USER_EMAIL`/`DEV_USER_PASSWORD` (e as do
@@ -172,11 +176,16 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
 
 ### Deploy (checklist)
 
-- **Vercel (web):** Root Directory `apps/web`; build `next build` (o padrão; o
-  `tsconfig.build.json` checa só `src`, então não precisa do `dist` dos pacotes).
-  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e
-  `NEXT_PUBLIC_API_URL` (URL pública da api) configuradas **antes** do build: são
-  embutidas no bundle, mudou → redeploy.
+- **Vercel (web):** Root Directory `apps/web`; Build Command
+  `cd ../.. && pnpm turbo run build --filter=web` (não o `next build` padrão: a
+  tela `/conectar` importa `@repo/core/mcp-prompts`, que sai do `dist` do core,
+  e o turbo constrói `@repo/db` e `@repo/core` antes do web; `pnpm --filter web
+  build` sozinho só funciona com os pacotes já construídos). O
+  `tsconfig.build.json` checa só `src`. `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL` (URL pública da api) e
+  `NEXT_PUBLIC_MCP_URL` (URL pública do MCP **com** `/mcp`, a que a pessoa cola
+  no assistente) configuradas **antes** do build: são embutidas no bundle,
+  mudou → redeploy.
 - **Railway (api):** `pnpm build && pnpm --filter @repo/api start`. `WEB_ORIGIN`
   com a lista de origens do web (domínio de produção e, se usar, os previews
   da Vercel, separados por vírgula); `DATABASE_URL` do **session pooler**

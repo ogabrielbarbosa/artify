@@ -54,10 +54,16 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
 
-  it('Conectar assistente fica desabilitado com selo "Em breve"', () => {
+  it('sidebar leva a /conectar', () => {
     render(<AppSidebar />)
-    expect(screen.queryByRole('link', { name: /Conectar assistente/ })).not.toBeInTheDocument()
-    expect(screen.getByText('Em breve')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Conectar assistente' })).toHaveAttribute('href', '/conectar')
+    expect(screen.queryByText('Em breve')).not.toBeInTheDocument()
+  })
+
+  it('marca Conectar assistente na rota /conectar', () => {
+    nav.pathname = '/conectar'
+    render(<AppSidebar />)
+    expect(screen.getByRole('link', { name: 'Conectar assistente' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('rodapé mostra nome e projeto; como admin, "(admin)"', () => {

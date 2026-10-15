@@ -1,13 +1,14 @@
 'use client'
 
 import { Plus, Sparkles, SquareKanban } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState } from 'react'
 import { Board } from '@/components/pipeline/Board'
 import { CardEditor, type EditorTarget } from '@/components/pipeline/CardEditor'
 import { PipelineFilters } from '@/components/pipeline/PipelineFilters'
 import { PageHeader } from '@/components/shell/PageHeader'
-import { Badge, Button, EmptyState, Skeleton } from '@/components/ui'
+import { Button, EmptyState, Skeleton } from '@/components/ui'
 import type { CardStatus } from '@/lib/labels'
 import { CARD_STATUSES, usePipeline, type PipelineFilters as Filters } from '@/lib/queries/pipeline'
 import { useWorkspace } from '@/lib/workspace'
@@ -83,11 +84,11 @@ function Pipeline() {
             description="Os cards guardam ideias, roteiros de Reel e carrosséis até a publicação."
             action={
               <>
-                <Button variant="secondary" icon={Sparkles} disabled>
-                  Conectar assistente
-                  <Badge tone="brand" size="sm">
-                    Em breve
-                  </Badge>
+                <Button variant="secondary" asChild>
+                  <Link href="/conectar">
+                    <Sparkles aria-hidden />
+                    Conectar assistente
+                  </Link>
                 </Button>
                 <Button icon={Plus} onClick={() => open(NEW)}>
                   Novo card

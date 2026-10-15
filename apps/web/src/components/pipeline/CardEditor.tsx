@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -218,6 +219,7 @@ function EditorBody({
   onReload: () => Promise<void>
 }) {
   const { toast } = useToast()
+  const router = useRouter()
   const create = useCreateCard()
   const update = useUpdateCard()
   const del = useDeleteCard()
@@ -328,7 +330,7 @@ function EditorBody({
     if (!savedId) return
     try {
       await navigator.clipboard.writeText(assistantPrompt(savedId))
-      toast({ title: 'Copiado', description: 'Cole no seu assistente.', tone: 'success' })
+      toast({ title: 'Copiado', description: 'Cole no seu assistente. Ainda não conectou? Veja em Conectar assistente.', tone: 'success' })
     } catch {
       toast({ title: 'Não deu para copiar', tone: 'error' })
     }
@@ -386,6 +388,9 @@ function EditorBody({
             <DropdownMenuContent className="w-56">
               <DropdownMenuItem icon={Copy} onSelect={() => void copyPrompt()}>
                 Abrir no seu assistente
+              </DropdownMenuItem>
+              <DropdownMenuItem icon={Sparkles} onSelect={() => router.push('/conectar')}>
+                Conectar assistente
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem icon={Trash2} destructive onSelect={() => setConfirmDelete(true)}>
