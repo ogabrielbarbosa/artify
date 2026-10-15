@@ -1,0 +1,209 @@
+import { sql as dsql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, withUser, type Sql } from '../src/index.js'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+
+type TestUser = { userId: string; companyId: string }
+type Seeded = TestUser & { accountId: string; postId: string; subredditId: string; redditPostId: string }
+
+const ALL = [
+  'account',
+  'account_snapshot',
+  'post',
+  'post_snapshot',
+  'post_analysis',
+  'subreddit',
+  'reddit_post',
+  'pipeline_card',
+  'job',
+  'mcp_audit_log',
+]
+const USER_WRITABLE = ['account', 'subreddit', 'pipeline_card']
+const WORKER_ONLY = ALL.filter((t) => !USER_WRITABLE.includes(t))
+
+let sql: Sql
+let a: Seeded
+let b: Seeded
+const created: string[] = []
+
+/** Mensagem do erro do Postgres; o drizzle embrulha o erro original em `cause`. */
+async function pgErrorOf(p: Promise<unknown>): Promise<string> {
+  try {
+    await p
+  } catch (e) {
+    const err = e as Error & { cause?: Error }
+    return err.cause?.message ?? err.message
+  }
+  throw new Error('esperava erro, mas a consulta passou')
+}
+
+/** Uma linha em cada tabela de domínio para a company do usuário, pela conexão superuser. */
+async function seed(u: TestUser, tag: string): Promise<Seeded> {
+  const c = u.companyId
+  const [job] = await adminSql`
+    insert into job (company_id, kind, origin, created_by)
+    values (${c}, 'ingest_account', 'web', ${u.userId}) returning id`
+  const [account] = await adminSql`
+    insert into account (company_id, kind, platform, handle, origin, created_by)
+    values (${c}, 'own', 'instagram', ${`perfil_${tag}`}, 'web', ${u.userId}) returning id`
+  await adminSql`
+    insert into account_snapshot (company_id, account_id, captured_at, followers)
+    values (${c}, ${account!.id}, now(), 100)`
+  const [post] = await adminSql`
+    insert into post (company_id, account_id, platform, external_id, format, first_job_id)
+    values (${c}, ${account!.id}, 'instagram', ${`post_${tag}`}, 'reel', ${job!.id}) returning id`
+  await adminSql`
+    insert into post_snapshot (company_id, post_id, captured_at, views)
+    values (${c}, ${post!.id}, now(), 1000)`
+  await adminSql`
+    insert into post_analysis (company_id, post_id, model, topic)
+    values (${c}, ${post!.id}, 'gemini-teste', 'tema')`
+  const [subreddit] = await adminSql`
+    insert into subreddit (company_id, name, origin, created_by)
+    values (${c}, ${`sub_${tag}`}, 'web', ${u.userId}) returning id`
+  const [redditPost] = await adminSql`
+    insert into reddit_post (company_id, subreddit_id, external_id, title)
+    values (${c}, ${subreddit!.id}, ${`rp_${tag}`}, 'título') returning id`
+  await adminSql`
+    insert into pipeline_card (company_id, title, source_type, source_post_id, origin, created_by)
+    values (${c}, 'ideia', 'own', ${post!.id}, 'web', ${u.userId})`
+  await adminSql`
+    insert into mcp_audit_log (company_id, profile_id, tool)
+    values (${c}, ${u.userId}, 'list_posts')`
+  return {
+    ...u,
+    accountId: account!.id,
+    postId: post!.id,
+    subredditId: subreddit!.id,
+    redditPostId: redditPost!.id,
+  }
+}
+
+/** Insert válido em cada tabela que o usuário escreve, com a company indicada. */
+function userInsert(table: string, companyId: string, userId: string) {
+  switch (table) {
+    case 'account':
+      return dsql`insert into account (company_id, kind, platform, handle, origin, created_by)
+        values (${companyId}, 'rival', 'instagram', 'rival_x', 'web', ${userId})`
+    case 'subreddit':
+      return dsql`insert into subreddit (company_id, name, origin, created_by)
+        values (${companyId}, 'sub_x', 'web', ${userId})`
+    case 'pipeline_card':
+      return dsql`insert into pipeline_card (company_id, title, origin, created_by)
+        values (${companyId}, 'card x', 'web', ${userId})`
+    default:
+      throw new Error(`sem insert para ${table}`)
+  }
+}
+
+beforeAll(async () => {
+  sql = createSql(databaseUrl)
+  const ua = await createTestUser({ companyName: 'Domínio A' })
+  const ub = await createTestUser({ companyName: 'Domínio B' })
+  created.push(ua.userId, ub.userId)
+  a = await seed(ua, `a_${ua.userId.slice(0, 8)}`)
+  b = await seed(ub, `b_${ub.userId.slice(0, 8)}`)
+})
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await sql.end()
+  await adminSql.end()
+})
+
+describe('RLS do domínio', () => {
+  it.each(ALL)('%s: A só enxerga linhas de A', async (table) => {
+    const rows = await withUser(sql, a.userId, (tx) =>
+      tx.execute<{ company_id: string }>(dsql`select company_id from ${dsql.identifier(table)}`),
+    )
+    expect(rows.length).toBeGreaterThanOrEqual(1)
+    expect(rows.every((r) => r.company_id === a.companyId)).toBe(true)
+  })
+
+  it.each(USER_WRITABLE)('%s: A não insere com company_id de B', async (table) => {
+    const msg = await pgErrorOf(withUser(sql, a.userId, (tx) => tx.execute(userInsert(table, b.companyId, a.userId))))
+    expect(msg).toMatch(/violates row-level security/)
+  })
+
+  it.each(USER_WRITABLE)('%s: A insere na própria company', async (table) => {
+    const rows = await withUser(sql, a.userId, (tx) =>
+      tx.execute(dsql`${userInsert(table, a.companyId, a.userId)} returning company_id`),
+    )
+    expect(rows.map((r) => r.company_id)).toEqual([a.companyId])
+  })
+
+  it.each(WORKER_ONLY)('%s: authenticated não escreve', async (table) => {
+    const msg = await pgErrorOf(
+      withUser(sql, a.userId, (tx) =>
+        tx.execute(dsql`insert into ${dsql.identifier(table)} (company_id) values (${a.companyId})`),
+      ),
+    )
+    expect(msg).toMatch(/permission denied/)
+  })
+
+  it('A não altera nem apaga linhas de B', async () => {
+    const updated = await withUser(sql, a.userId, (tx) =>
+      tx.execute(dsql`update account set display_name = 'x' where company_id = ${b.companyId} returning id`),
+    )
+    expect(updated).toHaveLength(0)
+    const deleted = await withUser(sql, a.userId, (tx) =>
+      tx.execute(dsql`delete from subreddit where company_id = ${b.companyId} returning id`),
+    )
+    expect(deleted).toHaveLength(0)
+    const [row] = await adminSql`select count(*)::int as n from subreddit where company_id = ${b.companyId}`
+    expect(row!.n).toBe(1)
+  })
+})
+
+describe('integridade', () => {
+  it('card não referencia post de outra company', async () => {
+    const msg = await pgErrorOf(
+      withUser(sql, a.userId, (tx) =>
+        tx.execute(dsql`insert into pipeline_card (company_id, title, source_post_id, origin)
+          values (${a.companyId}, 'roubado', ${b.postId}, 'web')`),
+      ),
+    )
+    expect(msg).toMatch(/violates foreign key constraint/)
+  })
+
+  it('segunda conta own na mesma company é rejeitada', async () => {
+    const msg = await pgErrorOf(
+      withUser(sql, a.userId, (tx) =>
+        tx.execute(dsql`insert into account (company_id, kind, platform, handle, origin)
+          values (${a.companyId}, 'own', 'instagram', 'outra_own', 'web')`),
+      ),
+    )
+    expect(msg).toMatch(/duplicate key value violates unique constraint/)
+  })
+
+  it('insert sem origin é rejeitado (not null)', async () => {
+    const msg = await pgErrorOf(
+      withUser(sql, a.userId, (tx) =>
+        tx.execute(dsql`insert into subreddit (company_id, name) values (${a.companyId}, 'sem_origem')`),
+      ),
+    )
+    expect(msg).toMatch(/null value in column "origin"/)
+  })
+
+  it('apagar um post não apaga o card nem tira o company_id dele', async () => {
+    const [p] = await adminSql`
+      insert into post (company_id, account_id, platform, external_id, format)
+      values (${a.companyId}, ${a.accountId}, 'instagram', ${`tmp_${a.userId}`}, 'image') returning id`
+    const [card] = await adminSql`
+      insert into pipeline_card (company_id, title, source_post_id, published_post_id, origin)
+      values (${a.companyId}, 'card tmp', ${p!.id}, ${p!.id}, 'web') returning id`
+    await adminSql`delete from post where id = ${p!.id}`
+    const [after] = await adminSql`
+      select company_id, source_post_id, published_post_id from pipeline_card where id = ${card!.id}`
+    expect(after).toEqual({ company_id: a.companyId, source_post_id: null, published_post_id: null })
+    await adminSql`delete from pipeline_card where id = ${card!.id}`
+  })
+
+  it('toda tabela de public tem RLS ligada e ao menos uma policy', async () => {
+    const rows = await adminSql`
+      select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'
+        and (not c.relrowsecurity or not exists (select 1 from pg_policy p where p.polrelid = c.oid))`
+    expect(rows.map((r) => r.relname)).toEqual([])
+  })
+})
