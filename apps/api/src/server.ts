@@ -54,7 +54,7 @@ const app = createApp({
   supabase,
   jobs: createJobsPort({ sql, enqueue }),
   ...(ai ? { ai } : {}),
-  webOrigin: env.WEB_ORIGIN,
+  webOrigins: env.WEB_ORIGIN,
 })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

@@ -29,8 +29,17 @@ export const envSchema = z
     BOSS_POOL_MAX: z.coerce.number().int().positive().default(4),
     /** Teto do download de mídia para análise; acima disso o post fica `failed` (HTTP 413). */
     DOWNLOAD_MAX_BYTES: z.coerce.number().int().positive().default(DOWNLOAD_MAX_BYTES),
-    /** Origem do app web liberada no CORS de `/v1/*`. */
-    WEB_ORIGIN: z.string().min(1).default('http://localhost:3000'),
+    /** Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (produção, previews). */
+    WEB_ORIGIN: z
+      .string()
+      .default('http://localhost:3000')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.string()).min(1)),
   })
   .superRefine((env, ctx) => {
     if (!env.ENABLE_WORKERS) return

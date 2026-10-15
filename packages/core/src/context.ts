@@ -28,7 +28,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /**
  * Descobre em qual company a requisição age. Roda como o usuário (RLS), nunca
  * como service role. Superadmin só entra em company alheia com id explícito,
- * e cada entrada fica em `admin_access_log`.
+ * e a entrada fica em `admin_access_log` — salvo `logAccess: false` (o transporte
+ * decide o que registrar; a api não registra leituras).
  */
 export async function resolveRequestContext(
   sql: Sql,
@@ -38,9 +39,11 @@ export async function resolveRequestContext(
     action: string
     origin: Origin
     originDetail?: string | null
+    /** Grava em `admin_access_log` quando o superadmin age em company alheia (padrão `true`). */
+    logAccess?: boolean
   },
 ): Promise<RequestContext> {
-  const { userId, requestedCompanyId, action, origin } = input
+  const { userId, requestedCompanyId, action, origin, logAccess = true } = input
   const originDetail = input.originDetail ?? null
 
   // userId vem do JWT já validado; se não for uuid, nada do que segue faz sentido.
@@ -82,7 +85,7 @@ export async function resolveRequestContext(
         .where(eq(schema.company.id, wanted))
       if (!exists) throw new ContextError('forbidden')
 
-      await tx.execute(dsql`select public.log_admin_access(${wanted}::uuid, ${action})`)
+      if (logAccess) await tx.execute(dsql`select public.log_admin_access(${wanted}::uuid, ${action})`)
       return make(wanted, true)
     }
 

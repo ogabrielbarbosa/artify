@@ -186,11 +186,27 @@ describe('apps/api', () => {
     expect(body.companies).toEqual([{ id: admin.companyId, name: 'Company do Admin', role: 'owner' }])
     expect(body.ownAccount).toMatchObject({ handle: 'conta.da.b', status: 'not_found' })
 
+    // Leitura não entra no log (as leituras pelo Supabase também não entram).
     const logs = await adminSql`
       select action from public.admin_access_log
       where admin_profile_id = ${admin.userId} and company_id = ${b.companyId}
     `
-    expect(logs.map((l) => l.action)).toEqual(['GET /v1/me'])
+    expect(logs).toEqual([])
+  })
+
+  it('superadmin atuando: requisição que não é GET entra no admin_access_log', async () => {
+    const id = '00000000-0000-4000-8000-000000000001'
+    const res = await app.request(`/v1/accounts/${id}`, {
+      method: 'DELETE',
+      headers: { ...bearer(admin), 'x-company-id': b.companyId },
+    })
+    // A conta não existe; o que importa é que a ação foi registrada.
+    expect(res.status).not.toBe(403)
+    const logs = await adminSql`
+      select action from public.admin_access_log
+      where admin_profile_id = ${admin.userId} and company_id = ${b.companyId}
+    `
+    expect(logs.map((l) => l.action)).toEqual([`DELETE /v1/accounts/${id}`])
   })
 
   it('OPTIONS /v1/accounts com Origin do web → headers de CORS', async () => {
@@ -221,18 +237,20 @@ describe('apps/api', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
   })
 
-  it('WEB_ORIGIN configurado troca a origem permitida', async () => {
+  it('WEB_ORIGIN com várias origens: libera cada uma e recusa as outras', async () => {
     const custom = createApp({
       sql,
       supabase,
       jobs: createJobsPort({ sql, enqueue: async () => {} }),
-      webOrigin: 'https://app.exemplo.com',
+      webOrigins: ['https://app.exemplo.com', 'https://web-git-x.vercel.app'],
     })
-    const res = await custom.request('/v1/me', {
-      method: 'OPTIONS',
-      headers: { origin: 'https://app.exemplo.com', 'access-control-request-method': 'GET' },
-    })
-    expect(res.headers.get('access-control-allow-origin')).toBe('https://app.exemplo.com')
+    const preflight = (origin: string) =>
+      custom.request('/v1/me', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'GET' } })
+    for (const origin of ['https://app.exemplo.com', 'https://web-git-x.vercel.app']) {
+      expect((await preflight(origin)).headers.get('access-control-allow-origin')).toBe(origin)
+    }
+    expect((await preflight('http://localhost:3000')).headers.get('access-control-allow-origin')).toBeNull()
+    expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull()
   })
 
   it('POST /v1/admin/enter de superadmin → 200 e log; de usuário comum com company alheia → 403', async () => {

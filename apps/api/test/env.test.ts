@@ -34,11 +34,19 @@ describe('env', () => {
     expect(envSchema.safeParse({ ...base, ENABLE_WORKERS: 'false', DB_POOL_MAX: '0' }).success).toBe(false)
   })
 
-  it('WEB_ORIGIN tem padrão http://localhost:3000 e aceita override', () => {
-    expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).WEB_ORIGIN).toBe('http://localhost:3000')
+  it('WEB_ORIGIN tem padrão http://localhost:3000 e aceita lista separada por vírgula', () => {
+    expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).WEB_ORIGIN).toEqual(['http://localhost:3000'])
     expect(
       envSchema.parse({ ...base, ENABLE_WORKERS: 'false', WEB_ORIGIN: 'https://app.exemplo.com' }).WEB_ORIGIN,
-    ).toBe('https://app.exemplo.com')
+    ).toEqual(['https://app.exemplo.com'])
+    expect(
+      envSchema.parse({
+        ...base,
+        ENABLE_WORKERS: 'false',
+        WEB_ORIGIN: ' https://app.exemplo.com, https://web-git-x.vercel.app ,',
+      }).WEB_ORIGIN,
+    ).toEqual(['https://app.exemplo.com', 'https://web-git-x.vercel.app'])
+    expect(envSchema.safeParse({ ...base, ENABLE_WORKERS: 'false', WEB_ORIGIN: ' , ' }).success).toBe(false)
   })
 
   it('geminiOptions: com chave e modelo de embedding mesmo sem workers; sem um deles, undefined', () => {

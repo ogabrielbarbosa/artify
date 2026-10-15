@@ -17,22 +17,24 @@ import { workspaceRoutes } from './routes/workspace.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
- * `not_configured`). `webOrigin` é a origem do app web liberada no CORS
- * (env `WEB_ORIGIN`, padrão `DEFAULT_WEB_ORIGIN`).
+ * `not_configured`). `webOrigins` são as origens do app web liberadas no CORS
+ * (env `WEB_ORIGIN`, lista separada por vírgula; padrão `DEFAULT_WEB_ORIGIN`).
  */
-export type AppDeps = { sql: Sql; supabase: SupabaseClient; jobs: JobsPort; ai?: AiPort; webOrigin?: string }
+export type AppDeps = { sql: Sql; supabase: SupabaseClient; jobs: JobsPort; ai?: AiPort; webOrigins?: string[] }
 
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:3000'
 export type AppEnv = { Variables: { userId: string; ctx: RequestContext } }
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>()
+  const allowed = new Set(deps.webOrigins?.length ? deps.webOrigins : [DEFAULT_WEB_ORIGIN])
 
   // Antes da auth: o preflight (OPTIONS) não leva token e é respondido aqui.
   app.use(
     '/v1/*',
     cors({
-      origin: deps.webOrigin ?? DEFAULT_WEB_ORIGIN,
+      // Origem fora da lista: sem header, o navegador barra.
+      origin: (origin) => (allowed.has(origin) ? origin : null),
       allowHeaders: ['authorization', 'content-type', 'x-company-id'],
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     }),

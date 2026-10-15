@@ -95,6 +95,21 @@ describe('resolveRequestContext', () => {
     expect(row?.n).toBe(1)
   })
 
+  it('superadmin com company alheia e logAccess false → age como admin sem gravar log', async () => {
+    const ctx = await resolveRequestContext(sql, {
+      ...base,
+      action: 'GET /v1/posts',
+      userId: admin.userId,
+      requestedCompanyId: b.companyId,
+      logAccess: false,
+    })
+    expect(ctx).toMatchObject({ companyId: b.companyId, actingAsAdmin: true })
+    const [row] = await adminSql<{ n: number }[]>`
+      select count(*)::int as n from public.admin_access_log
+      where company_id = ${b.companyId} and action = 'GET /v1/posts' and admin_profile_id = ${admin.userId}`
+    expect(row?.n).toBe(0)
+  })
+
   it('superadmin sem header usa só as companies de que é membro', async () => {
     const ctx = await resolveRequestContext(sql, { ...base, userId: admin.userId })
     expect(ctx).toMatchObject({ companyId: admin.companyId, isPlatformAdmin: true, actingAsAdmin: false })

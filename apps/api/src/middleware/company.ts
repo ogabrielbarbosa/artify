@@ -10,7 +10,13 @@ const STATUS: Record<ContextErrorCode, ContentfulStatusCode> = {
   company_required: 400,
 }
 
-/** Monta o `RequestContext` a partir do usuário autenticado e do header `x-company-id`. */
+/** Métodos que só leem: não entram no `admin_access_log` (as leituras pelo Supabase também não). */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/**
+ * Monta o `RequestContext` a partir do usuário autenticado e do header `x-company-id`.
+ * Superadmin em company alheia: registra `POST /v1/admin/enter` e toda ação que não é leitura.
+ */
 export function company(sql: Sql) {
   return createMiddleware<AppEnv>(async (c, next) => {
     try {
@@ -19,6 +25,7 @@ export function company(sql: Sql) {
         requestedCompanyId: c.req.header('x-company-id'),
         action: `${c.req.method} ${c.req.path}`,
         origin: 'web',
+        logAccess: !READ_METHODS.has(c.req.method),
       })
       c.set('ctx', ctx)
     } catch (err) {
