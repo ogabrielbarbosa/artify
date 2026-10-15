@@ -138,6 +138,46 @@ describe('isolamento', () => {
     }
   })
 
+  it('claims não vazam depois de rollback', async () => {
+    const single = postgres(databaseUrl, { max: 1 })
+    try {
+      await expect(
+        withUser(single, a.userId, async (tx) => {
+          await tx.select().from(schema.company)
+          throw new Error('falha no meio')
+        }),
+      ).rejects.toThrow('falha no meio')
+      const rows = await single`select current_setting('request.jwt.claims', true) as c, current_user as r`
+      expect(rows[0]!.c ?? '').toBe('')
+      expect(rows[0]!.r).toBe('postgres')
+    } finally {
+      await single.end()
+    }
+  })
+
+  it('authenticated e anon não têm TRUNCATE/REFERENCES/TRIGGER em public (nem em tabela nova)', async () => {
+    const offending = (tx: Sql | postgres.TransactionSql) => tx<{ rel: string; role: string; priv: string }[]>`
+      select c.relname as rel, r.role, p.priv
+      from pg_class c
+      cross join (values ('authenticated'), ('anon')) r(role)
+      cross join (values ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(priv)
+      where c.relnamespace = 'public'::regnamespace
+        and c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and has_table_privilege(r.role, c.oid, p.priv)
+    `
+    expect(await offending(adminSql)).toEqual([])
+
+    // Tabela criada agora (como as migrations futuras) herda os default privileges.
+    const ROLLBACK = new Error('rollback')
+    await expect(
+      adminSql.begin(async (tx) => {
+        await tx`create table public.__acl_probe (id int)`
+        expect(await offending(tx)).toEqual([])
+        throw ROLLBACK
+      }),
+    ).rejects.toBe(ROLLBACK)
+  })
+
   it('anon não lê company', async () => {
     await expect(
       sql.begin(async (tx) => {

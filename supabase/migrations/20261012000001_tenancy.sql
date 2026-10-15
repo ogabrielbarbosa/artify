@@ -7,6 +7,9 @@ create extension if not exists vector with schema extensions;
 alter default privileges in schema public revoke all on tables from anon;
 alter default privileges in schema public revoke all on sequences from anon;
 alter default privileges in schema public revoke all on functions from anon;
+-- O default do Supabase dá a authenticated arwdDxtm em toda tabela nova de public.
+-- TRUNCATE ignora a RLS; REFERENCES e TRIGGER também não são para o app.
+alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated, anon;
 -- Funções nascem executáveis por PUBLIC (default global, não por schema), o que
 -- deixaria anon executá-las; quem precisa recebe grant explícito ou o default do
 -- Supabase para authenticated.
