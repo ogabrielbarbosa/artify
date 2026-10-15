@@ -40,8 +40,10 @@ export function createGemini(opts: GeminiOptions): AI {
   const pollMs = opts.pollIntervalMs ?? 2000
   const timeoutMs = opts.uploadTimeoutMs ?? 5 * 60_000
 
-  async function uploadAndWait(path: string, mimeType: string): Promise<Part> {
+  /** `uploaded` recebe o nome assim que o upload volta, para ser apagado mesmo se a espera falhar. */
+  async function uploadAndWait(path: string, mimeType: string, uploaded: string[]): Promise<Part> {
     let file = await ai.files.upload({ file: path, config: { mimeType } })
+    if (file.name) uploaded.push(file.name)
     const deadline = Date.now() + timeoutMs
     while (file.state !== FileState.ACTIVE) {
       if (file.state === FileState.FAILED) {
@@ -56,12 +58,25 @@ export function createGemini(opts: GeminiOptions): AI {
     return createPartFromUri(file.uri!, file.mimeType ?? mimeType)
   }
 
-  async function mediaPart(m: MediaInput): Promise<Part> {
+  async function mediaPart(m: MediaInput, uploaded: string[]): Promise<Part> {
     if ('url' in m) return createPartFromUri(m.url, m.mimeType)
     const { size } = await stat(m.path)
-    if (size > inlineMax) return uploadAndWait(m.path, m.mimeType)
+    if (size > inlineMax) return uploadAndWait(m.path, m.mimeType, uploaded)
     const data = (await readFile(m.path)).toString('base64')
     return { inlineData: { mimeType: m.mimeType, data } }
+  }
+
+  /** Melhor esforço: o Gemini expira o arquivo em 48 h de qualquer jeito, então falha só é registrada. */
+  async function deleteUploaded(names: string[]): Promise<void> {
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          await ai.files.delete({ name })
+        } catch (err) {
+          console.warn(`Gemini: não consegui apagar o arquivo ${name}`, err)
+        }
+      }),
+    )
   }
 
   return {
@@ -69,16 +84,27 @@ export function createGemini(opts: GeminiOptions): AI {
 
     async structured({ schema, system, text, media = [] }) {
       const { $schema: _omit, ...jsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>
-      const parts: Part[] = [...(await Promise.all(media.map(mediaPart))), { text }]
-      const res = await ai.models.generateContent({
-        model: opts.models.analysis,
-        contents: [{ role: 'user', parts }],
-        config: {
-          systemInstruction: system,
-          responseMimeType: 'application/json',
-          responseJsonSchema: jsonSchema,
-        },
-      })
+      const uploaded: string[] = []
+      let res: Awaited<ReturnType<typeof ai.models.generateContent>>
+      try {
+        // allSettled: se um upload falha, espera os outros terminarem para apagar todos no finally.
+        const settled = await Promise.allSettled(media.map((m) => mediaPart(m, uploaded)))
+        const failed = settled.find((r) => r.status === 'rejected')
+        if (failed) throw failed.reason
+        const parts: Part[] = [...settled.map((r) => (r as PromiseFulfilledResult<Part>).value), { text }]
+        res = await ai.models.generateContent({
+          model: opts.models.analysis,
+          contents: [{ role: 'user', parts }],
+          config: {
+            systemInstruction: system,
+            responseMimeType: 'application/json',
+            responseJsonSchema: jsonSchema,
+          },
+        })
+      } finally {
+        // Sem mídia guardada: o que subiu pela API de arquivos sai logo após a chamada.
+        await deleteUploaded(uploaded)
+      }
       if (!res.text) throw new Error('Gemini devolveu resposta vazia')
       let json: unknown
       try {

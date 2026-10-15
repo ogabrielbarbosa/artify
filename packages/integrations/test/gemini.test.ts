@@ -9,12 +9,13 @@ const m = vi.hoisted(() => ({
   embedContent: vi.fn(),
   upload: vi.fn(),
   get: vi.fn(),
+  delete: vi.fn(),
 }))
 
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
     models = { generateContent: m.generateContent, embedContent: m.embedContent }
-    files = { upload: m.upload, get: m.get }
+    files = { upload: m.upload, get: m.get, delete: m.delete }
   },
   FileState: { PROCESSING: 'PROCESSING', ACTIVE: 'ACTIVE', FAILED: 'FAILED' },
   createPartFromUri: (uri: string, mimeType: string) => ({ fileData: { fileUri: uri, mimeType } }),
@@ -98,6 +99,51 @@ describe('structured', () => {
         schema, system: 's', text: 't', media,
       }),
     ).rejects.toThrow(/timeout/i)
+  })
+
+  it('apaga da API de arquivos o que subiu, depois da chamada, mesmo se ela falhar', async () => {
+    m.upload.mockResolvedValue({ name: 'files/1', uri: 'gs://f/1', mimeType: 'video/mp4', state: 'ACTIVE' })
+    m.delete.mockResolvedValue({})
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'big.mp4')
+    writeFileSync(p, Buffer.alloc(11))
+    const media = [{ path: p, mimeType: 'video/mp4' }]
+
+    m.generateContent.mockImplementation(async () => {
+      expect(m.delete).not.toHaveBeenCalled()
+      return { text: '{"hook":"a","score":1}' }
+    })
+    await ai({ inlineMaxBytes: 10 }).structured({ schema, system: 's', text: 't', media })
+    expect(m.delete).toHaveBeenCalledWith({ name: 'files/1' })
+
+    m.delete.mockClear()
+    m.generateContent.mockRejectedValue(new Error('gemini fora'))
+    await expect(ai({ inlineMaxBytes: 10 }).structured({ schema, system: 's', text: 't', media })).rejects.toThrow(
+      'gemini fora',
+    )
+    expect(m.delete).toHaveBeenCalledWith({ name: 'files/1' })
+  })
+
+  it('falha ao apagar o arquivo não derruba a análise (só registra)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    m.upload.mockResolvedValue({ name: 'files/1', uri: 'gs://f/1', mimeType: 'video/mp4', state: 'ACTIVE' })
+    m.delete.mockRejectedValue(new Error('403'))
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'big.mp4')
+    writeFileSync(p, Buffer.alloc(11))
+    const out = await ai({ inlineMaxBytes: 10 }).structured({
+      schema, system: 's', text: 't', media: [{ path: p, mimeType: 'video/mp4' }],
+    })
+    expect(out).toEqual({ hook: 'a', score: 1 })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('files/1'), expect.any(Error))
+    warn.mockRestore()
+  })
+
+  it('mídia inline não chama delete', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'a.mp4')
+    writeFileSync(p, Buffer.from('abc'))
+    await ai().structured({ schema, system: 's', text: 't', media: [{ path: p, mimeType: 'video/mp4' }] })
+    expect(m.delete).not.toHaveBeenCalled()
   })
 
   it('mídia por URL vai como fileData/uri', async () => {
