@@ -1,0 +1,49 @@
+// Helpers de teste: conexão superuser só para montar e desmontar cenários.
+// Nunca importar isto em código de app.
+import { randomUUID } from 'node:crypto'
+import postgres from 'postgres'
+import type { Sql } from './client.js'
+
+export const databaseUrl =
+  process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:55322/postgres'
+
+export const adminSql: Sql = postgres(databaseUrl, { onnotice: () => {} })
+
+/** Insere direto em `auth.users`; o trigger de cadastro cria profile, company e owner. */
+export async function createTestUser(
+  opts: { companyName?: string; name?: string } = {},
+): Promise<{ userId: string; companyId: string }> {
+  const userId = randomUUID()
+  const email = `fulano-${userId}@teste.dev`
+  const meta: Record<string, string> = {}
+  if (opts.companyName !== undefined) meta.company_name = opts.companyName
+  if (opts.name !== undefined) meta.name = opts.name
+
+  await adminSql`
+    insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at)
+    values ('00000000-0000-0000-0000-000000000000', ${userId}, 'authenticated', 'authenticated', ${email},
+            ${adminSql.json(meta)}, '{}'::jsonb, now(), now())
+  `
+  const [row] = await adminSql<{ company_id: string }[]>`
+    select company_id from public.company_user where profile_id = ${userId} and role = 'owner'
+  `
+  if (!row) throw new Error(`trigger de cadastro não criou company para ${userId}`)
+  return { userId, companyId: row.company_id }
+}
+
+export async function makePlatformAdmin(userId: string): Promise<void> {
+  await adminSql`update public.profile set is_platform_admin = true where id = ${userId}`
+}
+
+/** Apaga as companies de que os usuários são owner e depois os próprios usuários (cascata em profile). */
+export async function deleteTestUsers(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  await adminSql.begin(async (tx) => {
+    await tx`
+      delete from public.company where id in (
+        select company_id from public.company_user where profile_id in ${tx(ids)} and role = 'owner'
+      )
+    `
+    await tx`delete from auth.users where id in ${tx(ids)}`
+  })
+}
