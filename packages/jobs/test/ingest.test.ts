@@ -1,0 +1,187 @@
+import { eq } from 'drizzle-orm'
+import { afterAll, describe, expect, it } from 'vitest'
+import { schema } from '@repo/db'
+import { adminSql, deleteTestUsers } from '@repo/db/testing'
+import { INGEST_POST_LIMIT } from '../src/config.js'
+import { ingestAccount } from '../src/handlers/ingest-account.js'
+import { endTestSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts, fixtureProfile } from './fakes.js'
+import { created, db, getAccount, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await endTestSql()
+  await adminSql.end()
+})
+
+async function scenario() {
+  const u = await newCompany()
+  const accountId = await insertAccount(u)
+  const jobId = await newJob(u, accountId)
+  return { ...u, accountId, jobId }
+}
+
+describe('ingestAccount', () => {
+  it('ingest grava snapshot da conta, posts com first_job_id e um snapshot por post', async () => {
+    const s = await scenario()
+    const deps = fakeDeps()
+    await ingestAccount(deps, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId })
+
+    expect(deps.instagram.calls.fetchProfile).toEqual(['ogabarbosa'])
+    expect(deps.instagram.calls.fetchPosts).toEqual([{ handle: 'ogabarbosa', limit: INGEST_POST_LIMIT }])
+
+    const profile = fixtureProfile()
+    const snaps = await db()
+      .select()
+      .from(schema.accountSnapshot)
+      .where(eq(schema.accountSnapshot.accountId, s.accountId))
+    expect(snaps).toHaveLength(1)
+    expect(snaps[0]).toMatchObject({
+      companyId: s.companyId,
+      capturedAt: FIXED_NOW,
+      followers: profile.followers,
+      following: profile.following,
+      postCount: profile.postCount,
+    })
+
+    const account = await getAccount(s.accountId)
+    expect(account).toMatchObject({
+      externalId: profile.externalId,
+      displayName: profile.displayName,
+      avatarUrl: profile.avatarUrl,
+      lastSyncedAt: FIXED_NOW,
+      status: 'active',
+    })
+
+    const fx = fixturePosts()
+    const posts = await postsOf(s.companyId, s.accountId)
+    expect(posts).toHaveLength(fx.length)
+    for (const p of posts) {
+      const src = fx.find((f) => f.externalId === p.externalId)!
+      expect(p).toMatchObject({
+        firstJobId: s.jobId,
+        format: src.format,
+        url: src.url,
+        caption: src.caption,
+        postedAt: src.postedAt,
+        views: src.views,
+        likes: src.likes,
+        comments: src.comments,
+        metricsUpdatedAt: FIXED_NOW,
+        analysisStatus: 'pending',
+      })
+      const ps = await snapshotsOf(p.id)
+      expect(ps).toHaveLength(1)
+      expect(ps[0]).toMatchObject({ capturedAt: FIXED_NOW, views: src.views, likes: src.likes, comments: src.comments })
+    }
+
+    const job = await getJob(s.jobId)
+    expect(job).toMatchObject({ status: 'running', total: fx.length, progress: 0 })
+    expect(job.startedAt).toBeInstanceOf(Date)
+    expect(job.finishedAt).toBeNull()
+  })
+
+  it('ingest enfileira analyze_post só para posts novos, com media no payload', async () => {
+    const s = await scenario()
+    const fx = fixturePosts()
+
+    // Um ingest anterior já trouxe os 3 primeiros posts.
+    const earlierJob = await newJob(s, s.accountId)
+    await ingestAccount(fakeDeps({ instagram: fakeInstagram({ posts: fx.slice(0, 3) }) }), {
+      accountId: s.accountId,
+      companyId: s.companyId,
+      jobId: earlierJob,
+    })
+
+    const deps = fakeDeps()
+    await ingestAccount(deps, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId })
+
+    const posts = await postsOf(s.companyId, s.accountId)
+    const idByExternal = new Map(posts.map((p) => [p.externalId, p.id]))
+    const expected = fx.slice(3).map((p) => ({
+      queue: 'analyze_post',
+      data: { postId: idByExternal.get(p.externalId), companyId: s.companyId, jobId: s.jobId, media: p.media },
+    }))
+    expect(deps.enqueued).toHaveLength(7)
+    expect(deps.enqueued).toEqual(expect.arrayContaining(expected))
+    expect(deps.enqueued.some((c) => c.data.media.videoUrl)).toBe(true)
+
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'running', total: 7 })
+  })
+
+  it('ingest de perfil inexistente → account not_found, job failed, não lança', async () => {
+    const s = await scenario()
+    const deps = fakeDeps({ instagram: fakeInstagram({ profile: null }) })
+    await expect(
+      ingestAccount(deps, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId }),
+    ).resolves.toBeUndefined()
+
+    expect((await getAccount(s.accountId)).status).toBe('not_found')
+    const job = await getJob(s.jobId)
+    expect(job).toMatchObject({ status: 'failed', error: 'not_found' })
+    expect(job.finishedAt).toBeInstanceOf(Date)
+    expect(deps.instagram.calls.fetchPosts).toEqual([])
+    expect(deps.enqueued).toEqual([])
+    expect(await postsOf(s.companyId, s.accountId)).toEqual([])
+  })
+
+  it('ingest de conta sem posts → job succeeded com total 0', async () => {
+    const s = await scenario()
+    const deps = fakeDeps({ instagram: fakeInstagram({ posts: [] }) })
+    await ingestAccount(deps, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId })
+
+    const job = await getJob(s.jobId)
+    expect(job).toMatchObject({ status: 'succeeded', total: 0, progress: 0 })
+    expect(job.startedAt).toBeInstanceOf(Date)
+    expect(job.finishedAt).toBeInstanceOf(Date)
+    expect(deps.enqueued).toEqual([])
+    const snaps = await db()
+      .select()
+      .from(schema.accountSnapshot)
+      .where(eq(schema.accountSnapshot.accountId, s.accountId))
+    expect(snaps).toHaveLength(1)
+  })
+
+  it('ingest repetido não duplica post, mantém first_job_id e acrescenta snapshot', async () => {
+    const s = await scenario()
+    await ingestAccount(fakeDeps(), { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId })
+
+    const later = new Date(FIXED_NOW.getTime() + 24 * 3600 * 1000)
+    const bumped = fixturePosts().map((p) => ({ ...p, views: (p.views ?? 0) + 100 }))
+    const secondJob = await newJob(s, s.accountId)
+    const deps = fakeDeps({ instagram: fakeInstagram({ posts: bumped }), now: () => later })
+    await ingestAccount(deps, { accountId: s.accountId, companyId: s.companyId, jobId: secondJob })
+
+    const posts = await postsOf(s.companyId, s.accountId)
+    expect(posts).toHaveLength(bumped.length)
+    for (const p of posts) {
+      const src = bumped.find((b) => b.externalId === p.externalId)!
+      expect(p.firstJobId).toBe(s.jobId)
+      expect(p.views).toBe(src.views)
+      expect(p.metricsUpdatedAt).toEqual(later)
+      const ps = (await snapshotsOf(p.id)).sort((a, b) => +a.capturedAt - +b.capturedAt)
+      expect(ps.map((x) => x.capturedAt)).toEqual([FIXED_NOW, later])
+      expect(ps[1]!.views).toBe(src.views)
+    }
+    expect(deps.enqueued).toEqual([])
+    expect(await getJob(secondJob)).toMatchObject({ status: 'succeeded', total: 0 })
+    expect((await getAccount(s.accountId)).lastSyncedAt).toEqual(later)
+  })
+
+  it('retry do mesmo job reenfileira os posts que ele mesmo inseriu', async () => {
+    const s = await scenario()
+    let calls = 0
+    const failing = fakeDeps({
+      enqueue: async () => {
+        if (++calls === 2) throw new Error('fila fora do ar')
+      },
+    })
+    await expect(
+      ingestAccount(failing, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId }),
+    ).rejects.toThrow('fila fora do ar')
+
+    const retry = fakeDeps()
+    await ingestAccount(retry, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId })
+    expect(retry.enqueued).toHaveLength(fixturePosts().length)
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'running', total: fixturePosts().length })
+  })
+})

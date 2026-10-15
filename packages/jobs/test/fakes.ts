@@ -1,0 +1,109 @@
+import { readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { createSql, type Sql } from '@repo/db'
+import { databaseUrl } from '@repo/db/testing'
+import {
+  normalizeIgPost,
+  normalizeIgProfile,
+  normalizeRedditPost,
+  type AI,
+  type IgPost,
+  type IgProfile,
+  type InstagramSource,
+  type RedditPost,
+  type RedditSource,
+} from '@repo/integrations'
+import type { JobDeps, QueueName } from '../src/deps.js'
+
+// Fixtures do @repo/integrations (sintéticas, nomes de campo reais do actor),
+// passadas pelos mesmos normalizers da produção.
+const fixture = (name: string): unknown[] =>
+  JSON.parse(readFileSync(new URL(`../../integrations/fixtures/${name}.json`, import.meta.url), 'utf8'))
+
+export const fixtureProfile = (): IgProfile => normalizeIgProfile(fixture('ig-profile-public')[0])!
+export const fixturePosts = (): IgPost[] => fixture('ig-posts').map(normalizeIgPost)
+export const fixtureRedditPosts = (): RedditPost[] =>
+  fixture('reddit-top')
+    .map(normalizeRedditPost)
+    .filter((p): p is RedditPost => p !== null)
+
+export const FIXED_NOW = new Date('2026-10-14T12:00:00.000Z')
+
+/** Uma conexão privilegiada (superuser local) com o drizzle acoplado, como em produção. */
+let shared: Sql | undefined
+export function testSql(): Sql {
+  shared ??= createSql(databaseUrl, { onnotice: () => {} })
+  return shared
+}
+export async function endTestSql(): Promise<void> {
+  await shared?.end()
+  shared = undefined
+}
+
+export type FakeInstagram = InstagramSource & {
+  calls: { fetchProfile: string[]; fetchPosts: { handle: string; limit: number; newerThan?: Date }[] }
+}
+
+/** Serve as fixtures. Ignora `newerThan` de propósito: o handler tem de descartar o que vier fora da janela. */
+export function fakeInstagram(
+  opts: { profile?: IgProfile | null; posts?: IgPost[]; post?: IgPost | null } = {},
+): FakeInstagram {
+  const calls: FakeInstagram['calls'] = { fetchProfile: [], fetchPosts: [] }
+  return {
+    calls,
+    async fetchProfile(handle) {
+      calls.fetchProfile.push(handle)
+      return opts.profile === undefined ? { ...fixtureProfile(), handle } : opts.profile
+    },
+    async fetchPosts(handle, { limit, newerThan }) {
+      calls.fetchPosts.push({ handle, limit, ...(newerThan ? { newerThan } : {}) })
+      return (opts.posts ?? fixturePosts()).slice(0, limit)
+    },
+    async fetchPost() {
+      return opts.post === undefined ? (fixturePosts()[0] ?? null) : opts.post
+    },
+  }
+}
+
+export function fakeReddit(posts: RedditPost[] = fixtureRedditPosts()): RedditSource {
+  return {
+    async fetchTop() {
+      return posts
+    },
+  }
+}
+
+export function fakeAI(
+  opts: { structured?: AI['structured']; embed?: AI['embed']; analysisModel?: string } = {},
+): AI {
+  return {
+    analysisModel: opts.analysisModel ?? 'fake-model',
+    structured:
+      opts.structured ??
+      (async () => {
+        throw new Error('fakeAI.structured não configurado')
+      }),
+    embed: opts.embed ?? (async () => Array.from({ length: 1536 }, () => 0)),
+  }
+}
+
+export type EnqueueCall = { queue: QueueName; data: any }
+
+export type FakeDeps = JobDeps & { instagram: FakeInstagram; enqueued: EnqueueCall[] }
+
+export function fakeDeps(overrides: Partial<Omit<JobDeps, 'instagram'>> & { instagram?: FakeInstagram } = {}): FakeDeps {
+  const enqueued: EnqueueCall[] = []
+  return {
+    sql: testSql(),
+    instagram: fakeInstagram(),
+    reddit: fakeReddit(),
+    ai: fakeAI(),
+    enqueue: async (queue, data) => {
+      enqueued.push({ queue, data })
+    },
+    now: () => FIXED_NOW,
+    tmpDir: tmpdir(),
+    ...overrides,
+    enqueued,
+  }
+}

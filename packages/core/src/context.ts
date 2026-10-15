@@ -1,7 +1,7 @@
 import { eq, sql as dsql } from 'drizzle-orm'
-import { schema, withUser, type Sql } from '@repo/db'
+import { schema, withUser, type Origin, type Sql } from '@repo/db'
 
-export type Origin = 'web' | 'mcp' | 'automation' | 'api'
+export type { Origin }
 
 export type RequestContext = {
   userId: string

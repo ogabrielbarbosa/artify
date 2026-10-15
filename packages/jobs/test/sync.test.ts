@@ -1,0 +1,125 @@
+import { eq } from 'drizzle-orm'
+import { afterAll, describe, expect, it } from 'vitest'
+import { schema } from '@repo/db'
+import { adminSql, deleteTestUsers } from '@repo/db/testing'
+import { INGEST_POST_LIMIT, SYNC_WINDOW_DAYS } from '../src/config.js'
+import { dailySync } from '../src/handlers/daily.js'
+import { ingestAccount } from '../src/handlers/ingest-account.js'
+import { syncAccount } from '../src/handlers/sync-account.js'
+import { endTestSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts } from './fakes.js'
+import { created, db, getAccount, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await endTestSql()
+  await adminSql.end()
+})
+
+const DAY = 24 * 3600 * 1000
+
+describe('syncAccount', () => {
+  it('sync ignora posts fora da janela de 30 dias', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const ingestJob = await newJob(u, accountId)
+    await ingestAccount(fakeDeps(), { accountId, companyId: u.companyId, jobId: ingestJob })
+
+    // Fixtures vão de 2026-10-02 a 2026-10-11; com now = 2026-11-05 12:00 a janela começa em 2026-10-06 12:00.
+    const now = new Date('2026-11-05T12:00:00.000Z')
+    const windowStart = new Date(now.getTime() - SYNC_WINDOW_DAYS * DAY)
+    const base = fixturePosts()[0]!
+    const freshNew = { ...base, externalId: 'SYNCNEW01', postedAt: new Date(now.getTime() - DAY) }
+    const oldNew = { ...base, externalId: 'SYNCOLD01', postedAt: new Date(windowStart.getTime() - DAY) }
+    const served = [freshNew, ...fixturePosts(), oldNew]
+
+    const syncJob = await newJob(u, accountId, 'sync_account')
+    const deps = fakeDeps({ instagram: fakeInstagram({ posts: served }), now: () => now })
+    await syncAccount(deps, { accountId, companyId: u.companyId, jobId: syncJob })
+
+    expect(deps.instagram.calls.fetchPosts).toEqual([
+      { handle: 'ogabarbosa', limit: INGEST_POST_LIMIT, newerThan: windowStart },
+    ])
+
+    const posts = await postsOf(u.companyId, accountId)
+    expect(posts.map((p) => p.externalId)).not.toContain('SYNCOLD01')
+    expect(posts).toHaveLength(fixturePosts().length + 1)
+
+    for (const p of posts) {
+      const snaps = await snapshotsOf(p.id)
+      const inWindow = p.postedAt! >= windowStart
+      if (p.externalId === 'SYNCNEW01') {
+        expect(snaps.map((s) => s.capturedAt)).toEqual([now])
+        expect(p.firstJobId).toBe(syncJob)
+      } else if (inWindow) {
+        expect(snaps.map((s) => s.capturedAt).sort((a, b) => +a - +b)).toEqual([FIXED_NOW, now])
+        expect(p.metricsUpdatedAt).toEqual(now)
+      } else {
+        expect(snaps.map((s) => s.capturedAt)).toEqual([FIXED_NOW])
+        expect(p.metricsUpdatedAt).toEqual(FIXED_NOW)
+      }
+    }
+    // A fixture tem posts dos dois lados da janela.
+    expect(posts.filter((p) => p.postedAt! < windowStart).length).toBeGreaterThan(0)
+
+    const newId = posts.find((p) => p.externalId === 'SYNCNEW01')!.id
+    expect(deps.enqueued).toEqual([
+      {
+        queue: 'analyze_post',
+        data: { postId: newId, companyId: u.companyId, jobId: syncJob, media: freshNew.media },
+      },
+    ])
+    expect(await getJob(syncJob)).toMatchObject({ status: 'running', total: 1 })
+
+    const snaps = await db()
+      .select()
+      .from(schema.accountSnapshot)
+      .where(eq(schema.accountSnapshot.accountId, accountId))
+    expect(snaps).toHaveLength(2)
+    expect((await getAccount(accountId)).lastSyncedAt).toEqual(now)
+  })
+
+  it('sync de perfil que sumiu → account not_found, job failed, não lança', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u, { kind: 'rival', handle: 'rival_sumiu' })
+    const jobId = await newJob(u, accountId, 'sync_account')
+    const deps = fakeDeps({ instagram: fakeInstagram({ profile: null }) })
+    await expect(syncAccount(deps, { accountId, companyId: u.companyId, jobId })).resolves.toBeUndefined()
+    expect((await getAccount(accountId)).status).toBe('not_found')
+    expect(await getJob(jobId)).toMatchObject({ status: 'failed', error: 'not_found' })
+  })
+})
+
+describe('dailySync', () => {
+  it('dailySync enfileira só own/rival active, com origin automation/daily_sync', async () => {
+    const u = await newCompany()
+    const own = await insertAccount(u, { kind: 'own', handle: 'dono' })
+    const rival = await insertAccount(u, { kind: 'rival', handle: 'rival_ativo' })
+    await insertAccount(u, { kind: 'reference', handle: 'referencia' })
+    await insertAccount(u, { kind: 'rival', handle: 'rival_sumido', status: 'not_found' })
+    await insertAccount(u, { kind: 'rival', handle: 'rival_pausado', status: 'paused' })
+
+    const deps = fakeDeps()
+    await dailySync(deps)
+
+    const jobs = await db().select().from(schema.job).where(eq(schema.job.companyId, u.companyId))
+    expect(jobs.map((j) => j.accountId).sort()).toEqual([own, rival].sort())
+    for (const j of jobs) {
+      expect(j).toMatchObject({
+        kind: 'sync_account',
+        status: 'queued',
+        origin: 'automation',
+        originDetail: 'daily_sync',
+        createdBy: null,
+      })
+    }
+
+    const mine = deps.enqueued.filter((c) => c.data.companyId === u.companyId)
+    expect(mine).toHaveLength(2)
+    for (const j of jobs) {
+      expect(mine).toContainEqual({
+        queue: 'sync_account',
+        data: { accountId: j.accountId, companyId: u.companyId, jobId: j.id },
+      })
+    }
+  })
+})

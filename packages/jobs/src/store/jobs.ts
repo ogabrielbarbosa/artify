@@ -1,0 +1,53 @@
+import { eq, sql as dsql } from 'drizzle-orm'
+import { createServiceDb, schema, type Sql } from '@repo/db'
+import type { JobOrigin } from '../deps.js'
+
+export type JobKind = (typeof schema.jobKinds)[number]
+
+export async function createJob(
+  sql: Sql,
+  a: { companyId: string; kind: JobKind; accountId?: string } & JobOrigin,
+): Promise<string> {
+  const [row] = await createServiceDb(sql)
+    .insert(schema.job)
+    .values({
+      companyId: a.companyId,
+      kind: a.kind,
+      accountId: a.accountId ?? null,
+      origin: a.origin,
+      originDetail: a.originDetail,
+      createdBy: a.createdBy,
+    })
+    .returning({ id: schema.job.id })
+  return row!.id
+}
+
+/**
+ * Marca o job como `running` com o `total` de itens que ele vai esperar
+ * (`incrementProgress` fecha ao alcançar). `total = 0` já fecha como `succeeded`.
+ */
+export async function startJob(sql: Sql, jobId: string, total: number): Promise<void> {
+  const done = total === 0
+  await createServiceDb(sql)
+    .update(schema.job)
+    .set({
+      status: done ? 'succeeded' : 'running',
+      total,
+      startedAt: dsql`coalesce(${schema.job.startedAt}, now())`,
+      finishedAt: done ? dsql`now()` : null,
+      error: null,
+    })
+    .where(eq(schema.job.id, jobId))
+}
+
+export async function failJob(sql: Sql, jobId: string, error: string): Promise<void> {
+  await createServiceDb(sql)
+    .update(schema.job)
+    .set({ status: 'failed', error, finishedAt: dsql`now()` })
+    .where(eq(schema.job.id, jobId))
+}
+
+/** Atômico no banco (`increment_job_progress`): fecha o job quando `progress` alcança `total`. */
+export async function incrementProgress(sql: Sql, jobId: string): Promise<void> {
+  await createServiceDb(sql).execute(dsql`select public.increment_job_progress(${jobId}::uuid)`)
+}

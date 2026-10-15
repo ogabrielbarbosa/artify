@@ -1,0 +1,80 @@
+import { and, eq } from 'drizzle-orm'
+import { createServiceDb, schema } from '@repo/db'
+import type { AnalyzePostData, JobDeps } from '../deps.js'
+import { INGEST_POST_LIMIT } from '../config.js'
+import { failJob, startJob } from '../store/jobs.js'
+import { insertAccountSnapshot, upsertPosts } from '../store/posts.js'
+
+export type AccountJobData = { accountId: string; companyId: string; jobId: string }
+
+/**
+ * Caminho comum de `ingestAccount` e `syncAccount`. Erros do Apify lançam (o
+ * pg-boss faz o retry); perfil inexistente ou privado é definitivo e não lança.
+ */
+export async function collectAccount(
+  deps: JobDeps,
+  data: AccountJobData,
+  opts: { newerThan?: Date } = {},
+): Promise<void> {
+  const db = createServiceDb(deps.sql)
+  const [account] = await db
+    .select({ handle: schema.account.handle })
+    .from(schema.account)
+    .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
+  if (!account) {
+    // Conta removida depois de enfileirar: nada a coletar, sem retry.
+    await failJob(deps.sql, data.jobId, 'account_deleted')
+    return
+  }
+
+  const profile = await deps.instagram.fetchProfile(account.handle)
+  if (!profile) {
+    await db
+      .update(schema.account)
+      .set({ status: 'not_found' })
+      .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
+    await failJob(deps.sql, data.jobId, 'not_found')
+    return
+  }
+
+  const capturedAt = deps.now()
+  await insertAccountSnapshot(deps.sql, data.companyId, data.accountId, profile, capturedAt)
+  await db
+    .update(schema.account)
+    .set({
+      externalId: profile.externalId,
+      displayName: profile.displayName,
+      avatarUrl: profile.avatarUrl,
+      lastSyncedAt: capturedAt,
+      status: 'active',
+    })
+    .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
+
+  const fetched = await deps.instagram.fetchPosts(account.handle, {
+    limit: INGEST_POST_LIMIT,
+    ...(opts.newerThan ? { newerThan: opts.newerThan } : {}),
+  })
+  // O actor pode devolver posts fixados antigos mesmo com `onlyPostsNewerThan`.
+  const newerThan = opts.newerThan
+  const posts = newerThan ? fetched.filter((p) => p.postedAt >= newerThan) : fetched
+
+  const upserted = await upsertPosts(deps.sql, {
+    companyId: data.companyId,
+    accountId: data.accountId,
+    jobId: data.jobId,
+    posts,
+    capturedAt,
+  })
+  const fresh = upserted.filter((u) => u.isNew)
+
+  await startJob(deps.sql, data.jobId, fresh.length)
+  for (const { postId, post } of fresh) {
+    const payload: AnalyzePostData = { postId, companyId: data.companyId, jobId: data.jobId, media: post.media }
+    await deps.enqueue('analyze_post', payload)
+  }
+}
+
+/** Perfil + últimos `INGEST_POST_LIMIT` posts; um `analyze_post` por post novo. */
+export function ingestAccount(deps: JobDeps, data: AccountJobData): Promise<void> {
+  return collectAccount(deps, data)
+}

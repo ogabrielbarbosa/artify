@@ -1,0 +1,109 @@
+import { sql as dsql } from 'drizzle-orm'
+import { createServiceDb, schema, type Sql } from '@repo/db'
+import type { IgPost, IgProfile } from '@repo/integrations'
+
+const excluded = (column: string) => dsql.raw(`excluded.${column}`)
+
+/**
+ * Upsert por (company_id, platform, external_id): atualiza metadados, métricas e
+ * `metrics_updated_at`; `first_job_id` só é gravado na inserção. Acrescenta um
+ * `post_snapshot` por post (séries temporais só crescem).
+ *
+ * `isNew` = o post foi trazido por **este** job (`first_job_id = jobId`): na
+ * primeira execução é a inserção; num retry do mesmo job, os posts que ele
+ * inseriu continuam "novos" para que a análise seja reenfileirada. Post que
+ * outro job trouxe nunca é novo, então reingestão e sync não reanalisam.
+ */
+export async function upsertPosts(
+  sql: Sql,
+  a: { companyId: string; accountId: string; jobId: string; posts: IgPost[]; capturedAt: Date },
+): Promise<{ postId: string; isNew: boolean; post: IgPost }[]> {
+  // O mesmo shortCode duas vezes no lote (ex.: fixado repetido) quebraria o ON CONFLICT.
+  const byExternal = new Map(a.posts.map((p) => [p.externalId, p]))
+  const posts = [...byExternal.values()]
+  if (posts.length === 0) return []
+
+  return createServiceDb(sql).transaction(async (tx) => {
+    const rows = await tx
+      .insert(schema.post)
+      .values(
+        posts.map((p) => ({
+          companyId: a.companyId,
+          accountId: a.accountId,
+          platform: 'instagram' as const,
+          externalId: p.externalId,
+          format: p.format,
+          url: p.url,
+          thumbnailUrl: p.thumbnailUrl,
+          caption: p.caption,
+          postedAt: p.postedAt,
+          durationSeconds: p.durationSeconds === null ? null : String(p.durationSeconds),
+          isPinned: p.isPinned,
+          views: p.views,
+          likes: p.likes,
+          comments: p.comments,
+          shares: p.shares,
+          metricsUpdatedAt: a.capturedAt,
+          firstJobId: a.jobId,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [schema.post.companyId, schema.post.platform, schema.post.externalId],
+        set: {
+          format: excluded('format'),
+          url: excluded('url'),
+          thumbnailUrl: excluded('thumbnail_url'),
+          caption: excluded('caption'),
+          postedAt: excluded('posted_at'),
+          durationSeconds: excluded('duration_seconds'),
+          isPinned: excluded('is_pinned'),
+          views: excluded('views'),
+          likes: excluded('likes'),
+          comments: excluded('comments'),
+          shares: excluded('shares'),
+          metricsUpdatedAt: excluded('metrics_updated_at'),
+        },
+      })
+      .returning({
+        id: schema.post.id,
+        externalId: schema.post.externalId,
+        firstJobId: schema.post.firstJobId,
+      })
+
+    const result = rows.map((r) => ({
+      postId: r.id,
+      isNew: r.firstJobId === a.jobId,
+      post: byExternal.get(r.externalId)!,
+    }))
+
+    await tx.insert(schema.postSnapshot).values(
+      result.map(({ postId, post }) => ({
+        companyId: a.companyId,
+        postId,
+        capturedAt: a.capturedAt,
+        views: post.views,
+        likes: post.likes,
+        comments: post.comments,
+        shares: post.shares,
+      })),
+    )
+    return result
+  })
+}
+
+export async function insertAccountSnapshot(
+  sql: Sql,
+  companyId: string,
+  accountId: string,
+  p: IgProfile,
+  capturedAt: Date,
+): Promise<void> {
+  await createServiceDb(sql).insert(schema.accountSnapshot).values({
+    companyId,
+    accountId,
+    capturedAt,
+    followers: p.followers,
+    following: p.following,
+    postCount: p.postCount,
+  })
+}
