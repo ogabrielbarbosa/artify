@@ -34,7 +34,7 @@ export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded',
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
 export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
 
-export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit'] as const
+export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post'] as const
 
 const tz = { withTimezone: true } as const
 
@@ -108,7 +108,10 @@ export const job = pgTable(
   },
   (t) => [
     unique().on(t.companyId, t.id),
-    check('job_kind_check', sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit')`),
+    check(
+      'job_kind_check',
+      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post')`,
+    ),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
       'set null',
     ),

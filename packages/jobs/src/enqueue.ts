@@ -1,6 +1,7 @@
 import type { JobDeps, JobOrigin } from './deps.js'
 import type { AccountJobData } from './handlers/ingest-account.js'
 import type { AnalyzeUrlData } from './handlers/analyze-url.js'
+import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 
 export type EnqueueDeps = Pick<JobDeps, 'sql' | 'enqueue'>
@@ -13,7 +14,8 @@ export type EnqueueDeps = Pick<JobDeps, 'sql' | 'enqueue'>
  */
 export async function enqueueJob(
   deps: EnqueueDeps,
-  job: { companyId: string; kind: JobKind; accountId?: string } & JobOrigin,
+  // Só kinds que já têm fila: um kind novo no banco não vira envio sem a fila.
+  job: { companyId: string; kind: Extract<JobKind, QueueName>; accountId?: string } & JobOrigin,
   payload: (jobId: string) => object,
 ): Promise<{ jobId: string }> {
   return deps.sql.begin(async (tx) => {
