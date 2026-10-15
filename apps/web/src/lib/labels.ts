@@ -141,3 +141,13 @@ export function analysisValueLabel(kind: keyof typeof ANALYSIS_VALUES, value: st
   const labels: Record<string, string> = ANALYSIS_VALUES[kind]
   return labels[value] ?? value
 }
+
+/**
+ * `admin_access_log.action` guarda "<MÉTODO> <caminho>" de cada chamada feita na company alheia.
+ * A entrada vira "Entrou como admin"; escritas viram "Alterou dados" e leituras "Consultou dados".
+ */
+export function adminActionLabel(action: string): string {
+  if (action === 'POST /v1/admin/enter') return 'Entrou como admin'
+  const method = action.split(' ')[0]
+  return method === 'GET' || method === 'HEAD' ? 'Consultou dados' : 'Alterou dados'
+}
