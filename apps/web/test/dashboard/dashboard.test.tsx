@@ -76,6 +76,7 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let ownStatus = 'active'
+let hasOwn = true
 
 async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(String(input))
@@ -83,8 +84,8 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     return json(200, {
       user: { id: 'u-1', email: 'ana@clinica.com', name: 'Ana', isPlatformAdmin: false },
       company: { id: 'c-1', name: 'Clínica Sorriso', niche: null },
-      actingAsAdmin: false,
-      ownAccount: { id: 'a-own', handle: 'clinicasorriso', status: ownStatus },
+      actingAsAdmin: !hasOwn,
+      ownAccount: hasOwn ? { id: 'a-own', handle: 'clinicasorriso', status: ownStatus } : null,
     })
   }
   return json(404, { error: 'not_found' })
@@ -128,6 +129,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
   ownStatus = 'active'
+  hasOwn = true
   db.tables = {
     account: [account('a-own', 'clinicasorriso', 'own'), account('a-rival', 'dra.marina', 'rival')],
     job: [],
@@ -253,5 +255,40 @@ describe('Dashboard', () => {
     )
     // Rivais em resumo é da company, sempre com o id dela.
     expect(db.rpcCalls).toContainEqual(['rivals_summary', expect.objectContaining({ p_company_id: 'c-1' })])
+  })
+
+  it('sem conta própria mostra "Adicione seu Instagram" → Conexões', async () => {
+    hasOwn = false
+    db.tables.account = []
+    await renderPage()
+    expect(await screen.findByRole('heading', { name: 'Adicione seu Instagram' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Adicionar Instagram' })).toHaveAttribute('href', '/conexoes')
+    expect(screen.queryByRole('group', { name: 'Views no período' })).not.toBeInTheDocument()
+  })
+
+  it('período sem posts: indicadores "—" e "Nenhum post publicado neste período"', async () => {
+    db.rpc.dashboard_summary = () => [
+      summary({ views: null, likes: null, comments: null, prev_views: null, prev_likes: null, prev_comments: null, posts: 0 }),
+    ]
+    await renderPage()
+    for (const label of ['Views no período', 'Curtidas no período', 'Comentários no período']) {
+      const card = await kpi(label)
+      await waitFor(() => expect(card).toHaveTextContent('—'))
+      expect(card).toHaveTextContent('Sem dados no período')
+      expect(card).not.toHaveTextContent('%')
+    }
+    const chart = await screen.findByRole('region', { name: 'Desempenho dos posts' })
+    expect(await within(chart).findByText('Nenhum post publicado neste período')).toBeInTheDocument()
+  })
+
+  it('toda leitura de tabela filtra pela company do workspace', async () => {
+    await renderPage()
+    await screen.findByRole('heading', { name: 'Desempenho dos posts' })
+    await waitFor(() => {
+      for (const table of ['post_with_score', 'reddit_post', 'account', 'job']) {
+        expect(db.filters).toContainEqual([table, 'company_id', 'c-1'])
+      }
+    })
+    expect(db.filters.filter(([, col]) => col === 'company_id').every(([, , v]) => v === 'c-1')).toBe(true)
   })
 })

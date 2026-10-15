@@ -1,7 +1,6 @@
 'use client'
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { useState } from 'react'
 import type { OutlierTier } from '../labels'
 import { getSupabaseBrowser } from '../supabase-browser'
 import {
@@ -181,19 +180,15 @@ export function useTopPosts(
   })
 }
 
-/** "Agora" fixo por montagem: janelas relativas ("últimos 30 dias") sem trocar a chave a cada render. */
-function useMountTime(): number {
-  const [now] = useState(() => Date.now())
-  return now
-}
+/** Janelas relativas ("últimos 30 dias", "últimas 24 h") contam a partir de cada busca, e voltar à aba rebusca. */
+const sinceNow = (ms: number) => new Date(Date.now() - ms).toISOString()
 
 /** Posts Viral e Hit dos últimos 30 dias, meus e dos rivais (independe do período e da conta). */
 export function useRecentOutliers(companyId: string): UseQueryResult<PostListItem[]> {
-  const now = useMountTime()
-  const since = new Date(now - OUTLIERS_DAYS * DAY_MS).toISOString()
   return useQuery({
-    queryKey: dashboardKey(companyId, 'outliers', since),
+    queryKey: dashboardKey(companyId, 'outliers'),
     queryFn: async () => {
+      const since = sinceNow(OUTLIERS_DAYS * DAY_MS)
       const { data, error } = await postsQuery(companyId)
         .in('account.kind', ['own', 'rival'])
         .in('outlier_tier', ['viral', 'hit'])
@@ -205,6 +200,7 @@ export function useRecentOutliers(companyId: string): UseQueryResult<PostListIte
       return ((data ?? []) as unknown as PostQueryRow[]).map(toItem)
     },
     enabled: Boolean(companyId),
+    refetchOnWindowFocus: true,
   })
 }
 
@@ -251,11 +247,10 @@ export function useRivalsSummary(companyId: string, range: DashboardRange): UseQ
 
 /** Os 5 posts do Reddit com maior score publicados nas últimas 24 h. */
 export function useRedditToday(companyId: string): UseQueryResult<RedditPostItem[]> {
-  const now = useMountTime()
-  const since = new Date(now - DAY_MS).toISOString()
   return useQuery({
-    queryKey: [...redditPostsKey(companyId), 'dashboard', since],
+    queryKey: [...redditPostsKey(companyId), 'dashboard'],
     queryFn: async () => {
+      const since = sinceNow(DAY_MS)
       const { data, error } = await getSupabaseBrowser()
         .from('reddit_post')
         .select(
@@ -270,5 +265,6 @@ export function useRedditToday(companyId: string): UseQueryResult<RedditPostItem
       return (data ?? []) as unknown as RedditPostItem[]
     },
     enabled: Boolean(companyId),
+    refetchOnWindowFocus: true,
   })
 }

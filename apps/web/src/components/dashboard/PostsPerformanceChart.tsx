@@ -41,6 +41,8 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePost[] | undefined; loading: boolean }) {
   const router = useRouter()
   const data: Bar[] = (posts ?? []).map((p) => ({ ...p, label: formatDay(p.posted_at) }))
+  // O recharts passa ao tickFormatter o índice do tick visível (não o da barra): rótulo pelo id.
+  const labelById = new Map(data.map((p) => [p.id, p.label]))
   const peak = data.reduce<number | null>((max, p) => (p.views !== null && (max === null || p.views > max) ? p.views : max), null)
   const tiers = new Set(data.map((p) => p.outlier_tier ?? 'none'))
   const legend = LEGEND.filter((t) => t !== 'none' || tiers.has('none'))
@@ -76,7 +78,7 @@ export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePo
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 24, right: 0, bottom: 0, left: 0 }} barCategoryGap="20%">
               <CartesianGrid vertical={false} stroke="var(--color-border)" />
-              <XAxis dataKey="id" tickFormatter={(_: string, i: number) => data[i]?.label ?? ''} tick={axisTick} tickLine={false} axisLine={false} minTickGap={24} />
+              <XAxis dataKey="id" tickFormatter={(id: string) => labelById.get(id) ?? ''} tick={axisTick} tickLine={false} axisLine={false} minTickGap={24} />
               <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={axisTick} tickLine={false} axisLine={false} width={64} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-surface-subtle)' }} />
               <Bar
