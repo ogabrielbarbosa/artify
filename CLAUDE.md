@@ -114,7 +114,7 @@ em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
 |---|---|
 | `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
-| `WEB_ORIGIN` | Origem do app web liberada no CORS de `/v1/*` (padrão `http://localhost:3000`) |
+| `WEB_ORIGIN` | Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (padrão `http://localhost:3000`) |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as quatro abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
 | `APIFY_TOKEN` | Apify (Instagram e Reddit) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
@@ -151,13 +151,30 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
 - `pnpm seed:dev` apaga e recria `dev@teste.dev` (company com conta própria,
   rivais, referência, subreddits e cards) e `dev-admin@teste.dev` (superadmin
   com outra company), e grava `DEV_USER_EMAIL`/`DEV_USER_PASSWORD` (e as do
-  admin) no `.env.local`, que é gitignored. O seed é `apps/web/e2e/seed.ts`.
+  admin) no `.env.local`, que é gitignored. O seed é `apps/web/e2e/seed.ts` e
+  recusa rodar se o `DATABASE_URL` não for `127.0.0.1`/`localhost`.
 - **E2E:** a stack local tem de estar de pé e os pacotes construídos
   (`pnpm build`). O global-setup refaz o seed `e2e-…@teste.dev` a cada rodada e
   salva as sessões em `apps/web/e2e/.auth/` (gitignored). Sem workers, jobs
   ficam na fila: o E2E confere o estado "na fila", não a coleta.
 - Mudou `[auth]` no `supabase/config.toml` (ex.: redirects)? Reinicie a stack
   do creatorhub: `pnpm exec supabase stop && pnpm exec supabase start`.
+
+### Deploy (checklist)
+
+- **Vercel (web):** Root Directory `apps/web`; build `next build` (o padrão; o
+  `tsconfig.build.json` checa só `src`, então não precisa do `dist` dos pacotes).
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e
+  `NEXT_PUBLIC_API_URL` (URL pública da api) configuradas **antes** do build: são
+  embutidas no bundle, mudou → redeploy.
+- **Railway (api):** `pnpm build && pnpm --filter @repo/api start`. `WEB_ORIGIN`
+  com a lista de origens do web (domínio de produção e, se usar, os previews
+  da Vercel, separados por vírgula); `DATABASE_URL` do **session pooler**
+  (5432), nunca o transaction pooler (6543); demais variáveis da tabela acima.
+- **Supabase nuvem:** migrations por `supabase db push`. Em Auth → URL
+  Configuration: **Site URL** = domínio do web e, em **Redirect URLs**,
+  `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o
+  link de recuperar senha cai no lugar errado.
 
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),

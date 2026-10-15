@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto'
 import type { TxSql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
-import { seedFixture, type SeedFixture } from './fixture'
+import { metrics, ownSpecs, postedHoursOffset, rivalSpecs, seedFixture, type PostSpec, type SeedFixture } from './fixture'
 import { assertLocalDatabase } from './local-db'
 
 export { seedFixture, type SeedFixture }
@@ -57,15 +57,6 @@ async function signUp(
     select company_id from public.company_user where profile_id = ${id} and role = 'owner'`
   if (!row) throw new Error(`trigger de cadastro não criou company para ${user.email}`)
   return { id, email: user.email, password, companyId: row.company_id }
-}
-
-type PostSpec = {
-  daysAgo: number
-  format: 'reel' | 'carousel'
-  views: number | null
-  likes: number | null
-  comments: number | null
-  shares: number | null
 }
 
 type Tx = TxSql
@@ -124,7 +115,7 @@ async function insertPosts(
   const ids: string[] = []
   for (const [i, s] of specs.entries()) {
     const failed = opts.failedIndex === i
-    const postedAt = at(s.daysAgo, (i * 5) % 14)
+    const postedAt = at(s.daysAgo, postedHoursOffset(i))
     const [row] = await tx<{ id: string }[]>`
       insert into public.post (
         company_id, account_id, external_id, format, url, caption, posted_at, duration_seconds,
@@ -188,41 +179,6 @@ async function insertPosts(
     if (snapshots.length > 0) await tx`insert into public.post_snapshot ${tx(snapshots)}`
   }
   return ids
-}
-
-/** Métricas "normais" em torno de `base`, com curtidas nulas a cada 5 posts (curtidas ocultas). */
-function metrics(i: number, views: number | null, hideLikes: boolean): Omit<PostSpec, 'daysAgo' | 'format'> {
-  return {
-    views,
-    likes: hideLikes || views === null ? null : Math.round(views * 0.06),
-    comments: views === null ? null : Math.round(views * 0.004) + (i % 7),
-    shares: i % 3 === 0 || views === null ? null : Math.round(views * 0.01),
-  }
-}
-
-/**
- * Conta própria: 30 posts, um a cada 2 dias (60 → 2 dias atrás). Os 5 primeiros ficam "Sem base";
- * #20 (20 dias) é viral e #25 (10 dias) é hit, ambos com curtidas ocultas; #17 abaixo da média.
- */
-function ownSpecs(): PostSpec[] {
-  return Array.from({ length: 30 }, (_, i) => {
-    let views: number | null = 8000 + ((i * 937) % 4000)
-    if (i === 20) views = 65_000
-    if (i === 25) views = 26_000
-    if (i === 17) views = 3_000
-    if (i === 3) views = null
-    return { daysAgo: 60 - 2 * i, format: i % 2 === 0 ? 'reel' : 'carousel', ...metrics(i, views, i % 5 === 0) }
-  })
-}
-
-/** Rival: 12 posts (40 → 7 dias atrás) com um viral e um hit nos últimos 30 dias. */
-function rivalSpecs(base: number, viral: number, hit: number): PostSpec[] {
-  return Array.from({ length: 12 }, (_, i) => {
-    let views = base + ((i * 1733) % (base / 2))
-    if (i === viral) views = base * 7
-    if (i === hit) views = Math.round(base * 2.8)
-    return { daysAgo: 40 - 3 * i, format: i % 3 === 0 ? 'carousel' : 'reel', ...metrics(i, views, i === 4) }
-  })
 }
 
 async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
