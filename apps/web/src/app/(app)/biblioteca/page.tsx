@@ -13,7 +13,7 @@ import type { PendingLink } from '@/components/library/PostCard'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { Button, Input, useToast, ViewToggle } from '@/components/ui'
 import { formatDayTime } from '@/lib/format'
-import { libraryQueryString, parseLibraryState, TAB_KIND, type LibraryState, type LibraryTab } from '@/lib/library-url'
+import { libraryQueryString, parseLibraryState, rememberLibraryQuery, TAB_KIND, type LibraryState, type LibraryTab } from '@/lib/library-url'
 import { subredditsKey, useSyncReddit } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { redditPostsKey, useLastRedditSync, usePostsRealtime } from '@/lib/queries/posts'
@@ -40,6 +40,8 @@ function Biblioteca() {
   const [searchUnavailable, setSearchUnavailable] = useState(false)
   usePostsRealtime(companyId)
   useRefreshRedditOnSync(companyId, jobs)
+  // O detalhe do post volta para esta aba com estes filtros.
+  useEffect(() => rememberLibraryQuery(libraryQueryString(state)), [state])
 
   const update = useCallback(
     (patch: Partial<LibraryState>) => {

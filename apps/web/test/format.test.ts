@@ -64,8 +64,12 @@ describe('formatDay', () => {
 })
 
 describe('formatDateTime', () => {
+  const now = new Date('2026-10-14T15:00:00Z')
   it('dia e hora no fuso de SP', () => {
-    expect(formatDateTime('2026-10-14T02:30:00Z')).toBe('13 out, 23:30')
+    expect(formatDateTime('2026-10-14T02:30:00Z', now)).toBe('13 out, 23:30')
+  })
+  it('com ano fora do ano corrente', () => {
+    expect(formatDateTime('2025-03-07T12:05:00Z', now)).toBe('7 mar 2025, 09:05')
   })
 })
 

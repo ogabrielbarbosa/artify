@@ -64,12 +64,13 @@ export function formatRelative(d: Date | string, now: Date = new Date()): string
   return formatDay(date, now)
 }
 
-/** '12 out, 14:30' no fuso de SP. */
-export function formatDateTime(d: Date | string): string {
-  const p = inSaoPaulo(toDate(d))
+/** '12 out, 14:30' no fuso de SP; fora do ano corrente, '12 out 2025, 14:30'. */
+export function formatDateTime(d: Date | string, now: Date = new Date()): string {
+  const date = toDate(d)
+  const p = inSaoPaulo(date)
   const hh = String(p.hour).padStart(2, '0')
   const mm = String(p.minute).padStart(2, '0')
-  return `${p.day} ${MONTHS[p.month - 1]}, ${hh}:${mm}`
+  return `${formatDay(date, now)}, ${hh}:${mm}`
 }
 
 /** 75 → '1:15'; 3725 → '1:02:05'; null → '—'. */

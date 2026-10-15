@@ -10,6 +10,8 @@ const TABS: { value: LibraryTab; label: string }[] = [
   { value: 'reddit', label: 'Reddit' },
 ]
 
+export const tabLabel = (tab: LibraryTab) => TABS.find((t) => t.value === tab)!.label
+
 /** Abas da Biblioteca; o conteúdo é da página (a aba vive na URL). */
 export function LibraryTabs({ value, onChange }: { value: LibraryTab; onChange: (tab: LibraryTab) => void }) {
   return (

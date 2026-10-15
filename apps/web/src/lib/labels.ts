@@ -81,3 +81,63 @@ export function jobErrorLabel(kind: JobKind, error: string | null, short = false
   if (error === 'account_deleted') return 'Conta removida'
   return short ? 'Erro na coleta' : 'A coleta falhou depois de várias tentativas'
 }
+
+/**
+ * `post.analysis_error` (códigos dos workers: `no_media`, `download_failed: HTTP 403`, `not_found`,
+ * `retries_exhausted: …`) em texto para a pessoa.
+ */
+export function analysisErrorLabel(error: string | null): string {
+  if (!error) return 'A análise falhou.'
+  if (error === 'no_media') return 'O Instagram não entregou a mídia deste post.'
+  if (error === 'not_found') return 'Post não encontrado no Instagram.'
+  if (error === 'download_failed: HTTP 413') return 'O vídeo passou do tamanho máximo para análise.'
+  if (error.startsWith('download_failed')) return 'Não deu para baixar a mídia (o link expirou ou o post foi apagado).'
+  if (error.startsWith('retries_exhausted')) return 'A análise falhou depois de várias tentativas.'
+  return 'A análise falhou.'
+}
+
+/**
+ * Valores de lista fechada que a análise (Gemini) devolve em inglês (prompts em packages/jobs).
+ * Valor fora da lista aparece como veio.
+ */
+const ANALYSIS_VALUES = {
+  slideRole: {
+    hook: 'Gancho',
+    context: 'Contexto',
+    body: 'Valor',
+    rehook: 'Novo gancho',
+    proof: 'Prova',
+    cta: 'CTA',
+  },
+  hookStructure: {
+    'Secret Reveal': 'Revelação de segredo',
+    Educational: 'Educativo',
+    Contrarian: 'Contraintuitivo',
+    Question: 'Pergunta',
+    'Raw Shock': 'Choque',
+    Experimentation: 'Experimento',
+    Comparison: 'Comparação',
+  },
+  visualFormat: {
+    'Talking Head': 'Falando para a câmera',
+    'Screen Recording': 'Gravação de tela',
+    'Split Screen': 'Tela dividida',
+    'B-Roll': 'B-roll',
+    'Text Only': 'Só texto',
+    'Mixed/Overlay': 'Misto com sobreposição',
+    'Product Demo': 'Demonstração de produto',
+  },
+  contentStructure: {
+    Listicle: 'Lista',
+    'Step-by-Step': 'Passo a passo',
+    Story: 'História',
+    Demonstration: 'Demonstração',
+    'Problem/Solution': 'Problema e solução',
+    Rant: 'Desabafo',
+  },
+} as const satisfies Record<string, Record<string, string>>
+
+export function analysisValueLabel(kind: keyof typeof ANALYSIS_VALUES, value: string): string {
+  const labels: Record<string, string> = ANALYSIS_VALUES[kind]
+  return labels[value] ?? value
+}

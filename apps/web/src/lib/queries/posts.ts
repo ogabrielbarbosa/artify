@@ -207,6 +207,133 @@ export function usePostsRealtime(companyId: string): void {
   }, [companyId, qc, instance])
 }
 
+/** Uma medição de `post_snapshot` (série que só cresce); nulos ficam nulos (lacuna no gráfico). */
+export type PostSnapshotPoint = {
+  captured_at: string
+  views: number | null
+  likes: number | null
+  comments: number | null
+  shares: number | null
+}
+
+export type PostSlide = { index: number; text: string; role: string }
+
+/** A análise mais recente do post (`post_analysis`, versionada por modelo). */
+export type PostAnalysis = {
+  id: string
+  created_at: string
+  model: string
+  transcript: string | null
+  slides: PostSlide[] | null
+  spoken_hook: string | null
+  hook_framework: string | null
+  hook_structure: string | null
+  text_hook: string | null
+  visual_hook_graphic: string | null
+  visual_hook_movement: string | null
+  visual_hook_layout: string | null
+  visual_format: string | null
+  audio_hook_structure: string | null
+  audio_hook_specifics: string | null
+  topic: string | null
+  topic_summary: string | null
+  content_structure: string | null
+  cta: string | null
+}
+
+/** Detalhe do post (mapa §4.2): `post_with_score` + conta + série de snapshots + análise mais recente. */
+export type PostDetailData = Omit<PostListItem, 'topic'> & {
+  caption: string | null
+  is_pinned: boolean
+  metrics_updated_at: string | null
+  analysis_error: string | null
+  baseline_median: number | null
+  snapshots: PostSnapshotPoint[]
+  analysis: PostAnalysis | null
+  /** Views dos posts anteriores da conta que formam a base (até 20, do mais antigo ao mais novo). */
+  priorViews: number[]
+}
+
+const ANALYSIS_COLUMNS =
+  'id, created_at, model, transcript, slides, spoken_hook, hook_framework, hook_structure, text_hook, ' +
+  'visual_hook_graphic, visual_hook_movement, visual_hook_layout, visual_format, audio_hook_structure, ' +
+  'audio_hook_specifics, topic, topic_summary, content_structure, cta'
+
+const POST_DETAIL_SELECT =
+  'id, account_id, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
+  'caption, is_pinned, metrics_updated_at, analysis_status, analysis_error, outlier_tier, outlier_score, baseline_median, ' +
+  'account:account!post_company_id_account_id_fkey!inner(handle, avatar_url, kind), ' +
+  'snapshots:post_snapshot!post_snapshot_company_id_post_id_fkey(captured_at, views, likes, comments, shares), ' +
+  `analysis:post_analysis!post_analysis_company_id_post_id_fkey(${ANALYSIS_COLUMNS})`
+
+/** Janela da mediana (a view `post_with_score` usa os 20 anteriores). */
+const BASELINE_WINDOW = 20
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+type PostDetailRow = Omit<PostDetailData, 'outlier_score' | 'baseline_median' | 'analysis' | 'priorViews'> & {
+  outlier_score: number | string | null
+  baseline_median: number | string | null
+  analysis: PostAnalysis[] | null
+}
+
+const toNumber = (v: number | string | null) => (v === null ? null : Number(v))
+
+async function fetchPost(companyId: string, id: string): Promise<PostDetailData | null> {
+  const supabase = getSupabaseBrowser()
+  const { data, error } = await supabase
+    .from('post_with_score')
+    .select(POST_DETAIL_SELECT)
+    // RLS é teto, não filtro: post de outra company não aparece nem para o superadmin.
+    .eq('company_id', companyId)
+    .eq('id', id)
+    .order('captured_at', { referencedTable: 'snapshots', ascending: true })
+    .order('created_at', { referencedTable: 'analysis', ascending: false })
+    .limit(1, { referencedTable: 'analysis' })
+    .limit(1)
+  if (error) throw error
+  const row = ((data ?? []) as unknown as PostDetailRow[])[0]
+  if (!row) return null
+
+  let priorViews: number[] = []
+  if (row.posted_at) {
+    const prior = await supabase
+      .from('post')
+      .select('views')
+      .eq('company_id', companyId)
+      .eq('account_id', row.account_id)
+      .not('views', 'is', null)
+      .lt('posted_at', row.posted_at)
+      .order('posted_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(BASELINE_WINDOW)
+    if (prior.error) throw prior.error
+    priorViews = ((prior.data ?? []) as { views: number }[]).map((p) => p.views).reverse()
+  }
+
+  const { analysis, outlier_score, baseline_median, ...rest } = row
+  return {
+    ...rest,
+    snapshots: rest.snapshots ?? [],
+    outlier_score: toNumber(outlier_score),
+    baseline_median: toNumber(baseline_median),
+    analysis: analysis?.[0] ?? null,
+    priorViews,
+  }
+}
+
+/**
+ * Um post da company do workspace; `null` quando não existe (ou é de outra company).
+ * Fica sob `postsKey`: o Realtime de `post` (`usePostsRealtime`) e as mutações recarregam.
+ */
+export function usePost(companyId: string, id: string): UseQueryResult<PostDetailData | null> {
+  return useQuery({
+    queryKey: [...postsKey(companyId), 'detail', id],
+    // Id que não é UUID nem chega ao banco (daria erro de sintaxe em vez de "não existe").
+    queryFn: () => (UUID.test(id) ? fetchPost(companyId, id) : null),
+    enabled: Boolean(companyId && id),
+  })
+}
+
 /** Job de um link em análise (o card provisório). */
 export type TrackedJob = {
   id: string

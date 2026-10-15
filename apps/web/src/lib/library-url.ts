@@ -32,6 +32,12 @@ export const TAB_KIND: Record<Exclude<LibraryTab, 'reddit'>, PostKind> = {
   referencias: 'reference',
 }
 
+export const KIND_TAB: Record<PostKind, Exclude<LibraryTab, 'reddit'>> = {
+  own: 'meus',
+  rival: 'rivais',
+  reference: 'referencias',
+}
+
 const TABS: LibraryTab[] = ['meus', 'rivais', 'referencias', 'reddit']
 const FORMATS: PostFormat[] = ['reel', 'carousel', 'image']
 const TIERS: (OutlierTier | 'none')[] = ['viral', 'hit', 'above_average', 'average', 'below_average', 'none']
@@ -100,4 +106,26 @@ export function libraryQueryString(s: LibraryState): string {
   if (s.subredditId) p.set('subreddit', s.subredditId)
   if (s.minScore) p.set('score', String(s.minScore))
   return p.toString()
+}
+
+const RETURN_KEY = 'biblioteca:query'
+
+/** A Biblioteca guarda a própria query (aba e filtros) para o detalhe do post voltar para ela. */
+export function rememberLibraryQuery(query: string): void {
+  try {
+    sessionStorage.setItem(RETURN_KEY, query)
+  } catch {
+    // Sem storage (aba privada, bloqueado): volta para a aba do post.
+  }
+}
+
+/** Volta do detail: a última query da Biblioteca nesta aba do navegador ou, sem ela, a aba do tipo de conta. */
+export function libraryReturnHref(kind: PostKind): string {
+  let query: string | null = null
+  try {
+    query = sessionStorage.getItem(RETURN_KEY)
+  } catch {
+    query = null
+  }
+  return `/biblioteca?${query || `aba=${KIND_TAB[kind]}`}`
 }
