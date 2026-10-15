@@ -26,6 +26,15 @@ type State =
   | { kind: 'invalid' }
   | { kind: 'ready'; details: OAuthAuthorizationDetails; project: string | null }
 
+/** Host do `redirect_uri` (para a pessoa ver para onde o code vai); inválido → nada. */
+function hostOf(uri: string): string | null {
+  try {
+    return new URL(uri).host || null
+  } catch {
+    return null
+  }
+}
+
 const consentPath = (id: string) => `/oauth/consentimento?authorization_id=${encodeURIComponent(id)}`
 const loginUrl = (id: string) => `/login?next=${encodeURIComponent(consentPath(id))}`
 
@@ -126,6 +135,7 @@ export function ConsentCard({ authorizationId }: { authorizationId: string | nul
   const { details, project } = state
   const client = details.client.name?.trim() || 'Um aplicativo'
   const email = details.user.email
+  const returnHost = hostOf(details.redirect_uri)
 
   return (
     <Card>
@@ -186,6 +196,7 @@ export function ConsentCard({ authorizationId }: { authorizationId: string | nul
           <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           Você pode revogar o acesso quando quiser em Conectar assistente. O {client} nunca vê sua senha.
         </p>
+        {returnHost && <p className="text-caption text-text-tertiary">Depois volta para {returnHost}</p>}
         {failed && (
           <Alert
             tone="error"

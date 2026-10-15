@@ -8,9 +8,12 @@ import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+// O app da api em processo, para provar que o token do MCP não serve no /v1 (Review Focus 3).
+import { createApp as createApiApp } from '@repo/api/dist/app.js'
 import { createSql, type Sql } from '@repo/db'
+import { createJobsPort } from '@repo/jobs'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { registeredClients, deleteOAuthClients, signUpUser, type TestUser } from './helpers/oauth.js'
+import { registeredClients, deleteOAuthClients, signUpUser, supabaseClient, type TestUser } from './helpers/oauth.js'
 import { ensureWeb, MCP_URL, startMcp, WEB_URL } from './helpers/servers.js'
 
 const CALLBACK = 'http://localhost:9876/callback'
@@ -140,9 +143,21 @@ describe('OAuth de ponta a ponta', () => {
     expect(res.structuredContent).toMatchObject({ company: { id: user.companyId, name: 'Company do E2E' } })
     await client.close()
 
-    // O mesmo token não vale no /v1 do web (recusa de client_id coberta em apps/api).
     const claims = JSON.parse(Buffer.from(provider.saved!.access_token.split('.')[1]!, 'base64url').toString())
     expect(claims).toMatchObject({ sub: user.userId, client_id: provider.info!.client_id })
+
+    // O mesmo token não vale no /v1 do web; o token de sessão do web vale (controle).
+    const api = createApiApp({ sql, supabase: supabaseClient(), jobs: createJobsPort({ sql, enqueue: async () => {} }) })
+    const me = (token: string) => api.request('/v1/me', { headers: { authorization: `Bearer ${token}` } })
+    expect((await me(provider.saved!.access_token)).status).toBe(401)
+    expect((await me(user.sessionToken)).status).toBe(200)
+  })
+
+  it('a tela de consentimento não pode ir num iframe', async () => {
+    const res = await fetch(`${WEB_URL}/oauth/consentimento?authorization_id=qualquer`)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    expect(res.headers.get('x-frame-options')).toBe('DENY')
   })
 
   it('Negar no consentimento devolve error=access_denied ao redirect_uri', async () => {

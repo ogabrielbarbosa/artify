@@ -25,6 +25,18 @@ export type McpAppDeps = {
   publicUrl: string
   supabaseUrl: string
   clientName?: ClientNameLookup
+  /** Porta em que o processo escuta (padrão: a do `publicUrl`); entra nos hosts aceitos. */
+  port?: number
+}
+
+/**
+ * Hosts aceitos no `Host` (proteção contra DNS rebinding; o SDK compara com a
+ * porta): o do `publicUrl` e localhost/127.0.0.1 na porta local.
+ */
+export function allowedHosts(publicUrl: string, port?: number): string[] {
+  const url = new URL(publicUrl)
+  const local = port ?? (url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80)
+  return [...new Set([url.host, `localhost:${local}`, `127.0.0.1:${local}`])]
 }
 
 const SERVER_INFO = { name: 'autor.ai', version: '0.1.0' }
@@ -80,6 +92,7 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   const app = new Hono()
   const publicUrl = deps.publicUrl.replace(/\/+$/, '')
   const resourceMetadataUrl = `${publicUrl}/.well-known/oauth-protected-resource`
+  const hosts = allowedHosts(publicUrl, deps.port)
   const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
 
   // Clientes no navegador (ex.: MCP Inspector) precisam ler o WWW-Authenticate.
@@ -106,7 +119,10 @@ export function createMcpApp(deps: McpAppDeps): Hono {
 
   app.on(['GET', 'POST', 'DELETE'], '/mcp', async (c) => {
     const authorization = c.req.header('authorization')
-    const auth = await verifyMcpToken(deps.supabase, authorization, deps.clientName)
+    // O `initialize` não persiste (sem estado): o cliente pode mandar o nome a cada requisição;
+    // só sem ele vale consultar o registro OAuth.
+    const headerName = c.req.header('mcp-client-name')?.trim() || null
+    const auth = await verifyMcpToken(deps.supabase, authorization, headerName ? undefined : deps.clientName)
     if (!auth) {
       const error = authorization ? ', error="invalid_token"' : ''
       c.header('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl}"${error}`)
@@ -122,14 +138,15 @@ export function createMcpApp(deps: McpAppDeps): Hono {
       deps: actions,
       userId: auth.userId,
       isPlatformAdmin: await isPlatformAdmin(deps.sql, auth.userId),
-      // O `initialize` não persiste (sem estado): o cliente pode mandar o nome a cada requisição.
-      clientName: c.req.header('mcp-client-name')?.trim() || auth.clientName,
+      clientName: headerName ?? auth.clientName,
       clientId: auth.clientId,
     }
     const server = buildMcpServer(tc)
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
+      enableDnsRebindingProtection: true,
+      allowedHosts: hosts,
     })
     try {
       await server.connect(transport)

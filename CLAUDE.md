@@ -112,9 +112,9 @@ O `apps/mcp` lê `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`
 `http://localhost:8788`), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
 `GEMINI_*` opcionais (só a busca semântica). O OAuth é o servidor OAuth 2.1 do
 Supabase Auth (`[auth.oauth_server]` no `config.toml`: registro dinâmico ligado,
-consentimento em `/oauth/consentimento` do web). Os testes do `apps/mcp` incluem
-o e2e do OAuth (Playwright): sobem o MCP em :8788 e reaproveitam o web em :3000
-(ou sobem o `next dev`).
+consentimento em `/oauth/consentimento` do web). O e2e do OAuth fica fora do
+`pnpm test`: `pnpm --filter @repo/mcp test:e2e` (Playwright; sobe o MCP em :8788
+e reaproveita o web em :3000, ou sobe o `next dev`; precisa do `pnpm build`).
 
 O `apps/api` não carrega `.env` sozinho: as variáveis vêm do ambiente (modelo
 em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`

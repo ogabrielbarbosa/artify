@@ -80,7 +80,13 @@ function errorResult(code: ToolErrorCode, detail?: string, extra?: Record<string
   }
   return {
     content: [{ type: 'text', text }],
-    structuredContent: { code, message: toolErrorMessage(code), ...(detail ? { detail } : {}), ...extra },
+    // Só `options` vem do erro; nada nele sobrescreve `code`/`message`.
+    structuredContent: {
+      code,
+      message: toolErrorMessage(code),
+      ...(detail ? { detail } : {}),
+      ...(options !== undefined ? { options } : {}),
+    },
     isError: true,
   }
 }

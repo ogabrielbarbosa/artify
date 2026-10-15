@@ -41,20 +41,35 @@ export async function verifyMcpToken(
  * Lê o `client_name` pelas concessões do próprio usuário
  * (`GET /auth/v1/user/oauth/grants`, a API por trás de `auth.oauth.listGrants`),
  * autenticado com o token OAuth da requisição: sem chave de serviço. O nome é
- * do cliente, não do usuário, então fica em cache por `client_id` (10 min).
+ * do cliente, não do usuário, então fica em cache por `client_id` (10 min),
+ * inclusive o "não achou" (falha do Auth não), com no máximo `maxEntries` clientes (sai o mais antigo).
  */
-export function grantsClientName(supabaseUrl: string, anonKey: string, ttlMs = 10 * 60_000): ClientNameLookup {
+export function grantsClientName(
+  supabaseUrl: string,
+  anonKey: string,
+  { ttlMs = 10 * 60_000, maxEntries = 500 }: { ttlMs?: number; maxEntries?: number } = {},
+): ClientNameLookup {
   const cache = new Map<string, { name: string | null; until: number }>()
+  const remember = (clientId: string, name: string | null) => {
+    cache.delete(clientId)
+    if (cache.size >= maxEntries) cache.delete(cache.keys().next().value!)
+    cache.set(clientId, { name, until: Date.now() + ttlMs })
+    return name
+  }
   return async (accessToken, clientId) => {
     const hit = cache.get(clientId)
-    if (hit && hit.until > Date.now()) return hit.name
+    if (hit && hit.until > Date.now()) {
+      // Reinsere: o Map guarda a ordem, e quem é usado fica por último (LRU simples).
+      cache.delete(clientId)
+      cache.set(clientId, hit)
+      return hit.name
+    }
     const res = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user/oauth/grants`, {
       headers: { apikey: anonKey, authorization: `Bearer ${accessToken}` },
     })
+    // Falha do Auth não entra no cache (pode ser passageira); "sem concessão para o cliente" entra.
     if (!res.ok) return null
     const grants = (await res.json()) as { client?: { id?: string; name?: string | null } }[]
-    const name = grants.find((g) => g.client?.id === clientId)?.client?.name?.trim() || null
-    cache.set(clientId, { name, until: Date.now() + ttlMs })
-    return name
+    return remember(clientId, grants.find((g) => g.client?.id === clientId)?.client?.name?.trim() || null)
   }
 }

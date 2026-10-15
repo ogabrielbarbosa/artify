@@ -60,6 +60,7 @@ describe('ConsentCard', () => {
     expect(screen.getByText('Ler posts e métricas')).toBeInTheDocument()
     expect(screen.getByText('Adicionar contas e disparar coletas')).toBeInTheDocument()
     expect(screen.getByText('Criar e editar a pipeline')).toBeInTheDocument()
+    expect(screen.getByText('Depois volta para chatgpt.com')).toBeInTheDocument()
     expect(oauth.getAuthorizationDetails).toHaveBeenCalledWith(ID)
   })
 

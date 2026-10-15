@@ -47,8 +47,12 @@ afterAll(async () => {
   await adminSql.end()
 })
 
-/** fetch do SDK roteado para o app em memória. */
-const inMemoryFetch: typeof fetch = async (input, init) => app.request(input instanceof Request ? input : String(input), init)
+/** fetch do SDK roteado para o app em memória, com o `Host` que a rede mandaria (o transporte confere). */
+const inMemoryFetch: typeof fetch = async (input, init) => {
+  const req = new Request(input instanceof Request ? input : String(input), init)
+  req.headers.set('host', new URL(req.url).host)
+  return app.request(req)
+}
 
 async function connect(accessToken: string) {
   const client = new Client({ name: 'teste-protocolo', version: '0.0.0' })
@@ -141,6 +145,13 @@ describe('apps/mcp — protocolo', () => {
     await client.close()
   })
 
+  it('token válido com Host de outro domínio (DNS rebinding) → rejeitado', async () => {
+    const res = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'evil.example' })
+    expect([400, 403]).toContain(res.status)
+    const ok = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'localhost:8788' })
+    expect(ok.status).toBe(200)
+  })
+
   it('GET /mcp com token → 405 (servidor sem estado, sem stream do servidor)', async () => {
     const res = await app.request(`${PUBLIC_URL}/mcp`, {
       method: 'GET',
@@ -151,6 +162,58 @@ describe('apps/mcp — protocolo', () => {
 })
 
 describe('apps/mcp — nome do cliente', () => {
+  it('cache: "não achou" fica guardado e o mais antigo sai quando passa do limite', async () => {
+    const lookup = grantsClientName(SUPABASE_URL, SUPABASE_ANON_KEY, { maxEntries: 2 })
+    const calls: string[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(String(input))
+      return realFetch(input, init)
+    }) as typeof fetch
+    try {
+      expect(await lookup(token.accessToken, 'cliente-inexistente')).toBeNull()
+      expect(await lookup(token.accessToken, 'cliente-inexistente')).toBeNull()
+      expect(calls).toHaveLength(1)
+      await lookup(token.accessToken, token.clientId)
+      await lookup(token.accessToken, 'outro-inexistente') // passa do limite: sai o mais antigo
+      await lookup(token.accessToken, 'cliente-inexistente')
+      expect(calls).toHaveLength(4)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
+  it('com o cabeçalho mcp-client-name, não consulta o registro OAuth', async () => {
+    let lookups = 0
+    const local = createMcpApp({
+      sql,
+      supabase: supabaseClient(),
+      jobs: createJobsPort({ sql, enqueue: async () => {} }),
+      publicUrl: PUBLIC_URL,
+      supabaseUrl: SUPABASE_URL,
+      clientName: async () => {
+        lookups++
+        return 'Registro'
+      },
+    })
+    const call = (headers: Record<string, string>) =>
+      local.request(`${PUBLIC_URL}/mcp`, {
+        method: 'POST',
+        headers: {
+          host: 'localhost:8788',
+          authorization: `Bearer ${token.accessToken}`,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...headers,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      })
+    expect((await call({ 'mcp-client-name': 'ChatGPT' })).status).toBe(200)
+    expect(lookups).toBe(0)
+    expect((await call({})).status).toBe(200)
+    expect(lookups).toBe(1)
+  })
+
   it('lê o client_name do registro OAuth com o próprio token', async () => {
     const lookup = grantsClientName(SUPABASE_URL, SUPABASE_ANON_KEY)
     expect(await lookup(token.accessToken, token.clientId)).toBe('Claude')
