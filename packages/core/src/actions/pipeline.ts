@@ -1,0 +1,245 @@
+import { and, eq, min, ne } from 'drizzle-orm'
+import { schema, withUser, type Tx } from '@repo/db'
+import type { RequestContext } from '../context.js'
+import { ActionError, isUuid, originOf, type ActionDeps } from './deps.js'
+import { parseContent, type CardFormat } from './pipeline-content.js'
+
+export type PipelineCardRow = typeof schema.pipelineCard.$inferSelect
+export type CardStatus = (typeof schema.cardStatus.enumValues)[number]
+type CardSource = (typeof schema.cardSource.enumValues)[number]
+type CardPatch = Partial<typeof schema.pipelineCard.$inferInsert>
+
+const card = schema.pipelineCard
+
+function cleanTitle(title: string): string {
+  const t = title.trim()
+  if (!t) throw new ActionError('invalid_body', 'title vazio')
+  return t
+}
+
+/** `source_type` pelo `kind` da conta do post de origem; post de outra company → `not_found`. */
+async function sourceOfPost(tx: Tx, ctx: RequestContext, postId: string): Promise<CardSource> {
+  if (!isUuid(postId)) throw new ActionError('not_found')
+  const [row] = await tx
+    .select({ kind: schema.account.kind })
+    .from(schema.post)
+    .innerJoin(schema.account, eq(schema.account.id, schema.post.accountId))
+    .where(and(eq(schema.post.id, postId), eq(schema.post.companyId, ctx.companyId)))
+  if (!row) throw new ActionError('not_found')
+  return row.kind
+}
+
+async function assertRedditPost(tx: Tx, ctx: RequestContext, redditPostId: string): Promise<void> {
+  if (!isUuid(redditPostId)) throw new ActionError('not_found')
+  const [row] = await tx
+    .select({ id: schema.redditPost.id })
+    .from(schema.redditPost)
+    .where(and(eq(schema.redditPost.id, redditPostId), eq(schema.redditPost.companyId, ctx.companyId)))
+  if (!row) throw new ActionError('not_found')
+}
+
+/** Posição de quem entra no topo da coluna: `min - 1`, ou 0 se vazia (sem contar `exceptId`). */
+async function topPosition(tx: Tx, ctx: RequestContext, status: CardStatus, exceptId?: string): Promise<number> {
+  const conds = [eq(card.companyId, ctx.companyId), eq(card.status, status)]
+  if (exceptId) conds.push(ne(card.id, exceptId))
+  const [row] = await tx
+    .select({ top: min(card.position) })
+    .from(card)
+    .where(and(...conds))
+  return row?.top == null ? 0 : row.top - 1
+}
+
+/** Card da company do contexto, travado até o fim da transação. */
+async function lockCard(tx: Tx, ctx: RequestContext, cardId: string): Promise<PipelineCardRow> {
+  if (!isUuid(cardId)) throw new ActionError('not_found')
+  const [row] = await tx
+    .select()
+    .from(card)
+    .where(and(eq(card.id, cardId), eq(card.companyId, ctx.companyId)))
+    .for('update')
+  if (!row) throw new ActionError('not_found')
+  return row
+}
+
+/**
+ * Cria um card no topo da coluna (`status`, padrão `idea`). A origem é um post
+ * do Instagram (`source_type` = kind da conta), um post do Reddit ou nenhuma
+ * (`free`); as duas juntas são `invalid_body`. O `content` é validado pelo
+ * schema do formato e completado com os defaults.
+ */
+export async function createPipelineCard(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  a: {
+    title: string
+    format: CardFormat
+    status?: CardStatus
+    sourcePostId?: string
+    sourceRedditPostId?: string
+    content?: unknown
+  },
+): Promise<PipelineCardRow> {
+  if (a.sourcePostId !== undefined && a.sourceRedditPostId !== undefined) {
+    throw new ActionError('invalid_body', 'use só uma origem: sourcePostId ou sourceRedditPostId')
+  }
+  const title = cleanTitle(a.title)
+  const content = parseContent(a.format, a.content ?? {})
+  const status = a.status ?? 'idea'
+
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    let sourceType: CardSource = 'free'
+    if (a.sourcePostId !== undefined) {
+      sourceType = await sourceOfPost(tx, ctx, a.sourcePostId)
+    } else if (a.sourceRedditPostId !== undefined) {
+      await assertRedditPost(tx, ctx, a.sourceRedditPostId)
+      sourceType = 'reddit'
+    }
+    const [row] = await tx
+      .insert(card)
+      .values({
+        companyId: ctx.companyId,
+        title,
+        format: a.format,
+        status,
+        sourceType,
+        sourcePostId: a.sourcePostId ?? null,
+        sourceRedditPostId: a.sourceRedditPostId ?? null,
+        content,
+        position: await topPosition(tx, ctx, status),
+        ...originOf(ctx),
+      })
+      .returning()
+    return row!
+  })
+}
+
+/**
+ * Edita um card. `content` faz merge raso sobre o atual e o resultado é
+ * validado pelo formato; trocar `format` recomeça do default do novo formato
+ * (mais o `content` enviado junto). `publishedPostId` precisa ser post de conta
+ * `own` da company (senão `invalid_post`) e move o card para `published`;
+ * `null` desliga. Com `expectedUpdatedAt` diferente do `updated_at` atual
+ * (precisão de milissegundo) → `conflict`, sem gravar.
+ */
+export async function updatePipelineCard(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  cardId: string,
+  a: {
+    title?: string
+    format?: CardFormat
+    status?: CardStatus
+    content?: Record<string, unknown>
+    publishedPostId?: string | null
+    expectedUpdatedAt?: string
+  },
+): Promise<PipelineCardRow> {
+  const expected = a.expectedUpdatedAt === undefined ? undefined : Date.parse(a.expectedUpdatedAt)
+  if (expected !== undefined && Number.isNaN(expected)) {
+    throw new ActionError('invalid_body', 'expectedUpdatedAt não é uma data ISO')
+  }
+  if (a.content !== undefined && (a.content === null || typeof a.content !== 'object' || Array.isArray(a.content))) {
+    throw new ActionError('invalid_content', '(content): esperado um objeto')
+  }
+
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const current = await lockCard(tx, ctx, cardId)
+    if (expected !== undefined && expected !== current.updatedAt.getTime()) throw new ActionError('conflict')
+
+    const patch: CardPatch = {}
+    if (a.title !== undefined) patch.title = cleanTitle(a.title)
+
+    if (a.format !== undefined && a.format !== current.format) {
+      patch.format = a.format
+      patch.content = parseContent(a.format, a.content ?? {})
+    } else if (a.content !== undefined) {
+      const base = current.content && typeof current.content === 'object' ? current.content : {}
+      patch.content = parseContent(current.format, { ...base, ...a.content })
+    }
+
+    if (a.status !== undefined) patch.status = a.status
+
+    if (a.publishedPostId === null) {
+      patch.publishedPostId = null
+    } else if (a.publishedPostId !== undefined) {
+      if (!isUuid(a.publishedPostId)) throw new ActionError('invalid_post')
+      const [own] = await tx
+        .select({ id: schema.post.id })
+        .from(schema.post)
+        .innerJoin(schema.account, eq(schema.account.id, schema.post.accountId))
+        .where(
+          and(
+            eq(schema.post.id, a.publishedPostId),
+            eq(schema.post.companyId, ctx.companyId),
+            eq(schema.account.kind, 'own'),
+          ),
+        )
+      if (!own) throw new ActionError('invalid_post')
+      patch.publishedPostId = own.id
+      patch.status = 'published'
+    }
+
+    if (Object.keys(patch).length === 0) return current
+    const [row] = await tx
+      .update(card)
+      .set(patch)
+      .where(and(eq(card.id, current.id), eq(card.companyId, ctx.companyId)))
+      .returning()
+    return row!
+  })
+}
+
+/** Apaga um card da company do contexto. */
+export async function deletePipelineCard(deps: ActionDeps, ctx: RequestContext, cardId: string): Promise<void> {
+  if (!isUuid(cardId)) throw new ActionError('not_found')
+  const deleted = await withUser(deps.sql, ctx.userId, (tx) =>
+    tx
+      .delete(card)
+      .where(and(eq(card.id, cardId), eq(card.companyId, ctx.companyId)))
+      .returning({ id: card.id }),
+  )
+  if (deleted.length === 0) throw new ActionError('not_found')
+}
+
+/**
+ * Move o card para a coluna `status`, entre `beforeCardId` (acima) e
+ * `afterCardId` (abaixo): a posição é a média dos dois; com um só, ±1 dele;
+ * sem nenhum, o topo da coluna. Vizinho que não está nessa coluna da company
+ * → `not_found`.
+ */
+export async function reorderPipelineCard(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  cardId: string,
+  a: { status: CardStatus; beforeCardId?: string | null; afterCardId?: string | null },
+): Promise<PipelineCardRow> {
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const current = await lockCard(tx, ctx, cardId)
+
+    const neighbor = async (id: string | null | undefined): Promise<number | null> => {
+      if (id === undefined || id === null) return null
+      if (!isUuid(id) || id === current.id) throw new ActionError('not_found')
+      const [row] = await tx
+        .select({ position: card.position })
+        .from(card)
+        .where(and(eq(card.id, id), eq(card.companyId, ctx.companyId), eq(card.status, a.status)))
+      if (!row) throw new ActionError('not_found')
+      return row.position
+    }
+    const before = await neighbor(a.beforeCardId)
+    const after = await neighbor(a.afterCardId)
+
+    let position: number
+    if (before !== null && after !== null) position = (before + after) / 2
+    else if (before !== null) position = before + 1
+    else if (after !== null) position = after - 1
+    else position = await topPosition(tx, ctx, a.status, current.id)
+
+    const [row] = await tx
+      .update(card)
+      .set({ status: a.status, position })
+      .where(and(eq(card.id, current.id), eq(card.companyId, ctx.companyId)))
+      .returning()
+    return row!
+  })
+}

@@ -25,14 +25,25 @@ export type ActionErrorCode =
   | 'account_exists'
   | 'subreddit_exists'
   | 'not_found'
+  | 'invalid_body'
+  | 'invalid_content'
+  | 'invalid_post'
+  | 'conflict'
+  | 'not_configured'
 
-/** Erro de regra que o transporte traduz (HTTP: `invalid_*` 400, `*_exists` 409, `not_found` 404). */
+/**
+ * Erro de regra que o transporte traduz (HTTP: `invalid_*` 400, `*_exists` e
+ * `conflict` 409, `not_found` 404, `not_configured` 503). `detail` é opcional e
+ * diz o que corrigir (ex.: o caminho do erro Zod em `invalid_content`).
+ */
 export class ActionError extends Error {
   readonly code: ActionErrorCode
-  constructor(code: ActionErrorCode) {
-    super(code)
+  readonly detail: string | undefined
+  constructor(code: ActionErrorCode, detail?: string) {
+    super(detail ? `${code}: ${detail}` : code)
     this.name = 'ActionError'
     this.code = code
+    this.detail = detail
   }
 }
 

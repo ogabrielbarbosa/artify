@@ -8,6 +8,7 @@ import { auth } from './middleware/auth.js'
 import { company } from './middleware/company.js'
 import { accountRoutes } from './routes/accounts.js'
 import { meRoutes } from './routes/me.js'
+import { pipelineRoutes } from './routes/pipeline.js'
 import { redditRoutes } from './routes/reddit.js'
 
 export type AppDeps = { sql: Sql; supabase: SupabaseClient; jobs: JobsPort }
@@ -24,6 +25,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   const actions = { sql: deps.sql, jobs: deps.jobs }
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', redditRoutes(actions))
+  app.route('/v1', pipelineRoutes(actions))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

@@ -10,6 +10,11 @@ const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   account_exists: 409,
   subreddit_exists: 409,
   not_found: 404,
+  invalid_body: 400,
+  invalid_content: 400,
+  invalid_post: 400,
+  conflict: 409,
+  not_configured: 503,
 }
 
 /** `ActionError` vira `{ error: code }` com o status do código; o resto segue para o `onError`. */
