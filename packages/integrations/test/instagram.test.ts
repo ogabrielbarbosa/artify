@@ -1,0 +1,156 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+import { createInstagramSource, normalizeIgPost, normalizeIgProfile } from '../src/apify/instagram.js'
+
+const fx = (name: string): any[] =>
+  JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
+
+const posts = fx('ig-posts')
+const byType = (t: string) => posts.find((p) => p.type === t)
+
+describe('normalizeIgPost', () => {
+  it('Video vira reel com views de videoPlayCount e videoUrl', () => {
+    const raw = byType('Video')
+    const p = normalizeIgPost(raw)
+    expect(p.format).toBe('reel')
+    expect(p.views).toBe(raw.videoPlayCount)
+    expect(p.media.videoUrl).toBe(raw.videoUrl)
+    expect(p.durationSeconds).toBe(raw.videoDuration)
+    expect(p.externalId).toBe(raw.shortCode)
+    expect(p.postedAt).toEqual(new Date(raw.timestamp))
+  })
+
+  it('views cai para igPlayCount e depois videoViewCount, nunca 0', () => {
+    const base = { ...byType('Video') }
+    expect(normalizeIgPost({ ...base, videoPlayCount: undefined }).views).toBe(base.igPlayCount)
+    expect(
+      normalizeIgPost({ ...base, videoPlayCount: undefined, igPlayCount: undefined }).views,
+    ).toBe(base.videoViewCount)
+    expect(
+      normalizeIgPost({ ...base, videoPlayCount: null, igPlayCount: null, videoViewCount: null }).views,
+    ).toBeNull()
+  })
+
+  it('Sidecar vira carousel com slideUrls de childPosts', () => {
+    const raw = byType('Sidecar')
+    const p = normalizeIgPost(raw)
+    expect(p.format).toBe('carousel')
+    expect(p.media.slideUrls).toEqual(raw.childPosts.map((c: any) => c.displayUrl))
+  })
+
+  it('Sidecar sem childPosts usa images', () => {
+    const raw = { ...byType('Sidecar'), childPosts: [] }
+    expect(normalizeIgPost(raw).media.slideUrls).toEqual(raw.images)
+  })
+
+  it('Image vira image com slideUrls [displayUrl]', () => {
+    const raw = byType('Image')
+    const p = normalizeIgPost(raw)
+    expect(p.format).toBe('image')
+    expect(p.media.slideUrls).toEqual([raw.displayUrl])
+    expect(p.media.videoUrl).toBeNull()
+    expect(p.views).toBeNull()
+  })
+
+  it('likesCount -1 ou ausente vira null', () => {
+    expect(normalizeIgPost(fx('ig-post-hidden-likes')[0]).likes).toBeNull()
+    const { likesCount: _l, ...semLikes } = byType('Image')
+    expect(normalizeIgPost(semLikes).likes).toBeNull()
+    expect(normalizeIgPost({ ...byType('Image'), commentsCount: -1 }).comments).toBeNull()
+  })
+
+  it('ownerHandle vem em minúsculas e isPinned tem default false', () => {
+    const raw = byType('Image')
+    expect(raw.ownerUsername).not.toBe(raw.ownerUsername.toLowerCase())
+    const p = normalizeIgPost(raw)
+    expect(p.ownerHandle).toBe('ogabarbosa')
+    expect(p.isPinned).toBe(false)
+    expect(normalizeIgPost(posts[0]).isPinned).toBe(true)
+  })
+
+  it('item malformado lança erro com o shortCode', () => {
+    expect(() => normalizeIgPost({ shortCode: 'ABC123', type: 'Reel??' })).toThrow(/ABC123/)
+  })
+})
+
+describe('normalizeIgProfile', () => {
+  it('perfil público normaliza seguidores', () => {
+    const p = normalizeIgProfile(fx('ig-profile-public')[0])
+    expect(p).toEqual({
+      handle: 'ogabarbosa',
+      externalId: '5512345678',
+      displayName: 'Gabriel Barbosa',
+      avatarUrl: expect.stringContaining('https://'),
+      followers: 48210,
+      following: 312,
+      postCount: 387,
+      isPrivate: false,
+    })
+  })
+
+  it('perfil privado volta com isPrivate true', () => {
+    expect(normalizeIgProfile(fx('ig-profile-private')[0])?.isPrivate).toBe(true)
+  })
+
+  it('item de erro vira null', () => {
+    expect(normalizeIgProfile(fx('ig-profile-notfound')[0])).toBeNull()
+  })
+})
+
+describe('createInstagramSource', () => {
+  const make = (items: unknown[]) => {
+    const runActor = vi.fn(async (_t: string, _a: string, _i: object) => items)
+    return { runActor, source: createInstagramSource('tok', { runActor }) }
+  }
+
+  it('fetchProfile envia o input de details e devolve o perfil', async () => {
+    const { runActor, source } = make(fx('ig-profile-public'))
+    const p = await source.fetchProfile('ogabarbosa')
+    expect(p?.followers).toBe(48210)
+    expect(runActor).toHaveBeenCalledWith('tok', 'apify/instagram-scraper', {
+      directUrls: ['https://www.instagram.com/ogabarbosa/'],
+      resultsType: 'details',
+      resultsLimit: 1,
+    })
+  })
+
+  it('perfil privado ou com erro → fetchProfile null', async () => {
+    expect(await make(fx('ig-profile-private')).source.fetchProfile('x')).toBeNull()
+    expect(await make(fx('ig-profile-notfound')).source.fetchProfile('x')).toBeNull()
+    expect(await make([]).source.fetchProfile('x')).toBeNull()
+  })
+
+  it('fetchPosts envia input de posts com onlyPostsNewerThan e normaliza', async () => {
+    const { runActor, source } = make(posts)
+    const newerThan = new Date('2026-10-01T00:00:00Z')
+    const out = await source.fetchPosts('ogabarbosa', { limit: 10, newerThan })
+    expect(out).toHaveLength(10)
+    expect(new Set(out.map((p) => p.format))).toEqual(new Set(['reel', 'carousel', 'image']))
+    expect(runActor).toHaveBeenCalledWith('tok', 'apify/instagram-scraper', {
+      directUrls: ['https://www.instagram.com/ogabarbosa/'],
+      resultsType: 'posts',
+      resultsLimit: 10,
+      onlyPostsNewerThan: newerThan.toISOString(),
+    })
+  })
+
+  it('fetchPosts sem newerThan omite onlyPostsNewerThan e ignora itens de erro', async () => {
+    const { runActor, source } = make([...posts.slice(0, 2), ...fx('ig-profile-notfound')])
+    const out = await source.fetchPosts('ogabarbosa', { limit: 5 })
+    expect(out).toHaveLength(2)
+    expect(runActor.mock.calls[0]![2]).not.toHaveProperty('onlyPostsNewerThan')
+  })
+
+  it('fetchPost devolve o post, ou null se vazio/erro', async () => {
+    const url = 'https://www.instagram.com/p/SYNTH04abc/'
+    const { runActor, source } = make(fx('ig-post-single'))
+    expect((await source.fetchPost(url))?.externalId).toBe('SYNTH04abc')
+    expect(runActor).toHaveBeenCalledWith('tok', 'apify/instagram-scraper', {
+      directUrls: [url],
+      resultsType: 'posts',
+      resultsLimit: 1,
+    })
+    expect(await make([]).source.fetchPost(url)).toBeNull()
+    expect(await make(fx('ig-profile-notfound')).source.fetchPost(url)).toBeNull()
+  })
+})

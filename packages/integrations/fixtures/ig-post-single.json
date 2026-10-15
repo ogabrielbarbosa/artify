@@ -1,0 +1,36 @@
+[
+  {
+    "inputUrl": "https://www.instagram.com/ogabarbosa/",
+    "id": "331000000000000004",
+    "type": "Video",
+    "shortCode": "SYNTH04abc",
+    "caption": "Legenda sintética 4 #conteudo",
+    "hashtags": [
+      "conteudo"
+    ],
+    "mentions": [],
+    "url": "https://www.instagram.com/p/SYNTH04abc/",
+    "commentsCount": 40,
+    "firstComment": "Muito bom!",
+    "latestComments": [],
+    "dimensionsHeight": 1350,
+    "dimensionsWidth": 1080,
+    "displayUrl": "https://scontent.cdninstagram.com/v/synthetic_4.jpg",
+    "images": [],
+    "alt": null,
+    "likesCount": 400,
+    "timestamp": "2026-10-08T15:30:00.000Z",
+    "childPosts": [],
+    "ownerFullName": "Gabriel Barbosa",
+    "ownerUsername": "OGaBarbosa",
+    "ownerId": "5512345678",
+    "isCommentsDisabled": false,
+    "isPinned": false,
+    "productType": "clips",
+    "videoUrl": "https://scontent.cdninstagram.com/v/synthetic_4.mp4",
+    "videoViewCount": 4000,
+    "videoPlayCount": 20000,
+    "igPlayCount": 20000,
+    "videoDuration": 24
+  }
+]

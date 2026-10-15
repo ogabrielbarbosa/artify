@@ -1,0 +1,7 @@
+[
+  {
+    "inputUrl": "https://www.instagram.com/usuario_que_nao_existe_xyz/",
+    "error": "not_found",
+    "errorDescription": "Page not found"
+  }
+]

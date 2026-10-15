@@ -1,0 +1,31 @@
+[
+  {
+    "inputUrl": "https://www.instagram.com/ogabarbosa/",
+    "id": "331000000000000003",
+    "type": "Image",
+    "shortCode": "SYNTH03abc",
+    "caption": "Legenda sintética 3 #conteudo",
+    "hashtags": [
+      "conteudo"
+    ],
+    "mentions": [],
+    "url": "https://www.instagram.com/p/SYNTH03abc/",
+    "commentsCount": 30,
+    "firstComment": "Muito bom!",
+    "latestComments": [],
+    "dimensionsHeight": 1350,
+    "dimensionsWidth": 1080,
+    "displayUrl": "https://scontent.cdninstagram.com/v/synthetic_3.jpg",
+    "images": [],
+    "alt": null,
+    "likesCount": -1,
+    "timestamp": "2026-10-09T15:30:00.000Z",
+    "childPosts": [],
+    "ownerFullName": "Gabriel Barbosa",
+    "ownerUsername": "OGaBarbosa",
+    "ownerId": "5512345678",
+    "isCommentsDisabled": false,
+    "isPinned": false,
+    "productType": "feed"
+  }
+]
