@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ActionError, type ActionDeps } from '../actions/deps.js'
 import { ContextError, type RequestContext } from '../context.js'
 import { resolveToolCompany } from './company.js'
+import { checkCollectRate } from './rate-limit.js'
 import { toolErrorMessage, type ToolErrorCode } from './format.js'
 
 /** Quem chama a tool: vem do token (usuário e cliente OAuth) e do perfil. */
@@ -124,6 +125,7 @@ export async function runTool(
       originDetail: clientLabel(tc.clientName, tc.clientId),
     })
     companyId = ctx.companyId
+    if (def.collects) await checkCollectRate(tc.deps.sql, ctx)
 
     const { summary, data } = await def.handler(ctx, args, tc)
     const out = def.output.safeParse(data)

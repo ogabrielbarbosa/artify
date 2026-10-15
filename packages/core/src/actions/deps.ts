@@ -37,11 +37,12 @@ export type ActionErrorCode =
   | 'not_configured'
   | 'company_required'
   | 'forbidden'
+  | 'rate_limited'
 
 /**
  * Erro de regra que o transporte traduz (HTTP: `invalid_*` e `company_required`
  * 400, `forbidden` 403, `*_exists` e `conflict` 409, `not_found` 404,
- * `not_configured` 503). `detail` é opcional e diz o que corrigir (ex.: o
+ * `not_configured` 503, `rate_limited` 429). `detail` é opcional e diz o que corrigir (ex.: o
  * caminho do erro Zod em `invalid_content`); `data` leva dados estruturados
  * para quem corrige (ex.: `options` de `company_required` no MCP).
  */

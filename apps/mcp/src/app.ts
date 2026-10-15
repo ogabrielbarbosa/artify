@@ -2,13 +2,14 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js'
 import type { ActionDeps, AiPort, JobsPort } from '@repo/core'
-import { runTool, toolInputSchema, TOOLS, type ToolContext } from '@repo/core/mcp'
+import { clientLabel, runTool, toolInputSchema, TOOLS, type ToolContext } from '@repo/core/mcp'
 import { schema, withUser, type Sql } from '@repo/db'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
+import { recordToolCall } from './audit.js'
 import { verifyMcpToken, type ClientNameLookup } from './auth.js'
 
 /**
@@ -75,7 +76,18 @@ export function buildMcpServer(tc: ToolContext): McpServer {
   server.server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const def = tools.find((t) => t.name === req.params.name)
     if (!def) throw new McpError(ErrorCode.InvalidParams, `Tool ${req.params.name} não existe`)
-    const { content, structuredContent, isError } = await runTool(def, req.params.arguments, tc)
+    const started = performance.now()
+    const { content, structuredContent, isError, companyId, errorCode } = await runTool(def, req.params.arguments, tc)
+    // Depois do resultado e sem esperar o banco falhar: a auditoria nunca altera a resposta.
+    await recordToolCall(tc.deps.sql, {
+      userId: tc.userId,
+      companyId,
+      clientId: tc.clientId,
+      clientName: clientLabel(tc.clientName, tc.clientId),
+      tool: def.name,
+      durationMs: performance.now() - started,
+      errorCode,
+    })
     return { content, structuredContent, ...(isError ? { isError } : {}) }
   })
   return server

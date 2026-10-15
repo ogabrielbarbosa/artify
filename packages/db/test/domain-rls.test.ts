@@ -19,7 +19,8 @@ const ALL = [
   'mcp_audit_log',
 ]
 const USER_WRITABLE = ['account', 'subreddit', 'pipeline_card']
-const WORKER_ONLY = ALL.filter((t) => !USER_WRITABLE.includes(t))
+// mcp_audit_log: o app_user insere (só para si), coberto em mcp.test.ts.
+const WORKER_ONLY = ALL.filter((t) => !USER_WRITABLE.includes(t) && t !== 'mcp_audit_log')
 
 let sql: Sql
 let a: Seeded

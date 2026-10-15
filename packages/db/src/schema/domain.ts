@@ -116,6 +116,7 @@ export const job = pgTable(
       'set null',
     ),
     index('job_account_id_idx').on(t.accountId),
+    index('job_created_by_created_at_idx').on(t.createdBy, t.createdAt),
   ],
 )
 
@@ -281,6 +282,8 @@ export const mcpAuditLog = pgTable(
     clientId: text('client_id'),
     clientName: text('client_name'),
     tool: text('tool').notNull(),
+    durationMs: integer('duration_ms'),
+    errorCode: text('error_code'),
   },
   (t) => [unique().on(t.companyId, t.id)],
 )
