@@ -1,0 +1,254 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, type Sql } from '@repo/db'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import { ActionError, type ActionDeps, type JobsPort } from '../../src/index.js'
+import { clientLabel, getWorkspace, resolveToolCompany, runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+
+type U = { userId: string; companyId: string }
+
+let sql: Sql
+let deps: ActionDeps
+const created: string[] = []
+const extraCompanies: string[] = []
+
+// get_workspace não enfileira: um port que falha se for chamado.
+const noJobs = new Proxy({} as JobsPort, {
+  get: () => () => Promise.reject(new Error('get_workspace não enfileira')),
+})
+
+beforeAll(() => {
+  sql = createSql(databaseUrl)
+  deps = { sql, jobs: noJobs }
+})
+
+afterAll(async () => {
+  if (extraCompanies.length) await adminSql`delete from public.company where id in ${adminSql(extraCompanies)}`
+  await deleteTestUsers(created)
+  await sql.end()
+  await adminSql.end()
+})
+
+async function user(companyName: string): Promise<U> {
+  const u = await createTestUser({ companyName })
+  created.push(u.userId)
+  return u
+}
+
+/** Segunda company do mesmo usuário (membro de várias). */
+async function addCompany(u: U, name: string): Promise<string> {
+  const [c] = await adminSql<{ id: string }[]>`insert into public.company (name) values (${name}) returning id`
+  await adminSql`insert into public.company_user (company_id, profile_id, role) values (${c!.id}, ${u.userId}, 'owner')`
+  extraCompanies.push(c!.id)
+  return c!.id
+}
+
+async function addAccount(companyId: string, kind: 'own' | 'rival' | 'reference', handle: string, status = 'active') {
+  const [row] = await adminSql<{ id: string }[]>`
+    insert into public.account (company_id, kind, handle, status, origin)
+    values (${companyId}, ${kind}, ${handle}, ${status}, 'web') returning id
+  `
+  return row!.id
+}
+
+const tc = (u: U, over: Partial<ToolContext> = {}): ToolContext => ({
+  deps,
+  userId: u.userId,
+  isPlatformAdmin: false,
+  clientName: 'Claude',
+  clientId: randomUUID(),
+  ...over,
+})
+
+async function companyError(p: Promise<unknown>) {
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e,
+  )
+  expect(err).toBeInstanceOf(ActionError)
+  return err as ActionError
+}
+
+const getWorkspaceDef = TOOLS.find((t) => t.name === 'get_workspace')!
+
+describe('resolveToolCompany', () => {
+  it('uma company → ok, sem parâmetro, origem mcp', async () => {
+    const u = await user('Única Company')
+    const ctx = await resolveToolCompany(sql, {
+      userId: u.userId,
+      isPlatformAdmin: false,
+      action: 'mcp get_workspace',
+      originDetail: 'ChatGPT',
+    })
+    expect(ctx).toMatchObject({ companyId: u.companyId, origin: 'mcp', originDetail: 'ChatGPT', actingAsAdmin: false })
+  })
+
+  it('várias companies sem company → company_required com as opções', async () => {
+    const u = await user('Primeira Várias')
+    const second = await addCompany(u, 'Segunda Várias')
+    const err = await companyError(
+      resolveToolCompany(sql, { userId: u.userId, isPlatformAdmin: false, action: 'x', originDetail: null }),
+    )
+    expect(err.code).toBe('company_required')
+    const ids = (err.data?.options as { id: string }[]).map((o) => o.id).sort()
+    expect(ids).toEqual([u.companyId, second].sort())
+  })
+
+  it('por id, por nome (sem acento, qualquer caixa) e por @ da conta própria → ok', async () => {
+    const u = await user('Clínica Sorriso')
+    const other = await addCompany(u, 'Padaria Pão')
+    const handle = `own${randomUUID().slice(0, 8)}`
+    await addAccount(other, 'own', handle)
+    const base = { userId: u.userId, isPlatformAdmin: false, action: 'x', originDetail: null }
+
+    expect((await resolveToolCompany(sql, { ...base, company: other })).companyId).toBe(other)
+    expect((await resolveToolCompany(sql, { ...base, company: 'clinica sorriso' })).companyId).toBe(u.companyId)
+    expect((await resolveToolCompany(sql, { ...base, company: `@${handle.toUpperCase()}` })).companyId).toBe(other)
+    expect((await resolveToolCompany(sql, { ...base, company: handle })).companyId).toBe(other)
+  })
+
+  it('nome ambíguo → company_required com as opções que bateram', async () => {
+    const u = await user('Estúdio Duplo')
+    const twin = await addCompany(u, 'estudio duplo')
+    await addCompany(u, 'Outra Coisa')
+    const err = await companyError(
+      resolveToolCompany(sql, { userId: u.userId, isPlatformAdmin: false, action: 'x', originDetail: null, company: 'Estudio Duplo' }),
+    )
+    expect(err.code).toBe('company_required')
+    const options = err.data?.options as { id: string; name: string }[]
+    expect(options.map((o) => o.id).sort()).toEqual([u.companyId, twin].sort())
+  })
+
+  it('company de outro usuário (id ou nome) → nunca entra', async () => {
+    const a = await user('Company de A')
+    const b = await user('Company Secreta de B')
+    const base = { userId: a.userId, isPlatformAdmin: false, action: 'x', originDetail: null }
+    expect((await companyError(resolveToolCompany(sql, { ...base, company: b.companyId }))).code).toBe('forbidden')
+    expect((await companyError(resolveToolCompany(sql, { ...base, company: 'Company Secreta de B' }))).code).toBe(
+      'company_required',
+    )
+  })
+
+  it('superadmin entra em company alheia por nome e grava admin_access_log', async () => {
+    const admin = await user('Company do Admin')
+    await makePlatformAdmin(admin.userId)
+    const name = `Cliente ${randomUUID().slice(0, 8)}`
+    const client = await user(name)
+    const ctx = await resolveToolCompany(sql, {
+      userId: admin.userId,
+      isPlatformAdmin: true,
+      action: 'mcp get_workspace',
+      originDetail: 'Claude',
+      company: name,
+    })
+    expect(ctx).toMatchObject({ companyId: client.companyId, actingAsAdmin: true })
+    const logs = await adminSql`
+      select action from public.admin_access_log where admin_profile_id = ${admin.userId} and company_id = ${client.companyId}
+    `
+    expect(logs.map((l) => l.action)).toContain('mcp get_workspace')
+  })
+})
+
+describe('clientLabel', () => {
+  it('normaliza o nome do cliente', () => {
+    expect(clientLabel('openai-mcp', 'cid')).toBe('ChatGPT')
+    expect(clientLabel('ChatGPT Developer Mode', 'cid')).toBe('ChatGPT')
+    expect(clientLabel('claude-ai', 'cid')).toBe('Claude')
+    expect(clientLabel('Cursor', 'cid')).toBe('Cursor')
+    expect(clientLabel('  ', 'cid')).toBe('cid')
+    expect(clientLabel(null, 'cid')).toBe('cid')
+  })
+})
+
+describe('get_workspace', () => {
+  it('devolve company, contas, subreddits, jobs em andamento e contagem da pipeline', async () => {
+    const u = await user('Workspace Completo')
+    await adminSql`update public.company set niche = 'marketing para dentistas' where id = ${u.companyId}`
+    const own = await addAccount(u.companyId, 'own', 'minhaconta')
+    await adminSql`
+      insert into public.account_snapshot (company_id, account_id, captured_at, followers)
+      values (${u.companyId}, ${own}, now() - interval '2 days', 1000), (${u.companyId}, ${own}, now(), 1234)
+    `
+    const rival = await addAccount(u.companyId, 'rival', 'rival1', 'not_found')
+    await addAccount(u.companyId, 'reference', 'referencia1')
+    await adminSql`insert into public.subreddit (company_id, name, origin) values (${u.companyId}, 'dentistry', 'web')`
+    await adminSql`
+      insert into public.job (company_id, kind, status, progress, total, account_id, origin)
+      values (${u.companyId}, 'sync_account', 'running', 3, 10, ${rival}, 'web'),
+             (${u.companyId}, 'sync_reddit', 'succeeded', 1, 1, null, 'web')
+    `
+    await adminSql`
+      insert into public.pipeline_card (company_id, title, status, origin)
+      values (${u.companyId}, 'a', 'idea', 'web'), (${u.companyId}, 'b', 'idea', 'web'), (${u.companyId}, 'c', 'script', 'web')
+    `
+
+    const res = await runTool(getWorkspaceDef, {}, tc(u))
+    expect(res.isError).toBeUndefined()
+    expect(res.companyId).toBe(u.companyId)
+    expect(res.errorCode).toBeNull()
+    const data = res.structuredContent as Record<string, any>
+    expect(data.company).toEqual({ id: u.companyId, name: 'Workspace Completo', niche: 'marketing para dentistas' })
+    expect(data.own_account).toMatchObject({ handle: 'minhaconta', followers: 1234, followers_null_reason: null, status: 'active' })
+    expect(data.rivals).toEqual([{ id: rival, handle: 'rival1', status: 'not_found' }])
+    expect(data.references).toHaveLength(1)
+    expect(data.subreddits).toEqual([expect.objectContaining({ name: 'dentistry', is_active: true })])
+    expect(data.jobs_in_progress).toEqual([
+      expect.objectContaining({ kind: 'sync_account', status: 'running', progress: 3, total: 10, account_handle: 'rival1' }),
+    ])
+    expect(data.jobs_in_progress[0].created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-03:00$/)
+    expect(data.pipeline).toEqual({ idea: 2, script: 1, ready: 0, published: 0 })
+
+    const text = res.content[0].text
+    expect(text).toContain('Workspace Completo')
+    expect(text).toContain('@minhaconta')
+    expect(getWorkspaceDef.output.safeParse(data).success).toBe(true)
+  })
+
+  it('sem conta própria e seguidores desconhecidos → null com null_reason', async () => {
+    const u = await user('Workspace Vazio')
+    let res = await runTool(getWorkspaceDef, {}, tc(u))
+    expect((res.structuredContent as any).own_account).toBeNull()
+    await addAccount(u.companyId, 'own', 'semsnapshot')
+    res = await runTool(getWorkspaceDef, {}, tc(u))
+    expect((res.structuredContent as any).own_account).toMatchObject({
+      followers: null,
+      followers_null_reason: 'not_provided',
+    })
+  })
+
+  it('entrada inválida → isError invalid_body; company ambígua → company_required com opções', async () => {
+    const u = await user('Uma de Duas')
+    await addCompany(u, 'Duas de Duas')
+    let res = await runTool(getWorkspaceDef, { company: 42 }, tc(u))
+    expect(res.isError).toBe(true)
+    expect(res.errorCode).toBe('invalid_body')
+    expect(res.structuredContent).toMatchObject({ code: 'invalid_body' })
+
+    res = await runTool(getWorkspaceDef, {}, tc(u))
+    expect(res.isError).toBe(true)
+    expect(res.errorCode).toBe('company_required')
+    expect(res.companyId).toBeNull()
+    const sc = res.structuredContent as { code: string; message: string; options: { name: string }[] }
+    expect(sc.options.map((o) => o.name).sort()).toEqual(['Duas de Duas', 'Uma de Duas'])
+    expect(res.content[0].text).toContain('Uma de Duas')
+    expect(res.content[0].text).toContain('company')
+  })
+
+  it('get_workspace é leitura e declara descrição e schemas', () => {
+    expect(getWorkspaceDef.annotations.readOnlyHint).toBe(true)
+    expect(getWorkspaceDef.description).toMatch(/início da conversa/)
+  })
+
+  it('getWorkspace direto pela company do contexto', async () => {
+    const u = await user('Direto')
+    const data = await getWorkspace(deps, {
+      userId: u.userId,
+      companyId: u.companyId,
+      isPlatformAdmin: false,
+      actingAsAdmin: false,
+      origin: 'mcp',
+      originDetail: null,
+    })
+    expect(data.company.name).toBe('Direto')
+  })
+})

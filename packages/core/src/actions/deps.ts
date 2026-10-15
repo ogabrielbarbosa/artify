@@ -35,20 +35,26 @@ export type ActionErrorCode =
   | 'invalid_post'
   | 'conflict'
   | 'not_configured'
+  | 'company_required'
+  | 'forbidden'
 
 /**
- * Erro de regra que o transporte traduz (HTTP: `invalid_*` 400, `*_exists` e
- * `conflict` 409, `not_found` 404, `not_configured` 503). `detail` é opcional e
- * diz o que corrigir (ex.: o caminho do erro Zod em `invalid_content`).
+ * Erro de regra que o transporte traduz (HTTP: `invalid_*` e `company_required`
+ * 400, `forbidden` 403, `*_exists` e `conflict` 409, `not_found` 404,
+ * `not_configured` 503). `detail` é opcional e diz o que corrigir (ex.: o
+ * caminho do erro Zod em `invalid_content`); `data` leva dados estruturados
+ * para quem corrige (ex.: `options` de `company_required` no MCP).
  */
 export class ActionError extends Error {
   readonly code: ActionErrorCode
   readonly detail: string | undefined
-  constructor(code: ActionErrorCode, detail?: string) {
+  readonly data: Record<string, unknown> | undefined
+  constructor(code: ActionErrorCode, detail?: string, data?: Record<string, unknown>) {
     super(detail ? `${code}: ${detail}` : code)
     this.name = 'ActionError'
     this.code = code
     this.detail = detail
+    this.data = data
   }
 }
 

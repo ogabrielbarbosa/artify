@@ -43,6 +43,12 @@ describe('proxy', () => {
     expect(to.searchParams.get('next')).toBe('/pipeline?card=1')
   })
 
+  it('sem sessão em /oauth/consentimento passa (a página manda ao login preservando a query)', async () => {
+    const res = await proxy(req('/oauth/consentimento?authorization_id=abc'))
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.status).toBe(200)
+  })
+
   it('com sessão em /login respeita o ?next= seguro', async () => {
     ssr.signedIn = true
     const res = await proxy(req('/login?next=%2Fbiblioteca%3Fkind%3Drival'))

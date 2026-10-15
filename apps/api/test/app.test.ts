@@ -108,6 +108,18 @@ describe('apps/api', () => {
     expect(res.status).toBe(200)
   })
 
+  // Review Focus 3: token emitido para um cliente OAuth (MCP) não serve no /v1, que é só do web.
+  it('/v1/me com JWT que tem client_id → 401', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const token = signJwt(
+      { sub: a.userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600, client_id: randomUUID() },
+      SUPABASE_JWT_SECRET,
+    )
+    const res = await get('/v1/me', { authorization: `Bearer ${token}` })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthorized' })
+  })
+
   it('GET /v1/me com token expirado → 401', async () => {
     const now = Math.floor(Date.now() / 1000)
     const token = signJwt(

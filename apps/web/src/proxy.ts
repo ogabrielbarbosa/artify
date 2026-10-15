@@ -9,6 +9,8 @@ const PUBLIC_PATHS = [
   '/cadastro',
   '/recuperar-senha',
   '/redefinir-senha',
+  // Consentimento OAuth do MCP: a própria página manda ao login preservando `authorization_id`.
+  '/oauth/consentimento',
   // Vitrine do design system; em produção a página responde 404.
   ...(process.env.NODE_ENV === 'production' ? [] : ['/ui']),
 ]

@@ -15,6 +15,8 @@ const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   invalid_post: 400,
   conflict: 409,
   not_configured: 503,
+  company_required: 400,
+  forbidden: 403,
 }
 
 /** `ActionError` vira `{ error: code }` com o status do código; o resto segue para o `onError`. */

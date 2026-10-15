@@ -104,7 +104,17 @@ pnpm build
 pnpm --filter @repo/db test test/tenancy.test.ts   # um arquivo de teste só (sem `--`)
 set -a; source .env.example; set +a; pnpm --filter @repo/api dev   # API em :8787
 curl -s localhost:8787/v1/health               # {"ok":true}
+set -a; source .env.example; set +a; PORT=8788 pnpm --filter @repo/mcp dev   # MCP em :8788/mcp
 ```
+
+O `apps/mcp` lê `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`
+(8788), `MCP_PUBLIC_URL` (URL pública sem `/mcp`, padrão
+`http://localhost:8788`), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
+`GEMINI_*` opcionais (só a busca semântica). O OAuth é o servidor OAuth 2.1 do
+Supabase Auth (`[auth.oauth_server]` no `config.toml`: registro dinâmico ligado,
+consentimento em `/oauth/consentimento` do web). Os testes do `apps/mcp` incluem
+o e2e do OAuth (Playwright): sobem o MCP em :8788 e reaproveitam o web em :3000
+(ou sobem o `next dev`).
 
 O `apps/api` não carrega `.env` sozinho: as variáveis vêm do ambiente (modelo
 em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
@@ -175,6 +185,12 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
   Configuration: **Site URL** = domínio do web e, em **Redirect URLs**,
   `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o
   link de recuperar senha cai no lugar errado.
+- **Supabase nuvem, OAuth do MCP:** em Auth → OAuth Server, ligar o servidor,
+  Authorization Path `/oauth/consentimento` e o registro dinâmico de clientes
+  (espelho do `[auth.oauth_server]` local).
+- **Railway (mcp):** `pnpm build && pnpm --filter @repo/mcp start`, com
+  `MCP_PUBLIC_URL` = URL pública do serviço (sem `/mcp`). Falta o teste manual
+  da conexão no ChatGPT (Developer Mode) e no Claude.ai depois do deploy.
 
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),

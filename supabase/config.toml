@@ -365,12 +365,12 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
-# Path for OAuth consent flow UI
-authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# Enable OAuth server functionality (o MCP usa o Supabase como authorization server)
+enabled = true
+# Path for OAuth consent flow UI (tela do apps/web)
+authorization_url_path = "/oauth/consentimento"
+# Allow dynamic client registration (ChatGPT/Claude se registram sozinhos)
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true
