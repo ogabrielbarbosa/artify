@@ -1,6 +1,6 @@
 /**
  * Grava fixtures reais do Instagram em fixtures/ (custa < US$ 0,30 no Apify).
- * Uso: APIFY_TOKEN=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts
+ * Uso: APIFY_TOKEN=... IG_PRIVATE_HANDLE=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts
  * Sobrescreve as fixtures sintéticas. Ajuste os handles abaixo se quiser.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,8 @@ if (!token) throw new Error('APIFY_TOKEN é obrigatório')
 
 const ACTOR = 'apify/instagram-scraper'
 const PUBLIC_HANDLE = 'ogabarbosa'
-const PRIVATE_HANDLE = process.env.IG_PRIVATE_HANDLE ?? 'instagram_private_example'
+const PRIVATE_HANDLE = process.env.IG_PRIVATE_HANDLE
+if (!PRIVATE_HANDLE) throw new Error('IG_PRIVATE_HANDLE é obrigatório (um perfil privado real)')
 const MISSING_HANDLE = 'usuario_que_nao_existe_xyz_0001'
 const url = (h: string) => `https://www.instagram.com/${h}/`
 const out = new URL('../fixtures/', import.meta.url)

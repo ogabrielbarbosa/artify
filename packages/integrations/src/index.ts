@@ -1,4 +1,4 @@
-export { runActor } from './apify/client.js'
+export { ApifyRunError, runActor } from './apify/client.js'
 export type { RunActor } from './apify/client.js'
 export {
   createInstagramSource,

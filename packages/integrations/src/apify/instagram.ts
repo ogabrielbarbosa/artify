@@ -113,7 +113,7 @@ export function normalizeIgPost(raw: unknown): IgPost {
     postedAt: new Date(r.timestamp),
     durationSeconds: metric(r.videoDuration),
     isPinned: r.isPinned ?? false,
-    views: metric(r.videoPlayCount ?? r.igPlayCount ?? r.videoViewCount),
+    views: metric(r.videoPlayCount) ?? metric(r.igPlayCount) ?? metric(r.videoViewCount),
     likes: metric(r.likesCount),
     comments: metric(r.commentsCount),
     shares: null,
@@ -123,7 +123,7 @@ export function normalizeIgPost(raw: unknown): IgPost {
 
 /** Item de erro do actor (`error`/`errorDescription`) ou sem `username` → null. */
 export function normalizeIgProfile(raw: unknown): IgProfile | null {
-  if (raw == null || typeof raw !== 'object' || 'error' in raw) return null
+  if (raw == null || typeof raw !== 'object' || (raw as { error?: unknown }).error != null) return null
   const parsed = rawProfileSchema.safeParse(raw)
   if (!parsed.success) return null
   const r = parsed.data
@@ -139,7 +139,7 @@ export function normalizeIgProfile(raw: unknown): IgProfile | null {
   }
 }
 
-const isErrorItem = (raw: unknown) => raw != null && typeof raw === 'object' && 'error' in raw
+const isErrorItem = (raw: unknown) => raw != null && typeof raw === 'object' && (raw as { error?: unknown }).error != null
 
 /**
  * `opts.runActor` existe para testes: injete um fake para nunca chamar o Apify.

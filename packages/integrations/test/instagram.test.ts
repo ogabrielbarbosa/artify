@@ -26,6 +26,7 @@ describe('normalizeIgPost', () => {
     expect(
       normalizeIgPost({ ...base, videoPlayCount: undefined, igPlayCount: undefined }).views,
     ).toBe(base.videoViewCount)
+    expect(normalizeIgPost({ ...base, videoPlayCount: -1 }).views).toBe(base.igPlayCount)
     expect(
       normalizeIgPost({ ...base, videoPlayCount: null, igPlayCount: null, videoViewCount: null }).views,
     ).toBeNull()
