@@ -31,6 +31,8 @@ describe('normalizePostUrl', () => {
     expect(normalizePostUrl('instagram.com/reel/ABC123/?igsh=x')).toBe('https://www.instagram.com/p/ABC123/')
     expect(normalizePostUrl('https://www.instagram.com/p/C-x_9z/')).toBe('https://www.instagram.com/p/C-x_9z/')
     expect(normalizePostUrl('  https://instagram.com/p/ABC123  ')).toBe('https://www.instagram.com/p/ABC123/')
+    expect(normalizePostUrl('https://www.instagram.com/reels/ABC123/')).toBe('https://www.instagram.com/p/ABC123/')
+    expect(normalizePostUrl('https://www.instagram.com/tv/ABC123/?hl=pt')).toBe('https://www.instagram.com/p/ABC123/')
   })
 
   it('recusa perfil e outros sites', () => {
@@ -46,6 +48,9 @@ describe('normalizeSubreddit', () => {
     expect(normalizeSubreddit('r/Entrepreneur')).toBe('entrepreneur')
     expect(normalizeSubreddit(' smallbusiness ')).toBe('smallbusiness')
     expect(normalizeSubreddit('/r/side_project/')).toBe('side_project')
+    expect(normalizeSubreddit('https://www.reddit.com/r/Marketing/')).toBe('marketing')
+    expect(normalizeSubreddit('reddit.com/r/Entrepreneur')).toBe('entrepreneur')
+    expect(normalizeSubreddit('https://old.reddit.com/r/SmallBusiness/?sort=top')).toBe('smallbusiness')
   })
 
   it('recusa nome inválido', () => {
@@ -53,5 +58,7 @@ describe('normalizeSubreddit', () => {
     expect(normalizeSubreddit('a'.repeat(22))).toBeNull()
     expect(normalizeSubreddit('meu sub')).toBeNull()
     expect(normalizeSubreddit('r/')).toBeNull()
+    expect(normalizeSubreddit('https://www.reddit.com/')).toBeNull()
+    expect(normalizeSubreddit('https://www.reddit.com/r/marketing/comments/abc/titulo/')).toBeNull()
   })
 })

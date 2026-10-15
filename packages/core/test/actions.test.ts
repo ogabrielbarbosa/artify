@@ -137,6 +137,30 @@ describe('addAccount', () => {
     expect(calls.map((c) => [c.method, c.args.accountId])).toEqual([['enqueueIngest', refId]])
   })
 
+  it('own sobre reference, sem own na company → promove para own e ingere', async () => {
+    const u = await user()
+    const refId = await insertAccount(u, 'eumesmo', 'reference')
+    const { deps, calls } = fakeDeps()
+
+    const { account } = await addAccount(deps, ctxOf(u), { handle: '@EuMesmo', kind: 'own' })
+
+    expect(account.id).toBe(refId)
+    expect(account.kind).toBe('own')
+    expect(await accountById(refId)).toMatchObject({ kind: 'own' })
+    expect(calls.map((c) => [c.method, c.args.accountId])).toEqual([['enqueueIngest', refId]])
+  })
+
+  it('own sobre reference quando a company já tem own → account_exists', async () => {
+    const u = await user()
+    await insertAccount(u, 'jasoudono', 'own')
+    const refId = await insertAccount(u, 'outraref', 'reference')
+    const { deps, calls } = fakeDeps()
+
+    await expectActionError(addAccount(deps, ctxOf(u), { handle: 'outraref', kind: 'own' }), 'account_exists')
+    expect(await accountById(refId)).toMatchObject({ kind: 'reference' })
+    expect(calls).toHaveLength(0)
+  })
+
   it('rival que já existe → account_exists', async () => {
     const u = await user()
     await insertAccount(u, 'jaexiste', 'rival')

@@ -37,9 +37,18 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['daily_reddit', retries],
 ]
 
-/** Cria todas as filas de `QUEUES` (idempotente). A api chama mesmo sem workers, para poder enfileirar. */
+/**
+ * Cria todas as filas de `QUEUES` e aplica a configuração do código às que já
+ * existiam (o `createQueue` não mexe em fila existente). A política não muda
+ * depois de criada; fila sem dead letter na config tem a dela removida. A api
+ * chama mesmo sem workers, para poder enfileirar.
+ */
 export async function createQueues(boss: PgBoss): Promise<void> {
-  for (const [name, options] of QUEUE_CONFIG) await boss.createQueue(name, options)
+  for (const [name, config] of QUEUE_CONFIG) {
+    await boss.createQueue(name, config)
+    const { policy: _policy, ...update } = config
+    await boss.updateQueue(name, { ...update, deadLetter: update.deadLetter ?? null })
+  }
 }
 
 /** Adaptador do pg-boss sobre a transação crua do postgres.js: o envio commita junto com ela. */

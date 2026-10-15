@@ -7,9 +7,10 @@ import { ActionError, isUniqueViolation, isUuid, originOf, type ActionDeps } fro
 export type AccountRow = typeof schema.account.$inferSelect
 
 /**
- * Cadastra conta própria ou rival e dispara a ingestão completa. Um rival que
- * já existe como `reference` (veio de um post avulso) é promovido a `rival`.
- * Mesmo handle já cadastrado, ou uma segunda conta própria, é `account_exists`.
+ * Cadastra conta própria ou rival e dispara a ingestão completa. Um handle que
+ * já existe como `reference` (veio de um post avulso) é promovido ao `kind`
+ * pedido. Mesmo handle já `own`/`rival`, ou uma segunda conta própria, é
+ * `account_exists`.
  * A conta é gravada (commit) antes de enfileirar; se a fila falhar, a ação
  * lança e a conta fica, recuperável com `syncAccountNow`.
  */
@@ -33,17 +34,17 @@ export async function addAccount(
           eq(schema.account.handle, handle),
         ),
       )
-    if (existing) {
-      if (existing.kind !== 'reference' || a.kind !== 'rival') throw new ActionError('account_exists')
-      const [promoted] = await tx
-        .update(schema.account)
-        .set({ kind: 'rival' })
-        .where(and(eq(schema.account.id, existing.id), eq(schema.account.companyId, ctx.companyId)))
-        .returning()
-      return promoted!
-    }
+    if (existing && existing.kind !== 'reference') throw new ActionError('account_exists')
 
     try {
+      if (existing) {
+        const [promoted] = await tx
+          .update(schema.account)
+          .set({ kind: a.kind })
+          .where(and(eq(schema.account.id, existing.id), eq(schema.account.companyId, ctx.companyId)))
+          .returning()
+        return promoted!
+      }
       const [row] = await tx
         .insert(schema.account)
         .values({ companyId: ctx.companyId, platform: 'instagram', handle, kind: a.kind, ...origin })

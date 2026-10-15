@@ -51,7 +51,8 @@ async function shutdown(signal: string) {
   if (stopping) return
   stopping = true
   console.log(`${signal}: encerrando`)
-  server.close()
+  // Para de aceitar requisições e espera as em andamento antes de fechar a fila e o banco.
+  await new Promise<void>((resolve) => server.close(() => resolve()))
   // graceful: espera os jobs em andamento terminarem antes de soltar a conexão.
   await boss.stop({ graceful: true })
   await sql.end()

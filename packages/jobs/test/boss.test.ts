@@ -55,6 +55,24 @@ describe('pg-boss', () => {
     }
   })
 
+  it('createQueues corrige a config de fila que já existia', async () => {
+    // Filas que já existiam com outra config: sem dead letter / com uma que não deveria ter.
+    for (const name of ['job_failed', 'sync_account', 'daily_sync']) await boss.createQueue(name, {})
+    await boss.updateQueue('sync_account', { retryLimit: 0, retryBackoff: false, deadLetter: null })
+    await boss.updateQueue('daily_sync', { retryLimit: 7, deadLetter: 'job_failed' })
+
+    await createQueues(boss)
+
+    expect(await boss.getQueue('sync_account')).toMatchObject({
+      retryLimit: JOB_RETRY_LIMIT,
+      retryBackoff: true,
+      deadLetter: 'job_failed',
+    })
+    const daily = await boss.getQueue('daily_sync')
+    expect(daily).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, retryBackoff: true })
+    expect(daily!.deadLetter ?? null).toBeNull()
+  })
+
   it('enqueue* grava job e pg-boss na mesma transação', async () => {
     const u = await newCompany()
     const accountId = await insertAccount(u)
@@ -97,10 +115,10 @@ describe('pg-boss', () => {
     }
     const deps = fakeDeps({ instagram, enqueue: bossEnqueue(boss) })
 
-    await createQueues(boss)
-    // Mesma dead letter da produção, só sem a espera do backoff para o teste não levar meio minuto.
-    await boss.updateQueue('ingest_account', { retryLimit: 1, retryBackoff: false, retryDelay: 0 })
     await registerWorkers(boss, deps)
+    // Depois do registerWorkers (que reaplica a config): mesma dead letter da produção,
+    // só sem a espera do backoff para o teste não levar meio minuto.
+    await boss.updateQueue('ingest_account', { retryLimit: 1, retryBackoff: false, retryDelay: 0 })
 
     const { jobId } = await enqueueIngest(deps, {
       companyId: u.companyId,
