@@ -1,0 +1,39 @@
+import { asc, eq } from 'drizzle-orm'
+import { schema, withUser, type Sql } from '@repo/db'
+import { Hono } from 'hono'
+import type { AppEnv } from '../app.js'
+
+export function meRoutes(sql: Sql) {
+  return new Hono<AppEnv>().get('/', async (c) => {
+    const ctx = c.get('ctx')
+    const body = await withUser(sql, ctx.userId, async (tx) => {
+      const [user] = await tx
+        .select({
+          id: schema.profile.id,
+          email: schema.profile.email,
+          name: schema.profile.name,
+          isPlatformAdmin: schema.profile.isPlatformAdmin,
+        })
+        .from(schema.profile)
+        .where(eq(schema.profile.id, ctx.userId))
+
+      const [company] = await tx
+        .select({ id: schema.company.id, name: schema.company.name, niche: schema.company.niche })
+        .from(schema.company)
+        .where(eq(schema.company.id, ctx.companyId))
+
+      // A RLS deixa o superadmin ver todas as linhas: filtra pelo próprio perfil.
+      const companies = await tx
+        .select({ id: schema.company.id, name: schema.company.name, role: schema.companyUser.role })
+        .from(schema.companyUser)
+        .innerJoin(schema.company, eq(schema.company.id, schema.companyUser.companyId))
+        .where(eq(schema.companyUser.profileId, ctx.userId))
+        .orderBy(asc(schema.company.name))
+
+      return { user, company, actingAsAdmin: ctx.actingAsAdmin, companies }
+    })
+    // resolveRequestContext acabou de ver as duas linhas; sumir aqui é corrida, não regra.
+    if (!body.user || !body.company) throw new Error('me: profile ou company sumiu')
+    return c.json(body)
+  })
+}

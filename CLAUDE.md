@@ -24,12 +24,14 @@ arquivo só guarda as regras que valem em todo turno.
 vídeo, tools de MCP, frameworks em `workspace/systems/content-engine/`). Nada é
 herdado por padrão.
 
-> **Estado:** nada foi scaffoldado ainda. Os comandos abaixo são o alvo;
-> confirme que existem antes de citá-los como funcionando.
-
 ## Supabase
 
-- **Local** (desenvolvimento e testes): `pnpm exec supabase start`.
+- **Local** (desenvolvimento e testes): `pnpm exec supabase start`. O projeto
+  local é `creatorhub` e usa as portas **553xx** (api 55321, db 55322, studio
+  55323, inbucket 55324) para não brigar com o Supabase do gabriel-ai (543xx,
+  nunca pare ele). DB: `postgresql://postgres:postgres@127.0.0.1:55322/postgres`.
+  Confirmação de e-mail desligada. Os testes leem `DATABASE_URL`,
+  `SUPABASE_URL` e `SUPABASE_ANON_KEY` do env e caem nesses valores locais.
 - **Nuvem:** projeto `autor-ai`, ref `nvswhfklyjhkyplpzlop`, região `sa-east-1`,
   org Personal. URL e publishable key em `.env.cloud` (gitignored); a senha do
   banco e a secret key o Gabriel preenche lá. Migrations chegam na nuvem com
@@ -77,17 +79,28 @@ Superpowers, abaixo.
 - Nomes de pacote neutros (`@repo/*`), sem o nome do produto.
 - Apify e Gemini nunca são chamados em teste: use fakes com fixtures gravadas.
 
-## Comandos (alvo)
+## Comandos
+
+Requer **Node 22** (`.nvmrc`): rode `nvm use` antes; pnpm 10 vem do corepack.
 
 ```bash
 pnpm install
-pnpm dev                          # turbo dev
-pnpm turbo typecheck
-pnpm turbo test
-pnpm --filter @repo/api test -- path/to/file.test.ts   # um teste
-pnpm exec supabase start          # stack local (Docker)
-pnpm exec supabase db reset       # reaplica migrations + seed
+pnpm exec supabase start                       # stack local (Docker), projeto creatorhub
+pnpm exec supabase db reset                    # reaplica migrations + seed
+pnpm typecheck                                 # turbo, todos os pacotes
+pnpm test                                      # turbo; precisa da stack local de pé
+pnpm build
+pnpm --filter @repo/db test test/tenancy.test.ts   # um arquivo de teste só (sem `--`)
+set -a; source .env.example; set +a; pnpm --filter @repo/api dev   # API em :8787
+curl -s localhost:8787/v1/health               # {"ok":true}
 ```
+
+O `apps/api` não carrega `.env` sozinho: as variáveis (`DATABASE_URL`,
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`) vêm do ambiente.
+
+**Promover superadmin:** no SQL do Supabase (Studio local em
+http://127.0.0.1:55323 ou o da nuvem),
+`update public.profile set is_platform_admin = true where email = '...';`
 
 ## Processo de desenvolvimento (Superpowers)
 
