@@ -30,6 +30,7 @@ import { schema, withUser, type Sql } from '@repo/db'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
 import { recordToolCall } from './audit.js'
@@ -53,16 +54,21 @@ export type McpAppDeps = {
   sessionCheck?: SessionCheck
   /** Porta em que o processo escuta (padrão: a do `publicUrl`); entra nos hosts aceitos. */
   port?: number
+  /** `Host` extras aceitos (`host[:porta]`, do `MCP_ALLOWED_HOSTS`). */
+  extraAllowedHosts?: string[]
 }
+
+/** Teto do corpo de `/mcp`: um JSON-RPC das tools nunca chega perto disso. */
+export const MCP_BODY_LIMIT_BYTES = 1024 * 1024
 
 /**
  * Hosts aceitos no `Host` (proteção contra DNS rebinding; o SDK compara com a
- * porta): o do `publicUrl` e localhost/127.0.0.1 na porta local.
+ * porta): o do `publicUrl`, localhost/127.0.0.1 na porta local e os `extra`.
  */
-export function allowedHosts(publicUrl: string, port?: number): string[] {
+export function allowedHosts(publicUrl: string, port?: number, extra: string[] = []): string[] {
   const url = new URL(publicUrl)
   const local = port ?? (url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80)
-  return [...new Set([url.host, `localhost:${local}`, `127.0.0.1:${local}`])]
+  return [...new Set([url.host, `localhost:${local}`, `127.0.0.1:${local}`, ...extra])]
 }
 
 const SERVER_INFO = { name: 'autor.ai', version: '0.1.0' }
@@ -103,18 +109,21 @@ export function buildMcpServer(tc: ToolContext): McpServer {
     const def = tools.find((t) => t.name === req.params.name)
     if (!def) throw new McpError(ErrorCode.InvalidParams, `Tool ${req.params.name} não existe`)
     const started = performance.now()
-    const { content, structuredContent, isError, companyId, errorCode } = await runTool(def, req.params.arguments, tc)
+    const res = await runTool(def, req.params.arguments, tc)
     // Depois do resultado e sem esperar o banco falhar: a auditoria nunca altera a resposta.
     await recordToolCall(tc.deps.sql, {
       userId: tc.userId,
-      companyId,
+      companyId: res.companyId,
       clientId: tc.clientId,
       clientName: clientLabel(tc.clientName, tc.clientId),
       tool: def.name,
       durationMs: performance.now() - started,
-      errorCode,
+      errorCode: res.errorCode,
     })
-    return { content, structuredContent, ...(isError ? { isError } : {}) }
+    // Erro sem `structuredContent`: o client do SDK o validaria contra o `outputSchema` e lançaria.
+    return res.isError
+      ? { content: res.content, isError: true, _meta: res._meta }
+      : { content: res.content, structuredContent: res.structuredContent }
   })
 
   server.server.setRequestHandler(ListPromptsRequestSchema, () => ({
@@ -156,7 +165,7 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   const app = new Hono()
   const publicUrl = deps.publicUrl.replace(/\/+$/, '')
   const resourceMetadataUrl = `${publicUrl}/.well-known/oauth-protected-resource`
-  const hosts = allowedHosts(publicUrl, deps.port)
+  const hosts = allowedHosts(publicUrl, deps.port, deps.extraAllowedHosts)
   const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
   const sessionCheck = deps.sessionCheck ?? activeSession(deps.supabase)
 
@@ -181,6 +190,11 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   }
   app.get('/.well-known/oauth-protected-resource', (c) => c.json(metadata))
   app.get('/.well-known/oauth-protected-resource/mcp', (c) => c.json(metadata))
+
+  app.use(
+    '/mcp',
+    bodyLimit({ maxSize: MCP_BODY_LIMIT_BYTES, onError: (c) => c.json({ error: 'payload_too_large' }, 413) }),
+  )
 
   app.on(['GET', 'POST', 'DELETE'], '/mcp', async (c) => {
     const authorization = c.req.header('authorization')

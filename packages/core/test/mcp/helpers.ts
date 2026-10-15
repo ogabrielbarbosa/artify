@@ -3,7 +3,20 @@ import { expect } from 'vitest'
 import type { Sql } from '@repo/db'
 import { adminSql } from '@repo/db/testing'
 import type { ActionDeps, JobsPort } from '../../src/index.js'
-import { runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+import { runTool, TOOLS, type ToolContext, type ToolErrorMeta } from '../../src/mcp/index.js'
+
+/**
+ * Resultado de tool visto pelos testes: `structuredContent` no sucesso, `_meta`
+ * no erro (um ou outro fica `undefined`; o teste sabe qual caso exercita).
+ */
+export type TestToolResult = {
+  content: [{ type: 'text'; text: string }]
+  isError?: boolean
+  structuredContent: Record<string, unknown>
+  _meta: ToolErrorMeta
+  companyId: string | null
+  errorCode: string | null
+}
 
 export type U = { userId: string; companyId: string }
 
@@ -25,7 +38,7 @@ export const makeCaller = (sql: Sql, jobs: JobsPort = noJobs) => {
     }
     const res = await runTool(def, args, tc)
     if (!res.isError) expect(def.output.safeParse(res.structuredContent).success).toBe(true)
-    return res
+    return res as unknown as TestToolResult
   }
 }
 

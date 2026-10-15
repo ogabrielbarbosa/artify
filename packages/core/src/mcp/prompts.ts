@@ -2,6 +2,7 @@
 // importa para mostrar cada prompt como texto copiável. O texto vem de
 // `prompts/*.md`; `{{arg}}` vira o argumento e `{{framework:x}}` o framework
 // de `resources/x.md`, embutido para clientes que não leem recursos.
+export { clientLabel } from './client-label.js'
 import { FRAMEWORK_NAMES, readFramework, readMarkdown, type FrameworkName } from './resources.js'
 
 export type PromptArgument = { name: string; description: string; required: boolean }

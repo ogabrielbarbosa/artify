@@ -19,6 +19,4 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 6. Pergunte quais ideias a pessoa aprova (ex.: "1, 3 e 5") ou se quer repensar alguma. Espere a resposta.
 7. Só com a aprovação, chame `create_pipeline_cards` com as aprovadas (até 10 por chamada): `title`, `format`, `status` `idea` e `source_post_id` (post do Instagram) ou `source_reddit_post_id` (post do Reddit) da origem. Confirme os cards criados e sugira o prompt `escrever_roteiro_reel` ou `escrever_carrossel` para o próximo passo.
 
-## Fórmula de hook (resumo)
-
 {{framework:hook}}

@@ -15,7 +15,10 @@ const GetJobInput = z.object({
     .min(0)
     .max(60)
     .optional()
-    .describe('0–60. Com mais de 0, segura a resposta até o job terminar (`succeeded`/`failed`) ou o tempo acabar.'),
+    .describe(
+      '0–60. Com mais de 0, segura a resposta até o job terminar (`succeeded`/`failed`) ou o tempo acabar ' +
+        '(o servidor espera no máximo 45 s).',
+    ),
 })
 const GetJobOutput = z.object({
   id: z.string(),
@@ -34,7 +37,13 @@ type JobOutput = z.infer<typeof GetJobOutput>
 
 const POLL_MS = 1000
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+/**
+ * Teto da espera do `get_job`, abaixo do timeout padrão de 60 s dos clientes do
+ * SDK: `wait_seconds` aceita até 60, mas a resposta volta em no máximo 45 s.
+ */
+export const MAX_JOB_WAIT_MS = 45_000
+
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Uma leitura do job em transação própria e curta (nunca segura uma conexão durante a espera). */
 async function readJob(sql: Sql, userId: string, companyId: string, jobId: string): Promise<JobOutput> {
@@ -69,38 +78,48 @@ async function readJob(sql: Sql, userId: string, companyId: string, jobId: strin
 
 const done = (s: JobOutput['status']) => s === 'succeeded' || s === 'failed'
 
-export const getJobTool: ToolDef<typeof GetJobInput, typeof GetJobOutput> = {
-  name: 'get_job',
-  title: 'Acompanhar um job',
-  description:
-    'Use para acompanhar uma coleta ou análise em andamento (o `job_id` vem de `add_account`, `sync_account`, ' +
-    '`analyze_post_url`, `reanalyze_post` ou `sync_reddit`): status, progresso, total, erro e conta. Com ' +
-    '`wait_seconds` (até 60) a resposta só volta quando o job termina ou o tempo acaba, então prefira ' +
-    '`wait_seconds: 60` a chamar em loop.',
-  input: GetJobInput,
-  output: GetJobOutput,
-  annotations: { readOnlyHint: true, idempotentHint: true },
-  async handler(ctx, args, tc) {
-    // Inexistente, alheio ou id inválido: not_found já na primeira leitura, sem esperar.
-    if (!isUuid(args.job_id)) throw new ActionError('not_found')
-    const id = args.job_id.toLowerCase()
-    const wait = (args.wait_seconds ?? 0) * 1000
-    const deadline = Date.now() + wait
-    let job = await readJob(tc.deps.sql, ctx.userId, ctx.companyId, id)
-    while (!done(job.status) && Date.now() < deadline) {
-      await sleep(Math.min(POLL_MS, Math.max(0, deadline - Date.now())))
-      job = await readJob(tc.deps.sql, ctx.userId, ctx.companyId, id)
-    }
+/** Relógio e teto injetáveis (testes); o padrão é o relógio real e `MAX_JOB_WAIT_MS`. */
+export type GetJobOptions = { maxWaitMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> }
 
-    const of = job.account_handle ? ` de @${job.account_handle}` : ''
-    const progress = job.total !== null ? `${job.progress}/${job.total}` : `${job.progress}`
-    let line: string
-    if (job.status === 'succeeded') line = `Job ${job.kind}${of} concluído (${progress}).`
-    else if (job.status === 'failed') line = `Job ${job.kind}${of} falhou: ${job.error ?? 'sem detalhe'}.`
-    else {
-      line = `Job ${job.kind}${of} ainda ${job.status === 'queued' ? 'na fila' : 'em andamento'} (${progress}).`
-      line += wait > 0 ? ' O tempo de espera acabou; chame `get_job` de novo.' : ' Use `wait_seconds: 60` para esperar o fim.'
-    }
-    return { summary: line, data: job }
-  },
+export function createGetJobTool(opts: GetJobOptions = {}): ToolDef<typeof GetJobInput, typeof GetJobOutput> {
+  const maxWaitMs = opts.maxWaitMs ?? MAX_JOB_WAIT_MS
+  const now = opts.now ?? Date.now
+  const sleep = opts.sleep ?? realSleep
+  return {
+    name: 'get_job',
+    title: 'Acompanhar um job',
+    description:
+      'Use para acompanhar uma coleta ou análise em andamento (o `job_id` vem de `add_account`, `sync_account`, ' +
+      '`analyze_post_url`, `reanalyze_post` ou `sync_reddit`): status, progresso, total, erro e conta. Com ' +
+      '`wait_seconds` (0–60) a resposta só volta quando o job termina ou o tempo acaba (o servidor espera no ' +
+      'máximo 45 s), então prefira `wait_seconds: 60` a chamar em loop; se ainda estiver em andamento, chame de novo.',
+    input: GetJobInput,
+    output: GetJobOutput,
+    annotations: { readOnlyHint: true, idempotentHint: true },
+    async handler(ctx, args, tc) {
+      // Inexistente, alheio ou id inválido: not_found já na primeira leitura, sem esperar.
+      if (!isUuid(args.job_id)) throw new ActionError('not_found')
+      const id = args.job_id.toLowerCase()
+      const wait = Math.min((args.wait_seconds ?? 0) * 1000, maxWaitMs)
+      const deadline = now() + wait
+      let job = await readJob(tc.deps.sql, ctx.userId, ctx.companyId, id)
+      while (!done(job.status) && now() < deadline) {
+        await sleep(Math.min(POLL_MS, Math.max(0, deadline - now())))
+        job = await readJob(tc.deps.sql, ctx.userId, ctx.companyId, id)
+      }
+
+      const of = job.account_handle ? ` de @${job.account_handle}` : ''
+      const progress = job.total !== null ? `${job.progress}/${job.total}` : `${job.progress}`
+      let line: string
+      if (job.status === 'succeeded') line = `Job ${job.kind}${of} concluído (${progress}).`
+      else if (job.status === 'failed') line = `Job ${job.kind}${of} falhou: ${job.error ?? 'sem detalhe'}.`
+      else {
+        line = `Job ${job.kind}${of} ainda ${job.status === 'queued' ? 'na fila' : 'em andamento'} (${progress})`
+        line += wait > 0 ? '; chame `get_job` de novo.' : '. Use `wait_seconds: 60` para esperar o fim.'
+      }
+      return { summary: line, data: job }
+    },
+  }
 }
+
+export const getJobTool = createGetJobTool()

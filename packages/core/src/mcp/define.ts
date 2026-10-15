@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ActionError, type ActionDeps } from '../actions/deps.js'
 import { ContextError, type RequestContext } from '../context.js'
+import { clientLabel } from './client-label.js'
 import { resolveToolCompany } from './company.js'
 import { checkCollectRate } from './rate-limit.js'
 import { toolErrorMessage, type ToolErrorCode } from './format.js'
@@ -36,11 +37,31 @@ export type ToolDef<I extends z.ZodType, O extends z.ZodType> = {
   handler(ctx: RequestContext, args: z.infer<I>, tc: ToolContext): Promise<{ summary: string; data: z.infer<O> }>
 }
 
-export type ToolResult = {
-  content: [{ type: 'text'; text: string }]
+type TextContent = [{ type: 'text'; text: string }]
+
+/** O que o erro carrega fora do texto, em `_meta` (espelha o `[código]` do texto). */
+export type ToolErrorMeta = { code: ToolErrorCode; detail?: string; options?: unknown }
+
+export type ToolSuccess = {
+  content: TextContent
   structuredContent: Record<string, unknown>
-  isError?: boolean
+  isError?: undefined
+  _meta?: undefined
 }
+
+/**
+ * Erro de tool: `isError` e **sem** `structuredContent` — o client do SDK valida
+ * o `structuredContent` contra o `outputSchema` mesmo quando `isError` é true,
+ * então um objeto de erro ali faria o client lançar em vez de mostrar o erro.
+ */
+export type ToolFailure = {
+  content: TextContent
+  isError: true
+  _meta: ToolErrorMeta
+  structuredContent?: undefined
+}
+
+export type ToolResult = ToolSuccess | ToolFailure
 
 /** `company?` de toda tool: id, nome da company ou @ da conta própria. */
 export const companyArg = z
@@ -54,24 +75,17 @@ export function toolInputSchema(def: ToolDef<any, any>): z.ZodType {
   return def.input instanceof z.ZodObject ? def.input.extend({ company: companyArg }) : def.input
 }
 
-/**
- * Rótulo do cliente para `origin_detail`: contém "chatgpt"/"openai" → `ChatGPT`;
- * contém "claude" → `Claude`; senão o nome recebido; sem nome → o `client_id`.
- */
-export function clientLabel(name: string | null | undefined, clientId: string): string {
-  const n = name?.trim()
-  if (!n) return clientId
-  const lower = n.toLowerCase()
-  if (lower.includes('chatgpt') || lower.includes('openai')) return 'ChatGPT'
-  if (lower.includes('claude')) return 'Claude'
-  return n
-}
+export { clientLabel }
 
 const zodPath = (err: z.ZodError) =>
   err.issues.map((i) => `${i.path.length ? i.path.join('.') : '(raiz)'}: ${i.message}`).join('; ')
 
-function errorResult(code: ToolErrorCode, detail?: string, extra?: Record<string, unknown>): ToolResult {
-  let text = toolErrorMessage(code, detail)
+/**
+ * Texto `[código] orientação` (+ `Detalhe:` e a lista de opções de `company_required`)
+ * e `_meta: { code, detail?, options? }`.
+ */
+function errorResult(code: ToolErrorCode, detail?: string, extra?: Record<string, unknown>): ToolFailure {
+  let text = `[${code}] ${toolErrorMessage(code, detail)}`
   const options = extra?.options
   if (code === 'company_required' && Array.isArray(options) && options.length) {
     const list = (options as { id: string; name: string; own_handle: string | null }[])
@@ -81,14 +95,9 @@ function errorResult(code: ToolErrorCode, detail?: string, extra?: Record<string
   }
   return {
     content: [{ type: 'text', text }],
-    // Só `options` vem do erro; nada nele sobrescreve `code`/`message`.
-    structuredContent: {
-      code,
-      message: toolErrorMessage(code),
-      ...(detail ? { detail } : {}),
-      ...(options !== undefined ? { options } : {}),
-    },
     isError: true,
+    // Só `options` vem do erro; nada nele sobrescreve `code`.
+    _meta: { code, ...(detail ? { detail } : {}), ...(options !== undefined ? { options } : {}) },
   }
 }
 
@@ -96,7 +105,7 @@ function errorResult(code: ToolErrorCode, detail?: string, extra?: Record<string
  * Pipeline de toda tool: valida os argumentos (`invalid_body`), resolve a
  * company (`RequestContext` com origem `mcp`), chama o handler e valida a saída
  * contra o `output`. `ActionError`/`ContextError` viram resultado com
- * `isError: true` e `structuredContent: { code, message, detail? }`; erro
+ * `isError: true`, texto `[código] …` e `_meta: { code, detail?, options? }`; erro
  * inesperado vira `internal` (a mensagem crua vai só para o log).
  * Devolve também `companyId` e `errorCode` para a auditoria.
  */
@@ -106,7 +115,7 @@ export async function runTool(
   tc: ToolContext,
 ): Promise<ToolResult & { companyId: string | null; errorCode: string | null }> {
   let companyId: string | null = null
-  const fail = (code: ToolErrorCode, detail?: string, extra?: Record<string, unknown>) => ({
+  const fail = (code: ToolErrorCode, detail?: string, extra?: Record<string, unknown>): ToolFailure & { companyId: string | null; errorCode: string } => ({
     ...errorResult(code, detail, extra),
     companyId,
     errorCode: code,

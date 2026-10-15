@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { createGetJobTool, MAX_JOB_WAIT_MS, runTool } from '../../src/mcp/index.js'
 import { account, makeCaller, type U } from './helpers.js'
 
 let sql: Sql
@@ -70,6 +71,49 @@ describe('get_job', () => {
     expect(res.content[0].text).toMatch(/ainda/i)
   })
 
+  it('wait_seconds 60 espera no máximo 45 s (relógio injetado) e o texto pede para chamar de novo', async () => {
+    expect(MAX_JOB_WAIT_MS).toBe(45_000)
+    const id = await job(a.companyId, 'running', { progress: 1, total: 4 })
+    let t = 0
+    const slept: number[] = []
+    const tool = createGetJobTool({
+      now: () => t,
+      sleep: async (ms) => {
+        slept.push(ms)
+        t += ms
+      },
+    })
+    const res = await runTool(tool, { job_id: id, wait_seconds: 60 }, {
+      deps: { sql, jobs: {} as never },
+      userId: a.userId,
+      isPlatformAdmin: false,
+      clientName: 'Claude',
+      clientId: randomUUID(),
+    })
+    expect(res.isError).toBeUndefined()
+    expect(res.structuredContent).toMatchObject({ status: 'running' })
+    expect(t).toBe(45_000)
+    expect(Math.max(...slept)).toBeLessThanOrEqual(1000)
+    expect(res.content[0].text).toBe('Job sync_account ainda em andamento (1/4); chame `get_job` de novo.')
+  })
+
+  it('o teto é injetável: maxWaitMs 1500 com wait_seconds 60 volta em ~1,5 s', async () => {
+    const id = await job(a.companyId, 'queued')
+    const tool = createGetJobTool({ maxWaitMs: 1500 })
+    const t0 = Date.now()
+    const res = await runTool(tool, { job_id: id, wait_seconds: 60 }, {
+      deps: { sql, jobs: {} as never },
+      userId: a.userId,
+      isPlatformAdmin: false,
+      clientName: 'Claude',
+      clientId: randomUUID(),
+    })
+    const dt = Date.now() - t0
+    expect(dt).toBeGreaterThanOrEqual(1400)
+    expect(dt).toBeLessThan(3000)
+    expect(res.content[0].text).toMatch(/ainda na fila \(0\); chame `get_job` de novo\.$/)
+  })
+
   it('job já terminado com wait_seconds não espera', async () => {
     const id = await job(a.companyId, 'succeeded')
     const t0 = Date.now()
@@ -83,14 +127,14 @@ describe('get_job', () => {
       const t0 = Date.now()
       const res = await call('get_job', { job_id: id, wait_seconds: 30 }, a)
       expect(res.isError).toBe(true)
-      expect(res.structuredContent.code).toBe('not_found')
+      expect(res._meta?.code).toBe('not_found')
       expect(Date.now() - t0).toBeLessThan(1000)
     }
   })
 
   it('wait_seconds fora de 0–60 → invalid_body', async () => {
     const id = await job(a.companyId, 'running')
-    expect((await call('get_job', { job_id: id, wait_seconds: 61 }, a)).structuredContent.code).toBe('invalid_body')
-    expect((await call('get_job', { job_id: id, wait_seconds: -1 }, a)).structuredContent.code).toBe('invalid_body')
+    expect((await call('get_job', { job_id: id, wait_seconds: 61 }, a))._meta?.code).toBe('invalid_body')
+    expect((await call('get_job', { job_id: id, wait_seconds: -1 }, a))._meta?.code).toBe('invalid_body')
   })
 })

@@ -10,7 +10,7 @@ Um carrossel é um reel em slides: o mesmo hook, as mesmas batidas e o mesmo CTA
 4. **Penúltimo slide, a virada ou o resumo.** Reacende a curiosidade (o equivalente ao rehook) ou recapitula em uma frase o que a pessoa aprendeu.
 5. **Último slide, o CTA.** Uma ação só, ligada ao valor mostrado (salvar, comentar uma palavra, seguir para a parte 2). Fecha o ciclo aberto no slide 1.
 
-## Regras
+## Regras do carrossel
 
 - Cada slide precisa fazer a pessoa querer o próximo; se um slide não avança a história, corte.
 - Uma ideia por slide; texto que cabe na tela sem letra miúda.

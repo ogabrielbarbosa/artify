@@ -43,11 +43,11 @@ afterAll(async () => {
   await adminSql.end()
 })
 
-type Result = { isError?: boolean; structuredContent?: unknown; content: unknown }
+type Result = { isError?: boolean; structuredContent?: unknown; _meta?: unknown; content: unknown }
 
 /** Nada de B na resposta: nem id, nem @, nem o nome da company. */
 function expectNoTraceOfB(res: Result) {
-  const text = JSON.stringify([res.content, res.structuredContent])
+  const text = JSON.stringify([res.content, res.structuredContent, res._meta])
   for (const leak of [b.companyId, dataB.ownAccountId, dataB.rivalAccountId, dataB.cardId, dataB.jobId, ...dataB.postIds, dataB.ownHandle, 'Estúdio B']) {
     expect(text).not.toContain(leak)
   }
@@ -56,7 +56,8 @@ function expectNoTraceOfB(res: Result) {
 async function expectNotFound(name: string, args: Record<string, unknown>) {
   const res = (await clientA.callTool({ name, arguments: args })) as Result
   expect(res.isError, `${name} ${JSON.stringify(args)}`).toBe(true)
-  expect(res.structuredContent, `${name} ${JSON.stringify(args)}`).toMatchObject({ code: 'not_found' })
+  expect(res._meta, `${name} ${JSON.stringify(args)}`).toMatchObject({ code: 'not_found' })
+  expect(res.structuredContent).toBeUndefined()
   expectNoTraceOfB(res)
 }
 
@@ -94,7 +95,7 @@ describe('apps/mcp — isolamento entre companies', () => {
     // Pelo id: a company existe, mas não é de A → forbidden, sem nada de B.
     const byId = (await clientA.callTool({ name: 'get_workspace', arguments: { company: b.companyId } })) as Result
     expect(byId.isError).toBe(true)
-    expect(byId.structuredContent).toMatchObject({ code: 'forbidden' })
+    expect(byId._meta).toMatchObject({ code: 'forbidden' })
     expectNoTraceOfB(byId)
     // Pelo nome: não bate com nenhuma de A → company_required listando só as de A.
     const byName = (await clientA.callTool({
@@ -102,11 +103,12 @@ describe('apps/mcp — isolamento entre companies', () => {
       arguments: { company: 'Estúdio B do Isolamento' },
     })) as Result
     expect(byName.isError).toBe(true)
-    expect(byName.structuredContent).toMatchObject({
+    expect(byName._meta).toMatchObject({
       code: 'company_required',
       options: [{ id: a.companyId }],
     })
-    expect(JSON.stringify(byName.structuredContent)).not.toContain(b.companyId)
+    // O texto pode repetir o nome que A digitou; o que não pode aparecer é o id de B.
+    expect(JSON.stringify(byName)).not.toContain(b.companyId)
   })
 
   it('superadmin com company de outro cliente → ok e uma linha nova em admin_access_log', async () => {

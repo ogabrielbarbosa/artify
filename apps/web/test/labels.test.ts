@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS, originLabel } from '../src/lib/labels'
+import { clientLabel } from '@repo/core/mcp-prompts'
+import { assistantLabel, LABELS, originLabel } from '../src/lib/labels'
 
 describe('LABELS', () => {
   it('é exatamente a tabela do mapa de telas', () => {
@@ -42,5 +43,17 @@ describe('originLabel', () => {
     expect(originLabel('mcp', null)).toBe('Assistente')
     expect(originLabel('automation', null)).toBe('Automático')
     expect(originLabel('api', 'x')).toBe('API')
+  })
+})
+
+describe('assistantLabel', () => {
+  it('usa o clientLabel do core (o mesmo do origin_detail no MCP); sem nome → Assistente', () => {
+    for (const name of ['openai-mcp', 'ChatGPT Developer Mode', 'claude-ai', 'Cursor']) {
+      expect(assistantLabel(name)).toBe(clientLabel(name, 'x'))
+    }
+    expect(assistantLabel('openai-mcp')).toBe('ChatGPT')
+    expect(assistantLabel('claude-ai')).toBe('Claude')
+    expect(assistantLabel('  ')).toBe('Assistente')
+    expect(assistantLabel(null)).toBe('Assistente')
   })
 })

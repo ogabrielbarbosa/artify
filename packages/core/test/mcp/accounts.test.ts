@@ -4,6 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import type { ActionDeps, JobsPort } from '../../src/index.js'
 import { runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+import type { TestToolResult } from './helpers.js'
 
 type U = { userId: string; companyId: string }
 
@@ -40,7 +41,7 @@ async function call(name: string, args: Record<string, unknown>, u: U, over: Par
   const def = tool(name)
   const res = await runTool(def, args, tc(u, over))
   if (!res.isError) expect(def.output.safeParse(res.structuredContent).success).toBe(true)
-  return res
+  return res as unknown as TestToolResult
 }
 
 async function account(companyId: string, kind: 'own' | 'rival' | 'reference', handle: string, origin = 'web') {
@@ -154,14 +155,14 @@ describe('get_account_overview', () => {
       median_views_null_reason: 'not_provided',
       views: null,
       likes: null,
-      likes_null_reason: 'hidden_by_account',
+      likes_null_reason: 'not_provided',
       top_posts: [],
     })
   })
 
   it('conta de outra company (por @) → not_found', async () => {
     const res = await call('get_account_overview', { account: 'contadob' }, a)
-    expect(res.structuredContent).toMatchObject({ code: 'not_found' })
+    expect(res._meta).toMatchObject({ code: 'not_found' })
   })
 })
 
@@ -174,7 +175,7 @@ describe('list_companies', () => {
     // Mesmo chamada direto, usuário comum recebe forbidden e nenhum dado.
     const denied = await call('list_companies', {}, a)
     expect(denied.isError).toBe(true)
-    expect(denied.structuredContent).toMatchObject({ code: 'forbidden' })
+    expect(denied._meta).toMatchObject({ code: 'forbidden' })
 
     const res = await call('list_companies', {}, admin, { isPlatformAdmin: true })
     expect(res.isError).toBeUndefined()

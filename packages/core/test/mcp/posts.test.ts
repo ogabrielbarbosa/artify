@@ -4,6 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import type { ActionDeps, AiPort, JobsPort } from '../../src/index.js'
 import { decodeCursor, encodeCursor, runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+import type { TestToolResult } from './helpers.js'
 
 type U = { userId: string; companyId: string }
 
@@ -42,7 +43,7 @@ async function call(name: string, args: Record<string, unknown>, u: U, over: Par
   const def = tool(name)
   const res = await runTool(def, args, tc(u, over))
   if (!res.isError) expect(def.output.safeParse(res.structuredContent).success).toBe(true)
-  return res
+  return res as unknown as TestToolResult
 }
 
 async function account(companyId: string, kind: 'own' | 'rival' | 'reference', handle: string) {
@@ -189,9 +190,9 @@ describe('list_posts', () => {
 
     // Cursor de outra ordenação ou adulterado → invalid_body.
     const wrongSort = await call('list_posts', { account: 'fulano', sort: 'views', cursor: first }, a)
-    expect(wrongSort.structuredContent).toMatchObject({ code: 'invalid_body' })
+    expect(wrongSort._meta).toMatchObject({ code: 'invalid_body' })
     const junk = await call('list_posts', { cursor: 'xxx' }, a)
-    expect(junk.structuredContent).toMatchObject({ code: 'invalid_body' })
+    expect(junk._meta).toMatchObject({ code: 'invalid_body' })
 
     expect(all.content[0].text).toMatch(/@fulano/)
   })
@@ -227,12 +228,12 @@ describe('list_posts', () => {
     const everything = await call('list_posts', { limit: 50 }, a)
     expect(posts(everything).map((p) => p.id)).not.toContain(P.foreign)
     const other = await call('list_posts', { account: 'ciclano' }, a)
-    expect(other.structuredContent).toMatchObject({ code: 'not_found' })
+    expect(other._meta).toMatchObject({ code: 'not_found' })
   })
 
   it('limit acima de 50 → invalid_body', async () => {
     const res = await call('list_posts', { limit: 51 }, a)
-    expect(res.structuredContent).toMatchObject({ code: 'invalid_body' })
+    expect(res._meta).toMatchObject({ code: 'invalid_body' })
   })
 })
 
@@ -272,24 +273,24 @@ describe('get_post', () => {
   it('get_post por url de post inexistente → not_found sugerindo analyze_post_url', async () => {
     const res = await call('get_post', { url: 'https://www.instagram.com/reel/NAOEXISTE/' }, a)
     expect(res.isError).toBe(true)
-    expect(res.structuredContent).toMatchObject({ code: 'not_found' })
+    expect(res._meta).toMatchObject({ code: 'not_found' })
     expect(res.content[0].text).toContain('analyze_post_url')
     const invalid = await call('get_post', { url: 'https://example.com/x' }, a)
-    expect(invalid.structuredContent).toMatchObject({ code: 'invalid_url' })
+    expect(invalid._meta).toMatchObject({ code: 'invalid_url' })
   })
 
   it('get_post de post de outra company → not_found', async () => {
     for (const args of [{ post_id: P.foreign }, { url: 'https://www.instagram.com/p/CODEDOB/' }, { post_id: 'nao-uuid' }]) {
       const res = await call('get_post', args, a)
       expect(res.isError).toBe(true)
-      expect(res.structuredContent).toMatchObject({ code: 'not_found' })
+      expect(res._meta).toMatchObject({ code: 'not_found' })
       expect(JSON.stringify(res)).not.toContain('segredo')
     }
   })
 
   it('sem post_id nem url → invalid_body', async () => {
     const res = await call('get_post', {}, a)
-    expect(res.structuredContent).toMatchObject({ code: 'invalid_body' })
+    expect(res._meta).toMatchObject({ code: 'invalid_body' })
   })
 })
 
@@ -297,7 +298,7 @@ describe('search_posts', () => {
   it('sem Gemini → not_configured', async () => {
     const res = await call('search_posts', { query: 'clareamento' }, a)
     expect(res.isError).toBe(true)
-    expect(res.structuredContent).toMatchObject({ code: 'not_configured' })
+    expect(res._meta).toMatchObject({ code: 'not_configured' })
   })
 
   it('com ai: resumo do post + similarity, só da company', async () => {

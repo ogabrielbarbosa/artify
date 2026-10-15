@@ -69,7 +69,7 @@
 | `list_reddit_posts` | `subreddit?`, `since?` (24h), `min_score?`, `limit?`, `cursor?` | Título, subreddit, score, comentários, `posted_at`, url, trecho de até 300 caracteres |
 | `list_pipeline` | `status?`, `format?`, `limit?`, `cursor?` | id, título, status, formato, fonte, origem, `updated_at` (sem `content`) |
 | `get_pipeline_card` | `card_id` | Card completo, com `content` e o resumo do post ou do Reddit de origem |
-| `get_job` | `job_id`, `wait_seconds?` (0–60) | Status, progresso, total, erro, conta. Com `wait_seconds` > 0, segura a resposta até o job terminar ou o tempo acabar |
+| `get_job` | `job_id`, `wait_seconds?` (0–60) | Status, progresso, total, erro, conta. Com `wait_seconds` > 0, segura a resposta até o job terminar ou o tempo acabar (no máximo 45 s no servidor; ainda em andamento → chamar de novo) |
 
 ## 3. Tools de ação
 

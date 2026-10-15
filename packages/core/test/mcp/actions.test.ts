@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import type { JobsPort } from '../../src/index.js'
+import { MAX_BATCH, type JobsPort } from '../../src/index.js'
 import { TOOLS } from '../../src/mcp/index.js'
 import { account, makeCaller, type U } from './helpers.js'
 
@@ -114,7 +114,7 @@ describe('contas', () => {
   it('add_account duplicado → account_exists, sem job', async () => {
     await account(a.companyId, 'rival', 'jaexiste')
     const res = await call('add_account', { handle: 'jaexiste', kind: 'rival' }, a)
-    expect(res.structuredContent.code).toBe('account_exists')
+    expect(res._meta?.code).toBe('account_exists')
     expect(calls).toHaveLength(0)
   })
 
@@ -125,7 +125,7 @@ describe('contas', () => {
     expect(res.structuredContent.job_id).toBeTruthy()
     expect(res.content[0].text.trimEnd().endsWith(FOLLOW)).toBe(true)
     await account(b.companyId, 'rival', 'dob')
-    expect((await call('sync_account', { account: 'dob' }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('sync_account', { account: 'dob' }, a))._meta?.code).toBe('not_found')
     expect(calls).toHaveLength(1)
   })
 
@@ -139,7 +139,7 @@ describe('contas', () => {
     }
     const res = await call('sync_reddit', {}, r)
     expect(res.isError).toBe(true)
-    expect(res.structuredContent.code).toBe('rate_limited')
+    expect(res._meta?.code).toBe('rate_limited')
     expect(calls).toHaveLength(10)
     const [n] = await adminSql<{ n: number }[]>`select count(*)::int as n from public.job where created_by = ${r.userId}`
     expect(n!.n).toBe(10)
@@ -158,8 +158,8 @@ describe('contas', () => {
 
   it('remove_account de conta de outra company → not_found e a conta fica', async () => {
     const id = await account(b.companyId, 'rival', 'naoapaga')
-    expect((await call('remove_account', { account: id }, a)).structuredContent.code).toBe('not_found')
-    expect((await call('remove_account', { account: 'naoapaga' }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('remove_account', { account: id }, a))._meta?.code).toBe('not_found')
+    expect((await call('remove_account', { account: 'naoapaga' }, a))._meta?.code).toBe('not_found')
     expect(await adminSql`select id from public.account where id = ${id}`).toHaveLength(1)
   })
 })
@@ -187,7 +187,7 @@ describe('posts', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]!.args.url).toBe('https://www.instagram.com/p/Novo123/')
     expect(res.content[0].text.trimEnd().endsWith(FOLLOW)).toBe(true)
-    expect((await call('analyze_post_url', { url: 'https://example.com/x' }, a)).structuredContent.code).toBe('invalid_url')
+    expect((await call('analyze_post_url', { url: 'https://example.com/x' }, a))._meta?.code).toBe('invalid_url')
   })
 
   it('reanalyze_post enfileira; post de outra company → not_found', async () => {
@@ -199,7 +199,7 @@ describe('posts', () => {
     expect(res.content[0].text.trimEnd().endsWith(FOLLOW)).toBe(true)
     const accB = await account(b.companyId, 'rival', 'reanalisab')
     const foreign = await post(b.companyId, accB)
-    expect((await call('reanalyze_post', { post_id: foreign }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('reanalyze_post', { post_id: foreign }, a))._meta?.code).toBe('not_found')
   })
 
   it('delete_post de post de outra company → not_found', async () => {
@@ -207,7 +207,7 @@ describe('posts', () => {
     const foreign = await post(b.companyId, accB)
     const res = await call('delete_post', { post_id: foreign }, a)
     expect(res.isError).toBe(true)
-    expect(res.structuredContent.code).toBe('not_found')
+    expect(res._meta?.code).toBe('not_found')
     expect(await adminSql`select id from public.post where id = ${foreign}`).toHaveLength(1)
 
     const acc = await account(a.companyId, 'rival', 'postdea')
@@ -223,7 +223,7 @@ describe('reddit', () => {
     const add = await call('add_subreddit', { name: 'r/Marketing' }, a)
     expect(add.isError).toBeUndefined()
     expect(add.structuredContent.subreddit).toMatchObject({ name: 'marketing', origin: 'mcp', origin_detail: 'Claude' })
-    expect((await call('add_subreddit', { name: 'marketing' }, a)).structuredContent.code).toBe('subreddit_exists')
+    expect((await call('add_subreddit', { name: 'marketing' }, a))._meta?.code).toBe('subreddit_exists')
 
     const sync = await call('sync_reddit', {}, a)
     expect(sync.structuredContent.job_id).toBeTruthy()
@@ -231,7 +231,7 @@ describe('reddit', () => {
 
     const del = await call('remove_subreddit', { subreddit: 'r/MARKETING' }, a)
     expect(del.structuredContent).toMatchObject({ name: 'marketing', deleted: true })
-    expect((await call('remove_subreddit', { subreddit: 'marketing' }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('remove_subreddit', { subreddit: 'marketing' }, a))._meta?.code).toBe('not_found')
   })
 })
 
@@ -267,8 +267,8 @@ describe('pipeline', () => {
     const id = await card(a.companyId, full)
     const res = await call('update_pipeline_card', { card_id: id, content: { beats: 'não é lista' } }, a)
     expect(res.isError).toBe(true)
-    expect(res.structuredContent.code).toBe('invalid_content')
-    expect(res.structuredContent.detail).toMatch(/^beats/)
+    expect(res._meta?.code).toBe('invalid_content')
+    expect(res._meta?.detail).toMatch(/^beats/)
     expect(res.content[0].text).toContain('beats')
     const [row] = await adminSql`select content from public.pipeline_card where id = ${id}`
     expect(row!.content).toEqual(full)
@@ -286,7 +286,7 @@ describe('pipeline', () => {
     const before = await cardCount(a.companyId)
     const cards = Array.from({ length: 11 }, (_, i) => ({ title: `C${i}`, format: 'reel' }))
     const res = await call('create_pipeline_cards', { cards }, a)
-    expect(res.structuredContent.code).toBe('invalid_body')
+    expect(res._meta?.code).toBe('invalid_body')
     expect(await cardCount(a.companyId)).toBe(before)
   })
 
@@ -303,8 +303,8 @@ describe('pipeline', () => {
       },
       a,
     )
-    expect(res.structuredContent.code).toBe('invalid_content')
-    expect(res.structuredContent.detail).toMatch(/^cards\.1\.content\.slides/)
+    expect(res._meta?.code).toBe('invalid_content')
+    expect(res._meta?.detail).toMatch(/^cards\.1\.content\.slides/)
     expect(await cardCount(a.companyId)).toBe(before)
 
     const accB = await account(b.companyId, 'rival', 'cardsb')
@@ -314,8 +314,8 @@ describe('pipeline', () => {
       { cards: [{ title: 'Ok', format: 'reel' }, { title: 'Alheio', format: 'reel', source_post_id: foreign }] },
       a,
     )
-    expect(bad.structuredContent.code).toBe('not_found')
-    expect(bad.structuredContent.detail).toMatch(/cards\.1/)
+    expect(bad._meta?.code).toBe('not_found')
+    expect(bad._meta?.detail).toMatch(/cards\.1/)
     expect(await cardCount(a.companyId)).toBe(before)
 
     const ok = await call(
@@ -330,12 +330,43 @@ describe('pipeline', () => {
     expect(await cardCount(a.companyId)).toBe(before + 2)
   })
 
+  it('create_pipeline_cards põe o lote no topo de cada coluna na ordem listada; acima de MAX_BATCH → invalid_body', async () => {
+    const c = await createTestUser({ companyName: `Ordem ${randomUUID().slice(0, 6)}` })
+    created.push(c.userId)
+    await call('create_pipeline_card', { title: 'Antigo', format: 'reel' }, c)
+    const res = await call(
+      'create_pipeline_cards',
+      {
+        cards: [
+          { title: 'Primeiro', format: 'reel' },
+          { title: 'Roteiro A', format: 'reel', status: 'script' },
+          { title: 'Segundo', format: 'reel' },
+          { title: 'Terceiro', format: 'carousel' },
+          { title: 'Roteiro B', format: 'reel', status: 'script' },
+        ],
+      },
+      c,
+    )
+    expect(res.isError).toBeUndefined()
+    const column = async (status: string) =>
+      (
+        await adminSql<{ title: string }[]>`
+          select title from public.pipeline_card where company_id = ${c.companyId} and status = ${status} order by position`
+      ).map((r) => r.title)
+    expect(await column('idea')).toEqual(['Primeiro', 'Segundo', 'Terceiro', 'Antigo'])
+    expect(await column('script')).toEqual(['Roteiro A', 'Roteiro B'])
+
+    expect(MAX_BATCH).toBe(10)
+    const tooMany = Array.from({ length: MAX_BATCH + 1 }, (_, i) => ({ title: `C${i}`, format: 'reel' }))
+    expect((await call('create_pipeline_cards', { cards: tooMany }, c))._meta?.code).toBe('invalid_body')
+  })
+
   it('delete_pipeline_card apaga; card de outra company → not_found', async () => {
     const mine = await card(a.companyId, {})
     const res = await call('delete_pipeline_card', { card_id: mine }, a)
     expect(res.structuredContent).toMatchObject({ card_id: mine, deleted: true })
     const foreign = await card(b.companyId, {})
-    expect((await call('delete_pipeline_card', { card_id: foreign }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('delete_pipeline_card', { card_id: foreign }, a))._meta?.code).toBe('not_found')
     expect(await adminSql`select id from public.pipeline_card where id = ${foreign}`).toHaveLength(1)
   })
 })

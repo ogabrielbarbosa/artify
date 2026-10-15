@@ -64,9 +64,9 @@ describe('posting_time_performance', () => {
   it('conta de outra company → not_found', async () => {
     const res = await call('posting_time_performance', { account: 'eu' }, b)
     expect(res.isError).toBe(true)
-    expect(res.structuredContent.code).toBe('not_found')
+    expect(res._meta?.code).toBe('not_found')
     const own = await call('posting_time_performance', { account: eu }, b)
-    expect(own.structuredContent.code).toBe('not_found')
+    expect(own._meta?.code).toBe('not_found')
   })
 
   it('sem posts no período → sem janelas, texto honesto', async () => {

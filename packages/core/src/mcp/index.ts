@@ -44,6 +44,7 @@ export {
   toolErrorMessage,
   type ToolErrorCode,
 } from './format.js'
+export { createGetJobTool, MAX_JOB_WAIT_MS, type GetJobOptions } from './tools/jobs.js'
 export { OUTLIER_TIERS, PostSummary, selectPostSummaries } from './tools/posts.js'
 export {
   getWorkspace,

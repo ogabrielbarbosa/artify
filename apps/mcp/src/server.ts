@@ -30,6 +30,7 @@ const app = createMcpApp({
   ...(ai ? { ai } : {}),
   publicUrl: env.MCP_PUBLIC_URL,
   port: env.PORT,
+  extraAllowedHosts: env.MCP_ALLOWED_HOSTS,
   supabaseUrl: env.SUPABASE_URL,
   clientName: grantsClientName(env.SUPABASE_URL, env.SUPABASE_ANON_KEY),
 })

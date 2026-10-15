@@ -83,7 +83,19 @@ describe('prompts do MCP', () => {
     expect(carrossel).toContain('`card-9`')
     expect(carrossel).toContain(readFramework('carrossel'))
     expect(carrossel).toMatch(/\b7 slides\b/)
+    // O carrossel não embute o framework de roteiro, então carrega os 6 checkpoints no próprio passo.
+    expect(carrossel).toMatch(/6 checkpoints/)
+    expect(carrossel).toMatch(/aceitação da dor/i)
     expect(getPrompt('escrever_carrossel')!.render({ card_id: 'c', slides: '5' })).toMatch(/\b5 slides\b/)
+  })
+
+  it('nenhum prompt repete um título de seção', () => {
+    for (const p of PROMPTS) {
+      const headings = p.render({}).split('\n').filter((l) => /^#{1,6} /.test(l))
+      const repeated = headings.filter((h, i) => headings.indexOf(h) !== i)
+      expect(repeated, p.name).toEqual([])
+    }
+    expect(getPrompt('gerar_ideias')!.render({})).not.toMatch(/Fórmula de hook \(resumo\)/)
   })
 
   it('todo prompt começa pedindo get_workspace e proíbe criar sem aprovação', () => {

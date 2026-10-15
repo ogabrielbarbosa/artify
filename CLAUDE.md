@@ -175,12 +175,21 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 
 - Servidor MCP **Streamable HTTP sem estado** em `/mcp` (só `POST`; `GET`/`DELETE`
   → 405), com proteção contra DNS rebinding (hosts aceitos: o de
-  `MCP_PUBLIC_URL` e localhost/127.0.0.1 na porta local). Metadata OAuth (RFC
-  9728) em `/.well-known/oauth-protected-resource`; healthcheck em `/health`.
+  `MCP_PUBLIC_URL`, localhost/127.0.0.1 na porta local e os de
+  `MCP_ALLOWED_HOSTS`) e corpo de no máximo 1 MB (acima → 413). Metadata OAuth
+  (RFC 9728) em `/.well-known/oauth-protected-resource`; healthcheck em `/health`.
+- **Erros de tool** voltam com `isError: true`, texto `[código] orientação` (e
+  as opções, no `company_required`) e `_meta: { code, detail?, options? }`,
+  **sem** `structuredContent`: o client do SDK valida o `structuredContent`
+  contra o `outputSchema` mesmo em erro e lançaria.
+- `get_job` aceita `wait_seconds` 0–60, mas espera no máximo 45 s (abaixo do
+  timeout de 60 s dos clientes); ainda em andamento, o texto pede outra chamada.
 - **Env:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` (8788),
-  `MCP_PUBLIC_URL` (URL pública **sem** `/mcp`, padrão `http://localhost:8788`;
-  entra no `resource` do metadata e no `WWW-Authenticate`, então tem de ser a
-  URL que o assistente enxerga), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
+  `MCP_PUBLIC_URL` (URL pública **sem** `/mcp`, padrão `http://localhost:8788`,
+  **obrigatória com `NODE_ENV=production`**; entra no `resource` do metadata e
+  no `WWW-Authenticate`, então tem de ser a URL que o assistente enxerga),
+  `MCP_ALLOWED_HOSTS` (opcional: `Host` extras aceitos, `host[:porta]`
+  separados por vírgula), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
   `GEMINI_*` opcionais (só a busca semântica; sem eles, `not_configured`). O MCP
   só enfileira: os workers rodam no `apps/api`.
 - **OAuth:** o authorization server é o OAuth 2.1 do Supabase Auth
@@ -224,14 +233,25 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `/oauth/consentimento` sobre a Site URL do web), espelho do
   `[auth.oauth_server]` local.
 - **Railway (mcp), segundo serviço do mesmo projeto da api:** mesmo repo, Build
-  Command `pnpm install --frozen-lockfile && pnpm turbo run build
-  --filter=@repo/mcp`, Start Command `pnpm --filter @repo/mcp start` (`node
+  Command `pnpm install --frozen-lockfile --prod=false && pnpm turbo run build
+  --filter=@repo/mcp...` (com as devDependencies: o build precisa do `tsc`; o
+  `...` constrói as dependências do workspace antes), Start Command `pnpm --filter @repo/mcp start` (`node
   dist/server.js`), healthcheck `/health`. Env: `DATABASE_URL` (session pooler
   5432, como a api), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MCP_PUBLIC_URL` = o
-  domínio público do serviço **sem** `/mcp` (ex.: `https://mcp.<domínio>`); o
-  `PORT` vem do Railway. Depois, `NEXT_PUBLIC_MCP_URL` do web = essa URL **com**
-  `/mcp` (redeploy do web) e o **teste manual pendente** com ChatGPT e Claude.ai
+  domínio público do serviço **sem** `/mcp` (ex.: `https://mcp.<domínio>`),
+  `NODE_ENV=production` (aí o `MCP_PUBLIC_URL` vira obrigatório); o `PORT` vem
+  do Railway. Depois, `NEXT_PUBLIC_MCP_URL` do web = essa URL **com** `/mcp`
+  (redeploy do web) e o **teste manual pendente** com ChatGPT e Claude.ai
   (seção MCP acima).
+- **Depois do deploy do MCP, confira o authorization server da nuvem:**
+  `https://nvswhfklyjhkyplpzlop.supabase.co/.well-known/oauth-authorization-server/auth/v1`
+  tem de responder com `issuer` =
+  `https://nvswhfklyjhkyplpzlop.supabase.co/auth/v1` (é o que o metadata do MCP
+  aponta em `authorization_servers`).
+- **Limitação conhecida:** o token OAuth do MCP também é um JWT do Supabase, então
+  funciona no PostgREST (`/rest/v1`) direto, só leitura e preso à RLS do
+  usuário (`authenticated` não escreve). Não dá acesso além do que o próprio
+  usuário já lê pelo web; o `/v1` da api recusa token OAuth.
 
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),

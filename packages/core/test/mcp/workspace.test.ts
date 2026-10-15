@@ -222,14 +222,17 @@ describe('get_workspace', () => {
     let res = await runTool(getWorkspaceDef, { company: 42 }, tc(u))
     expect(res.isError).toBe(true)
     expect(res.errorCode).toBe('invalid_body')
-    expect(res.structuredContent).toMatchObject({ code: 'invalid_body' })
+    expect(res._meta).toMatchObject({ code: 'invalid_body' })
 
     res = await runTool(getWorkspaceDef, {}, tc(u))
     expect(res.isError).toBe(true)
     expect(res.errorCode).toBe('company_required')
     expect(res.companyId).toBeNull()
-    const sc = res.structuredContent as { code: string; message: string; options: { name: string }[] }
-    expect(sc.options.map((o) => o.name).sort()).toEqual(['Duas de Duas', 'Uma de Duas'])
+    expect(res.structuredContent).toBeUndefined()
+    const meta = res._meta as { code: string; options: { name: string }[] }
+    expect(meta.code).toBe('company_required')
+    expect(meta.options.map((o) => o.name).sort()).toEqual(['Duas de Duas', 'Uma de Duas'])
+    expect(res.content[0].text).toMatch(/^\[company_required\] /)
     expect(res.content[0].text).toContain('Uma de Duas')
     expect(res.content[0].text).toContain('company')
   })

@@ -113,8 +113,8 @@ describe('get_pipeline_card', () => {
   })
 
   it('card de outra company ou inválido → not_found', async () => {
-    expect((await call('get_pipeline_card', { card_id: cards.b }, a)).structuredContent.code).toBe('not_found')
-    expect((await call('get_pipeline_card', { card_id: 'nao-uuid' }, a)).structuredContent.code).toBe('not_found')
-    expect((await call('get_pipeline_card', { card_id: randomUUID() }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('get_pipeline_card', { card_id: cards.b }, a))._meta?.code).toBe('not_found')
+    expect((await call('get_pipeline_card', { card_id: 'nao-uuid' }, a))._meta?.code).toBe('not_found')
+    expect((await call('get_pipeline_card', { card_id: randomUUID() }, a))._meta?.code).toBe('not_found')
   })
 })

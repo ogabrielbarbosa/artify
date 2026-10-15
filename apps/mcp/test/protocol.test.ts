@@ -6,7 +6,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import { TOOLS } from '@repo/core/mcp'
 import { createJobsPort } from '@repo/jobs'
-import { createMcpApp } from '../src/app.js'
+import { createMcpApp, MCP_BODY_LIMIT_BYTES } from '../src/app.js'
 import { activeSession, grantsClientName } from '../src/auth.js'
 import {
   deleteOAuthClients,
@@ -166,13 +166,92 @@ describe('apps/mcp — protocolo', () => {
     const client = await connect(token.accessToken)
     const res = await client.callTool({ name: 'get_workspace', arguments: { company: 42 } })
     expect(res.isError).toBe(true)
-    expect(res.structuredContent).toMatchObject({ code: 'invalid_body' })
+    expect(res._meta).toMatchObject({ code: 'invalid_body' })
+    await client.close()
+  })
+
+  it('erro de tool com o client do SDK depois do listTools → isError com o código no texto, sem lançar', async () => {
+    const client = await connect(token.accessToken)
+    // Com os outputSchema guardados, o SDK valida o structuredContent mesmo em isError: o erro não pode trazê-lo.
+    await client.listTools()
+    const missing = await client.callTool({ name: 'get_post', arguments: { post_id: crypto.randomUUID() } })
+    expect(missing.isError).toBe(true)
+    expect(missing.structuredContent).toBeUndefined()
+    expect((missing.content as { text: string }[])[0]!.text).toMatch(/^\[not_found\] /)
+    expect(missing._meta).toMatchObject({ code: 'not_found' })
+
+    const invalid = await client.callTool({ name: 'get_workspace', arguments: { company: 42 } })
+    expect((invalid.content as { text: string }[])[0]!.text).toMatch(/^\[invalid_body\] .*company/)
+
+    // Duas companies → company_required com as opções no texto e em _meta.
+    const [second] = await adminSql<{ id: string }[]>`insert into public.company (name) values ('Segunda do Protocolo') returning id`
+    try {
+      await adminSql`insert into public.company_user (company_id, profile_id, role) values (${second!.id}, ${user.userId}, 'owner')`
+      const ambiguous = await client.callTool({ name: 'get_workspace', arguments: {} })
+      expect(ambiguous.isError).toBe(true)
+      expect(ambiguous.structuredContent).toBeUndefined()
+      const text = (ambiguous.content as { text: string }[])[0]!.text
+      expect(text).toMatch(/^\[company_required\] /)
+      expect(text).toContain(`Segunda do Protocolo: ${second!.id}`)
+      expect(text).toContain(user.companyId)
+      expect(ambiguous._meta).toMatchObject({ code: 'company_required', options: expect.arrayContaining([expect.objectContaining({ id: second!.id })]) })
+    } finally {
+      await adminSql`delete from public.company where id = ${second!.id}`
+    }
     await client.close()
   })
 
   it('token válido com Host de outro domínio (DNS rebinding) → rejeitado', async () => {
     const res = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'evil.example' })
     expect([400, 403]).toContain(res.status)
+    const ok = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'localhost:8788' })
+    expect(ok.status).toBe(200)
+  })
+
+  it('Host extra de MCP_ALLOWED_HOSTS é aceito; os demais seguem barrados', async () => {
+    const withAlias = createMcpApp({
+      sql,
+      supabase: supabaseClient(),
+      jobs: createJobsPort({ sql, enqueue: async () => {} }),
+      publicUrl: PUBLIC_URL,
+      supabaseUrl: SUPABASE_URL,
+      extraAllowedHosts: ['alias.exemplo.dev'],
+    })
+    const req = (host: string) =>
+      withAlias.request(`${PUBLIC_URL}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${token.accessToken}`,
+          host,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } },
+        }),
+      })
+    expect((await req('alias.exemplo.dev')).status).toBe(200)
+    expect([400, 403]).toContain((await req('evil.example')).status)
+  })
+
+  it('corpo acima de 1 MB em /mcp → 413', async () => {
+    const big = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { pad: 'x'.repeat(MCP_BODY_LIMIT_BYTES) } })
+    const res = await app.request(`${PUBLIC_URL}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${token.accessToken}`,
+        'content-length': String(Buffer.byteLength(big)),
+      },
+      body: big,
+    })
+    expect(res.status).toBe(413)
+    expect(await res.json()).toEqual({ error: 'payload_too_large' })
+    // Um corpo normal segue para o MCP.
     const ok = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'localhost:8788' })
     expect(ok.status).toBe(200)
   })

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { allowedHosts } from '../src/app.js'
+import { envSchema } from '../src/env.js'
+
+const base = {
+  DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',
+  SUPABASE_URL: 'http://127.0.0.1:55321',
+  SUPABASE_ANON_KEY: 'anon',
+}
+
+describe('env do MCP', () => {
+  it('fora de produção, MCP_PUBLIC_URL cai em http://localhost:8788', () => {
+    expect(envSchema.parse(base).MCP_PUBLIC_URL).toBe('http://localhost:8788')
+    expect(envSchema.parse({ ...base, NODE_ENV: 'development' }).MCP_PUBLIC_URL).toBe('http://localhost:8788')
+  })
+
+  it('em produção, MCP_PUBLIC_URL é obrigatório', () => {
+    const r = envSchema.safeParse({ ...base, NODE_ENV: 'production' })
+    expect(r.success).toBe(false)
+    expect(r.error!.issues.map((i) => i.path[0])).toEqual(['MCP_PUBLIC_URL'])
+    const ok = envSchema.parse({ ...base, NODE_ENV: 'production', MCP_PUBLIC_URL: 'https://mcp.exemplo.dev/' })
+    expect(ok.MCP_PUBLIC_URL).toBe('https://mcp.exemplo.dev')
+  })
+
+  it('MCP_ALLOWED_HOSTS é lista opcional separada por vírgula', () => {
+    expect(envSchema.parse(base).MCP_ALLOWED_HOSTS).toEqual([])
+    expect(envSchema.parse({ ...base, MCP_ALLOWED_HOSTS: ' Mcp.Exemplo.dev , outro.dev:8443,,' }).MCP_ALLOWED_HOSTS).toEqual([
+      'mcp.exemplo.dev',
+      'outro.dev:8443',
+    ])
+  })
+
+  it('allowedHosts junta o host público, localhost na porta local e os extras', () => {
+    expect(allowedHosts('https://mcp.exemplo.dev', 8080, ['alias.exemplo.dev'])).toEqual([
+      'mcp.exemplo.dev',
+      'localhost:8080',
+      '127.0.0.1:8080',
+      'alias.exemplo.dev',
+    ])
+    expect(allowedHosts('http://localhost:8788')).toEqual(['localhost:8788', '127.0.0.1:8788'])
+  })
+})

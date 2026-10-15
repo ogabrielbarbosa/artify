@@ -174,7 +174,8 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         ...metricWithReason('followers_change', change),
         ...metricWithReason('median_views', toNumber(m?.median_views)),
         ...metricWithReason('views', toNumber(s?.views)),
-        ...metricWithReason('likes', toNumber(s?.likes)),
+        // Sem posts no período não há curtida a esconder: a soma só não existe.
+        ...metricWithReason('likes', toNumber(s?.likes), (s?.posts ?? 0) === 0 ? 'not_provided' : 'hidden_by_account'),
         ...metricWithReason('comments', toNumber(s?.comments)),
         posts: s?.posts ?? 0,
         top_posts: top.map(({ cursorKey: _c, ...p }) => p),

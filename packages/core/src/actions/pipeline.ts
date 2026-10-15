@@ -10,7 +10,8 @@ type CardSource = (typeof schema.cardSource.enumValues)[number]
 type CardPatch = Partial<typeof schema.pipelineCard.$inferInsert>
 
 const card = schema.pipelineCard
-const MAX_BATCH = 10
+/** Máximo de cards por `createPipelineCards` (o schema da tool usa o mesmo). */
+export const MAX_BATCH = 10
 
 function cleanTitle(title: string): string {
   const t = title.trim()
@@ -79,7 +80,13 @@ function prepareCard(a: NewPipelineCard) {
   return { ...a, title: cleanTitle(a.title), content: parseContent(a.format, a.content ?? {}), status: a.status ?? 'idea' }
 }
 
-async function insertCard(tx: Tx, ctx: RequestContext, a: ReturnType<typeof prepareCard>): Promise<PipelineCardRow> {
+/** Grava o card; sem `position`, entra no topo da coluna. */
+async function insertCard(
+  tx: Tx,
+  ctx: RequestContext,
+  a: ReturnType<typeof prepareCard>,
+  position?: number,
+): Promise<PipelineCardRow> {
   let sourceType: CardSource = 'free'
   if (a.sourcePostId !== undefined) {
     sourceType = await sourceOfPost(tx, ctx, a.sourcePostId)
@@ -98,7 +105,7 @@ async function insertCard(tx: Tx, ctx: RequestContext, a: ReturnType<typeof prep
       sourcePostId: a.sourcePostId ?? null,
       sourceRedditPostId: a.sourceRedditPostId ?? null,
       content: a.content,
-      position: await topPosition(tx, ctx, a.status),
+      position: position ?? (await topPosition(tx, ctx, a.status)),
       ...originOf(ctx),
     })
     .returning()
@@ -135,9 +142,10 @@ function batchDetail(i: number, err: ActionError): string {
 }
 
 /**
- * Cria de 1 a 10 cards (regras de `createPipelineCard`), tudo ou nada: valida
- * todos antes e grava numa transação só. Se algum falha, nenhum é criado e o
- * `detail` do erro começa com `cards.<índice>`.
+ * Cria de 1 a `MAX_BATCH` cards (regras de `createPipelineCard`), tudo ou nada:
+ * valida todos antes e grava numa transação só. Se algum falha, nenhum é criado
+ * e o `detail` do erro começa com `cards.<índice>`. Os novos entram no topo de
+ * cada coluna na ordem da lista (o primeiro listado fica em cima).
  */
 export async function createPipelineCards(
   deps: ActionDeps,
@@ -158,8 +166,18 @@ export async function createPipelineCards(
   const prepared: ReturnType<typeof prepareCard>[] = []
   for (const [i, item] of items.entries()) prepared.push(await atIndex(i, () => prepareCard(item)))
   return withUser(deps.sql, ctx.userId, async (tx) => {
+    // Por coluna: o bloco novo ocupa as posições logo acima do topo atual, na ordem listada.
+    const next = new Map<CardStatus, number>()
+    for (const status of new Set(prepared.map((p) => p.status))) {
+      const count = prepared.filter((p) => p.status === status).length
+      next.set(status, (await topPosition(tx, ctx, status)) - (count - 1))
+    }
     const rows: PipelineCardRow[] = []
-    for (const [i, item] of prepared.entries()) rows.push(await atIndex(i, () => insertCard(tx, ctx, item)))
+    for (const [i, item] of prepared.entries()) {
+      const position = next.get(item.status)!
+      next.set(item.status, position + 1)
+      rows.push(await atIndex(i, () => insertCard(tx, ctx, item, position)))
+    }
     return rows
   })
 }

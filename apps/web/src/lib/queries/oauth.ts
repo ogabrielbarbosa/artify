@@ -29,22 +29,26 @@ export function useConnectedApps(userId: string): UseQueryResult<ConnectedApp[]>
       if (error) throw error
       // Mais recente primeiro.
       const grants = [...(data ?? [])].sort((a, z) => z.granted_at.localeCompare(a.granted_at))
-      return Promise.all(
-        grants.map(async (g): Promise<ConnectedApp> => {
-          const { data: rows, error: auditError } = await supabase
-            .from('mcp_audit_log')
-            .select('created_at')
-            .eq('profile_id', userId)
-            .eq('client_id', g.client.id)
-            .order('created_at', { ascending: false })
-            .limit(1)
-          if (auditError) throw auditError
-          return {
-            clientId: g.client.id,
-            clientName: g.client.name?.trim() || null,
-            grantedAt: g.granted_at,
-            lastUsedAt: rows?.[0]?.created_at ?? null,
-          }
+      if (!grants.length) return []
+      // Último uso de todos os clientes numa consulta só; a primeira linha de cada `client_id` é a mais recente.
+      const { data: rows, error: auditError } = await supabase
+        .from('mcp_audit_log')
+        .select('client_id, created_at')
+        .eq('profile_id', userId)
+        .in(
+          'client_id',
+          grants.map((g) => g.client.id),
+        )
+        .order('created_at', { ascending: false })
+      if (auditError) throw auditError
+      const lastUse = new Map<string, string>()
+      for (const r of rows ?? []) if (r.client_id && !lastUse.has(r.client_id)) lastUse.set(r.client_id, r.created_at)
+      return grants.map(
+        (g): ConnectedApp => ({
+          clientId: g.client.id,
+          clientName: g.client.name?.trim() || null,
+          grantedAt: g.granted_at,
+          lastUsedAt: lastUse.get(g.client.id) ?? null,
         }),
       )
     },

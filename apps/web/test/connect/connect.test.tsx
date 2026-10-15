@@ -17,15 +17,23 @@ const db = vi.hoisted(() => ({
   grants: [] as Grant[],
   audit: [] as Row[],
   filters: [] as [string, string, unknown][],
+  queries: [] as string[],
   revoke: null as unknown as (opts: { clientId: string }) => Promise<{ data: object | null; error: Error | null }>,
 }))
 
 vi.mock('../../src/lib/supabase-browser', () => {
   function builder(table: string) {
     const eqs: [string, unknown][] = []
+    const ins: [string, unknown[]][] = []
     let max = Infinity
+    db.queries.push(table)
     const b = {
       select: () => b,
+      in: (col: string, values: unknown[]) => {
+        ins.push([col, values])
+        db.filters.push([table, col, values])
+        return b
+      },
       eq: (col: string, value: unknown) => {
         eqs.push([col, value])
         db.filters.push([table, col, value])
@@ -38,7 +46,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
       },
       then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
         const rows = (table === 'mcp_audit_log' ? db.audit : [])
-          .filter((r) => eqs.every(([col, v]) => r[col] === v))
+          .filter((r) => eqs.every(([col, v]) => r[col] === v) && ins.every(([col, vs]) => vs.includes(r[col])))
           .sort((a, z) => String(z.created_at).localeCompare(String(a.created_at)))
           .slice(0, max)
         return Promise.resolve({ data: rows, error: null }).then(resolve)
@@ -95,6 +103,7 @@ beforeEach(() => {
   db.grants = []
   db.audit = []
   db.filters = []
+  db.queries = []
   db.revoke = vi.fn(async () => {
     db.grants = []
     return { data: {}, error: null }
@@ -154,6 +163,9 @@ describe('Conectar seu assistente', () => {
     const other = within(table).getByRole('row', { name: /Meu Agente/ })
     expect(within(other).getByText('Nunca usado')).toBeInTheDocument()
     expect(db.filters).toContainEqual(['mcp_audit_log', 'profile_id', 'u-1'])
+    // Último uso de todos os apps numa consulta só (sem N+1).
+    expect(db.queries.filter((t) => t === 'mcp_audit_log')).toHaveLength(1)
+    expect(db.filters).toContainEqual(['mcp_audit_log', 'client_id', ['cl-gpt', 'cl-x']])
     expect(screen.getByText('2 ativos')).toBeInTheDocument()
 
     await user.click(within(gpt).getByRole('button', { name: 'Revogar' }))

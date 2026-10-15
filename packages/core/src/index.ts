@@ -20,6 +20,7 @@ export {
   createPipelineCard,
   createPipelineCards,
   deletePipelineCard,
+  MAX_BATCH,
   reorderPipelineCard,
   updatePipelineCard,
   type CardStatus,

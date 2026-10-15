@@ -80,13 +80,13 @@ describe('list_reddit_posts', () => {
     expect((p2.structuredContent.posts as { title: string }[]).map((p) => p.title)).toEqual(['Curto', 'Sem corpo'])
     expect(p2.structuredContent.next_cursor).toBeNull()
     const bad = await call('list_reddit_posts', { cursor: Buffer.from(JSON.stringify({ t: 'x', id: 'y' })).toString('base64url') }, a)
-    expect(bad.structuredContent.code).toBe('invalid_body')
+    expect(bad._meta?.code).toBe('invalid_body')
   })
 
   it('subreddit de outra company → not_found; nunca devolve post de B', async () => {
     const res = await call('list_reddit_posts', { subreddit: 'r/marketing' }, b)
     expect((res.structuredContent.posts as { title: string }[]).map((p) => p.title)).toEqual(['Do B'])
     const foreign = await call('list_reddit_posts', { subreddit: subA }, b)
-    expect(foreign.structuredContent.code).toBe('not_found')
+    expect(foreign._meta?.code).toBe('not_found')
   })
 })

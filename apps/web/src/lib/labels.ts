@@ -1,3 +1,4 @@
+import { clientLabel } from '@repo/core/mcp-prompts'
 import type { Database } from './database.types'
 
 /** Rótulos da interface: exatamente a tabela "Rótulos" do mapa de telas (§0). Nenhum enum cru vai para a tela. */
@@ -69,17 +70,11 @@ export function originLabel(origin: Origin, originDetail: string | null): string
 }
 
 /**
- * Nome do assistente a partir do `client_name` do cliente OAuth — a mesma regra do
- * `origin_detail` no MCP (`clientLabel` do core): "chatgpt"/"openai" → ChatGPT;
- * "claude" → Claude; senão o nome; sem nome → 'Assistente'.
+ * Nome do assistente a partir do `client_name` do cliente OAuth — o mesmo
+ * `clientLabel` do `origin_detail` no MCP; sem nome → 'Assistente'.
  */
 export function assistantLabel(clientName: string | null): string {
-  const n = clientName?.trim()
-  if (!n) return 'Assistente'
-  const lower = n.toLowerCase()
-  if (lower.includes('chatgpt') || lower.includes('openai')) return 'ChatGPT'
-  if (lower.includes('claude')) return 'Claude'
-  return n
+  return clientLabel(clientName, 'Assistente')
 }
 
 /**

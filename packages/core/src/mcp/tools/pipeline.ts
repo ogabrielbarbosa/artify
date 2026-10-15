@@ -6,6 +6,7 @@ import {
   createPipelineCard,
   createPipelineCards,
   deletePipelineCard,
+  MAX_BATCH,
   updatePipelineCard,
   type PipelineCardRow,
 } from '../../actions/pipeline.js'
@@ -278,7 +279,11 @@ export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOut
 }
 
 const NewCardsInput = z.object({
-  cards: z.array(NewCardInput).min(1).max(10).describe('De 1 a 10 cards, cada um no formato de `create_pipeline_card`.'),
+  cards: z
+    .array(NewCardInput)
+    .min(1)
+    .max(MAX_BATCH)
+    .describe(`De 1 a ${MAX_BATCH} cards, cada um no formato de \`create_pipeline_card\`.`),
 })
 const NewCardsOutput = z.object({ cards: z.array(CardOutput) })
 
@@ -286,8 +291,8 @@ export const createPipelineCardsTool: ToolDef<typeof NewCardsInput, typeof NewCa
   name: 'create_pipeline_cards',
   title: 'Criar vários cards na pipeline',
   description:
-    'Use para guardar de 1 a 10 ideias aprovadas pelo usuário de uma vez (mesmos campos de ' +
-    '`create_pipeline_card`). Tudo ou nada: se um card for inválido, nenhum é criado e o erro diz o índice ' +
+    `Use para guardar de 1 a ${MAX_BATCH} ideias aprovadas pelo usuário de uma vez (mesmos campos de ` +
+    '`create_pipeline_card`); entram no topo da coluna na ordem da lista. Tudo ou nada: se um card for inválido, nenhum é criado e o erro diz o índice ' +
     '(`cards.<n>`) a corrigir; corrija e mande a lista inteira de novo.',
   input: NewCardsInput,
   output: NewCardsOutput,
