@@ -183,6 +183,78 @@ describe('apps/mcp — protocolo', () => {
   })
 })
 
+describe('apps/mcp — prompts e recursos', () => {
+  it('prompts/list traz os 7 prompts com os argumentos declarados', async () => {
+    const client = await connect(token.accessToken)
+    const { prompts } = await client.listPrompts()
+    expect(prompts.map((p) => p.name)).toEqual([
+      'gerar_ideias',
+      'escrever_roteiro_reel',
+      'escrever_carrossel',
+      'analisar_meu_conteudo',
+      'analisar_rivais',
+      'pesquisa_do_dia',
+      'descobrir_rivais',
+    ])
+    const reel = prompts.find((p) => p.name === 'escrever_roteiro_reel')!
+    expect(reel.description).toMatch(/roteiro/)
+    expect(reel.arguments).toEqual([expect.objectContaining({ name: 'card_id', required: true })])
+    expect(prompts.find((p) => p.name === 'gerar_ideias')!.arguments!.map((a) => a.name)).toEqual([
+      'fonte',
+      'quantidade',
+      'formato',
+    ])
+    await client.close()
+  })
+
+  it('prompts/get rende o texto com os argumentos; obrigatório ausente ou valor inválido → erro', async () => {
+    const client = await connect(token.accessToken)
+    const res = await client.getPrompt({ name: 'escrever_roteiro_reel', arguments: { card_id: 'card-abc' } })
+    expect(res.messages).toHaveLength(1)
+    expect(res.messages[0]!.role).toBe('user')
+    const text = (res.messages[0]!.content as { type: string; text: string }).text
+    expect(text).toContain('`card-abc`')
+    expect(text).toMatch(/Fórmula de hook em 3 passos/)
+    expect(text.indexOf('`get_workspace`')).toBeLessThan(text.indexOf('`get_pipeline_card`'))
+
+    const ideias = await client.getPrompt({ name: 'gerar_ideias', arguments: { quantidade: '3' } })
+    expect((ideias.messages[0]!.content as { text: string }).text).toMatch(/\b3 ideias\b/)
+
+    await expect(client.getPrompt({ name: 'escrever_roteiro_reel', arguments: {} })).rejects.toThrow(/card_id/)
+    await expect(client.getPrompt({ name: 'gerar_ideias', arguments: { quantidade: 'muitas' } })).rejects.toThrow(
+      /quantidade/,
+    )
+    await expect(client.getPrompt({ name: 'nao_existe' })).rejects.toThrow(/não existe/)
+    await client.close()
+  })
+
+  it('resources/list traz os 5 recursos e autor://workspace devolve JSON do workspace', async () => {
+    const client = await connect(token.accessToken)
+    const { resources } = await client.listResources()
+    expect(resources.map((r) => [r.uri, r.mimeType])).toEqual([
+      ['autor://workspace', 'application/json'],
+      ['autor://frameworks/hook', 'text/markdown'],
+      ['autor://frameworks/roteiro', 'text/markdown'],
+      ['autor://frameworks/carrossel', 'text/markdown'],
+      ['autor://frameworks/checklist', 'text/markdown'],
+    ])
+
+    const ws = await client.readResource({ uri: 'autor://workspace' })
+    const wsContent = ws.contents[0] as { uri: string; mimeType: string; text: string }
+    expect(wsContent).toMatchObject({ uri: 'autor://workspace', mimeType: 'application/json' })
+    expect(JSON.parse(wsContent.text)).toMatchObject({
+      company: { id: user.companyId, name: 'Estúdio do Protocolo' },
+    })
+
+    const hook = await client.readResource({ uri: 'autor://frameworks/hook' })
+    expect(hook.contents[0]).toMatchObject({ uri: 'autor://frameworks/hook', mimeType: 'text/markdown' })
+    expect((hook.contents[0] as { text: string }).text).toMatch(/4 erros de hook/)
+
+    await expect(client.readResource({ uri: 'autor://frameworks/nada' })).rejects.toThrow(/não existe/)
+    await client.close()
+  })
+})
+
 describe('apps/mcp — nome do cliente', () => {
   it('cache: "não achou" fica guardado e o mais antigo sai quando passa do limite', async () => {
     const lookup = grantsClientName(SUPABASE_URL, SUPABASE_ANON_KEY, { maxEntries: 2 })

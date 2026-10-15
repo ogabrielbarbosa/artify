@@ -1,0 +1,216 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, type Sql } from '@repo/db'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import type { ActionDeps, JobsPort } from '../../src/index.js'
+import { readWorkspaceResource, RESOURCES, readFramework, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.js'
+
+/**
+ * Tools citadas em cada prompt, na ordem da 1ª menção: o roteiro do spec §4 (todos começam por
+ * `get_workspace`) mais as leituras de apoio (`get_post` nas análises, `get_job`/`list_accounts`
+ * para avisar o `not_found` em `descobrir_rivais`).
+ */
+const ROTEIROS: Record<string, string[]> = {
+  gerar_ideias: ['get_workspace', 'top_outliers', 'list_reddit_posts', 'get_post', 'create_pipeline_cards'],
+  escrever_roteiro_reel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
+  escrever_carrossel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
+  analisar_meu_conteudo: ['get_workspace', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
+  analisar_rivais: ['get_workspace', 'list_accounts', 'top_outliers', 'get_post'],
+  pesquisa_do_dia: ['get_workspace', 'list_reddit_posts', 'create_pipeline_cards'],
+  descobrir_rivais: ['get_workspace', 'add_account', 'get_job', 'list_accounts'],
+}
+
+const TOOL_NAMES = TOOLS.map((t) => t.name)
+/** Tools citadas no texto (entre crases), na ordem em que aparecem pela primeira vez. */
+const toolsInOrder = (text: string) => {
+  const seen: string[] = []
+  for (const m of text.matchAll(/`([a-z_]+)[`(]/g)) {
+    if (TOOL_NAMES.includes(m[1]!) && !seen.includes(m[1]!)) seen.push(m[1]!)
+  }
+  return seen
+}
+
+describe('prompts do MCP', () => {
+  it('prompts/list traz os 7 prompts com argumentos declarados', () => {
+    expect(PROMPTS.map((p) => p.name)).toEqual(Object.keys(ROTEIROS))
+    const args = Object.fromEntries(PROMPTS.map((p) => [p.name, p.arguments.map((a) => [a.name, a.required])]))
+    expect(args).toEqual({
+      gerar_ideias: [
+        ['fonte', false],
+        ['quantidade', false],
+        ['formato', false],
+      ],
+      escrever_roteiro_reel: [['card_id', true]],
+      escrever_carrossel: [
+        ['card_id', true],
+        ['slides', false],
+      ],
+      analisar_meu_conteudo: [['periodo_dias', false]],
+      analisar_rivais: [
+        ['rival', false],
+        ['periodo_dias', false],
+      ],
+      pesquisa_do_dia: [],
+      descobrir_rivais: [['quantidade', false]],
+    })
+    for (const p of PROMPTS) {
+      expect(p.title.length).toBeGreaterThan(0)
+      expect(p.description.length).toBeGreaterThan(20)
+      for (const a of p.arguments) expect(a.description.length).toBeGreaterThan(5)
+    }
+  })
+
+  it('escrever_roteiro_reel com card_id rende o texto com o id e a fórmula de hook embutida', () => {
+    const text = getPrompt('escrever_roteiro_reel')!.render({ card_id: 'card-123' })
+    expect(text).toContain('`card-123`')
+    expect(text).not.toContain('{{')
+    // Fórmula de hook em 3 passos, os 4 erros, as 3 batidas, rehook e os 6 checkpoints, embutidos.
+    expect(text).toContain(readFramework('hook'))
+    expect(text).toContain(readFramework('roteiro'))
+    expect(text).toContain(readFramework('checklist'))
+    expect(text).toMatch(/Contexto que puxa/)
+    expect(text).toMatch(/Interrupção/)
+    expect(text).toMatch(/Virada contrária/)
+    expect(text).toMatch(/Demora/)
+    expect(text).toMatch(/Rehook/)
+    expect(text).toMatch(/Aceitação da dor/)
+    // Status e chaves do content de reel.
+    expect(text).toContain('`script`')
+    for (const key of ['spoken_hook', 'on_screen_hook', 'beats', 'cta', 'recording_notes']) expect(text).toContain(key)
+
+    const carrossel = getPrompt('escrever_carrossel')!.render({ card_id: 'card-9' })
+    expect(carrossel).toContain('`card-9`')
+    expect(carrossel).toContain(readFramework('carrossel'))
+    expect(carrossel).toMatch(/\b7 slides\b/)
+    expect(getPrompt('escrever_carrossel')!.render({ card_id: 'c', slides: '5' })).toMatch(/\b5 slides\b/)
+  })
+
+  it('todo prompt começa pedindo get_workspace e proíbe criar sem aprovação', () => {
+    for (const p of PROMPTS) {
+      const text = p.render({})
+      expect(toolsInOrder(text), p.name).toEqual(ROTEIROS[p.name])
+      expect(text, p.name).toMatch(/Nunca crie nem apague nada sem a aprovação/)
+      expect(text, p.name).toMatch(/evidência/)
+      expect(text, p.name).not.toMatch(/airtable|whisper|supabase|apify|execute_sql/i)
+    }
+  })
+
+  it('sem argumento obrigatório rende o placeholder; opcionais caem no padrão', () => {
+    expect(getPrompt('escrever_roteiro_reel')!.render({})).toContain('<card_id>')
+    const ideias = getPrompt('gerar_ideias')!.render({})
+    expect(ideias).toMatch(/\b5 ideias\b/)
+    expect(getPrompt('gerar_ideias')!.render({ quantidade: '3', fonte: 'rivais', formato: 'carousel' })).toMatch(
+      /\b3 ideias\b/,
+    )
+    expect(getPrompt('analisar_meu_conteudo')!.render({})).toMatch(/\b30 dias\b/)
+    expect(getPrompt('analisar_rivais')!.render({ rival: '@fulano', periodo_dias: '60' })).toMatch(/@fulano[\s\S]*60 dias/)
+    expect(getPrompt('descobrir_rivais')!.render({ quantidade: '8' })).toMatch(/\b8 perfis\b/)
+  })
+
+  it('argumento fora do formato → PromptArgumentError com o nome do argumento', () => {
+    expect(() => getPrompt('gerar_ideias')!.render({ quantidade: 'muitas' })).toThrow(PromptArgumentError)
+    expect(() => getPrompt('gerar_ideias')!.render({ fonte: 'tiktok' })).toThrow(/fonte/)
+    expect(() => getPrompt('escrever_carrossel')!.render({ card_id: 'x', slides: '40' })).toThrow(/slides/)
+    expect(getPrompt('nao_existe')).toBeUndefined()
+  })
+})
+
+describe('recursos do MCP', () => {
+  let sql: Sql
+  let deps: ActionDeps
+  const created: string[] = []
+  const extraCompanies: string[] = []
+  const noJobs = new Proxy({} as JobsPort, { get: () => () => Promise.reject(new Error('recurso não enfileira')) })
+
+  beforeAll(() => {
+    sql = createSql(databaseUrl)
+    deps = { sql, jobs: noJobs }
+  })
+
+  afterAll(async () => {
+    if (extraCompanies.length) await adminSql`delete from public.company where id in ${adminSql(extraCompanies)}`
+    await deleteTestUsers(created)
+    await sql.end()
+    await adminSql.end()
+  })
+
+  const tc = (userId: string): ToolContext => ({
+    deps,
+    userId,
+    isPlatformAdmin: false,
+    clientName: 'Claude',
+    clientId: randomUUID(),
+  })
+
+  it('resources/list traz os 5 recursos e autor://workspace devolve JSON do workspace', async () => {
+    expect(RESOURCES.map((r) => r.uri)).toEqual([
+      'autor://workspace',
+      'autor://frameworks/hook',
+      'autor://frameworks/roteiro',
+      'autor://frameworks/carrossel',
+      'autor://frameworks/checklist',
+    ])
+    for (const r of RESOURCES.slice(1)) expect(r.mimeType).toBe('text/markdown')
+    expect(RESOURCES[0]!.mimeType).toBe('application/json')
+
+    const u = await createTestUser({ companyName: 'Estúdio dos Recursos' })
+    created.push(u.userId)
+    const res = await readWorkspaceResource(tc(u.userId))
+    expect(res.mimeType).toBe('application/json')
+    expect(JSON.parse(res.text)).toMatchObject({
+      company: { id: u.companyId, name: 'Estúdio dos Recursos' },
+      pipeline: { idea: 0, script: 0, ready: 0, published: 0 },
+    })
+  })
+
+  it('autor://workspace com várias companies pede para usar a tool com company', async () => {
+    const u = await createTestUser({ companyName: 'Estúdio Um' })
+    created.push(u.userId)
+    const [c] = await adminSql<{ id: string }[]>`insert into public.company (name) values ('Estúdio Dois') returning id`
+    extraCompanies.push(c!.id)
+    await adminSql`insert into public.company_user (company_id, profile_id, role) values (${c!.id}, ${u.userId}, 'owner')`
+
+    const res = await readWorkspaceResource(tc(u.userId))
+    expect(res.mimeType).toBe('text/plain')
+    expect(res.text).toMatch(/`get_workspace`/)
+    expect(res.text).toMatch(/`company`/)
+    expect(res.text).toContain('Estúdio Um')
+    expect(res.text).toContain('Estúdio Dois')
+  })
+
+  it('frameworks: os 4 textos em português, com o conteúdo do framework', () => {
+    expect(readFramework('hook')).toMatch(/3 passos/)
+    expect(readFramework('hook')).toMatch(/4 erros/)
+    expect(readFramework('roteiro')).toMatch(/3 batidas/)
+    expect(readFramework('roteiro')).toMatch(/6 checkpoints/)
+    expect(readFramework('carrossel')).toMatch(/slide/i)
+    expect(readFramework('checklist')).toMatch(/CTA/)
+  })
+})
+
+describe('@repo/core/mcp-prompts', () => {
+  it('é só dado: prompts.ts e resources.ts não importam banco, fs nem outros módulos do core', async () => {
+    const { readFile } = await import('node:fs/promises')
+    for (const file of ['prompts.ts', 'resources.ts']) {
+      const src = await readFile(new URL(`../../src/mcp/${file}`, import.meta.url), 'utf8')
+      const specifiers = [...src.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1])
+      expect(specifiers.every((s) => s === './markdown.generated.js' || s === './resources.js'), file).toBe(true)
+    }
+  })
+})
+
+describe('markdown embutido', () => {
+  it('markdown.generated.ts tem exatamente o texto dos .md (rode `pnpm --filter @repo/core gen:md`)', async () => {
+    const { readdir, readFile } = await import('node:fs/promises')
+    const { MARKDOWN } = await import('../../src/mcp/markdown.generated.js')
+    const expected: Record<string, string> = {}
+    for (const dir of ['prompts', 'resources']) {
+      const base = new URL(`../../src/mcp/${dir}/`, import.meta.url)
+      for (const f of (await readdir(base)).filter((f) => f.endsWith('.md'))) {
+        expected[`${dir}/${f.slice(0, -3)}`] = (await readFile(new URL(f, base), 'utf8')).trim()
+      }
+    }
+    expect(MARKDOWN).toEqual(expected)
+  })
+})

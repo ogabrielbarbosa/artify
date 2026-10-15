@@ -45,7 +45,23 @@ export {
   type ToolErrorCode,
 } from './format.js'
 export { OUTLIER_TIERS, PostSummary, selectPostSummaries } from './tools/posts.js'
-export { getWorkspace, summarizeWorkspace, WorkspaceOutput, type Workspace } from './tools/workspace.js'
+export {
+  getWorkspace,
+  readWorkspaceResource,
+  summarizeWorkspace,
+  WorkspaceOutput,
+  type Workspace,
+} from './tools/workspace.js'
+export {
+  FRAMEWORK_NAMES,
+  readFramework,
+  readFrameworkResource,
+  RESOURCES,
+  WORKSPACE_URI,
+  type FrameworkName,
+  type ResourceDef,
+} from './resources.js'
+export { getPrompt, PromptArgumentError, PROMPTS, type PromptArgument, type PromptDef } from './prompts.js'
 
 /** Todas as tools do MCP, na ordem do `tools/list`. */
 export const TOOLS: ToolDef<any, any>[] = [

@@ -1,8 +1,31 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
-import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js'
+import {
+  CallToolRequestSchema,
+  ErrorCode,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ListResourceTemplatesRequestSchema,
+  ListToolsRequestSchema,
+  McpError,
+  ReadResourceRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js'
 import type { ActionDeps, AiPort, JobsPort } from '@repo/core'
-import { clientLabel, runTool, toolInputSchema, TOOLS, type ToolContext } from '@repo/core/mcp'
+import {
+  clientLabel,
+  getPrompt,
+  PromptArgumentError,
+  PROMPTS,
+  readFrameworkResource,
+  readWorkspaceResource,
+  RESOURCES,
+  runTool,
+  toolInputSchema,
+  TOOLS,
+  WORKSPACE_URI,
+  type ToolContext,
+} from '@repo/core/mcp'
 import { schema, withUser, type Sql } from '@repo/db'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { eq } from 'drizzle-orm'
@@ -46,7 +69,8 @@ const SERVER_INFO = { name: 'autor.ai', version: '0.1.0' }
  * Um `McpServer` por requisição (transporte sem estado): as tools do
  * `packages/core/src/mcp` com handlers próprios de `tools/list`/`tools/call`,
  * para que validação de entrada e erros sigam o `runTool` (código + orientação)
- * e as tools `adminOnly` só apareçam para o superadmin.
+ * e as tools `adminOnly` só apareçam para o superadmin. Prompts e recursos
+ * também vêm do `core` (`PROMPTS`, `RESOURCES`).
  */
 export function buildMcpServer(tc: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO, {
@@ -56,7 +80,7 @@ export function buildMcpServer(tc: ToolContext): McpServer {
   })
   const tools = TOOLS.filter((t) => !t.adminOnly || tc.isPlatformAdmin)
 
-  server.server.registerCapabilities({ tools: {} })
+  server.server.registerCapabilities({ tools: {}, prompts: {}, resources: {} })
   server.server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: tools.map((def) => ({
       name: def.name,
@@ -89,6 +113,32 @@ export function buildMcpServer(tc: ToolContext): McpServer {
       errorCode,
     })
     return { content, structuredContent, ...(isError ? { isError } : {}) }
+  })
+
+  server.server.setRequestHandler(ListPromptsRequestSchema, () => ({
+    prompts: PROMPTS.map((p) => ({ name: p.name, title: p.title, description: p.description, arguments: p.arguments })),
+  }))
+  server.server.setRequestHandler(GetPromptRequestSchema, (req) => {
+    const prompt = getPrompt(req.params.name)
+    if (!prompt) throw new McpError(ErrorCode.InvalidParams, `Prompt ${req.params.name} não existe`)
+    const args = req.params.arguments ?? {}
+    const missing = prompt.arguments.filter((a) => a.required && !args[a.name]?.trim()).map((a) => a.name)
+    if (missing.length) throw new McpError(ErrorCode.InvalidParams, `Faltou o argumento: ${missing.join(', ')}`)
+    try {
+      const text = prompt.render(args)
+      return { description: prompt.description, messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }] }
+    } catch (err) {
+      if (err instanceof PromptArgumentError) throw new McpError(ErrorCode.InvalidParams, err.message)
+      throw err
+    }
+  })
+  server.server.setRequestHandler(ListResourcesRequestSchema, () => ({ resources: RESOURCES }))
+  server.server.setRequestHandler(ListResourceTemplatesRequestSchema, () => ({ resourceTemplates: [] }))
+  server.server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+    const { uri } = req.params
+    const content = uri === WORKSPACE_URI ? await readWorkspaceResource(tc) : readFrameworkResource(uri)
+    if (!content) throw new McpError(ErrorCode.InvalidParams, `Recurso ${uri} não existe`)
+    return { contents: [content] }
   })
   return server
 }

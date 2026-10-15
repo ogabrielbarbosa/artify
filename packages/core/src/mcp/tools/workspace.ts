@@ -3,7 +3,9 @@ import { z } from 'zod'
 import { schema, withUser } from '@repo/db'
 import { ActionError, type ActionDeps } from '../../actions/deps.js'
 import type { RequestContext } from '../../context.js'
-import type { ToolDef } from '../define.js'
+import { clientLabel, type ToolContext, type ToolDef } from '../define.js'
+import { resolveToolCompany, type CompanyOption } from '../company.js'
+import { WORKSPACE_URI } from '../resources.js'
 import { fmtNumber, toSaoPauloIso } from '../format.js'
 
 const accountStatus = z.enum(['active', 'not_found', 'paused'])
@@ -175,6 +177,34 @@ export const getWorkspaceTool: ToolDef<z.ZodObject<{}>, typeof WorkspaceOutput> 
     const data = await getWorkspace(tc.deps, ctx)
     return { summary: summarizeWorkspace(data), data }
   },
+}
+
+/**
+ * Recurso `autor://workspace`: o mesmo JSON de `get_workspace` para a company
+ * única do usuário. Com várias, um texto pedindo a tool com `company` (recurso
+ * não tem argumento), com as opções.
+ */
+export async function readWorkspaceResource(tc: ToolContext): Promise<{ uri: string; mimeType: string; text: string }> {
+  try {
+    const ctx = await resolveToolCompany(tc.deps.sql, {
+      userId: tc.userId,
+      isPlatformAdmin: tc.isPlatformAdmin,
+      action: 'mcp resource workspace',
+      originDetail: clientLabel(tc.clientName, tc.clientId),
+    })
+    const data = await getWorkspace(tc.deps, ctx)
+    return { uri: WORKSPACE_URI, mimeType: 'application/json', text: JSON.stringify(data, null, 2) }
+  } catch (err) {
+    if (!(err instanceof ActionError) || err.code !== 'company_required') throw err
+    const options = ((err.data?.options ?? []) as CompanyOption[])
+      .map((o) => `- ${o.name}${o.own_handle ? ` (@${o.own_handle})` : ''}: ${o.id}`)
+      .join('\n')
+    const text =
+      'Você tem acesso a mais de uma company, e o recurso não sabe qual mostrar. ' +
+      'Chame a tool `get_workspace` passando `company` (id, nome ou @ da conta própria).' +
+      (options ? `\nOpções:\n${options}` : '')
+    return { uri: WORKSPACE_URI, mimeType: 'text/plain', text }
+  }
 }
 
 // ---------------------------------------------------------------------------

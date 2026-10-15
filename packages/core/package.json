@@ -11,13 +11,20 @@
     "./mcp": {
       "types": "./dist/mcp/index.d.ts",
       "default": "./dist/mcp/index.js"
+    },
+    "./mcp-prompts": {
+      "types": "./dist/mcp/prompts.d.ts",
+      "default": "./dist/mcp/prompts.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "gen:md": "node scripts/gen-markdown.mjs",
+    "build": "node scripts/gen-markdown.mjs && tsc -p tsconfig.build.json && node scripts/copy-md.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "node scripts/gen-markdown.mjs && vitest run"
   },
   "dependencies": {
     "@repo/db": "workspace:*",
