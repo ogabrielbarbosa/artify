@@ -135,11 +135,11 @@ describe('post_with_score', () => {
   })
 
   it('anon não lê a view', async () => {
-    const [{ ok }] = await adminSql<{ ok: boolean }[]>`
+    const [anonRow] = await adminSql<{ ok: boolean }[]>`
       select has_table_privilege('anon', 'public.post_with_score', 'select') as ok`
-    expect(ok).toBe(false)
-    const [{ ok: auth }] = await adminSql<{ ok: boolean }[]>`
+    expect(anonRow?.ok).toBe(false)
+    const [authRow] = await adminSql<{ ok: boolean }[]>`
       select has_table_privilege('authenticated', 'public.post_with_score', 'select') as ok`
-    expect(auth).toBe(true)
+    expect(authRow?.ok).toBe(true)
   })
 })
