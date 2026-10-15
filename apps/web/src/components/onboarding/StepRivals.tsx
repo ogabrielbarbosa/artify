@@ -1,0 +1,102 @@
+'use client'
+
+import { AtSign, Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { Avatar } from '@/components/ui'
+import { formatCompact } from '@/lib/format'
+import { LABELS } from '@/lib/labels'
+import {
+  connectionErrorMessage,
+  useAccounts,
+  useAddAccount,
+  useRemoveAccount,
+  type AccountListItem,
+} from '@/lib/queries/connections'
+import { useWorkspace } from '@/lib/workspace'
+import { AddedList, AddedRow, AddForm } from './OnboardingShell'
+
+/** "Dr. Paulo · 48,2 mil seguidores"; antes da primeira coleta, o estado da coleta. */
+function rivalDetail(a: AccountListItem): string {
+  const parts: string[] = []
+  if (a.display_name) parts.push(a.display_name)
+  if (a.status === 'not_found') parts.push(LABELS.accountStatus.not_found)
+  else if (a.followers !== null) parts.push(`${formatCompact(a.followers)} seguidores`)
+  else if (a.job && (a.job.status === 'queued' || a.job.status === 'running')) parts.push('Coletando o perfil…')
+  else parts.push('Aguardando a primeira coleta')
+  return parts.join(' · ')
+}
+
+/** Passo 2: adicionar (`addAccount rival`) e remover rivais, com a dica do ChatGPT. */
+export function StepRivals() {
+  const { companyId } = useWorkspace()
+  const rivals = useAccounts(companyId, 'rival')
+  const add = useAddAccount()
+  const remove = useRemoveAccount()
+  const [error, setError] = useState<string | null>(null)
+  const list = rivals.data ?? []
+
+  async function onAdd(handle: string) {
+    setError(null)
+    try {
+      await add.mutateAsync({ handle, kind: 'rival' })
+      return true
+    } catch (err) {
+      setError(connectionErrorMessage(err))
+      return false
+    }
+  }
+
+  async function onRemove(id: string) {
+    try {
+      await remove.mutateAsync({ id })
+    } catch (err) {
+      setError(connectionErrorMessage(err))
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <AddForm
+        label="Adicionar rival"
+        icon={AtSign}
+        placeholder="@ do rival, nome ou link"
+        helper="Aceita @usuario, nome do perfil ou link."
+        pending={add.isPending}
+        error={error}
+        onAdd={onAdd}
+        onChange={() => setError(null)}
+      />
+
+      {list.length > 0 && (
+        <AddedList
+          title={list.length === 1 ? '1 rival adicionado' : `${list.length} rivais adicionados`}
+          label="Rivais adicionados"
+        >
+          {list.map((a) => (
+            <AddedRow
+              key={a.id}
+              leading={<Avatar name={a.display_name ?? a.handle} src={a.avatar_url} size={40} className="size-9" />}
+              title={`@${a.handle}`}
+              detail={rivalDetail(a)}
+              removeLabel={`Remover @${a.handle}`}
+              removing={remove.isPending && remove.variables?.id === a.id}
+              onRemove={() => void onRemove(a.id)}
+            />
+          ))}
+        </AddedList>
+      )}
+
+      <div className="flex items-start gap-3 rounded-md border border-brand-border bg-brand-muted/40 p-4">
+        <Sparkles aria-hidden className="mt-px size-4.5 shrink-0 text-brand" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-body font-medium text-text-primary">
+            Dica: depois você pode pedir ao seu ChatGPT para descobrir rivais
+          </p>
+          <p className="text-sm text-text-secondary">
+            Ex.: “Encontre 5 perfis de dentistas que viralizam no Reels e adicione como rivais.”
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

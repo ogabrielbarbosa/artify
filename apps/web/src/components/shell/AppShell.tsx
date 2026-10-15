@@ -12,19 +12,26 @@ import { JobIndicator } from './JobIndicator'
 import { MobileTopMenu } from './MobileTopMenu'
 import { SuperadminBanner } from './SuperadminBanner'
 
-/** Provedores do app logado: React Query, dicas, toasts e o workspace (GET /v1/me). */
-export function AppShell({ children }: { children: ReactNode }) {
+/** Provedores do app logado: React Query, dicas, toasts e o workspace (GET /v1/me). Também usados pelo onboarding. */
+export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient)
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ToastProvider>
-          <WorkspaceProvider>
-            <ShellFrame>{children}</ShellFrame>
-          </WorkspaceProvider>
+          <WorkspaceProvider>{children}</WorkspaceProvider>
         </ToastProvider>
       </TooltipProvider>
     </QueryClientProvider>
+  )
+}
+
+/** Shell logado: provedores + moldura (faixa de superadmin, navegação, indicador de jobs). */
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <AppProviders>
+      <ShellFrame>{children}</ShellFrame>
+    </AppProviders>
   )
 }
 
