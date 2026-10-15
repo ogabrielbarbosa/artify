@@ -224,9 +224,23 @@ describe('removeAccount', () => {
 })
 
 describe('syncAccountNow', () => {
-  it('enfileira sync com a origem do ctx', async () => {
+  it('conta nunca coletada (last_synced_at nulo) → ingestão completa', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'nunca-coletada', 'rival')
+    const { deps, calls } = fakeDeps()
+    await syncAccountNow(deps, ctxOf(u, 'mcp', 'Claude'), id)
+    expect(calls).toEqual([
+      {
+        method: 'enqueueIngest',
+        args: { companyId: u.companyId, accountId: id, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
+      },
+    ])
+  })
+
+  it('conta já coletada enfileira sync com a origem do ctx', async () => {
     const u = await user()
     const id = await insertAccount(u, 'sincronizar', 'rival')
+    await adminSql`update public.account set last_synced_at = now() where id = ${id}`
     const { deps, calls } = fakeDeps()
     const { jobId } = await syncAccountNow(deps, ctxOf(u, 'mcp', 'Claude'), id)
     expect(jobId).toBeTruthy()

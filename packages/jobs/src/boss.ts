@@ -1,6 +1,17 @@
 import { PgBoss, type Db, type Job, type JobWithMetadata, type Queue, type SendOptions } from 'pg-boss'
 import type { TxSql } from '@repo/db'
-import { ANALYZE_CONCURRENCY, CRON_TZ, DAILY_REDDIT_CRON, DAILY_SYNC_CRON, JOB_RETRY_LIMIT } from './config.js'
+import {
+  ANALYZE_CONCURRENCY,
+  ANALYZE_EXPIRE_SECONDS,
+  ANALYZE_HEARTBEAT_SECONDS,
+  APIFY_QUEUE_EXPIRE_SECONDS,
+  CRON_TZ,
+  DAILY_REDDIT_CRON,
+  DAILY_SYNC_CRON,
+  JOB_RETRY_LIMIT,
+  RETRY_DELAY_MAX_SECONDS,
+  RETRY_DELAY_SECONDS,
+} from './config.js'
 import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 import { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
@@ -13,11 +24,27 @@ import { failJob } from './store/jobs.js'
 
 export { QUEUES, type QueueName }
 
-export function createBoss(databaseUrl: string, schema = 'pgboss'): PgBoss {
-  return new PgBoss({ connectionString: databaseUrl, schema })
+/**
+ * `max` é o tamanho do pool do pg-boss (env `BOSS_POOL_MAX` na api). A URL tem
+ * de ser conexão direta ou session pooler: o pg-boss usa LISTEN/NOTIFY e
+ * advisory locks, que o transaction pooler não mantém.
+ */
+export function createBoss(databaseUrl: string, opts: { schema?: string; max?: number } = {}): PgBoss {
+  return new PgBoss({
+    connectionString: databaseUrl,
+    schema: opts.schema ?? 'pgboss',
+    ...(opts.max === undefined ? {} : { max: opts.max }),
+  })
 }
 
-const retries = { retryLimit: JOB_RETRY_LIMIT, retryBackoff: true } as const
+/** 3 tentativas no total, a 1ª retentativa após 1 min, dobrando até 15 min. */
+const retries = {
+  retryLimit: JOB_RETRY_LIMIT,
+  retryBackoff: true,
+  retryDelay: RETRY_DELAY_SECONDS,
+  retryDelayMax: RETRY_DELAY_MAX_SECONDS,
+} as const
+const apify = { ...retries, expireInSeconds: APIFY_QUEUE_EXPIRE_SECONDS } as const
 
 /** Filas que têm linha em `job`: esgotadas as tentativas, `job_failed` fecha o job como `failed`. */
 const JOB_QUEUES = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit'] as const satisfies QueueName[]
@@ -31,8 +58,18 @@ const JOB_QUEUES = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddi
 const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['analyze_post_failed', retries],
   ['job_failed', retries],
-  ...JOB_QUEUES.map((name): [QueueName, Omit<Queue, 'name'>] => [name, { ...retries, deadLetter: 'job_failed' }]),
-  ['analyze_post', { ...retries, policy: 'exclusive', deadLetter: 'analyze_post_failed' }],
+  ...JOB_QUEUES.map((name): [QueueName, Omit<Queue, 'name'>] => [name, { ...apify, deadLetter: 'job_failed' }]),
+  [
+    'analyze_post',
+    {
+      ...retries,
+      policy: 'exclusive',
+      deadLetter: 'analyze_post_failed',
+      expireInSeconds: ANALYZE_EXPIRE_SECONDS,
+      // O `work()` do pg-boss manda o heartbeat sozinho enquanto o handler roda.
+      heartbeatSeconds: ANALYZE_HEARTBEAT_SECONDS,
+    },
+  ],
   ['daily_sync', retries],
   ['daily_reddit', retries],
 ]
@@ -40,22 +77,34 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
 /**
  * Cria todas as filas de `QUEUES` e aplica a configuração do código às que já
  * existiam (o `createQueue` não mexe em fila existente). A política não muda
- * depois de criada; fila sem dead letter na config tem a dela removida. A api
- * chama mesmo sem workers, para poder enfileirar.
+ * depois de criada; fila sem dead letter ou heartbeat na config tem o dela
+ * removido. A api chama mesmo sem workers, para poder enfileirar.
  */
 export async function createQueues(boss: PgBoss): Promise<void> {
   for (const [name, config] of QUEUE_CONFIG) {
     await boss.createQueue(name, config)
     const { policy: _policy, ...update } = config
-    await boss.updateQueue(name, { ...update, deadLetter: update.deadLetter ?? null })
+    await boss.updateQueue(name, {
+      expireInSeconds: 900, // padrão do pg-boss: fila sem valor próprio volta a ele
+      ...update,
+      deadLetter: update.deadLetter ?? null,
+      heartbeatSeconds: update.heartbeatSeconds ?? null,
+    })
   }
 }
 
-/** Adaptador do pg-boss sobre a transação crua do postgres.js: o envio commita junto com ela. */
-function txDb(tx: TxSql): Db {
+/**
+ * Adaptador do pg-boss sobre a transação crua do postgres.js: o envio commita
+ * junto com ela. `Date` vira ISO 8601 antes de ir ao `unsafe`: sem tipo
+ * declarado, o postgres.js não garante a serialização de `Date` em parâmetro
+ * cru, e o ISO com fuso é lido igual por `timestamptz`. (O `send` do pg-boss
+ * já serializa as opções do job em JSON; isto cobre o resto.)
+ */
+export function txDb(tx: TxSql): Db {
   return {
     async executeSql(text, values) {
-      const rows = await tx.unsafe(text, (values ?? []) as never[])
+      const params = (values ?? []).map((v) => (v instanceof Date ? v.toISOString() : v))
+      const rows = await tx.unsafe(text, params as never[])
       return { rows: [...rows] }
     },
   }

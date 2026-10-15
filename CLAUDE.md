@@ -82,6 +82,11 @@ Superpowers, abaixo.
 - **IA é Gemini**, só para analisar posts (vídeo inteiro, slides, embeddings
   de 1536 dimensões). Não há OpenAI, Mastra nem ffmpeg. Não trocar de provedor
   sem decisão explícita do Gabriel.
+- **Ações em `packages/core/src/actions`**, recebendo `ActionDeps`; chegam à
+  fila só pelo `JobsPort` (o `core` não importa `@repo/jobs`). O transporte liga
+  o port com `createJobsPort` do `@repo/jobs`.
+- **`packages/jobs` é o único escritor privilegiado** (workers e `enqueue*`,
+  conexão que ignora a RLS); nada fora dele grava sem `withUser`.
 - Nomes de pacote neutros (`@repo/*`), sem o nome do produto.
 - Apify e Gemini nunca são chamados em teste: use fakes com fixtures gravadas.
 
@@ -101,12 +106,24 @@ set -a; source .env.example; set +a; pnpm --filter @repo/api dev   # API em :878
 curl -s localhost:8787/v1/health               # {"ok":true}
 ```
 
-O `apps/api` não carrega `.env` sozinho: as variáveis (`DATABASE_URL`,
-`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`, `ENABLE_WORKERS`) vêm do ambiente.
-Com `ENABLE_WORKERS=true` (padrão) sobem os workers do pg-boss e as rotinas
-diárias, e `APIFY_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS` e
-`GEMINI_MODEL_EMBEDDING` passam a ser obrigatórias; o `.env.example` vem com
-`false` para o dev local sem chaves (a api ainda enfileira).
+O `apps/api` não carrega `.env` sozinho: as variáveis vêm do ambiente (modelo
+em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
+(`node dist/server.js`).
+
+| Variável | O que é |
+|---|---|
+| `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
+| `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as quatro abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
+| `APIFY_TOKEN` | Apify (Instagram e Reddit) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env |
+| `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
+| `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
+
+**Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são
+**sintéticas** (nomes de campo reais do actor). Para gravar reais (custa
+centavos no Apify):
+`APIFY_TOKEN=... IG_PRIVATE_HANDLE=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`.
 
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),

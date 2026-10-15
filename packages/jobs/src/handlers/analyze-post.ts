@@ -89,6 +89,8 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
     .update(schema.post)
     .set({ analysisStatus: 'done', analysisError: null })
     .where(and(eq(schema.post.id, data.postId), eq(schema.post.companyId, data.companyId)))
+  // Job já fechado (succeeded/failed) não muda: `increment_job_progress` só
+  // mexe em `queued`/`running`. Ver a janela de contagem em `collectAccount`.
   if (data.jobId) await incrementProgress(deps.sql, data.jobId)
 }
 

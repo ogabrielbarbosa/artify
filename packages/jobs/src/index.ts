@@ -14,6 +14,7 @@ export { analyzeReel, analyzeSlides } from './analysis/analyze.js'
 export { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 export { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons } from './boss.js'
 export {
+  createJobsPort,
   enqueueAnalyzeUrl,
   enqueueIngest,
   enqueueJob,

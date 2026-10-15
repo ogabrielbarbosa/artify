@@ -195,7 +195,7 @@ describe('downloadToTemp: limites', () => {
   })
 
   it('acima de DOWNLOAD_MAX_BYTES é DownloadError(413), pelo Content-Length ou contando o stream', async () => {
-    expect(DOWNLOAD_MAX_BYTES).toBe(500 * 1024 * 1024)
+    expect(DOWNLOAD_MAX_BYTES).toBe(200 * 1024 * 1024)
     const byHeader = await downloadToTemp(`${base}/ct/reel.mp4`, tmp, 'a', { maxBytes: 10 }).catch((e) => e)
     expect(byHeader).toBeInstanceOf(DownloadError)
     expect(byHeader.status).toBe(413)
@@ -244,6 +244,17 @@ describe('schemas e prompts', () => {
 // --- analyze.ts -------------------------------------------------------------
 
 describe('analyzeReel / analyzeSlides', () => {
+  it('o limite de download vem de JobDeps.downloadMaxBytes (env da api)', async () => {
+    const { ai, calls } = recordingAI(reelResult)
+    const err = await analyzeReel(fakeDeps({ ai, tmpDir: tmp, downloadMaxBytes: 10 }), {
+      caption: null,
+      videoUrl: `${base}/ct/reel.mp4`,
+    }).catch((e) => e)
+    expect(err).toBeInstanceOf(DownloadError)
+    expect(err.status).toBe(413)
+    expect(calls).toHaveLength(0)
+  })
+
   it('reel: uma chamada com system = reel.md, legenda no texto e o vídeo como media', async () => {
     const { ai, calls } = recordingAI(reelResult)
     const out = await analyzeReel(fakeDeps({ ai, tmpDir: tmp }), { caption: 'minha legenda', videoUrl: `${base}/ct/reel.mp4` })

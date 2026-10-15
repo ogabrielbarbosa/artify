@@ -2,8 +2,19 @@ import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PgBoss } from 'pg-boss'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons } from '../src/boss.js'
-import { CRON_TZ, DAILY_REDDIT_CRON, DAILY_SYNC_CRON, JOB_RETRY_LIMIT } from '../src/config.js'
+import { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons, txDb } from '../src/boss.js'
+import {
+  ANALYZE_EXPIRE_SECONDS,
+  ANALYZE_HEARTBEAT_SECONDS,
+  APIFY_ACTOR_TIMEOUT_SECS,
+  APIFY_QUEUE_EXPIRE_SECONDS,
+  CRON_TZ,
+  DAILY_REDDIT_CRON,
+  DAILY_SYNC_CRON,
+  JOB_RETRY_LIMIT,
+  RETRY_DELAY_MAX_SECONDS,
+  RETRY_DELAY_SECONDS,
+} from '../src/config.js'
 import { enqueueIngest } from '../src/enqueue.js'
 import { endTestSql, fakeDeps, fakeInstagram, testSql } from './fakes.js'
 import { created, getJob, insertAccount, newCompany } from './helpers.js'
@@ -13,7 +24,7 @@ const SCHEMA = `pgboss_test_${randomBytes(4).toString('hex')}`
 let boss: PgBoss
 
 beforeAll(async () => {
-  boss = createBoss(databaseUrl, SCHEMA)
+  boss = createBoss(databaseUrl, { schema: SCHEMA, max: 4 })
   boss.on('error', (err) => console.error(err))
   await boss.start()
 })
@@ -36,21 +47,40 @@ async function waitFor<T>(read: () => Promise<T>, done: (v: T) => boolean, timeo
 }
 
 describe('pg-boss', () => {
-  it('createQueues cria as filas com retries, backoff e deadLetters certos', async () => {
+  it('createQueues cria as filas com retries, backoff, expiração e deadLetters certos', async () => {
     await createQueues(boss)
+
+    // Spec: "tenta até 3 vezes" = 1 tentativa + 2 retries; backoff de 1 min até 15 min.
+    expect(JOB_RETRY_LIMIT).toBe(2)
+    expect([RETRY_DELAY_SECONDS, RETRY_DELAY_MAX_SECONDS]).toEqual([60, 900])
+    const retries = {
+      retryLimit: JOB_RETRY_LIMIT,
+      retryBackoff: true,
+      retryDelay: RETRY_DELAY_SECONDS,
+      retryDelayMax: RETRY_DELAY_MAX_SECONDS,
+    }
+    // O run do Apify acaba antes da fila dar o job por perdido.
+    expect(APIFY_QUEUE_EXPIRE_SECONDS).toBe(1800)
+    expect(APIFY_ACTOR_TIMEOUT_SECS).toBeLessThan(APIFY_QUEUE_EXPIRE_SECONDS)
 
     const queues = new Map((await boss.getQueues()).map((q) => [q.name, q]))
     for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit']) {
-      expect(queues.get(name)).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, retryBackoff: true, deadLetter: 'job_failed' })
+      expect(queues.get(name)).toMatchObject({
+        ...retries,
+        deadLetter: 'job_failed',
+        expireInSeconds: APIFY_QUEUE_EXPIRE_SECONDS,
+      })
     }
     expect(queues.get('analyze_post')).toMatchObject({
-      retryLimit: JOB_RETRY_LIMIT,
-      retryBackoff: true,
+      ...retries,
       deadLetter: 'analyze_post_failed',
       policy: 'exclusive',
+      expireInSeconds: ANALYZE_EXPIRE_SECONDS,
+      heartbeatSeconds: ANALYZE_HEARTBEAT_SECONDS,
     })
+    expect([ANALYZE_EXPIRE_SECONDS, ANALYZE_HEARTBEAT_SECONDS]).toEqual([900, 60])
     for (const name of ['analyze_post_failed', 'job_failed', 'daily_sync', 'daily_reddit']) {
-      expect(queues.get(name)).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, retryBackoff: true })
+      expect(queues.get(name)).toMatchObject(retries)
       expect(queues.get(name)!.deadLetter ?? null).toBeNull()
     }
   })
@@ -58,8 +88,8 @@ describe('pg-boss', () => {
   it('createQueues corrige a config de fila que já existia', async () => {
     // Filas que já existiam com outra config: sem dead letter / com uma que não deveria ter.
     for (const name of ['job_failed', 'sync_account', 'daily_sync']) await boss.createQueue(name, {})
-    await boss.updateQueue('sync_account', { retryLimit: 0, retryBackoff: false, deadLetter: null })
-    await boss.updateQueue('daily_sync', { retryLimit: 7, deadLetter: 'job_failed' })
+    await boss.updateQueue('sync_account', { retryLimit: 0, retryBackoff: false, deadLetter: null, expireInSeconds: 5 })
+    await boss.updateQueue('daily_sync', { retryLimit: 7, deadLetter: 'job_failed', heartbeatSeconds: 30 })
 
     await createQueues(boss)
 
@@ -67,10 +97,12 @@ describe('pg-boss', () => {
       retryLimit: JOB_RETRY_LIMIT,
       retryBackoff: true,
       deadLetter: 'job_failed',
+      expireInSeconds: APIFY_QUEUE_EXPIRE_SECONDS,
     })
     const daily = await boss.getQueue('daily_sync')
     expect(daily).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, retryBackoff: true })
     expect(daily!.deadLetter ?? null).toBeNull()
+    expect(daily!.heartbeatSeconds ?? null).toBeNull()
   })
 
   it('enqueue* grava job e pg-boss na mesma transação', async () => {
@@ -94,6 +126,21 @@ describe('pg-boss', () => {
       })
       .catch(() => {})
     expect(await boss.findJobs('sync_reddit', { data: { jobId: marker } })).toHaveLength(0)
+  })
+
+  it('opções com Date dentro da transação chegam ao banco como o mesmo instante', async () => {
+    const marker = `date-${Date.now()}`
+    const startAfter = new Date(Date.now() + 3_600_000)
+    startAfter.setMilliseconds(0)
+    await testSql().begin(async (tx) => {
+      // O adaptador recebe Date como parâmetro cru...
+      const { rows } = await txDb(tx).executeSql('select $1::timestamptz as t', [startAfter])
+      expect(new Date(rows[0].t).toISOString()).toBe(startAfter.toISOString())
+      // ...e o pg-boss, que serializa as opções do job, também.
+      await boss.send('sync_reddit', { jobId: marker }, { db: txDb(tx), startAfter })
+    })
+    const [job] = await boss.findJobs('sync_reddit', { data: { jobId: marker } })
+    expect(new Date(job!.startAfter).toISOString()).toBe(startAfter.toISOString())
   })
 
   it('analyze_post não duplica o mesmo (jobId, postId) na fila', async () => {

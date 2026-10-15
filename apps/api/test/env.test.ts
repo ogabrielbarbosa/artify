@@ -19,4 +19,18 @@ describe('env', () => {
     expect(r.error!.issues.map((i) => i.path[0]).sort()).toEqual(Object.keys(keys).sort())
     expect(envSchema.parse({ ...base, ...keys }).ENABLE_WORKERS).toBe(true)
   })
+
+  it('pools e limite de download têm padrão e aceitam override do env', () => {
+    const env = envSchema.parse({ ...base, ENABLE_WORKERS: 'false' })
+    expect(env).toMatchObject({ DB_POOL_MAX: 5, BOSS_POOL_MAX: 4, DOWNLOAD_MAX_BYTES: 200 * 1024 * 1024 })
+    const custom = envSchema.parse({
+      ...base,
+      ENABLE_WORKERS: 'false',
+      DB_POOL_MAX: '8',
+      BOSS_POOL_MAX: '2',
+      DOWNLOAD_MAX_BYTES: '1048576',
+    })
+    expect(custom).toMatchObject({ DB_POOL_MAX: 8, BOSS_POOL_MAX: 2, DOWNLOAD_MAX_BYTES: 1048576 })
+    expect(envSchema.safeParse({ ...base, ENABLE_WORKERS: 'false', DB_POOL_MAX: '0' }).success).toBe(false)
+  })
 })

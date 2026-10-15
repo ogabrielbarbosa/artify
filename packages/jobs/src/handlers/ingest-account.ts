@@ -68,6 +68,14 @@ export async function collectAccount(
   })
   const fresh = upserted.filter((u) => u.isNew)
 
+  // Num retry da ingestão, os mesmos posts voltam como `isNew` (first_job_id é
+  // este job) e são reenviados com o mesmo `singletonKey` `${jobId}:${postId}`
+  // (`bossEnqueue`): a política `exclusive` de `analyze_post` descarta o envio
+  // se a análise da 1ª tentativa ainda está na fila ou rodando, e ela conta uma
+  // vez só no progresso zerado aqui. Janela que sobra: uma análise que avança o
+  // job depois do `startJob` abaixo e termina antes do reenvio dela roda de novo
+  // e conta duas vezes, fechando o job um pouco antes. A análise em si não
+  // duplica (unique por post+model) e job fechado não reabre.
   await startJob(deps.sql, data.jobId, fresh.length)
   for (const { postId, post } of fresh) {
     const payload: AnalyzePostData = { postId, companyId: data.companyId, jobId: data.jobId, media: post.media }

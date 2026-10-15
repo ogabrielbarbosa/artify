@@ -2,21 +2,28 @@ import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
 import { createSql } from '@repo/db'
 import { createGemini, createInstagramSource, createRedditSource } from '@repo/integrations'
-import { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons, type JobDeps } from '@repo/jobs'
+import {
+  bossEnqueue,
+  createBoss,
+  createJobsPort,
+  createQueues,
+  registerWorkers,
+  scheduleCrons,
+  type JobDeps,
+} from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
 import { createApp } from './app.js'
 import { envSchema } from './env.js'
-import { createJobsPort } from './jobs.js'
 
 const env = envSchema.parse(process.env)
 
-const sql = createSql(env.DATABASE_URL)
+const sql = createSql(env.DATABASE_URL, { max: env.DB_POOL_MAX })
 const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
   auth: { persistSession: false },
 })
 
 // O pg-boss sobe sempre: mesmo sem workers, a api enfileira.
-const boss = createBoss(env.DATABASE_URL)
+const boss = createBoss(env.DATABASE_URL, { max: env.BOSS_POOL_MAX })
 boss.on('error', (err) => console.error('pg-boss:', err))
 await boss.start()
 await createQueues(boss)
@@ -35,6 +42,7 @@ if (env.ENABLE_WORKERS) {
     enqueue,
     now: () => new Date(),
     tmpDir: tmpdir(),
+    downloadMaxBytes: env.DOWNLOAD_MAX_BYTES,
   }
   await registerWorkers(boss, deps)
   await scheduleCrons(boss)

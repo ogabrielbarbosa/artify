@@ -68,3 +68,18 @@ export function enqueueAnalyzeUrl(
 export function enqueueRedditSync(deps: EnqueueDeps, a: { companyId: string } & JobOrigin): Promise<{ jobId: string }> {
   return enqueueJob(deps, { ...a, kind: 'sync_reddit' }, (jobId) => ({ companyId: a.companyId, jobId }))
 }
+
+/**
+ * As quatro `enqueue*` ligadas a uma conexão e a uma fila. Tem a forma do
+ * `JobsPort` do `@repo/core`, que este pacote não importa: quem liga os dois
+ * (`apps/api`, `apps/mcp`) passa o resultado onde o core pede `JobsPort`, e o
+ * TypeScript confere a forma ali.
+ */
+export function createJobsPort(deps: EnqueueDeps) {
+  return {
+    enqueueIngest: (a: Parameters<typeof enqueueIngest>[1]) => enqueueIngest(deps, a),
+    enqueueSync: (a: Parameters<typeof enqueueSync>[1]) => enqueueSync(deps, a),
+    enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
+    enqueueRedditSync: (a: Parameters<typeof enqueueRedditSync>[1]) => enqueueRedditSync(deps, a),
+  }
+}

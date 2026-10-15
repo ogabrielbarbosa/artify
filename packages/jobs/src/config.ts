@@ -7,10 +7,28 @@ export const DAILY_SYNC_CRON = '0 4 * * *'
 export const DAILY_REDDIT_CRON = '30 4 * * *'
 export const CRON_TZ = 'America/Sao_Paulo'
 export const ANALYZE_CONCURRENCY = 3
-/** Tentativas por job, com backoff exponencial (`retryBackoff` do pg-boss). */
-export const JOB_RETRY_LIMIT = 3
-export { GEMINI_INLINE_MAX_BYTES } from '@repo/integrations'
+/** Retries por job além da primeira tentativa: 3 tentativas no total (spec: "tenta até 3 vezes"). */
+export const JOB_RETRY_LIMIT = 2
+/** Espera antes do 1º retry, em segundos; dobra a cada tentativa (`retryBackoff`) até `RETRY_DELAY_MAX_SECONDS`. */
+export const RETRY_DELAY_SECONDS = 60
+export const RETRY_DELAY_MAX_SECONDS = 15 * 60
+/**
+ * Tempo máximo `active` das filas que chamam o Apify (ingest_account,
+ * sync_account, analyze_url, sync_reddit). O run do actor tem timeout
+ * `APIFY_ACTOR_TIMEOUT_SECS` (25 min), abaixo disso. Ingestão e sync fazem dois
+ * runs em sequência (perfil e posts): só os dois no limite estourariam a fila.
+ */
+export const APIFY_QUEUE_EXPIRE_SECONDS = 30 * 60
+/** Tempo máximo `active` de `analyze_post` (download + Gemini). */
+export const ANALYZE_EXPIRE_SECONDS = 15 * 60
+/** Heartbeat de `analyze_post`: worker que morreu é detectado em 1 min, sem esperar a expiração. */
+export const ANALYZE_HEARTBEAT_SECONDS = 60
+export { APIFY_ACTOR_TIMEOUT_SECS, GEMINI_INLINE_MAX_REQUEST_BYTES } from '@repo/integrations'
 /** Download de mídia: tempo máximo (conexão + corpo); estourar é transitório (retry). */
 export const DOWNLOAD_TIMEOUT_MS = 120_000
-/** Download de mídia: tamanho máximo; acima disso é falha definitiva (`DownloadError(413)`). */
-export const DOWNLOAD_MAX_BYTES = 500 * 1024 * 1024
+/**
+ * Download de mídia: tamanho máximo padrão; acima disso é falha definitiva
+ * (`DownloadError(413)`). Em produção vem de `DOWNLOAD_MAX_BYTES` no env da api
+ * (`JobDeps.downloadMaxBytes`).
+ */
+export const DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024

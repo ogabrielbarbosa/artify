@@ -1,3 +1,4 @@
+import { DOWNLOAD_MAX_BYTES } from '@repo/jobs'
 import { z } from 'zod'
 
 const WORKER_KEYS = ['APIFY_TOKEN', 'GEMINI_API_KEY', 'GEMINI_MODEL_ANALYSIS', 'GEMINI_MODEL_EMBEDDING'] as const
@@ -6,6 +7,11 @@ const WORKER_KEYS = ['APIFY_TOKEN', 'GEMINI_API_KEY', 'GEMINI_MODEL_ANALYSIS', '
  * `ENABLE_WORKERS` (padrão `true`) liga os workers e as rotinas diárias; só
  * então as chaves do Apify e do Gemini são obrigatórias. Sem workers a api
  * ainda enfileira (o pg-boss sobe só para enviar).
+ *
+ * Orçamento de conexões por instância: `DB_POOL_MAX` (postgres.js da api e dos
+ * workers) + `BOSS_POOL_MAX` (pool do pg-boss). `DATABASE_URL` tem de ser o
+ * session pooler do Supabase (porta 5432) ou conexão direta: o pg-boss depende
+ * de LISTEN/NOTIFY e advisory locks, que o transaction pooler (6543) não mantém.
  */
 export const envSchema = z
   .object({
@@ -18,6 +24,10 @@ export const envSchema = z
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL_ANALYSIS: z.string().optional(),
     GEMINI_MODEL_EMBEDDING: z.string().optional(),
+    DB_POOL_MAX: z.coerce.number().int().positive().default(5),
+    BOSS_POOL_MAX: z.coerce.number().int().positive().default(4),
+    /** Teto do download de mídia para análise; acima disso o post fica `failed` (HTTP 413). */
+    DOWNLOAD_MAX_BYTES: z.coerce.number().int().positive().default(DOWNLOAD_MAX_BYTES),
   })
   .superRefine((env, ctx) => {
     if (!env.ENABLE_WORKERS) return

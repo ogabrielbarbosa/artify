@@ -3,9 +3,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import type { Enqueue, QueueName } from '@repo/jobs'
+import { createJobsPort, type Enqueue, type QueueName } from '@repo/jobs'
 import { createApp } from '../src/app.js'
-import { createJobsPort } from '../src/jobs.js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:55321'
 // Chave anon da stack local (`supabase status -o env`); é pública e igual em toda instalação.
@@ -119,6 +118,12 @@ describe('contas', () => {
 
   it('POST /v1/accounts/:id/sync → 202; de outra company → 404', async () => {
     const { account } = await (await call(a, 'POST', '/v1/accounts', { handle: 'sincroniza', kind: 'rival' })).json()
+    // Ainda não coletada: o sync manual vira ingestão completa.
+    const first = await call(a, 'POST', `/v1/accounts/${account.id}/sync`)
+    expect(first.status).toBe(202)
+    expect(await jobRow((await first.json()).jobId)).toMatchObject({ kind: 'ingest_account', account_id: account.id })
+
+    await adminSql`update public.account set last_synced_at = now() where id = ${account.id}`
     const res = await call(a, 'POST', `/v1/accounts/${account.id}/sync`)
     expect(res.status).toBe(202)
     const { jobId } = await res.json()

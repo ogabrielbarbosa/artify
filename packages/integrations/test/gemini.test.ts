@@ -21,7 +21,7 @@ vi.mock('@google/genai', () => ({
   createPartFromUri: (uri: string, mimeType: string) => ({ fileData: { fileUri: uri, mimeType } }),
 }))
 
-import { createGemini, GEMINI_INLINE_MAX_BYTES } from '../src/gemini/client.js'
+import { createGemini, GEMINI_INLINE_MAX_REQUEST_BYTES } from '../src/gemini/client.js'
 
 const models = { analysis: 'analysis-model', embedding: 'embedding-model' }
 const ai = (extra = {}) => createGemini({ apiKey: 'k', models, ...extra })
@@ -155,9 +155,45 @@ describe('structured', () => {
     expect(parts[0]).toEqual({ fileData: { fileUri: 'https://youtu.be/x', mimeType: 'video/mp4' } })
   })
 
-  it('expõe o modelo de análise e o limite inline de 20 MB', () => {
+  it('expõe o modelo de análise e um limite inline abaixo dos 20 MB por requisição da doc', () => {
     expect(ai().analysisModel).toBe('analysis-model')
-    expect(GEMINI_INLINE_MAX_BYTES).toBe(20 * 1024 * 1024)
+    expect(GEMINI_INLINE_MAX_REQUEST_BYTES).toBeLessThan(20 * 1024 * 1024)
+  })
+
+  it('decide pelo tamanho total codificado: dois arquivos que cabem sozinhos mas não juntos vão pela API de arquivos', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    m.upload.mockImplementation(async ({ file }: { file: string }) => ({
+      name: `files/${file}`, uri: `gs://${file}`, mimeType: 'image/jpeg', state: 'ACTIVE',
+    }))
+    const dir = mkdtempSync(join(tmpdir(), 'gem-'))
+    const a = join(dir, 'a.jpg')
+    const b = join(dir, 'b.jpg')
+    // 450 bytes crus = 600 em base64 cada; com texto, system e schema, um cabe em 1000, os dois não.
+    writeFileSync(a, Buffer.alloc(450))
+    writeFileSync(b, Buffer.alloc(450))
+    const one = [{ path: a, mimeType: 'image/jpeg' }]
+    const both = [...one, { path: b, mimeType: 'image/jpeg' }]
+
+    await ai({ inlineMaxBytes: 1000 }).structured({ schema, system: 's', text: 't', media: one })
+    expect(m.upload).not.toHaveBeenCalled()
+
+    await ai({ inlineMaxBytes: 1000 }).structured({ schema, system: 's', text: 't', media: both })
+    expect(m.upload).toHaveBeenCalledTimes(2)
+    const parts = m.generateContent.mock.calls[1]![0].contents[0].parts
+    expect(parts.slice(0, 2)).toEqual([
+      { fileData: { fileUri: `gs://${a}`, mimeType: 'image/jpeg' } },
+      { fileData: { fileUri: `gs://${b}`, mimeType: 'image/jpeg' } },
+    ])
+  })
+
+  it('o texto e o system contam no tamanho da requisição', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    m.upload.mockResolvedValue({ name: 'files/1', uri: 'gs://f/1', mimeType: 'video/mp4', state: 'ACTIVE' })
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'a.mp4')
+    writeFileSync(p, Buffer.alloc(30)) // 40 em base64
+    const media = [{ path: p, mimeType: 'video/mp4' }]
+    await ai({ inlineMaxBytes: 1000 }).structured({ schema, system: 's', text: 'x'.repeat(2000), media })
+    expect(m.upload).toHaveBeenCalledTimes(1)
   })
 })
 

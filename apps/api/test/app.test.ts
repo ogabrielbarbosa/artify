@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import { createApp } from '../src/app.js'
-import { createJobsPort } from '../src/jobs.js'
+import { createJobsPort } from '@repo/jobs'
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:55321'
 // Chave anon da stack local (`supabase status -o env`); é pública e igual em toda instalação.

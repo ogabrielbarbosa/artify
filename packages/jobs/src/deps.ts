@@ -26,6 +26,8 @@ export type JobDeps = {
   enqueue: Enqueue
   now: () => Date
   tmpDir: string
+  /** Teto do download de mídia (env `DOWNLOAD_MAX_BYTES` da api); padrão `DOWNLOAD_MAX_BYTES` de config.ts. */
+  downloadMaxBytes?: number
 }
 
 /** Payload de `analyze_post`. As URLs de mídia viajam só aqui, nunca no banco. */

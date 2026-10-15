@@ -53,7 +53,7 @@ function sizeLimit(max: number): Transform {
 
 /**
  * Baixa `url` para `dir/name` em streaming. Quem chama cria e apaga `dir`.
- * `opts` só existe para os testes; em produção valem os limites de config.ts.
+ * Sem `opts` valem os limites de config.ts; `maxBytes` vem de `JobDeps.downloadMaxBytes`.
  */
 export async function downloadToTemp(
   url: string,

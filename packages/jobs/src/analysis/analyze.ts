@@ -29,8 +29,9 @@ async function withTempDir<T>(deps: JobDeps, fn: (dir: string) => Promise<T>): P
 }
 
 /** Baixa tudo; se algum falhar, espera os outros terminarem antes de lançar (o `rm` do finally não corre com escrita em andamento). */
-async function downloadAll(urls: string[], dir: string, prefix: string): Promise<MediaInput[]> {
-  const settled = await Promise.allSettled(urls.map((url, i) => downloadToTemp(url, dir, `${prefix}-${i + 1}`)))
+async function downloadAll(deps: JobDeps, urls: string[], dir: string, prefix: string): Promise<MediaInput[]> {
+  const opts = deps.downloadMaxBytes === undefined ? {} : { maxBytes: deps.downloadMaxBytes }
+  const settled = await Promise.allSettled(urls.map((url, i) => downloadToTemp(url, dir, `${prefix}-${i + 1}`, opts)))
   const failed = settled.find((r) => r.status === 'rejected')
   if (failed) throw failed.reason
   return settled.map((r) => {
@@ -42,7 +43,7 @@ async function downloadAll(urls: string[], dir: string, prefix: string): Promise
 /** Reel: o vídeo inteiro numa única chamada (áudio e imagem juntos), com a legenda como texto. */
 export function analyzeReel(deps: JobDeps, a: { caption: string | null; videoUrl: string }): Promise<ReelAnalysis> {
   return withTempDir(deps, async (dir) => {
-    const media = await downloadAll([a.videoUrl], dir, 'video')
+    const media = await downloadAll(deps, [a.videoUrl], dir, 'video')
     return deps.ai.structured({ schema: ReelAnalysis, system: REEL_PROMPT, text: captionText(a.caption), media })
   })
 }
@@ -50,7 +51,7 @@ export function analyzeReel(deps: JobDeps, a: { caption: string | null; videoUrl
 /** Carrossel ou imagem única: todas as imagens numa chamada, na ordem dos slides. */
 export function analyzeSlides(deps: JobDeps, a: { caption: string | null; slideUrls: string[] }): Promise<SlidesAnalysis> {
   return withTempDir(deps, async (dir) => {
-    const media = await downloadAll(a.slideUrls, dir, 'slide')
+    const media = await downloadAll(deps, a.slideUrls, dir, 'slide')
     return deps.ai.structured({ schema: SlidesAnalysis, system: SLIDES_PROMPT, text: captionText(a.caption), media })
   })
 }

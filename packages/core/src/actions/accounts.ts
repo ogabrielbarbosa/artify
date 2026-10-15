@@ -73,7 +73,11 @@ export async function removeAccount(deps: ActionDeps, ctx: RequestContext, accou
   if (deleted.length === 0) throw new ActionError('not_found')
 }
 
-/** Sincroniza agora (janela de dias recentes) uma conta da company do contexto. */
+/**
+ * Sincroniza agora (janela de dias recentes) uma conta da company do contexto.
+ * Conta nunca coletada (`last_synced_at` nulo, ex.: o enfileiramento do
+ * `addAccount` falhou ou a ingestão terminou em erro) recebe a ingestão completa.
+ */
 export async function syncAccountNow(
   deps: ActionDeps,
   ctx: RequestContext,
@@ -82,12 +86,13 @@ export async function syncAccountNow(
   if (!isUuid(accountId)) throw new ActionError('not_found')
   const [account] = await withUser(deps.sql, ctx.userId, (tx) =>
     tx
-      .select({ id: schema.account.id })
+      .select({ id: schema.account.id, lastSyncedAt: schema.account.lastSyncedAt })
       .from(schema.account)
       .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId))),
   )
   if (!account) throw new ActionError('not_found')
-  return deps.jobs.enqueueSync({ companyId: ctx.companyId, accountId, ...originOf(ctx) })
+  const job = { companyId: ctx.companyId, accountId, ...originOf(ctx) }
+  return account.lastSyncedAt === null ? deps.jobs.enqueueIngest(job) : deps.jobs.enqueueSync(job)
 }
 
 /** Analisa um post avulso por link; a conta do autor é resolvida pelo worker. */
