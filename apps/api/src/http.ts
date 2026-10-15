@@ -1,0 +1,33 @@
+import { ActionError, type ActionErrorCode } from '@repo/core'
+import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import type { z } from 'zod'
+
+const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
+  invalid_handle: 400,
+  invalid_url: 400,
+  invalid_subreddit: 400,
+  account_exists: 409,
+  subreddit_exists: 409,
+  not_found: 404,
+}
+
+/** `ActionError` vira `{ error: code }` com o status do código; o resto segue para o `onError`. */
+export function actionErrorResponse(c: Context, err: unknown): Response | null {
+  if (err instanceof ActionError) return c.json({ error: err.code }, STATUS[err.code])
+  return null
+}
+
+/** Corpo JSON validado; `null` quando não é JSON ou não bate com o schema (a rota responde `invalid_body`). */
+export async function readBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | null> {
+  let raw: unknown
+  try {
+    raw = await c.req.json()
+  } catch {
+    return null
+  }
+  const parsed = schema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
+export const invalidBody = (c: Context) => c.json({ error: 'invalid_body' }, 400)

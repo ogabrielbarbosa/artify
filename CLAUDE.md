@@ -102,7 +102,11 @@ curl -s localhost:8787/v1/health               # {"ok":true}
 ```
 
 O `apps/api` não carrega `.env` sozinho: as variáveis (`DATABASE_URL`,
-`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`) vêm do ambiente.
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`, `ENABLE_WORKERS`) vêm do ambiente.
+Com `ENABLE_WORKERS=true` (padrão) sobem os workers do pg-boss e as rotinas
+diárias, e `APIFY_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS` e
+`GEMINI_MODEL_EMBEDDING` passam a ser obrigatórias; o `.env.example` vem com
+`false` para o dev local sem chaves (a api ainda enfileira).
 
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),

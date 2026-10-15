@@ -9,7 +9,9 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/analysis/prompts','dist/analysis/prompts',{recursive:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -19,6 +21,7 @@
     "@repo/db": "workspace:*",
     "@repo/integrations": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "pg-boss": "12.35.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

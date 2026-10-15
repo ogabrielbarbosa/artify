@@ -7,6 +7,8 @@ import * as schema from './schema/index.js'
 type Schema = typeof schema
 
 export type Sql = postgres.Sql
+/** Transação crua do postgres.js (`sql.begin`), sem drizzle: só `packages/jobs`, para gravar job e envio ao pg-boss juntos. */
+export type TxSql = postgres.TransactionSql
 /** Drizzle sobre a transação aberta por `withUser`, rodando como `app_user`. */
 export type Tx = PgTransaction<PostgresJsQueryResultHKT, Schema, ExtractTablesWithRelations<Schema>>
 

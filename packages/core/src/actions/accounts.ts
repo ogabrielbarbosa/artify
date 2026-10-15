@@ -1,0 +1,97 @@
+import { and, eq } from 'drizzle-orm'
+import { schema, withUser } from '@repo/db'
+import type { RequestContext } from '../context.js'
+import { normalizeHandle, normalizePostUrl } from '../normalize.js'
+import { ActionError, isUniqueViolation, isUuid, originOf, type ActionDeps } from './deps.js'
+
+export type AccountRow = typeof schema.account.$inferSelect
+
+/**
+ * Cadastra conta própria ou rival e dispara a ingestão completa. Um rival que
+ * já existe como `reference` (veio de um post avulso) é promovido a `rival`.
+ * Mesmo handle já cadastrado, ou uma segunda conta própria, é `account_exists`.
+ * A conta é gravada (commit) antes de enfileirar; se a fila falhar, a ação
+ * lança e a conta fica, recuperável com `syncAccountNow`.
+ */
+export async function addAccount(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  a: { handle: string; kind: 'own' | 'rival' },
+): Promise<{ account: AccountRow; jobId: string }> {
+  const handle = normalizeHandle(a.handle)
+  if (!handle) throw new ActionError('invalid_handle')
+  const origin = originOf(ctx)
+
+  const account = await withUser(deps.sql, ctx.userId, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(schema.account)
+      .where(
+        and(
+          eq(schema.account.companyId, ctx.companyId),
+          eq(schema.account.platform, 'instagram'),
+          eq(schema.account.handle, handle),
+        ),
+      )
+    if (existing) {
+      if (existing.kind !== 'reference' || a.kind !== 'rival') throw new ActionError('account_exists')
+      const [promoted] = await tx
+        .update(schema.account)
+        .set({ kind: 'rival' })
+        .where(and(eq(schema.account.id, existing.id), eq(schema.account.companyId, ctx.companyId)))
+        .returning()
+      return promoted!
+    }
+
+    try {
+      const [row] = await tx
+        .insert(schema.account)
+        .values({ companyId: ctx.companyId, platform: 'instagram', handle, kind: a.kind, ...origin })
+        .returning()
+      return row!
+    } catch (err) {
+      // Segunda `own` (índice único parcial) ou o mesmo handle gravado em paralelo.
+      if (isUniqueViolation(err)) throw new ActionError('account_exists')
+      throw err
+    }
+  })
+
+  const { jobId } = await deps.jobs.enqueueIngest({ companyId: ctx.companyId, accountId: account.id, ...origin })
+  return { account, jobId }
+}
+
+/** Remove a conta da company do contexto; posts, snapshots e análises vão junto (cascata). */
+export async function removeAccount(deps: ActionDeps, ctx: RequestContext, accountId: string): Promise<void> {
+  if (!isUuid(accountId)) throw new ActionError('not_found')
+  const deleted = await withUser(deps.sql, ctx.userId, (tx) =>
+    tx
+      .delete(schema.account)
+      .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId)))
+      .returning({ id: schema.account.id }),
+  )
+  if (deleted.length === 0) throw new ActionError('not_found')
+}
+
+/** Sincroniza agora (janela de dias recentes) uma conta da company do contexto. */
+export async function syncAccountNow(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  accountId: string,
+): Promise<{ jobId: string }> {
+  if (!isUuid(accountId)) throw new ActionError('not_found')
+  const [account] = await withUser(deps.sql, ctx.userId, (tx) =>
+    tx
+      .select({ id: schema.account.id })
+      .from(schema.account)
+      .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId))),
+  )
+  if (!account) throw new ActionError('not_found')
+  return deps.jobs.enqueueSync({ companyId: ctx.companyId, accountId, ...originOf(ctx) })
+}
+
+/** Analisa um post avulso por link; a conta do autor é resolvida pelo worker. */
+export async function analyzePostUrl(deps: ActionDeps, ctx: RequestContext, url: string): Promise<{ jobId: string }> {
+  const normalized = normalizePostUrl(url)
+  if (!normalized) throw new ActionError('invalid_url')
+  return deps.jobs.enqueueAnalyzeUrl({ companyId: ctx.companyId, url: normalized, ...originOf(ctx) })
+}

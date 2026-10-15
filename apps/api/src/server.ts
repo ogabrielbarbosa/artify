@@ -1,8 +1,12 @@
+import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
 import { createSql } from '@repo/db'
+import { createGemini, createInstagramSource, createRedditSource } from '@repo/integrations'
+import { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons, type JobDeps } from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
 import { createApp } from './app.js'
 import { envSchema } from './env.js'
+import { createJobsPort } from './jobs.js'
 
 const env = envSchema.parse(process.env)
 
@@ -11,8 +15,47 @@ const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
   auth: { persistSession: false },
 })
 
-const app = createApp({ sql, supabase })
+// O pg-boss sobe sempre: mesmo sem workers, a api enfileira.
+const boss = createBoss(env.DATABASE_URL)
+boss.on('error', (err) => console.error('pg-boss:', err))
+await boss.start()
+await createQueues(boss)
+const enqueue = bossEnqueue(boss)
 
-serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(`api ouvindo em http://localhost:${info.port}`)
+if (env.ENABLE_WORKERS) {
+  // O superRefine do env garante as chaves quando ENABLE_WORKERS é true.
+  const deps: JobDeps = {
+    sql,
+    instagram: createInstagramSource(env.APIFY_TOKEN!),
+    reddit: createRedditSource(env.APIFY_TOKEN!),
+    ai: createGemini({
+      apiKey: env.GEMINI_API_KEY!,
+      models: { analysis: env.GEMINI_MODEL_ANALYSIS!, embedding: env.GEMINI_MODEL_EMBEDDING! },
+    }),
+    enqueue,
+    now: () => new Date(),
+    tmpDir: tmpdir(),
+  }
+  await registerWorkers(boss, deps)
+  await scheduleCrons(boss)
+}
+
+const app = createApp({ sql, supabase, jobs: createJobsPort({ sql, enqueue }) })
+
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+  console.log(`api ouvindo em http://localhost:${info.port} (workers ${env.ENABLE_WORKERS ? 'ligados' : 'desligados'})`)
 })
+
+let stopping = false
+async function shutdown(signal: string) {
+  if (stopping) return
+  stopping = true
+  console.log(`${signal}: encerrando`)
+  server.close()
+  // graceful: espera os jobs em andamento terminarem antes de soltar a conexão.
+  await boss.stop({ graceful: true })
+  await sql.end()
+  process.exit(0)
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'))
+process.on('SIGINT', () => void shutdown('SIGINT'))

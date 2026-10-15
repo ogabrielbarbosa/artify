@@ -1,6 +1,6 @@
 import type * as schemaTypes from './schema/index.js'
 
-export { createServiceDb, createSql, withUser, type Sql, type SqlOptions, type Tx } from './client.js'
+export { createServiceDb, createSql, withUser, type Sql, type SqlOptions, type Tx, type TxSql } from './client.js'
 export * as schema from './schema/index.js'
 
 /** Origem de uma linha criada (`account`, `subreddit`, `pipeline_card`, `job`), derivada do enum do banco. */

@@ -2,7 +2,8 @@ import { and, eq, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import { REDDIT_POSTS_PER_SUBREDDIT } from '../config.js'
 import type { JobDeps, JobOrigin } from '../deps.js'
-import { createJob, startJob } from '../store/jobs.js'
+import { enqueueRedditSync } from '../enqueue.js'
+import { startJob } from '../store/jobs.js'
 
 const DAILY_REDDIT_ORIGIN: JobOrigin = { origin: 'automation', originDetail: 'daily_reddit', createdBy: null }
 
@@ -62,7 +63,11 @@ export async function syncReddit(deps: JobDeps, data: { companyId: string; jobId
   await startJob(deps.sql, data.jobId, 0)
 }
 
-/** Um `sync_reddit` por company com pelo menos um subreddit ativo. */
+/**
+ * Um `sync_reddit` por company com pelo menos um subreddit ativo. Cada company
+ * é enfileirada à parte (job + envio atômicos): uma que falha é registrada no
+ * log e não impede as outras.
+ */
 export async function dailyReddit(deps: JobDeps): Promise<void> {
   const companies = await createServiceDb(deps.sql)
     .selectDistinct({ companyId: schema.subreddit.companyId })
@@ -70,7 +75,10 @@ export async function dailyReddit(deps: JobDeps): Promise<void> {
     .where(eq(schema.subreddit.isActive, true))
 
   for (const c of companies) {
-    const jobId = await createJob(deps.sql, { companyId: c.companyId, kind: 'sync_reddit', ...DAILY_REDDIT_ORIGIN })
-    await deps.enqueue('sync_reddit', { companyId: c.companyId, jobId })
+    try {
+      await enqueueRedditSync(deps, { companyId: c.companyId, ...DAILY_REDDIT_ORIGIN })
+    } catch (err) {
+      console.error(`dailyReddit: falhou ao enfileirar a company ${c.companyId}`, err)
+    }
   }
 }

@@ -1,4 +1,4 @@
-import type { Origin, Sql } from '@repo/db'
+import type { Origin, Sql, TxSql } from '@repo/db'
 import type { AI, IgPost, InstagramSource, RedditSource } from '@repo/integrations'
 import type { QueueName } from './queues.js'
 
@@ -6,7 +6,12 @@ export type { QueueName }
 
 export type JobOrigin = { origin: Origin; originDetail: string | null; createdBy: string | null }
 
-export type Enqueue = (queue: QueueName, data: object) => Promise<void>
+/**
+ * Envia para a fila. Com `tx`, o envio entra na transação crua do postgres.js
+ * (commit ou rollback junto com o que mais foi gravado nela): é assim que
+ * `enqueue*` grava a linha de `job` e o job do pg-boss atomicamente.
+ */
+export type Enqueue = (queue: QueueName, data: object, opts?: { tx?: TxSql }) => Promise<void>
 
 /**
  * `sql` é a conexão privilegiada (ignora a RLS): `packages/jobs` é o único

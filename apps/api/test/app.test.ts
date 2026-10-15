@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import { createApp } from '../src/app.js'
+import { createJobsPort } from '../src/jobs.js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:55321'
 // Chave anon da stack local (`supabase status -o env`); é pública e igual em toda instalação.
@@ -62,7 +63,8 @@ const bearer = (u: TestUser) => ({ authorization: `Bearer ${u.token}` })
 beforeAll(async () => {
   sql = createSql(databaseUrl)
   supabase = client()
-  app = createApp({ sql, supabase })
+  // Estas rotas não enfileiram; o enqueue só existe para montar o app.
+  app = createApp({ sql, supabase, jobs: createJobsPort({ sql, enqueue: async () => {} }) })
   a = await signUp('Estúdio Teste')
   b = await signUp('Outra Company')
   admin = await signUp('Company do Admin')

@@ -12,3 +12,12 @@ export { DownloadError, downloadToTemp } from './media.js'
 export { ReelAnalysis, SlidesAnalysis } from './analysis/schemas.js'
 export { analyzeReel, analyzeSlides } from './analysis/analyze.js'
 export { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
+export { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons } from './boss.js'
+export {
+  enqueueAnalyzeUrl,
+  enqueueIngest,
+  enqueueJob,
+  enqueueRedditSync,
+  enqueueSync,
+  type EnqueueDeps,
+} from './enqueue.js'
