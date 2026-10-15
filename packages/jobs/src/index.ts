@@ -1,4 +1,5 @@
 export * from './config.js'
+export { QUEUES } from './queues.js'
 export type { AnalyzePostData, Enqueue, JobDeps, JobOrigin, QueueName } from './deps.js'
 export { createJob, failJob, incrementProgress, startJob, type JobKind } from './store/jobs.js'
 export { insertAccountSnapshot, upsertPosts } from './store/posts.js'

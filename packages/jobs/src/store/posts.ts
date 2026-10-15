@@ -3,11 +3,14 @@ import { createServiceDb, schema, type Sql } from '@repo/db'
 import type { IgPost, IgProfile } from '@repo/integrations'
 
 const excluded = (column: string) => dsql.raw(`excluded.${column}`)
+/** Métrica nula no re-fetch (ex.: curtidas ocultadas) não apaga o último valor conhecido. */
+const keepKnown = (column: string) => dsql.raw(`coalesce(excluded.${column}, post.${column})`)
 
 /**
- * Upsert por (company_id, platform, external_id): atualiza metadados, métricas e
- * `metrics_updated_at`; `first_job_id` só é gravado na inserção. Acrescenta um
- * `post_snapshot` por post (séries temporais só crescem).
+ * Upsert por (company_id, platform, external_id): atualiza metadados, métricas
+ * (nula no re-fetch mantém a anterior) e `metrics_updated_at`; `first_job_id` só é gravado na inserção. Acrescenta um
+ * `post_snapshot` por post com os valores crus, nulos inclusive (séries
+ * temporais só crescem).
  *
  * `isNew` = o post foi trazido por **este** job (`first_job_id = jobId`): na
  * primeira execução é a inserção; num retry do mesmo job, os posts que ele
@@ -57,10 +60,10 @@ export async function upsertPosts(
           postedAt: excluded('posted_at'),
           durationSeconds: excluded('duration_seconds'),
           isPinned: excluded('is_pinned'),
-          views: excluded('views'),
-          likes: excluded('likes'),
-          comments: excluded('comments'),
-          shares: excluded('shares'),
+          views: keepKnown('views'),
+          likes: keepKnown('likes'),
+          comments: keepKnown('comments'),
+          shares: keepKnown('shares'),
           metricsUpdatedAt: excluded('metrics_updated_at'),
         },
       })

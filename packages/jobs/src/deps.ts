@@ -1,20 +1,8 @@
 import type { Origin, Sql } from '@repo/db'
 import type { AI, IgPost, InstagramSource, RedditSource } from '@repo/integrations'
+import type { QueueName } from './queues.js'
 
-/**
- * Filas do pg-boss (nome = chave). O registro dos workers e o `QUEUES` em
- * runtime chegam com o `boss.ts`.
- */
-export type QueueName =
-  | 'ingest_account'
-  | 'sync_account'
-  | 'analyze_url'
-  | 'analyze_post'
-  | 'analyze_post_failed'
-  | 'job_failed'
-  | 'sync_reddit'
-  | 'daily_sync'
-  | 'daily_reddit'
+export type { QueueName }
 
 export type JobOrigin = { origin: Origin; originDetail: string | null; createdBy: string | null }
 

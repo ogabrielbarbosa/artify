@@ -4,7 +4,8 @@ import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { INGEST_POST_LIMIT } from '../src/config.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
-import { endTestSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts, fixtureProfile } from './fakes.js'
+import { incrementProgress } from '../src/store/jobs.js'
+import { endTestSql, testSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts, fixtureProfile } from './fakes.js'
 import { created, db, getAccount, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
 
 afterAll(async () => {
@@ -179,9 +180,50 @@ describe('ingestAccount', () => {
       ingestAccount(failing, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId }),
     ).rejects.toThrow('fila fora do ar')
 
+    // A análise do post enfileirado na 1ª tentativa já avançou o job.
+    await incrementProgress(testSql(), s.jobId)
+    expect((await getJob(s.jobId)).progress).toBe(1)
+
     const retry = fakeDeps()
     await ingestAccount(retry, { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId })
     expect(retry.enqueued).toHaveLength(fixturePosts().length)
-    expect(await getJob(s.jobId)).toMatchObject({ status: 'running', total: fixturePosts().length })
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'running', total: fixturePosts().length, progress: 0 })
+  })
+
+  it('perfil encontrado reativa conta not_found, mas não despausa conta paused', async () => {
+    const u = await newCompany()
+    const lost = await insertAccount(u, { kind: 'rival', handle: 'voltou', status: 'not_found' })
+    const paused = await insertAccount(u, { kind: 'rival', handle: 'pausada', status: 'paused' })
+    await ingestAccount(fakeDeps(), { accountId: lost, companyId: u.companyId, jobId: await newJob(u, lost) })
+    await ingestAccount(fakeDeps({ instagram: fakeInstagram({ posts: [] }) }), {
+      accountId: paused,
+      companyId: u.companyId,
+      jobId: await newJob(u, paused),
+    })
+    expect((await getAccount(lost)).status).toBe('active')
+    expect((await getAccount(paused)).status).toBe('paused')
+  })
+
+  it('métrica nula no re-fetch mantém o último valor conhecido; o snapshot grava o nulo', async () => {
+    const s = await scenario()
+    const [first] = fixturePosts().filter((p) => p.likes !== null && p.views !== null)
+    await ingestAccount(fakeDeps({ instagram: fakeInstagram({ posts: [first!] }) }), {
+      accountId: s.accountId,
+      companyId: s.companyId,
+      jobId: s.jobId,
+    })
+
+    const later = new Date(FIXED_NOW.getTime() + 24 * 3600 * 1000)
+    const hidden = { ...first!, likes: null, views: first!.views! + 5 }
+    await ingestAccount(fakeDeps({ instagram: fakeInstagram({ posts: [hidden] }), now: () => later }), {
+      accountId: s.accountId,
+      companyId: s.companyId,
+      jobId: await newJob(s, s.accountId),
+    })
+
+    const [p] = await postsOf(s.companyId, s.accountId)
+    expect(p).toMatchObject({ likes: first!.likes, views: hidden.views, metricsUpdatedAt: later })
+    const snaps = (await snapshotsOf(p!.id)).sort((a, b) => +a.capturedAt - +b.capturedAt)
+    expect(snaps.map((x) => x.likes)).toEqual([first!.likes, null])
   })
 })

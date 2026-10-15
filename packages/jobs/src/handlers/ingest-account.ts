@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { INGEST_POST_LIMIT } from '../config.js'
@@ -46,7 +46,8 @@ export async function collectAccount(
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
       lastSyncedAt: capturedAt,
-      status: 'active',
+      // Perfil reapareceu: not_found volta a active; paused continua pausada.
+      status: dsql`case when ${schema.account.status} = 'not_found' then 'active'::account_status else ${schema.account.status} end`,
     })
     .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
 

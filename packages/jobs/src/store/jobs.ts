@@ -24,7 +24,8 @@ export async function createJob(
 
 /**
  * Marca o job como `running` com o `total` de itens que ele vai esperar
- * (`incrementProgress` fecha ao alcançar). `total = 0` já fecha como `succeeded`.
+ * (`incrementProgress` fecha ao alcançar) e zera `progress` (num retry, a
+ * contagem recomeça com o reenfileiramento). `total = 0` já fecha como `succeeded`.
  */
 export async function startJob(sql: Sql, jobId: string, total: number): Promise<void> {
   const done = total === 0
@@ -33,6 +34,7 @@ export async function startJob(sql: Sql, jobId: string, total: number): Promise<
     .set({
       status: done ? 'succeeded' : 'running',
       total,
+      progress: 0,
       startedAt: dsql`coalesce(${schema.job.startedAt}, now())`,
       finishedAt: done ? dsql`now()` : null,
       error: null,
