@@ -269,7 +269,17 @@ revoke all on
   public.mcp_audit_log
 from anon, authenticated;
 
-grant select, insert, update, delete on public.account, public.subreddit, public.pipeline_card to authenticated;
+grant select, insert, delete on public.account, public.subreddit, public.pipeline_card to authenticated;
+
+-- Update só nas colunas editáveis: id, company_id, created_at, created_by, origin
+-- e origin_detail ficam como foram gravados no insert.
+grant update (kind, platform, handle, external_id, display_name, avatar_url, status, last_synced_at)
+  on public.account to authenticated;
+grant update (name, is_active) on public.subreddit to authenticated;
+grant update (
+  status, format, title, source_type, source_post_id, source_reddit_post_id, content,
+  published_post_id, position, updated_at
+) on public.pipeline_card to authenticated;
 
 grant select on
   public.account_snapshot, public.job, public.post, public.post_snapshot, public.post_analysis,
@@ -291,8 +301,8 @@ alter table public.reddit_post enable row level security;
 alter table public.pipeline_card enable row level security;
 alter table public.mcp_audit_log enable row level security;
 
--- Escrita pelo usuário: select/delete pela company; insert/update também exigem
--- que created_by seja nulo ou o próprio usuário.
+-- Escrita pelo usuário: tudo pela company; o insert também exige created_by nulo
+-- ou o próprio usuário. No update, autoria e origem não mudam (grants por coluna).
 create policy account_select on public.account
   for select to authenticated
   using (company_id in (select public.current_company_ids()));
@@ -307,10 +317,7 @@ create policy account_insert on public.account
 create policy account_update on public.account
   for update to authenticated
   using (company_id in (select public.current_company_ids()))
-  with check (
-    company_id in (select public.current_company_ids())
-    and (created_by is null or created_by = (select auth.uid()))
-  );
+  with check (company_id in (select public.current_company_ids()));
 
 create policy account_delete on public.account
   for delete to authenticated
@@ -330,10 +337,7 @@ create policy subreddit_insert on public.subreddit
 create policy subreddit_update on public.subreddit
   for update to authenticated
   using (company_id in (select public.current_company_ids()))
-  with check (
-    company_id in (select public.current_company_ids())
-    and (created_by is null or created_by = (select auth.uid()))
-  );
+  with check (company_id in (select public.current_company_ids()));
 
 create policy subreddit_delete on public.subreddit
   for delete to authenticated
@@ -353,10 +357,7 @@ create policy pipeline_card_insert on public.pipeline_card
 create policy pipeline_card_update on public.pipeline_card
   for update to authenticated
   using (company_id in (select public.current_company_ids()))
-  with check (
-    company_id in (select public.current_company_ids())
-    and (created_by is null or created_by = (select auth.uid()))
-  );
+  with check (company_id in (select public.current_company_ids()));
 
 create policy pipeline_card_delete on public.pipeline_card
   for delete to authenticated

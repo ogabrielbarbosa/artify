@@ -137,6 +137,36 @@ describe('RLS do domínio', () => {
     expect(msg).toMatch(/violates row-level security/)
   })
 
+  it('outro membro da company edita card criado por A', async () => {
+    const a2 = await createTestUser({ companyName: 'Própria de A2' })
+    created.push(a2.userId)
+    await adminSql`insert into company_user (company_id, profile_id, role) values (${a.companyId}, ${a2.userId}, 'member')`
+    const [card] = await adminSql`
+      insert into pipeline_card (company_id, title, origin, created_by)
+      values (${a.companyId}, 'de A', 'web', ${a.userId}) returning id`
+    const rows = await withUser(sql, a2.userId, (tx) =>
+      tx.execute<{ title: string; created_by: string }>(
+        dsql`update pipeline_card set title = 'editado por A2' where id = ${card!.id} returning title, created_by`,
+      ),
+    )
+    expect(rows.map((r) => [r.title, r.created_by])).toEqual([['editado por A2', a.userId]])
+  })
+
+  it.each(USER_WRITABLE.flatMap((t) => ['created_by', 'origin', 'origin_detail', 'company_id'].map((c) => [t, c])))(
+    '%s.%s é imutável para authenticated',
+    async (table, column) => {
+      const value = { created_by: a.userId, origin: 'mcp', origin_detail: 'x', company_id: a.companyId }[column]
+      const msg = await pgErrorOf(
+        withUser(sql, a.userId, (tx) =>
+          tx.execute(
+            dsql`update ${dsql.identifier(table)} set ${dsql.identifier(column)} = ${value} where company_id = ${a.companyId}`,
+          ),
+        ),
+      )
+      expect(msg).toMatch(/permission denied/)
+    },
+  )
+
   it.each(WORKER_ONLY)('%s: authenticated não escreve', async (table) => {
     const msg = await pgErrorOf(
       withUser(sql, a.userId, (tx) =>
