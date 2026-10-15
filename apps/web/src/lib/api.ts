@@ -1,0 +1,77 @@
+import { getSupabaseBrowser } from './supabase-browser'
+
+/** Erro de uma chamada à api: `code` é o `{ error }` do corpo (ex.: 'conflict', 'invalid_post'). */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message?: string) {
+    super(message ?? code)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+let actingCompanyId: string | null = null
+
+/** Workspace atuante: vai em `x-company-id` em toda chamada (o hook do workspace registra). */
+export function setActingCompany(companyId: string | null): void {
+  actingCompanyId = companyId
+}
+
+export type ApiInit = RequestInit & { json?: unknown }
+
+function send(path: string, init: ApiInit, token: string | undefined): Promise<Response> {
+  const { json, headers: initHeaders, ...rest } = init
+  const headers = new Headers(initHeaders)
+  if (token) headers.set('authorization', `Bearer ${token}`)
+  if (actingCompanyId) headers.set('x-company-id', actingCompanyId)
+  let body = rest.body
+  if (json !== undefined) {
+    headers.set('content-type', 'application/json')
+    body = JSON.stringify(json)
+  }
+  return fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, { ...rest, headers, body })
+}
+
+function redirectToLogin(): void {
+  const next = `${window.location.pathname}${window.location.search}`
+  // Fora do React (sem router): recarregar em /login também limpa o estado da sessão vencida.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`)
+}
+
+async function errorFrom(res: Response): Promise<ApiError> {
+  const body: unknown = await res.json().catch(() => null)
+  const code =
+    body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : 'http_error'
+  const message =
+    body && typeof body === 'object' && 'message' in body && typeof body.message === 'string' ? body.message : undefined
+  return new ApiError(res.status, code, message)
+}
+
+/**
+ * Chamada autenticada à api (`NEXT_PUBLIC_API_URL`). Em 401 renova a sessão uma vez e repete;
+ * se continuar 401, manda para `/login?next=<rota atual>`.
+ */
+export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
+  const supabase = getSupabaseBrowser()
+  const { data } = await supabase.auth.getSession()
+  let res = await send(path, init, data.session?.access_token)
+
+  if (res.status === 401) {
+    const refreshed = await supabase.auth.refreshSession()
+    const token = refreshed.error ? undefined : refreshed.data.session?.access_token
+    if (token) res = await send(path, init, token)
+    if (res.status === 401) {
+      const err = await errorFrom(res)
+      redirectToLogin()
+      throw err
+    }
+  }
+
+  if (!res.ok) throw await errorFrom(res)
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}

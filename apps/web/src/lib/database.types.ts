@@ -1,0 +1,620 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "account": {
+                  Row: {
+                    "avatar_url": string | null,"company_id": string,"created_at": string,"created_by": string | null,"display_name": string | null,"external_id": string | null,"handle": string,"id": string,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"status": Database["public"]['Enums']["account_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar_url"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"handle": string,"id"?: string,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"status"?: Database["public"]['Enums']["account_status"]
+                  }
+                  Update: {
+                    "avatar_url"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"handle"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"status"?: Database["public"]['Enums']["account_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"account_snapshot": {
+                  Row: {
+                    "account_id": string,"captured_at": string,"company_id": string,"created_at": string,"followers": number | null,"following": number | null,"id": string,"post_count": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"captured_at": string,"company_id": string,"created_at"?: string,"followers"?: number | null,"following"?: number | null,"id"?: string,"post_count"?: number | null
+                  }
+                  Update: {
+                    "account_id"?: string,"captured_at"?: string,"company_id"?: string,"created_at"?: string,"followers"?: number | null,"following"?: number | null,"id"?: string,"post_count"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_snapshot_company_id_account_id_fkey"
+      columns: ["company_id","account_id"]
+isOneToOne: false
+      referencedRelation: "account"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "account_snapshot_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"admin_access_log": {
+                  Row: {
+                    "action": string,"admin_profile_id": string | null,"company_id": string,"created_at": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"admin_profile_id"?: string | null,"company_id": string,"created_at"?: string,"id"?: string
+                  }
+                  Update: {
+                    "action"?: string,"admin_profile_id"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_access_log_admin_profile_id_fkey"
+      columns: ["admin_profile_id"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "admin_access_log_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"company": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"niche": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"niche"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"niche"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"company_user": {
+                  Row: {
+                    "company_id": string,"created_at": string,"profile_id": string,"role": Database["public"]['Enums']["company_role"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"profile_id": string,"role": Database["public"]['Enums']["company_role"]
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"profile_id"?: string,"role"?: Database["public"]['Enums']["company_role"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "company_user_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "company_user_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"job": {
+                  Row: {
+                    "account_id": string | null,"company_id": string,"created_at": string,"created_by": string | null,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"progress": number,"started_at": string | null,"status": Database["public"]['Enums']["job_status"],"total": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
+                  }
+                  Update: {
+                    "account_id"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_company_id_account_id_fkey"
+      columns: ["company_id","account_id"]
+isOneToOne: false
+      referencedRelation: "account"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "job_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mcp_audit_log": {
+                  Row: {
+                    "client_id": string | null,"client_name": string | null,"company_id": string,"created_at": string,"id": string,"profile_id": string | null,"tool": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id"?: string | null,"client_name"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"profile_id"?: string | null,"tool": string
+                  }
+                  Update: {
+                    "client_id"?: string | null,"client_name"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"profile_id"?: string | null,"tool"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_audit_log_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_audit_log_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pipeline_card": {
+                  Row: {
+                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"position": number,"published_post_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"position"?: number,"published_post_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"position"?: number,"published_post_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pipeline_card_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pipeline_card_company_id_published_post_id_fkey"
+      columns: ["company_id","published_post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "pipeline_card_company_id_published_post_id_fkey"
+      columns: ["company_id","published_post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "pipeline_card_company_id_source_post_id_fkey"
+      columns: ["company_id","source_post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "pipeline_card_company_id_source_post_id_fkey"
+      columns: ["company_id","source_post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "pipeline_card_company_id_source_reddit_post_id_fkey"
+      columns: ["company_id","source_reddit_post_id"]
+isOneToOne: false
+      referencedRelation: "reddit_post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "pipeline_card_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"post": {
+                  Row: {
+                    "account_id": string,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"],"caption": string | null,"comments": number | null,"company_id": string,"created_at": string,"duration_seconds": number | null,"external_id": string,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"],"id": string,"is_pinned": boolean,"likes": number | null,"metrics_updated_at": string | null,"platform": Database["public"]['Enums']["platform"],"posted_at": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"analysis_error"?: string | null,"analysis_status"?: Database["public"]['Enums']["analysis_status"],"caption"?: string | null,"comments"?: number | null,"company_id": string,"created_at"?: string,"duration_seconds"?: number | null,"external_id": string,"first_job_id"?: string | null,"format": Database["public"]['Enums']["post_format"],"id"?: string,"is_pinned"?: boolean,"likes"?: number | null,"metrics_updated_at"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"posted_at"?: string | null,"shares"?: number | null,"thumbnail_url"?: string | null,"url"?: string | null,"views"?: number | null
+                  }
+                  Update: {
+                    "account_id"?: string,"analysis_error"?: string | null,"analysis_status"?: Database["public"]['Enums']["analysis_status"],"caption"?: string | null,"comments"?: number | null,"company_id"?: string,"created_at"?: string,"duration_seconds"?: number | null,"external_id"?: string,"first_job_id"?: string | null,"format"?: Database["public"]['Enums']["post_format"],"id"?: string,"is_pinned"?: boolean,"likes"?: number | null,"metrics_updated_at"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"posted_at"?: string | null,"shares"?: number | null,"thumbnail_url"?: string | null,"url"?: string | null,"views"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "post_company_id_account_id_fkey"
+      columns: ["company_id","account_id"]
+isOneToOne: false
+      referencedRelation: "account"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_company_id_first_job_id_fkey"
+      columns: ["company_id","first_job_id"]
+isOneToOne: false
+      referencedRelation: "job"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"post_analysis": {
+                  Row: {
+                    "audio_hook_specifics": string | null,"audio_hook_structure": string | null,"company_id": string,"content_structure": string | null,"created_at": string,"cta": string | null,"embedding": string | null,"hook_framework": string | null,"hook_structure": string | null,"id": string,"model": string,"post_id": string,"slides": Json | null,"spoken_hook": string | null,"text_hook": string | null,"topic": string | null,"topic_summary": string | null,"transcript": string | null,"visual_format": string | null,"visual_hook_graphic": string | null,"visual_hook_layout": string | null,"visual_hook_movement": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audio_hook_specifics"?: string | null,"audio_hook_structure"?: string | null,"company_id": string,"content_structure"?: string | null,"created_at"?: string,"cta"?: string | null,"embedding"?: string | null,"hook_framework"?: string | null,"hook_structure"?: string | null,"id"?: string,"model": string,"post_id": string,"slides"?: Json | null,"spoken_hook"?: string | null,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"transcript"?: string | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null
+                  }
+                  Update: {
+                    "audio_hook_specifics"?: string | null,"audio_hook_structure"?: string | null,"company_id"?: string,"content_structure"?: string | null,"created_at"?: string,"cta"?: string | null,"embedding"?: string | null,"hook_framework"?: string | null,"hook_structure"?: string | null,"id"?: string,"model"?: string,"post_id"?: string,"slides"?: Json | null,"spoken_hook"?: string | null,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"transcript"?: string | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "post_analysis_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "post_analysis_company_id_post_id_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_analysis_company_id_post_id_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"post_snapshot": {
+                  Row: {
+                    "captured_at": string,"comments": number | null,"company_id": string,"created_at": string,"id": string,"likes": number | null,"post_id": string,"shares": number | null,"views": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "captured_at": string,"comments"?: number | null,"company_id": string,"created_at"?: string,"id"?: string,"likes"?: number | null,"post_id": string,"shares"?: number | null,"views"?: number | null
+                  }
+                  Update: {
+                    "captured_at"?: string,"comments"?: number | null,"company_id"?: string,"created_at"?: string,"id"?: string,"likes"?: number | null,"post_id"?: string,"shares"?: number | null,"views"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "post_snapshot_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "post_snapshot_company_id_post_id_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_snapshot_company_id_post_id_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"profile": {
+                  Row: {
+                    "created_at": string,"email": string | null,"id": string,"is_platform_admin": boolean,"name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email"?: string | null,"id": string,"is_platform_admin"?: boolean,"name"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string | null,"id"?: string,"is_platform_admin"?: boolean,"name"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"reddit_post": {
+                  Row: {
+                    "body": string | null,"company_id": string,"created_at": string,"external_id": string,"id": string,"num_comments": number | null,"posted_at": string | null,"score": number | null,"subreddit_id": string,"title": string,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"company_id": string,"created_at"?: string,"external_id": string,"id"?: string,"num_comments"?: number | null,"posted_at"?: string | null,"score"?: number | null,"subreddit_id": string,"title": string,"url"?: string | null
+                  }
+                  Update: {
+                    "body"?: string | null,"company_id"?: string,"created_at"?: string,"external_id"?: string,"id"?: string,"num_comments"?: number | null,"posted_at"?: string | null,"score"?: number | null,"subreddit_id"?: string,"title"?: string,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reddit_post_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reddit_post_company_id_subreddit_id_fkey"
+      columns: ["company_id","subreddit_id"]
+isOneToOne: false
+      referencedRelation: "subreddit"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"subreddit": {
+                  Row: {
+                    "company_id": string,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"name": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subreddit_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subreddit_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            "post_with_score": {
+                  Row: {
+                    "account_id": string | null,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"] | null,"baseline_median": number | null,"caption": string | null,"comments": number | null,"company_id": string | null,"created_at": string | null,"duration_seconds": number | null,"external_id": string | null,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"] | null,"id": string | null,"is_pinned": boolean | null,"likes": number | null,"metrics_updated_at": string | null,"outlier_score": number | null,"outlier_tier": string | null,"platform": Database["public"]['Enums']["platform"] | null,"posted_at": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "post_company_id_account_id_fkey"
+      columns: ["company_id","account_id"]
+isOneToOne: false
+      referencedRelation: "account"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_company_id_first_job_id_fkey"
+      columns: ["company_id","first_job_id"]
+isOneToOne: false
+      referencedRelation: "job"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            "admin_companies":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "company_id": string,"created_at": string,"last_job_at": string,"name": string,"own_handle": string,"own_status": Database["public"]['Enums']["account_status"],"owner_email": string,"owner_last_sign_in_at": string,"posts": number,"rivals": number
+            }[]
+                           },
+"current_company_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"current_profile_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"dashboard_summary":
+{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
+              "comments": number,"followers_now": number,"followers_start": number,"likes": number,"posts": number,"prev_comments": number,"prev_likes": number,"prev_views": number,"views": number
+            }[]
+                           },
+"followers_series":
+{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
+              "day": string,"followers": number
+            }[]
+                           },
+"increment_job_progress":
+{ Args: { "p_job_id": string }; Returns: {
+              "account_id": string | null,
+"company_id": string,
+"created_at": string,
+"created_by": string | null,
+"error": string | null,
+"finished_at": string | null,
+"id": string,
+"kind": string,
+"origin": Database["public"]['Enums']["origin"],
+"origin_detail": string | null,
+"progress": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["job_status"],
+"total": number | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "job"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"is_platform_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"log_admin_access":
+{ Args: { "p_action": string,"p_company_id": string }; Returns: undefined
+                           },
+"posting_heatmap":
+{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
+              "bucket": number,"dow": number,"median_score": number,"posts": number
+            }[]
+                           },
+"rivals_summary":
+{ Args: { "p_company_id": string,"p_from": string,"p_to": string }; Returns: {
+              "account_id": string,"avatar_url": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_views": number,"posts": number
+            }[]
+                           },
+"search_posts":
+{ Args: { "p_company_id": string,"p_embedding": string,"p_kind": Database["public"]['Enums']["account_kind"],"p_limit": number }; Returns: {
+              "post_id": string,"similarity": number
+            }[]
+                           }
+          }
+          Enums: {
+            "account_kind": "own"|"rival"|"reference","account_status": "active"|"not_found"|"paused","analysis_status": "pending"|"done"|"failed","card_format": "reel"|"carousel","card_source": "own"|"rival"|"reference"|"reddit"|"free","card_status": "idea"|"script"|"ready"|"published","company_role": "owner"|"admin"|"member","job_status": "queued"|"running"|"succeeded"|"failed","origin": "web"|"mcp"|"automation"|"api","platform": "instagram","post_format": "reel"|"carousel"|"image"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "account_kind": ["own", "rival", "reference"],"account_status": ["active", "not_found", "paused"],"analysis_status": ["pending", "done", "failed"],"card_format": ["reel", "carousel"],"card_source": ["own", "rival", "reference", "reddit", "free"],"card_status": ["idea", "script", "ready", "published"],"company_role": ["owner", "admin", "member"],"job_status": ["queued", "running", "succeeded", "failed"],"origin": ["web", "mcp", "automation", "api"],"platform": ["instagram"],"post_format": ["reel", "carousel", "image"]
+          }
+        }
+} as const

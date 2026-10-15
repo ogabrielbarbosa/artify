@@ -1,0 +1,94 @@
+/* Tokens do design: bloco @theme de docs/design/tokens.md (tema único, escuro). */
+@import "tailwindcss";
+
+@theme {
+  /* surfaces */
+  --color-bg-deep: #000000;
+  --color-bg: #09090b;
+  --color-surface: #111113;          /* card */
+  --color-popover: #18181b;
+  --color-muted: #18181b;
+  --color-secondary: #18181b;
+  --color-accent-surface: #27272a;
+  --color-input: #0a0a0a;
+  --color-surface-subtle: #ffffff05;
+  --color-scrim: #09090bcc;
+
+  /* text + borders */
+  --color-text-primary: #fafafa;
+  --color-text-secondary-fg: #f5f5f5;
+  --color-text-secondary: #9f9fa9;   /* muted-foreground */
+  --color-text-tertiary: #71717b;    /* subtle-foreground */
+  --color-border: #ffffff1a;
+  --color-border-strong: #ffffff33;
+  --color-input-border: #404040;
+  --color-ring: #3b82f6;
+  --color-primary: #fafafa;
+  --color-primary-foreground: #09090b;
+
+  /* brand */
+  --color-brand: #e4ff57;
+  --color-brand-foreground: #0b0d02;
+  --color-brand-muted: #e4ff571a;
+  --color-brand-border: #e4ff5733;
+  --color-brand-border-strong: #e4ff5766;
+  --color-brand-lime: #f9ffbd;
+  --color-brand-blue: #e0eaff;
+  --color-brand-silver: #dedede;
+  --color-brand-orange: #d97757;
+  --color-brand-orange-muted: #d977571f;
+  --color-brand-orange-foreground: #1a0d07;
+  --color-accent-blue: #93b4ff;
+
+  /* outlier scale */
+  --color-outlier-viral: #e4ff57;
+  --color-outlier-viral-fg: #0b0d02;
+  --color-outlier-hit: #a8c23a;
+  --color-outlier-above: #5f6e2b;
+  --color-outlier-average: #3f3f46;
+  --color-outlier-below: #27272a;
+
+  /* semantic */
+  --color-success: #22c55e;  --color-success-muted: #22c55e1f;
+  --color-warning: #f59e0b;  --color-warning-muted: #f59e0b1f;
+  --color-error:   #ef4444;  --color-error-muted:   #ef44441f;
+  --color-info:    #3b82f6;  --color-info-muted:    #3b82f61f;
+
+  /* fonts: variáveis do next/font (layout.tsx), com o nome da família como reserva */
+  --font-display: var(--font-outfit), "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-roboto), "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-roboto-mono), "Roboto Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* spacing base (escala de 4); utilitários p-1..p-12 já cobrem os valores */
+  --spacing: 4px;
+
+  /* shadows */
+  --shadow-raised: 0 4px 12px #00000066;
+  --shadow-overlay: 0 16px 48px #00000099, 0 2px 6px #0000004d;
+  --shadow-job: 0 12px 32px #00000099;
+  --shadow-focus: 0 0 8px #3b82f640;
+
+  /* type scale */
+  --text-display: 48px;  --text-display--line-height: 53px;  --text-display--letter-spacing: -1.2px;
+  --text-h1: 36px;       --text-h1--line-height: 40px;       --text-h1--letter-spacing: -0.9px;
+  --text-h2: 24px;       --text-h2--line-height: 32px;       --text-h2--letter-spacing: -0.6px;
+  --text-h3: 20px;       --text-h3--line-height: 28px;       --text-h3--letter-spacing: -0.4px;
+  --text-section: 18px;  --text-section--line-height: 24px;
+  --text-kpi: 32px;      --text-kpi--line-height: 35px;      --text-kpi--letter-spacing: -0.8px;
+  --text-body-lg: 16px;  --text-body-lg--line-height: 24px;
+  --text-body: 14px;     --text-body--line-height: 20px;
+  --text-sm: 13px;       --text-sm--line-height: 18px;
+  --text-caption: 12px;  --text-caption--line-height: 16px;
+  --text-micro: 11px;    --text-micro--line-height: 14px;
+  --text-overline: 11px; --text-overline--line-height: 17px; --text-overline--letter-spacing: 0.8px;
+}
+
+:root { color-scheme: dark; }
+body { background: var(--color-bg); color: var(--color-text-primary); font-family: var(--font-sans); }

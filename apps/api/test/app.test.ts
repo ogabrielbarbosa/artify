@@ -192,6 +192,12 @@ describe('apps/api', () => {
     expect(evil.headers.get('access-control-allow-origin')).toBeNull()
   })
 
+  it('401 sem token para o Origin do web leva o header de CORS (o navegador precisa ler o 401)', async () => {
+    const res = await get('/v1/me', { origin: 'http://localhost:3000' })
+    expect(res.status).toBe(401)
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
+  })
+
   it('WEB_ORIGIN configurado troca a origem permitida', async () => {
     const custom = createApp({
       sql,
