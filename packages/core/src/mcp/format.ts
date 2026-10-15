@@ -140,6 +140,9 @@ export const cursorArg = z
   .optional()
   .describe('`next_cursor` da página anterior, para continuar a lista. Use com os mesmos filtros e `sort`.')
 
+/** `timestamptz::text` do Postgres (ou `-infinity`): é o que cabe na chave de um cursor keyset. */
+export const CURSOR_TIME = /^(-infinity|\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}(:?\d{2})?|Z)?)$/
+
 /** Cursor opaco: base64url do JSON da chave de ordenação (keyset). */
 export function encodeCursor(value: Record<string, string>): string {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')

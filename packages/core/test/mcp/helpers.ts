@@ -1,0 +1,36 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from 'vitest'
+import type { Sql } from '@repo/db'
+import { adminSql } from '@repo/db/testing'
+import type { ActionDeps, JobsPort } from '../../src/index.js'
+import { runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+
+export type U = { userId: string; companyId: string }
+
+const noJobs = new Proxy({} as JobsPort, {
+  get: () => () => Promise.reject(new Error('tool de leitura não enfileira')),
+})
+
+export const makeCaller = (sql: Sql) => {
+  const deps: ActionDeps = { sql, jobs: noJobs }
+  return async (name: string, args: Record<string, unknown>, u: U) => {
+    const def = TOOLS.find((t) => t.name === name)
+    if (!def) throw new Error(`tool ${name} não existe`)
+    const tc: ToolContext = {
+      deps,
+      userId: u.userId,
+      isPlatformAdmin: false,
+      clientName: 'Claude',
+      clientId: randomUUID(),
+    }
+    const res = await runTool(def, args, tc)
+    if (!res.isError) expect(def.output.safeParse(res.structuredContent).success).toBe(true)
+    return res
+  }
+}
+
+export async function account(companyId: string, kind: 'own' | 'rival' | 'reference', handle: string) {
+  const [row] = await adminSql<{ id: string }[]>`
+    insert into public.account (company_id, kind, handle, origin) values (${companyId}, ${kind}, ${handle}, 'web') returning id`
+  return row!.id
+}

@@ -1,0 +1,120 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, type Sql } from '@repo/db'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { account, makeCaller, type U } from './helpers.js'
+
+let sql: Sql
+let call: ReturnType<typeof makeCaller>
+let a: U
+let b: U
+let postId: string
+let redditId: string
+const cards: Record<string, string> = {}
+const created: string[] = []
+
+async function card(companyId: string, title: string, status: string, format: string, extra: Record<string, unknown> = {}) {
+  const [r] = await adminSql<{ id: string }[]>`
+    insert into public.pipeline_card (company_id, title, status, format, source_type, source_post_id, source_reddit_post_id, content, origin, origin_detail)
+    values (${companyId}, ${title}, ${status}, ${format}, ${(extra.source_type as string) ?? 'free'},
+      ${(extra.source_post_id as string) ?? null}, ${(extra.source_reddit_post_id as string) ?? null},
+      ${adminSql.json(((extra.content as Record<string, string | string[]>) ?? {}) as never)}, 'mcp', 'Claude')
+    returning id`
+  return r!.id
+}
+
+beforeAll(async () => {
+  sql = createSql(databaseUrl)
+  call = makeCaller(sql)
+  a = await createTestUser({ companyName: 'Pipeline A' })
+  b = await createTestUser({ companyName: `Pipeline B ${randomUUID().slice(0, 6)}` })
+  created.push(a.userId, b.userId)
+  const rival = await account(a.companyId, 'rival', 'rivalx')
+  const [p] = await adminSql<{ id: string }[]>`
+    insert into public.post (company_id, account_id, external_id, format, posted_at, views, likes, comments)
+    values (${a.companyId}, ${rival}, ${randomUUID()}, 'reel', now() - interval '2 days', 4321, 10, 2) returning id`
+  postId = p!.id
+  await adminSql`
+    insert into public.post_analysis (company_id, post_id, model, topic, spoken_hook, transcript)
+    values (${a.companyId}, ${postId}, 'm', 'Tema do rival', 'Hook do rival', 'transcrição longa')`
+  const [s] = await adminSql<{ id: string }[]>`insert into public.subreddit (company_id, name, origin) values (${a.companyId}, 'growth', 'web') returning id`
+  const [r] = await adminSql<{ id: string }[]>`
+    insert into public.reddit_post (company_id, subreddit_id, external_id, title, body, score, num_comments, url, posted_at)
+    values (${a.companyId}, ${s!.id}, ${randomUUID()}, 'Título reddit', ${'y'.repeat(500)}, 77, 5, 'https://reddit.com/r', now()) returning id`
+  redditId = r!.id
+
+  cards.idea1 = await card(a.companyId, 'Ideia 1', 'idea', 'reel')
+  cards.idea2 = await card(a.companyId, 'Ideia 2', 'idea', 'carousel')
+  cards.script = await card(a.companyId, 'Roteiro', 'script', 'reel', {
+    source_type: 'rival',
+    source_post_id: postId,
+    content: { spoken_hook: 'oi', on_screen_hook: 'x', beats: ['a'], cta: 'c', recording_notes: 'n' },
+  })
+  cards.reddit = await card(a.companyId, 'Do reddit', 'ready', 'reel', { source_type: 'reddit', source_reddit_post_id: redditId })
+  cards.b = await card(b.companyId, 'Card do B', 'idea', 'reel')
+})
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await sql.end()
+  await adminSql.end()
+})
+
+describe('list_pipeline', () => {
+  it('lista sem content, filtra por status e formato e pagina', async () => {
+    const all = await call('list_pipeline', {}, a)
+    expect(all.isError).toBeUndefined()
+    const list = all.structuredContent.cards as Record<string, any>[]
+    expect(list).toHaveLength(4)
+    expect(list.every((c) => !('content' in c))).toBe(true)
+    expect(list.at(-1)!.id).toBe(cards.idea1)
+    expect(list.find((c) => c.id === cards.script)).toMatchObject({
+      title: 'Roteiro', status: 'script', format: 'reel', source_type: 'rival', origin: 'mcp', origin_detail: 'Claude',
+    })
+    expect(list[0]!.updated_at).toMatch(/-03:00$/)
+
+    const ideas = await call('list_pipeline', { status: 'idea' }, a)
+    expect((ideas.structuredContent.cards as { id: string }[]).map((c) => c.id).sort()).toEqual([cards.idea1, cards.idea2].sort())
+    const car = await call('list_pipeline', { format: 'carousel' }, a)
+    expect((car.structuredContent.cards as { id: string }[]).map((c) => c.id)).toEqual([cards.idea2])
+
+    const p1 = await call('list_pipeline', { limit: 3 }, a)
+    const cur = p1.structuredContent.next_cursor as string
+    expect(cur).toBeTruthy()
+    const p2 = await call('list_pipeline', { limit: 3, cursor: cur }, a)
+    expect((p2.structuredContent.cards as unknown[]).length).toBe(1)
+    expect(p2.structuredContent.next_cursor).toBeNull()
+  })
+
+  it('só os cards da própria company', async () => {
+    const res = await call('list_pipeline', {}, b)
+    expect((res.structuredContent.cards as { id: string }[]).map((c) => c.id)).toEqual([cards.b])
+  })
+})
+
+describe('get_pipeline_card', () => {
+  it('traz o content e o resumo do post de origem (sem transcrição)', async () => {
+    const res = await call('get_pipeline_card', { card_id: cards.script }, a)
+    expect(res.isError).toBeUndefined()
+    const d = res.structuredContent as Record<string, any>
+    expect(d.content.spoken_hook).toBe('oi')
+    expect(d.source_post).toMatchObject({ id: postId, account_handle: 'rivalx', views: 4321, topic: 'Tema do rival', spoken_hook: 'Hook do rival' })
+    expect(d.source_post.transcript).toBeUndefined()
+    expect(d.source_reddit_post).toBeNull()
+    expect(res.content[0].text).toContain('Tema do rival')
+  })
+
+  it('traz o resumo do Reddit de origem com trecho de até 300 caracteres', async () => {
+    const res = await call('get_pipeline_card', { card_id: cards.reddit }, a)
+    const d = res.structuredContent as Record<string, any>
+    expect(d.source_post).toBeNull()
+    expect(d.source_reddit_post).toMatchObject({ id: redditId, title: 'Título reddit', subreddit: 'growth', score: 77 })
+    expect(d.source_reddit_post.snippet).toHaveLength(300)
+  })
+
+  it('card de outra company ou inválido → not_found', async () => {
+    expect((await call('get_pipeline_card', { card_id: cards.b }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('get_pipeline_card', { card_id: 'nao-uuid' }, a)).structuredContent.code).toBe('not_found')
+    expect((await call('get_pipeline_card', { card_id: randomUUID() }, a)).structuredContent.code).toBe('not_found')
+  })
+})

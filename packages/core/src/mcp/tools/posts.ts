@@ -6,6 +6,7 @@ import { searchPosts } from '../../actions/posts.js'
 import { normalizePostUrl } from '../../normalize.js'
 import type { ToolDef } from '../define.js'
 import {
+  CURSOR_TIME,
   cursorArg,
   decodeCursor,
   encodeCursor,
@@ -168,12 +169,12 @@ export function postLine(p: PostSummary): string {
 }
 
 /** `since`/`until`: data (dia de São Paulo) ou data e hora ISO 8601. */
-const dateArg = (what: string) =>
+export const dateArg = (what: string) =>
   z
     .union([z.iso.datetime({ offset: true }), z.iso.date()])
     .optional()
     .describe(`${what} (ISO 8601: \`2026-10-01\` ou \`2026-10-01T09:00:00-03:00\`).`)
-const asTimestamp = (v: string) => (v.length === 10 ? `${v}T00:00:00-03:00` : v)
+export const asTimestamp = (v: string) => (v.length === 10 ? `${v}T00:00:00-03:00` : v)
 
 // ---------------------------------------------------------------------------
 // list_posts
@@ -205,7 +206,7 @@ function readPostsCursor(cursor: string, sort: PostSort): { k: string; t: string
   const c = decodeCursor(cursor)
   const { s, k, t, id } = c
   if (s !== sort) throw new ActionError('invalid_body', `cursor é de outra ordenação (\`sort: ${s}\`)`)
-  if (!k || !NUMERIC.test(k) || !id || !isUuid(id) || !t || (t !== '-infinity' && Number.isNaN(Date.parse(t)))) {
+  if (!k || !NUMERIC.test(k) || !id || !isUuid(id) || !t || !CURSOR_TIME.test(t)) {
     throw new ActionError('invalid_body', 'cursor inválido: use o `next_cursor` devolvido pela própria tool')
   }
   return { k, t, id }
@@ -530,5 +531,113 @@ export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutlier
       ...posts.map(postLine),
     ]
     return { summary: lines.join('\n'), data: { posts } }
+  },
+}
+
+// ---------------------------------------------------------------------------
+// posting_time_performance
+// ---------------------------------------------------------------------------
+
+const TimesInput = z.object({
+  account: z.string().min(1).optional().describe('Conta: id ou @. Padrão: a conta própria.'),
+  period_days: z.number().int().min(1).max(365).optional().describe('Janela em dias até agora (padrão 90).'),
+})
+
+const HeatCell = z.object({
+  dow: z.number().int().min(0).max(6).describe('Dia da semana em São Paulo: 0 = domingo … 6 = sábado.'),
+  bucket: z.number().int().min(0).max(7).describe('Faixa de 3 h em São Paulo: 0 = 0h–3h … 7 = 21h–24h.'),
+  posts: z.number().int(),
+  ...metricFields(['median_views', 'median_outlier'] as const),
+})
+const BestWindow = z.object({
+  dow: z.number().int(),
+  bucket: z.number().int(),
+  posts: z.number().int(),
+  median_outlier: z.number(),
+  text: z.string().describe('Ex.: "terça 18h–21h (mediana 2,1×, 6 posts)".'),
+})
+const TimesOutput = z.object({
+  account: z.object({ id: z.string(), handle: z.string(), kind: AccountKind }),
+  period_days: z.number().int(),
+  cells: z.array(HeatCell).describe('Só as células com posts: grade dia × faixa de 3 h (horário de São Paulo).'),
+  best_windows: z.array(BestWindow).describe('Até 3 células com pelo menos 2 posts, pela maior mediana de outlier.'),
+})
+
+const DOW_PT = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const
+const windowText = (dow: number, bucket: number, score: number, posts: number) =>
+  `${DOW_PT[dow]} ${bucket * 3}h–${bucket * 3 + 3}h (mediana ${String(score).replace('.', ',')}×, ${posts} posts)`
+
+export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof TimesOutput> = {
+  name: 'posting_time_performance',
+  title: 'Desempenho por horário de postagem',
+  description:
+    'Use para descobrir em que dias e horários os posts de uma conta (por padrão, a própria) rendem mais. ' +
+    'Devolve a grade dia da semana × faixa de 3 h no horário de São Paulo (posts, mediana de views e de outlier) ' +
+    'e as 3 melhores janelas em texto. Só conta janelas com pelo menos 2 posts.',
+  input: TimesInput,
+  output: TimesOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  async handler(ctx, args, tc) {
+    const days = args.period_days ?? 90
+    return withUser(tc.deps.sql, ctx.userId, async (tx) => {
+      let acc
+      if (args.account) acc = await resolveAccountRef(tx, ctx, args.account)
+      else {
+        const [own] = await tx.execute<{ id: string; handle: string; kind: z.infer<typeof AccountKind> }>(dsql`
+          select id, handle, kind from public.account
+          where company_id = ${ctx.companyId}::uuid and kind = 'own'
+          order by created_at, handle limit 1`)
+        if (!own) throw new ActionError('not_found', 'a company não tem conta própria; passe `account`')
+        acc = own
+      }
+      const [range] = await tx.execute<{ from: string; to: string }>(dsql`
+        select (now() - make_interval(days => ${days}))::text as "from", now()::text as "to"`)
+      const { from, to } = range!
+      const heat = await tx.execute<{ dow: number; bucket: number; median_score: string | null; posts: number }>(dsql`
+        select dow, bucket, median_score, posts
+        from public.posting_heatmap(${acc.id}::uuid, ${from}::timestamptz, ${to}::timestamptz)`)
+      const views = await tx.execute<{ dow: number; bucket: number; median_views: string | null }>(dsql`
+        select extract(dow from p.posted_at at time zone 'America/Sao_Paulo')::int as dow,
+          (extract(hour from p.posted_at at time zone 'America/Sao_Paulo')::int / 3) as bucket,
+          (percentile_cont(0.5) within group (order by p.views))::numeric as median_views
+        from public.post_with_score p
+        where p.account_id = ${acc.id}::uuid and p.company_id = ${ctx.companyId}::uuid
+          and p.posted_at >= ${from}::timestamptz and p.posted_at < ${to}::timestamptz
+        group by 1, 2`)
+      const viewsOf = new Map([...views].map((v) => [`${v.dow}:${v.bucket}`, toNumber(v.median_views)]))
+
+      const cells = [...heat]
+        .map((h) => ({
+          dow: h.dow,
+          bucket: h.bucket,
+          posts: h.posts,
+          ...metricWithReason('median_views', viewsOf.get(`${h.dow}:${h.bucket}`) ?? null),
+          ...metricWithReason('median_outlier', round(toNumber(h.median_score))),
+        }))
+        .sort((x, y) => x.dow - y.dow || x.bucket - y.bucket)
+      const best_windows = cells
+        .filter((c) => c.posts >= 2 && c.median_outlier !== null)
+        .sort((x, y) => y.median_outlier! - x.median_outlier! || y.posts - x.posts)
+        .slice(0, 3)
+        .map((c) => ({
+          dow: c.dow,
+          bucket: c.bucket,
+          posts: c.posts,
+          median_outlier: c.median_outlier!,
+          text: windowText(c.dow, c.bucket, c.median_outlier!, c.posts),
+        }))
+
+      const total = cells.reduce((n, c) => n + c.posts, 0)
+      const lines = [
+        `@${acc.handle}, últimos ${days} dias (horário de São Paulo): ${total} posts em ${cells.length} janelas.`,
+        best_windows.length
+          ? `Melhores janelas (mediana do outlier, mínimo 2 posts):\n${best_windows.map((w, i) => `${i + 1}. ${w.text}`).join('\n')}`
+          : 'Ainda não há janela com pelo menos 2 posts e outlier calculado para recomendar.',
+      ]
+      return {
+        summary: lines.join('\n'),
+        data: { account: { id: acc.id, handle: acc.handle, kind: acc.kind }, period_days: days, cells, best_windows },
+      }
+    })
   },
 }

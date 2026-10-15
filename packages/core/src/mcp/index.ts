@@ -1,6 +1,15 @@
 import type { ToolDef } from './define.js'
 import { getAccountOverviewTool, listAccountsTool } from './tools/accounts.js'
-import { getPostTool, listPostsTool, searchPostsTool, topOutliersTool } from './tools/posts.js'
+import { getJobTool } from './tools/jobs.js'
+import { getPipelineCardTool, listPipelineTool } from './tools/pipeline.js'
+import {
+  getPostTool,
+  listPostsTool,
+  postingTimePerformanceTool,
+  searchPostsTool,
+  topOutliersTool,
+} from './tools/posts.js'
+import { listRedditPostsTool } from './tools/reddit.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 
 export * from './define.js'
@@ -30,4 +39,9 @@ export const TOOLS: ToolDef<any, any>[] = [
   getPostTool,
   searchPostsTool,
   topOutliersTool,
+  postingTimePerformanceTool,
+  listRedditPostsTool,
+  listPipelineTool,
+  getPipelineCardTool,
+  getJobTool,
 ]
