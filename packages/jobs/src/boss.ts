@@ -17,6 +17,7 @@ import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 import { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
 import { dailySync } from './handlers/daily.js'
 import { ingestAccount, type AccountJobData } from './handlers/ingest-account.js'
+import { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
 import { dailyReddit, syncReddit } from './handlers/reddit.js'
 import { syncAccount } from './handlers/sync-account.js'
 import { QUEUES, type QueueName } from './queues.js'
@@ -47,7 +48,13 @@ const retries = {
 const apify = { ...retries, expireInSeconds: APIFY_QUEUE_EXPIRE_SECONDS } as const
 
 /** Filas que têm linha em `job`: esgotadas as tentativas, `job_failed` fecha o job como `failed`. */
-const JOB_QUEUES = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit'] as const satisfies QueueName[]
+const JOB_QUEUES = [
+  'ingest_account',
+  'sync_account',
+  'analyze_url',
+  'sync_reddit',
+  'reanalyze_post',
+] as const satisfies QueueName[]
 
 /**
  * Configuração de cada fila. As dead letters vêm primeiro: o pg-boss exige que
@@ -143,6 +150,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work<AccountJobData>('sync_account', each((j) => syncAccount(deps, j.data)))
   await boss.work<AnalyzeUrlData>('analyze_url', each((j) => analyzeUrl(deps, j.data)))
   await boss.work<{ companyId: string; jobId: string }>('sync_reddit', each((j) => syncReddit(deps, j.data)))
+  await boss.work<ReanalyzePostData>('reanalyze_post', each((j) => reanalyzePost(deps, j.data)))
   await boss.work<AnalyzePostData>(
     'analyze_post',
     { localConcurrency: ANALYZE_CONCURRENCY },
@@ -158,11 +166,17 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
       for (const j of jobs) await markAnalysisFailed(deps, j.data, `retries_exhausted: ${sourceError(j)}`)
     },
   )
-  await boss.work<{ jobId: string }, void, { includeMetadata: true }>(
+  // Reanálise que esgotou as tentativas (o payload traz `postId`): o post sai do `pending`.
+  await boss.work<{ jobId: string; companyId?: string; postId?: string }, void, { includeMetadata: true }>(
     'job_failed',
     { includeMetadata: true },
     async (jobs) => {
-      for (const j of jobs) await failJob(deps.sql, j.data.jobId, `retries_exhausted: ${sourceError(j)}`)
+      for (const j of jobs) {
+        const error = `retries_exhausted: ${sourceError(j)}`
+        const { jobId, companyId, postId } = j.data
+        if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
+        await failJob(deps.sql, jobId, error)
+      }
     },
   )
 }

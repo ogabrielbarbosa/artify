@@ -114,9 +114,10 @@ em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
 |---|---|
 | `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
+| `WEB_ORIGIN` | Origem do app web liberada no CORS de `/v1/*` (padrão `http://localhost:3000`) |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as quatro abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
 | `APIFY_TOKEN` | Apify (Instagram e Reddit) |
-| `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env |
+| `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
 | `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
 | `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
 

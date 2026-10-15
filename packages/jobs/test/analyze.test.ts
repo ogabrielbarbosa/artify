@@ -467,6 +467,53 @@ describe('analyzePost', () => {
     expect(rows.map((r) => r.model).sort()).toEqual(['fake-model', 'outro-model'])
   })
 
+  it('analyzePost com replace substitui a análise do mesmo model', async () => {
+    const s = await scenario('reel', { total: 2 })
+    await analyzePost(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+    const [before] = await analysesOf(s.postIds[0]!)
+    // O post virou carrossel na nova busca: os campos que o formato novo não tem ficam nulos.
+    await db()
+      .update(schema.post)
+      .set({ analysisStatus: 'pending', format: 'carousel' })
+      .where(eq(schema.post.id, s.postIds[0]!))
+
+    await analyzePost(fakeDeps({ ai: recordingAI(slidesResult).ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [`${base}/ct/slide-1.jpg`] },
+      replace: true,
+    })
+
+    const rows = await analysesOf(s.postIds[0]!)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      id: before!.id,
+      model: 'fake-model',
+      slides: slidesResult.slides,
+      topic: slidesResult.topic,
+      transcript: null,
+      spokenHook: null,
+      visualFormat: null,
+    })
+    expect(rows[0]!.createdAt.getTime()).toBeGreaterThanOrEqual(before!.createdAt.getTime())
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+    expect((await getJob(s.jobId)).progress).toBe(2)
+  })
+
+  it('falha definitiva de post pending que já tem análise volta a done (a anterior continua valendo)', async () => {
+    const s = await scenario('reel', { total: 2 })
+    await analyzePost(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+    await db().update(schema.post).set({ analysisStatus: 'pending' }).where(eq(schema.post.id, s.postIds[0]!))
+
+    await analyzePost(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), {
+      ...reelData(s, s.postIds[0]!, `${base}/expired.mp4`),
+      replace: true,
+    })
+    expect(await getPost(s.postIds[0]!)).toMatchObject({ analysisStatus: 'done', analysisError: null })
+    expect(await analysesOf(s.postIds[0]!)).toHaveLength(1)
+  })
+
   it('diretório temporário é apagado mesmo em erro', async () => {
     const s = await scenario('carousel', { total: 5 })
     const carousel = (urls: string[]): AnalyzePostData => ({

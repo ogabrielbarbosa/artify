@@ -64,7 +64,7 @@ describe('pg-boss', () => {
     expect(APIFY_ACTOR_TIMEOUT_SECS).toBeLessThan(APIFY_QUEUE_EXPIRE_SECONDS)
 
     const queues = new Map((await boss.getQueues()).map((q) => [q.name, q]))
-    for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit']) {
+    for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post']) {
       expect(queues.get(name)).toMatchObject({
         ...retries,
         deadLetter: 'job_failed',

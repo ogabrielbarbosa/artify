@@ -7,6 +7,7 @@ export const QUEUES = {
   analyze_post_failed: 'analyze_post_failed',
   job_failed: 'job_failed',
   sync_reddit: 'sync_reddit',
+  reanalyze_post: 'reanalyze_post',
   daily_sync: 'daily_sync',
   daily_reddit: 'daily_reddit',
 } as const

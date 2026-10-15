@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, ne, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import { analyzeReel, analyzeSlides } from '../analysis/analyze.js'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
@@ -7,6 +7,26 @@ import { incrementProgress } from '../store/jobs.js'
 
 type PostAnalysisRow = typeof schema.postAnalysis.$inferInsert
 type AnalysisFields = Omit<PostAnalysisRow, 'id' | 'companyId' | 'postId' | 'model' | 'embedding' | 'createdAt'>
+
+/** Todos os campos nulos: na substituição, o que o formato novo não preenche não fica com o valor antigo. */
+const NO_FIELDS: Required<{ [K in keyof AnalysisFields]: null }> = {
+  transcript: null,
+  slides: null,
+  spokenHook: null,
+  hookFramework: null,
+  hookStructure: null,
+  textHook: null,
+  visualHookGraphic: null,
+  visualHookMovement: null,
+  visualHookLayout: null,
+  visualFormat: null,
+  audioHookStructure: null,
+  audioHookSpecifics: null,
+  topic: null,
+  topicSummary: null,
+  contentStructure: null,
+  cta: null,
+}
 
 /** Texto do embedding: resumo + gancho, sem "null" quando falta algum. */
 const embeddingText = (summary: string | null, hook: string | null | undefined) =>
@@ -21,6 +41,8 @@ const embeddingText = (summary: string | null, hook: string | null | undefined) 
  * mídia são definitivos: o post fica `failed` e o job pai avança. Qualquer
  * outro erro lança e o pg-boss faz o retry. Cada execução que termina avança o
  * job exatamente uma vez, mesmo quando a análise desse (post, model) já existia.
+ * Sem `replace`, a análise existente do mesmo model fica; com `replace`
+ * (reanálise), é substituída.
  */
 export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise<void> {
   const db = createServiceDb(deps.sql)
@@ -81,10 +103,14 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
   const text = embeddingText(fields.topicSummary ?? null, hook)
   const embedding = text ? await deps.ai.embed(text) : null
 
-  await db
+  const values = { ...NO_FIELDS, ...fields, embedding }
+  const insert = db
     .insert(schema.postAnalysis)
-    .values({ companyId: data.companyId, postId: data.postId, model: deps.ai.analysisModel, embedding, ...fields })
-    .onConflictDoNothing({ target: [schema.postAnalysis.postId, schema.postAnalysis.model] })
+    .values({ companyId: data.companyId, postId: data.postId, model: deps.ai.analysisModel, ...values })
+  const target = [schema.postAnalysis.postId, schema.postAnalysis.model]
+  await (data.replace
+    ? insert.onConflictDoUpdate({ target, set: { ...values, createdAt: dsql`now()` } })
+    : insert.onConflictDoNothing({ target }))
   await db
     .update(schema.post)
     .set({ analysisStatus: 'done', analysisError: null })
@@ -96,13 +122,23 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
 
 /**
  * Falha definitiva (ou retries esgotados, via dead letter): grava o erro e
- * avança o job uma vez. Post que já está `done` (reanálise que falhou) fica
- * como está: a análise anterior continua valendo e nada é sobrescrito.
+ * avança o job uma vez. Post que já tem análise (reanálise que falhou) volta a
+ * `done` sem erro, ou fica `done` se já estava: a análise anterior continua
+ * valendo e nada é sobrescrito.
  */
-export async function markAnalysisFailed(deps: JobDeps, data: AnalyzePostData, error: string): Promise<void> {
+export async function markAnalysisFailed(
+  deps: JobDeps,
+  data: Pick<AnalyzePostData, 'postId' | 'companyId' | 'jobId'>,
+  error: string,
+): Promise<void> {
+  // Qualificado à mão: sem o "post.", o `id` do subselect seria o de post_analysis.
+  const analyzed = dsql.raw('exists (select 1 from public.post_analysis pa where pa.post_id = "post"."id")')
   await createServiceDb(deps.sql)
     .update(schema.post)
-    .set({ analysisStatus: 'failed', analysisError: error })
+    .set({
+      analysisStatus: dsql`case when ${analyzed} then 'done' else 'failed' end::public.analysis_status`,
+      analysisError: dsql`case when ${analyzed} then null else ${error} end`,
+    })
     .where(
       and(
         eq(schema.post.id, data.postId),

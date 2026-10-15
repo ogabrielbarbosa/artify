@@ -169,4 +169,61 @@ describe('apps/api', () => {
     `
     expect(logs.map((l) => l.action)).toEqual(['GET /v1/me'])
   })
+
+  it('OPTIONS /v1/accounts com Origin do web → headers de CORS', async () => {
+    const res = await app.request('/v1/accounts', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:3000',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization, content-type, x-company-id',
+      },
+    })
+    expect(res.status).toBe(204)
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
+    const allowed = res.headers.get('access-control-allow-headers')!.toLowerCase().split(/,\s*/)
+    expect(allowed).toEqual(expect.arrayContaining(['authorization', 'content-type', 'x-company-id']))
+    expect(res.headers.get('access-control-allow-methods')).toMatch(/PATCH/)
+
+    // Resposta de verdade também leva o header; outra origem não.
+    const me = await get('/v1/me', { ...bearer(a), origin: 'http://localhost:3000' })
+    expect(me.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
+    const evil = await get('/v1/me', { ...bearer(a), origin: 'https://evil.example' })
+    expect(evil.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  it('WEB_ORIGIN configurado troca a origem permitida', async () => {
+    const custom = createApp({
+      sql,
+      supabase,
+      jobs: createJobsPort({ sql, enqueue: async () => {} }),
+      webOrigin: 'https://app.exemplo.com',
+    })
+    const res = await custom.request('/v1/me', {
+      method: 'OPTIONS',
+      headers: { origin: 'https://app.exemplo.com', 'access-control-request-method': 'GET' },
+    })
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://app.exemplo.com')
+  })
+
+  it('POST /v1/admin/enter de superadmin → 200 e log; de usuário comum com company alheia → 403', async () => {
+    const res = await app.request('/v1/admin/enter', {
+      method: 'POST',
+      headers: { ...bearer(admin), 'x-company-id': a.companyId },
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ companyId: a.companyId, actingAsAdmin: true })
+    const logs = await adminSql`
+      select action from public.admin_access_log
+      where admin_profile_id = ${admin.userId} and company_id = ${a.companyId}
+    `
+    expect(logs.map((l) => l.action)).toEqual(['POST /v1/admin/enter'])
+
+    const denied = await app.request('/v1/admin/enter', {
+      method: 'POST',
+      headers: { ...bearer(b), 'x-company-id': a.companyId },
+    })
+    expect(denied.status).toBe(403)
+    expect(await denied.json()).toEqual({ error: 'forbidden' })
+  })
 })

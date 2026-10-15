@@ -1,0 +1,54 @@
+import { and, eq } from 'drizzle-orm'
+import { createServiceDb, schema } from '@repo/db'
+import type { AnalyzePostData, JobDeps } from '../deps.js'
+import { failJob, startJob } from '../store/jobs.js'
+import { upsertPosts } from '../store/posts.js'
+import { markAnalysisFailed } from './analyze-post.js'
+
+export type ReanalyzePostData = { companyId: string; jobId: string; postId: string }
+
+/**
+ * Worker de `reanalyze_post`. As URLs de mídia do Instagram expiram, então o
+ * post é buscado de novo pelo link (métricas atualizadas e um snapshot novo)
+ * e a análise vai para `analyze_post` com `replace`. Post que sumiu (apagado
+ * no app ou no Instagram) é definitivo: job `failed` com `not_found`, sem
+ * lançar, e o post volta ao estado da análise anterior (ou `failed`, se não
+ * havia). Erro do Apify lança e o pg-boss faz o retry.
+ */
+export async function reanalyzePost(deps: JobDeps, data: ReanalyzePostData): Promise<void> {
+  const db = createServiceDb(deps.sql)
+  const [post] = await db
+    .select({ url: schema.post.url, accountId: schema.post.accountId, externalId: schema.post.externalId })
+    .from(schema.post)
+    .where(and(eq(schema.post.id, data.postId), eq(schema.post.companyId, data.companyId)))
+  if (!post) {
+    await failJob(deps.sql, data.jobId, 'not_found')
+    return
+  }
+
+  const fresh = post.url ? await deps.instagram.fetchPost(post.url) : null
+  if (!fresh) {
+    await markAnalysisFailed(deps, { postId: data.postId, companyId: data.companyId, jobId: null }, 'not_found')
+    await failJob(deps.sql, data.jobId, 'not_found')
+    return
+  }
+
+  // O shortCode é o do post reanalisado: o upsert atualiza esta linha, nunca cria outra.
+  await upsertPosts(deps.sql, {
+    companyId: data.companyId,
+    accountId: post.accountId,
+    jobId: data.jobId,
+    posts: [{ ...fresh, externalId: post.externalId }],
+    capturedAt: deps.now(),
+  })
+
+  await startJob(deps.sql, data.jobId, 1)
+  const payload: AnalyzePostData = {
+    postId: data.postId,
+    companyId: data.companyId,
+    jobId: data.jobId,
+    media: fresh.media,
+    replace: true,
+  }
+  await deps.enqueue('analyze_post', payload)
+}

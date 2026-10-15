@@ -10,7 +10,7 @@ import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import type { AI, IgPost, InstagramSource } from '@repo/integrations'
 import { ReelAnalysis } from '../src/analysis/schemas.js'
 import { bossEnqueue, createBoss, registerWorkers } from '../src/boss.js'
-import { enqueueAnalyzeUrl, enqueueIngest } from '../src/enqueue.js'
+import { enqueueAnalyzeUrl, enqueueIngest, enqueueReanalyze } from '../src/enqueue.js'
 import { endTestSql, fakeAI, fakeDeps, fakeInstagram, fixturePosts } from './fakes.js'
 import { created, db, getJob, insertAccount, newCompany, postsOf } from './helpers.js'
 
@@ -107,7 +107,7 @@ beforeAll(async () => {
   await registerWorkers(boss, deps)
   // Depois do registerWorkers (que reaplica a config de produção): mesmas filas
   // e dead letters, mas 2 tentativas sem espera, para o teste não levar minutos.
-  for (const name of ['ingest_account', 'analyze_url', 'analyze_post'] as const) {
+  for (const name of ['ingest_account', 'analyze_url', 'analyze_post', 'reanalyze_post'] as const) {
     await boss.updateQueue(name, { retryLimit: 1, retryDelay: 0, retryBackoff: false })
   }
 })
@@ -187,5 +187,55 @@ describe('ponta a ponta pelo pg-boss', () => {
     expect(account).toMatchObject({ kind: 'reference', handle: post.ownerHandle.toLowerCase() })
     const [row] = await postsOf(u.companyId, job.accountId!)
     expect(row).toMatchObject({ externalId: post.externalId, analysisStatus: 'done' })
+  }, 60_000)
+
+  /** Post de reel já analisado (análise antiga do mesmo model), com a URL da fixture. */
+  async function analyzedPost() {
+    const post = localMedia(fixturePosts()[0]!)
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const [row] = await db()
+      .insert(schema.post)
+      .values({ companyId: u.companyId, accountId, externalId: post.externalId, format: 'reel', url: post.url, analysisStatus: 'done' })
+      .returning({ id: schema.post.id })
+    await db()
+      .insert(schema.postAnalysis)
+      .values({ companyId: u.companyId, postId: row!.id, model: ai.analysisModel, topic: 'antigo' })
+    return { u, post, postId: row!.id }
+  }
+  const analysesOf = (postId: string) =>
+    db().select().from(schema.postAnalysis).where(eq(schema.postAnalysis.postId, postId))
+
+  it('reanalyze_post: busca de novo → analyze_post com replace → análise substituída e job succeeded', async () => {
+    ai = okAI()
+    const { u, post, postId } = await analyzedPost()
+    instagram = fakeInstagram({ post })
+
+    const { jobId } = await enqueueReanalyze(deps, { companyId: u.companyId, postId, ...origin(u.userId) })
+
+    const job = await waitFor(() => getJob(jobId), closed)
+    expect(job).toMatchObject({ kind: 'reanalyze_post', status: 'succeeded', total: 1, progress: 1 })
+    const [row] = await db().select().from(schema.post).where(eq(schema.post.id, postId))
+    expect(row!.analysisStatus).toBe('done')
+    const analyses = await analysesOf(postId)
+    expect(analyses).toHaveLength(1)
+    expect(analyses[0]!.topic).toBe(reelResult.topic)
+  }, 60_000)
+
+  it('reanalyze_post que falha em todas as tentativas → job_failed → job failed e o post volta a done', async () => {
+    ai = okAI()
+    const { u, postId } = await analyzedPost()
+    instagram = fakeInstagram()
+    instagram.fetchPost = async () => {
+      throw new Error('apify fora do ar')
+    }
+
+    const { jobId } = await enqueueReanalyze(deps, { companyId: u.companyId, postId, ...origin(u.userId) })
+
+    const job = await waitFor(() => getJob(jobId), closed)
+    expect(job).toMatchObject({ status: 'failed', error: 'retries_exhausted: apify fora do ar' })
+    const [row] = await db().select().from(schema.post).where(eq(schema.post.id, postId))
+    expect(row).toMatchObject({ analysisStatus: 'done', analysisError: null })
+    expect((await analysesOf(postId))[0]!.topic).toBe('antigo')
   }, 60_000)
 })

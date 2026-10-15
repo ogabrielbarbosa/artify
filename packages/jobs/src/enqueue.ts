@@ -1,6 +1,8 @@
+import type { TxSql } from '@repo/db'
 import type { JobDeps, JobOrigin } from './deps.js'
 import type { AccountJobData } from './handlers/ingest-account.js'
 import type { AnalyzeUrlData } from './handlers/analyze-url.js'
+import type { ReanalyzePostData } from './handlers/reanalyze-post.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 
@@ -14,20 +16,29 @@ export type EnqueueDeps = Pick<JobDeps, 'sql' | 'enqueue'>
  */
 export async function enqueueJob(
   deps: EnqueueDeps,
-  // Só kinds que já têm fila: um kind novo no banco não vira envio sem a fila.
-  job: { companyId: string; kind: Extract<JobKind, QueueName>; accountId?: string } & JobOrigin,
+  job: QueuedJob,
   payload: (jobId: string) => object,
 ): Promise<{ jobId: string }> {
-  return deps.sql.begin(async (tx) => {
-    const [row] = await tx<{ id: string }[]>`
-      insert into public.job (company_id, kind, account_id, origin, origin_detail, created_by)
-      values (${job.companyId}, ${job.kind}, ${job.accountId ?? null}, ${job.origin}, ${job.originDetail}, ${job.createdBy})
-      returning id
-    `
-    const jobId = row!.id
-    await deps.enqueue(job.kind, payload(jobId), { tx })
-    return { jobId }
-  })
+  return deps.sql.begin((tx) => insertAndSend(deps, tx, job, payload))
+}
+
+// Só kinds que já têm fila: um kind novo no banco não vira envio sem a fila.
+type QueuedJob = { companyId: string; kind: Extract<JobKind, QueueName>; accountId?: string } & JobOrigin
+
+async function insertAndSend(
+  deps: EnqueueDeps,
+  tx: TxSql,
+  job: QueuedJob,
+  payload: (jobId: string) => object,
+): Promise<{ jobId: string }> {
+  const [row] = await tx<{ id: string }[]>`
+    insert into public.job (company_id, kind, account_id, origin, origin_detail, created_by)
+    values (${job.companyId}, ${job.kind}, ${job.accountId ?? null}, ${job.origin}, ${job.originDetail}, ${job.createdBy})
+    returning id
+  `
+  const jobId = row!.id
+  await deps.enqueue(job.kind, payload(jobId), { tx })
+  return { jobId }
 }
 
 export function enqueueIngest(
@@ -72,7 +83,32 @@ export function enqueueRedditSync(deps: EnqueueDeps, a: { companyId: string } & 
 }
 
 /**
- * As quatro `enqueue*` ligadas a uma conexão e a uma fila. Tem a forma do
+ * Reanálise de um post: marca `analysis_status = 'pending'` (zera o erro),
+ * grava o job `reanalyze_post` com a conta do post e envia, tudo na mesma
+ * transação. Post que não é da company lança (o `core` já conferiu pela RLS).
+ */
+export function enqueueReanalyze(
+  deps: EnqueueDeps,
+  a: { companyId: string; postId: string } & JobOrigin,
+): Promise<{ jobId: string }> {
+  const { postId, ...job } = a
+  return deps.sql.begin(async (tx) => {
+    const [post] = await tx<{ account_id: string }[]>`
+      update public.post set analysis_status = 'pending', analysis_error = null
+      where id = ${postId} and company_id = ${a.companyId}
+      returning account_id
+    `
+    if (!post) throw new Error(`enqueueReanalyze: post ${postId} não existe na company ${a.companyId}`)
+    return insertAndSend(deps, tx, { ...job, kind: 'reanalyze_post', accountId: post.account_id }, (jobId) => ({
+      companyId: a.companyId,
+      jobId,
+      postId,
+    }) satisfies ReanalyzePostData)
+  })
+}
+
+/**
+ * As `enqueue*` ligadas a uma conexão e a uma fila. Tem a forma do
  * `JobsPort` do `@repo/core`, que este pacote não importa: quem liga os dois
  * (`apps/api`, `apps/mcp`) passa o resultado onde o core pede `JobsPort`, e o
  * TypeScript confere a forma ali.
@@ -83,5 +119,6 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueSync: (a: Parameters<typeof enqueueSync>[1]) => enqueueSync(deps, a),
     enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
     enqueueRedditSync: (a: Parameters<typeof enqueueRedditSync>[1]) => enqueueRedditSync(deps, a),
+    enqueueReanalyze: (a: Parameters<typeof enqueueReanalyze>[1]) => enqueueReanalyze(deps, a),
   }
 }

@@ -1,3 +1,4 @@
+import type { GeminiOptions } from '@repo/integrations'
 import { DOWNLOAD_MAX_BYTES } from '@repo/jobs'
 import { z } from 'zod'
 
@@ -28,6 +29,8 @@ export const envSchema = z
     BOSS_POOL_MAX: z.coerce.number().int().positive().default(4),
     /** Teto do download de mídia para análise; acima disso o post fica `failed` (HTTP 413). */
     DOWNLOAD_MAX_BYTES: z.coerce.number().int().positive().default(DOWNLOAD_MAX_BYTES),
+    /** Origem do app web liberada no CORS de `/v1/*`. */
+    WEB_ORIGIN: z.string().min(1).default('http://localhost:3000'),
   })
   .superRefine((env, ctx) => {
     if (!env.ENABLE_WORKERS) return
@@ -37,3 +40,16 @@ export const envSchema = z
   })
 
 export type Env = z.infer<typeof envSchema>
+
+/**
+ * Opções do Gemini quando há chave e modelo de embedding (vazio conta como
+ * ausente), com ou sem workers: a busca semântica da api só precisa do
+ * embedding. Sem eles, `undefined` (a busca responde `not_configured`).
+ */
+export function geminiOptions(env: Env): GeminiOptions | undefined {
+  if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL_EMBEDDING) return undefined
+  return {
+    apiKey: env.GEMINI_API_KEY,
+    models: { analysis: env.GEMINI_MODEL_ANALYSIS ?? '', embedding: env.GEMINI_MODEL_EMBEDDING },
+  }
+}

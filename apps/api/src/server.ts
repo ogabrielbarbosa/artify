@@ -13,7 +13,7 @@ import {
 } from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
 import { createApp } from './app.js'
-import { envSchema } from './env.js'
+import { envSchema, geminiOptions } from './env.js'
 
 const env = envSchema.parse(process.env)
 
@@ -29,16 +29,17 @@ await boss.start()
 await createQueues(boss)
 const enqueue = bossEnqueue(boss)
 
+// Com chave e modelo de embedding, o Gemini sobe mesmo sem workers: a busca semântica usa.
+const gemini = geminiOptions(env)
+const ai = gemini ? createGemini(gemini) : undefined
+
 if (env.ENABLE_WORKERS) {
   // O superRefine do env garante as chaves quando ENABLE_WORKERS é true.
   const deps: JobDeps = {
     sql,
     instagram: createInstagramSource(env.APIFY_TOKEN!),
     reddit: createRedditSource(env.APIFY_TOKEN!),
-    ai: createGemini({
-      apiKey: env.GEMINI_API_KEY!,
-      models: { analysis: env.GEMINI_MODEL_ANALYSIS!, embedding: env.GEMINI_MODEL_EMBEDDING! },
-    }),
+    ai: ai!,
     enqueue,
     now: () => new Date(),
     tmpDir: tmpdir(),
@@ -48,7 +49,13 @@ if (env.ENABLE_WORKERS) {
   await scheduleCrons(boss)
 }
 
-const app = createApp({ sql, supabase, jobs: createJobsPort({ sql, enqueue }) })
+const app = createApp({
+  sql,
+  supabase,
+  jobs: createJobsPort({ sql, enqueue }),
+  ...(ai ? { ai } : {}),
+  webOrigin: env.WEB_ORIGIN,
+})
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`api ouvindo em http://localhost:${info.port} (workers ${env.ENABLE_WORKERS ? 'ligados' : 'desligados'})`)

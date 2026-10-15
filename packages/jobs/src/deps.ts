@@ -36,4 +36,6 @@ export type AnalyzePostData = {
   companyId: string
   jobId: string | null
   media: IgPost['media']
+  /** Reanálise: substitui a análise do mesmo `(post_id, model)` em vez de manter a que existe. */
+  replace?: boolean
 }

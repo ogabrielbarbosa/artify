@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { envSchema } from '../src/env.js'
+import { envSchema, geminiOptions } from '../src/env.js'
 
 const base = {
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',
@@ -32,5 +32,27 @@ describe('env', () => {
     })
     expect(custom).toMatchObject({ DB_POOL_MAX: 8, BOSS_POOL_MAX: 2, DOWNLOAD_MAX_BYTES: 1048576 })
     expect(envSchema.safeParse({ ...base, ENABLE_WORKERS: 'false', DB_POOL_MAX: '0' }).success).toBe(false)
+  })
+
+  it('WEB_ORIGIN tem padrão http://localhost:3000 e aceita override', () => {
+    expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).WEB_ORIGIN).toBe('http://localhost:3000')
+    expect(
+      envSchema.parse({ ...base, ENABLE_WORKERS: 'false', WEB_ORIGIN: 'https://app.exemplo.com' }).WEB_ORIGIN,
+    ).toBe('https://app.exemplo.com')
+  })
+
+  it('geminiOptions: com chave e modelo de embedding mesmo sem workers; sem um deles, undefined', () => {
+    const off = { ...base, ENABLE_WORKERS: 'false' }
+    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_EMBEDDING: 'e' }))).toEqual({
+      apiKey: 'k',
+      models: { analysis: '', embedding: 'e' },
+    })
+    expect(geminiOptions(envSchema.parse({ ...base, ...keys }))).toEqual({
+      apiKey: 'k',
+      models: { analysis: 'a', embedding: 'e' },
+    })
+    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k' }))).toBeUndefined()
+    // Como no .env.example: variáveis presentes, mas vazias.
+    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: '', GEMINI_MODEL_EMBEDDING: '' }))).toBeUndefined()
   })
 })

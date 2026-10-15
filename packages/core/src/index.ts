@@ -4,6 +4,7 @@ export {
   ActionError,
   type ActionDeps,
   type ActionErrorCode,
+  type AiPort,
   type JobOrigin,
   type JobsPort,
 } from './actions/deps.js'
@@ -23,3 +24,11 @@ export {
   type CardStatus,
   type PipelineCardRow,
 } from './actions/pipeline.js'
+export { deletePosts, reanalyzePosts, searchPosts, type PostSearchHit } from './actions/posts.js'
+export {
+  setSubredditActive,
+  updateCompany,
+  updateProfile,
+  type CompanyRow,
+  type ProfileRow,
+} from './actions/workspace.js'

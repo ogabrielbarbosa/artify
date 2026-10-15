@@ -8,6 +8,7 @@ export { syncAccount } from './handlers/sync-account.js'
 export { dailySync } from './handlers/daily.js'
 export { dailyReddit, syncReddit } from './handlers/reddit.js'
 export { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
+export { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
 export { DownloadError, downloadToTemp } from './media.js'
 export { ReelAnalysis, SlidesAnalysis } from './analysis/schemas.js'
 export { analyzeReel, analyzeSlides } from './analysis/analyze.js'
@@ -18,6 +19,7 @@ export {
   enqueueAnalyzeUrl,
   enqueueIngest,
   enqueueJob,
+  enqueueReanalyze,
   enqueueRedditSync,
   enqueueSync,
   type EnqueueDeps,

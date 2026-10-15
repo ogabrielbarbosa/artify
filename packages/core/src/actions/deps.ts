@@ -14,9 +14,14 @@ export type JobsPort = {
   enqueueSync(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
   enqueueAnalyzeUrl(a: { companyId: string; url: string } & JobOrigin): Promise<{ jobId: string }>
   enqueueRedditSync(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
+  /** Marca o post `pending` e cria o job `reanalyze_post` na mesma transação. */
+  enqueueReanalyze(a: { companyId: string; postId: string } & JobOrigin): Promise<{ jobId: string }>
 }
 
-export type ActionDeps = { sql: Sql; jobs: JobsPort }
+/** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
+export type AiPort = { embed(text: string): Promise<number[]> }
+
+export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort }
 
 export type ActionErrorCode =
   | 'invalid_handle'
