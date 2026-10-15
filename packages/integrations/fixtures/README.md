@@ -25,3 +25,11 @@ APIFY_TOKEN=... pnpm --filter @repo/integrations exec tsx scripts/record-fixture
 
 Sobrescreve os arquivos acima. Se nenhum post real tiver curtidas ocultas, o script
 deriva `ig-post-hidden-likes.json` trocando `likesCount` por `-1`.
+
+## Reddit (sintético)
+
+`reddit-top.json` segue a saída documentada de `trudax/reddit-scraper-lite` (`id`, `parsedId`,
+`parsedCommunityName`, `dataType`, `upVotes`, `numberOfComments`, `createdAt`, ...): 2 subreddits
+× 3 posts, mais um item `community` e um `comment` (que o normalizador descarta). Um post tem
+`upVotes` negativo (legítimo no Reddit). Não foi gravado com token real; o script de gravação
+(`scripts/record-fixtures.ts`) também cobre o Reddit.

@@ -6,3 +6,7 @@ export {
   normalizeIgProfile,
 } from './apify/instagram.js'
 export type { IgPost, IgProfile, InstagramSource } from './apify/instagram.js'
+export { createRedditSource, normalizeRedditPost } from './reddit/apify.js'
+export type { RedditPost, RedditSource } from './reddit/apify.js'
+export { createGemini, EMBEDDING_DIMENSIONS, GEMINI_INLINE_MAX_BYTES } from './gemini/client.js'
+export type { AI, GeminiOptions, MediaInput } from './gemini/client.js'

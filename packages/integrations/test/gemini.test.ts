@@ -1,0 +1,136 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+
+const m = vi.hoisted(() => ({
+  generateContent: vi.fn(),
+  embedContent: vi.fn(),
+  upload: vi.fn(),
+  get: vi.fn(),
+}))
+
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: class {
+    models = { generateContent: m.generateContent, embedContent: m.embedContent }
+    files = { upload: m.upload, get: m.get }
+  },
+  FileState: { PROCESSING: 'PROCESSING', ACTIVE: 'ACTIVE', FAILED: 'FAILED' },
+  createPartFromUri: (uri: string, mimeType: string) => ({ fileData: { fileUri: uri, mimeType } }),
+}))
+
+import { createGemini, GEMINI_INLINE_MAX_BYTES } from '../src/gemini/client.js'
+
+const models = { analysis: 'analysis-model', embedding: 'embedding-model' }
+const ai = (extra = {}) => createGemini({ apiKey: 'k', models, ...extra })
+const schema = z.object({ hook: z.string(), score: z.number() })
+
+beforeEach(() => vi.resetAllMocks())
+
+describe('structured', () => {
+  it('pede JSON com responseJsonSchema e devolve o resultado validado', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"oi","score":3}' })
+    const out = await ai().structured({ schema, system: 'sys', text: 'conteúdo' })
+    expect(out).toEqual({ hook: 'oi', score: 3 })
+    const req = m.generateContent.mock.calls[0]![0]
+    expect(req.model).toBe('analysis-model')
+    expect(req.config.systemInstruction).toBe('sys')
+    expect(req.config.responseMimeType).toBe('application/json')
+    expect(req.config.responseJsonSchema.properties.hook).toBeDefined()
+    expect(req.config.responseJsonSchema.$schema).toBeUndefined()
+    expect(req.contents[0].parts[0]).toEqual({ text: 'conteúdo' })
+  })
+
+  it('structured rejeita resposta fora do schema', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":1}' })
+    await expect(ai().structured({ schema, system: 's', text: 't' })).rejects.toThrow(/schema/i)
+  })
+
+  it('rejeita resposta que não é JSON ou vazia', async () => {
+    m.generateContent.mockResolvedValue({ text: 'não é json' })
+    await expect(ai().structured({ schema, system: 's', text: 't' })).rejects.toThrow(/JSON/)
+    m.generateContent.mockResolvedValue({ text: undefined })
+    await expect(ai().structured({ schema, system: 's', text: 't' })).rejects.toThrow(/vazia/)
+  })
+
+  it('mídia pequena vai inline em base64', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'a.mp4')
+    writeFileSync(p, Buffer.from('abc'))
+    await ai().structured({ schema, system: 's', text: 't', media: [{ path: p, mimeType: 'video/mp4' }] })
+    expect(m.upload).not.toHaveBeenCalled()
+    const parts = m.generateContent.mock.calls[0]![0].contents[0].parts
+    expect(parts[0]).toEqual({
+      inlineData: { mimeType: 'video/mp4', data: Buffer.from('abc').toString('base64') },
+    })
+  })
+
+  it('mídia acima do limite vai pela API de arquivos e espera ACTIVE', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    m.upload.mockResolvedValue({ name: 'files/1', uri: 'gs://f/1', mimeType: 'video/mp4', state: 'PROCESSING' })
+    m.get
+      .mockResolvedValueOnce({ name: 'files/1', uri: 'gs://f/1', mimeType: 'video/mp4', state: 'PROCESSING' })
+      .mockResolvedValueOnce({ name: 'files/1', uri: 'gs://f/1', mimeType: 'video/mp4', state: 'ACTIVE' })
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'big.mp4')
+    writeFileSync(p, Buffer.alloc(11))
+    await ai({ inlineMaxBytes: 10, pollIntervalMs: 1 }).structured({
+      schema, system: 's', text: 't', media: [{ path: p, mimeType: 'video/mp4' }],
+    })
+    expect(m.upload).toHaveBeenCalledWith({ file: p, config: { mimeType: 'video/mp4' } })
+    expect(m.get).toHaveBeenCalledTimes(2)
+    const parts = m.generateContent.mock.calls[0]![0].contents[0].parts
+    expect(parts[0]).toEqual({ fileData: { fileUri: 'gs://f/1', mimeType: 'video/mp4' } })
+  })
+
+  it('arquivo que falha no processamento ou estoura o timeout lança erro', async () => {
+    const p = join(mkdtempSync(join(tmpdir(), 'gem-')), 'big.mp4')
+    writeFileSync(p, Buffer.alloc(11))
+    const media = [{ path: p, mimeType: 'video/mp4' }]
+    m.upload.mockResolvedValue({ name: 'files/1', state: 'FAILED' })
+    await expect(
+      ai({ inlineMaxBytes: 10 }).structured({ schema, system: 's', text: 't', media }),
+    ).rejects.toThrow(/FAILED/)
+    m.upload.mockResolvedValue({ name: 'files/1', state: 'PROCESSING' })
+    m.get.mockResolvedValue({ name: 'files/1', state: 'PROCESSING' })
+    await expect(
+      ai({ inlineMaxBytes: 10, pollIntervalMs: 1, uploadTimeoutMs: 5 }).structured({
+        schema, system: 's', text: 't', media,
+      }),
+    ).rejects.toThrow(/timeout/i)
+  })
+
+  it('mídia por URL vai como fileData/uri', async () => {
+    m.generateContent.mockResolvedValue({ text: '{"hook":"a","score":1}' })
+    await ai().structured({
+      schema, system: 's', text: 't', media: [{ url: 'https://youtu.be/x', mimeType: 'video/mp4' }],
+    })
+    const parts = m.generateContent.mock.calls[0]![0].contents[0].parts
+    expect(parts[0]).toEqual({ fileData: { fileUri: 'https://youtu.be/x', mimeType: 'video/mp4' } })
+  })
+
+  it('expõe o modelo de análise e o limite inline de 20 MB', () => {
+    expect(ai().analysisModel).toBe('analysis-model')
+    expect(GEMINI_INLINE_MAX_BYTES).toBe(20 * 1024 * 1024)
+  })
+})
+
+describe('embed', () => {
+  it('pede 1536 dimensões e devolve o vetor', async () => {
+    m.embedContent.mockResolvedValue({ embeddings: [{ values: new Array(1536).fill(0.1) }] })
+    const v = await ai().embed('texto')
+    expect(v).toHaveLength(1536)
+    expect(m.embedContent.mock.calls[0]![0]).toMatchObject({
+      model: 'embedding-model',
+      contents: 'texto',
+      config: { outputDimensionality: 1536 },
+    })
+  })
+
+  it('embed rejeita vetor com tamanho diferente de 1536', async () => {
+    m.embedContent.mockResolvedValue({ embeddings: [{ values: [0.1, 0.2] }] })
+    await expect(ai().embed('x')).rejects.toThrow(/1536/)
+    m.embedContent.mockResolvedValue({ embeddings: [] })
+    await expect(ai().embed('x')).rejects.toThrow(/1536|vazi/)
+  })
+})

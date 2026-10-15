@@ -53,3 +53,16 @@ if (first?.url) {
 const hidden = posts.find((p) => p.likesCount === -1)
 const source = hidden ?? posts.find((p) => p.type === 'Image') ?? first
 if (source) save('ig-post-hidden-likes', [{ ...source, likesCount: -1 }])
+
+// Reddit: uma execução só, igual à do createRedditSource (top do dia, sem comentários).
+const REDDIT_SUBS = ['entrepreneur', 'marketing']
+const redditItems = await runActor(token, 'trudax/reddit-scraper-lite', {
+  startUrls: REDDIT_SUBS.map((s) => ({ url: `https://www.reddit.com/r/${s}/top/?t=day` })),
+  maxItems: REDDIT_SUBS.length * 3,
+  maxPostCount: 3,
+  skipComments: true,
+  skipUserPosts: true,
+  skipCommunity: false, // mantém um item não-post na fixture
+  includeMediaLinks: true,
+})
+save('reddit-top', redditItems)
