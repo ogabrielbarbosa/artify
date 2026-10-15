@@ -1,0 +1,376 @@
+'use client'
+
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import { useEffect, useId } from 'react'
+import { ApiError, apiFetch } from '../api'
+import type { AccountKind, AnalysisStatus, CardFormat, JobKind, JobStatus, OutlierTier, PostFormat } from '../labels'
+import type { PostKind, PostSort } from '../library-url'
+import { periodRange, type PeriodValue } from '../period'
+import { getSupabaseBrowser } from '../supabase-browser'
+import { useWorkspace } from '../workspace'
+import { activeJobsKey } from './jobs'
+
+export const PAGE_SIZE = 40
+/** Limite do core por chamada de apagar/reanalisar. */
+const IDS_PER_CALL = 50
+
+export type PostFilters = {
+  kind: PostKind
+  accountId?: string
+  format?: PostFormat[]
+  period?: PeriodValue
+  tier?: (OutlierTier | 'none')[]
+  analysis?: AnalysisStatus[]
+  sort: PostSort
+}
+
+/** Linha da lista: `post_with_score` + conta + tema da análise mais recente. Métricas nulas ficam nulas. */
+export type PostListItem = {
+  id: string
+  account_id: string
+  format: PostFormat
+  posted_at: string | null
+  views: number | null
+  likes: number | null
+  comments: number | null
+  shares: number | null
+  duration_seconds: number | null
+  thumbnail_url: string | null
+  url: string | null
+  analysis_status: AnalysisStatus
+  outlier_tier: OutlierTier | null
+  outlier_score: number | null
+  account: { handle: string; avatar_url: string | null; kind: AccountKind }
+  topic: string | null
+}
+
+/** Página da lista: as linhas e o total que casa com os filtros (o "128 posts"). */
+export type PostPage = { items: PostListItem[]; total: number | null }
+
+export type RedditPostItem = {
+  id: string
+  subreddit_id: string
+  title: string
+  body: string | null
+  score: number | null
+  num_comments: number | null
+  posted_at: string | null
+  url: string | null
+  subreddit: { name: string }
+}
+export type RedditPage = { items: RedditPostItem[]; total: number | null }
+export type RedditFilters = { subredditId?: string; period?: PeriodValue; minScore?: number }
+
+export const postsKey = (companyId: string) => ['posts', companyId] as const
+export const redditPostsKey = (companyId: string) => ['reddit-posts', companyId] as const
+
+const POST_SELECT =
+  'id, account_id, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
+  'analysis_status, outlier_tier, outlier_score, ' +
+  'account:account!post_company_id_account_id_fkey!inner(handle, avatar_url, kind), ' +
+  'analysis:post_analysis!post_analysis_company_id_post_id_fkey(topic, created_at)'
+
+type PostQueryRow = Omit<PostListItem, 'topic' | 'outlier_score'> & {
+  outlier_score: number | string | null
+  analysis: { topic: string | null }[] | null
+}
+
+function toItem({ analysis, outlier_score, ...row }: PostQueryRow): PostListItem {
+  return {
+    ...row,
+    // numeric do Postgres pode vir como texto.
+    outlier_score: outlier_score === null ? null : Number(outlier_score),
+    topic: analysis?.[0]?.topic ?? null,
+  }
+}
+
+function postsQuery(companyId: string) {
+  return (
+    getSupabaseBrowser()
+      .from('post_with_score')
+      .select(POST_SELECT, { count: 'exact' })
+      // RLS é teto, não filtro: o superadmin enxerga todas as companies.
+      .eq('company_id', companyId)
+      // A análise mais recente (é versionada por modelo).
+      .order('created_at', { referencedTable: 'analysis', ascending: false })
+      .limit(1, { referencedTable: 'analysis' })
+  )
+}
+
+const SORT_COLUMN: Record<PostSort, string> = {
+  recent: 'posted_at',
+  views: 'views',
+  outlier: 'outlier_score',
+  comments: 'comments',
+}
+
+async function fetchPostsPage(companyId: string, f: PostFilters, page: number): Promise<PostPage> {
+  let q = postsQuery(companyId).eq('account.kind', f.kind)
+  if (f.accountId) q = q.eq('account_id', f.accountId)
+  if (f.format?.length) q = q.in('format', f.format)
+  if (f.analysis?.length) q = q.in('analysis_status', f.analysis)
+  if (f.tier?.length) {
+    const tiers = f.tier.filter((t) => t !== 'none')
+    if (!f.tier.includes('none')) q = q.in('outlier_tier', tiers)
+    else if (tiers.length === 0) q = q.is('outlier_tier', null)
+    else q = q.or(`outlier_tier.is.null,outlier_tier.in.(${tiers.join(',')})`)
+  }
+  if (f.period) {
+    const { from, to } = periodRange(f.period)
+    q = q.gte('posted_at', from.toISOString()).lt('posted_at', to.toISOString())
+  }
+  const start = page * PAGE_SIZE
+  const { data, error, count } = await q
+    .order(SORT_COLUMN[f.sort], { ascending: false, nullsFirst: false })
+    .order('posted_at', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: false })
+    .range(start, start + PAGE_SIZE - 1)
+  if (error) throw error
+  return { items: ((data ?? []) as unknown as PostQueryRow[]).map(toItem), total: count ?? null }
+}
+
+/** Posts de um tipo de conta com os filtros da Biblioteca, 40 por página. */
+export function usePosts(companyId: string, f: PostFilters): UseInfiniteQueryResult<InfiniteData<PostPage>> {
+  return useInfiniteQuery({
+    queryKey: [...postsKey(companyId), 'list', f],
+    queryFn: ({ pageParam }) => fetchPostsPage(companyId, f, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.items.length === PAGE_SIZE ? pages.length : undefined),
+    enabled: Boolean(companyId),
+  })
+}
+
+export type PostSearchResult = { items: PostListItem[]; hits: number }
+
+/** Busca semântica (`GET /v1/posts/search`) e as linhas dos ids, na ordem dos hits. `not_configured` vira ApiError 503. */
+export function usePostSearch(q: string, kind: PostKind): UseQueryResult<PostSearchResult, Error> {
+  const { companyId } = useWorkspace()
+  return useQuery({
+    queryKey: [...postsKey(companyId), 'search', q, kind],
+    queryFn: async () => {
+      const params = new URLSearchParams({ q, kind, limit: '50' })
+      const { hits } = await apiFetch<{ hits: { postId: string; similarity: number }[] }>(
+        `/v1/posts/search?${params}`,
+        { companyId },
+      )
+      if (hits.length === 0) return { items: [], hits: 0 }
+      const ids = hits.map((h) => h.postId)
+      const { data, error } = await postsQuery(companyId).in('id', ids)
+      if (error) throw error
+      const byId = new Map(((data ?? []) as unknown as PostQueryRow[]).map((r) => [r.id, toItem(r)]))
+      return { items: ids.flatMap((id) => byId.get(id) ?? []), hits: hits.length }
+    },
+    enabled: Boolean(companyId && q),
+    // 503 (sem Gemini) e 400 não melhoram tentando de novo.
+    retry: (count, err) => !(err instanceof ApiError) && count < 2,
+  })
+}
+
+/** Busca indisponível no servidor (sem Gemini configurado). */
+export function isSearchUnavailable(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'not_configured'
+}
+
+/**
+ * Mudanças em `post` (coleta, análise, apagar) chegam pelo Realtime filtrado por `company_id` e
+ * recarregam as listas. Tópico por instância, como o dos jobs.
+ */
+export function usePostsRealtime(companyId: string): void {
+  const qc = useQueryClient()
+  const instance = useId()
+  useEffect(() => {
+    if (!companyId) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Uma coleta grava dezenas de posts seguidos: agrupa num recarregamento só.
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void qc.invalidateQueries({ queryKey: postsKey(companyId) }), 400)
+    }
+    const supabase = getSupabaseBrowser()
+    const channel = supabase
+      .channel(`posts:${companyId}:${instance}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'post', filter: `company_id=eq.${companyId}` }, refresh)
+      .subscribe()
+    return () => {
+      clearTimeout(timer)
+      void supabase.removeChannel(channel)
+    }
+  }, [companyId, qc, instance])
+}
+
+/** Job de um link em análise (o card provisório). */
+export type TrackedJob = {
+  id: string
+  kind: JobKind
+  status: JobStatus
+  progress: number
+  total: number | null
+  error: string | null
+}
+
+export function useJob(companyId: string, jobId: string, version: string): UseQueryResult<TrackedJob | null> {
+  return useQuery({
+    // `version` muda quando o Realtime mexe no job: relê o estado final (que sai da lista de ativos).
+    queryKey: ['jobs', 'one', companyId, jobId, version],
+    queryFn: async () => {
+      const { data, error } = await getSupabaseBrowser()
+        .from('job')
+        .select('id, kind, status, progress, total, error')
+        .eq('company_id', companyId)
+        .eq('id', jobId)
+        .limit(1)
+      if (error) throw error
+      return ((data ?? [])[0] as TrackedJob | undefined) ?? null
+    },
+    enabled: Boolean(companyId && jobId),
+  })
+}
+
+function chunks<T>(list: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
+  return out
+}
+
+/** Analisar link: `POST /v1/posts/analyze` → 202 `{ jobId }` (o progresso vem pelo Realtime de `job`). */
+export function useAnalyzeLink(): UseMutationResult<{ jobId: string }, ApiError, { url: string }> {
+  const { companyId } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation<{ jobId: string }, ApiError, { url: string }>({
+    mutationFn: ({ url }) =>
+      apiFetch<{ jobId: string }>('/v1/posts/analyze', { method: 'POST', json: { url }, companyId }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: activeJobsKey(companyId) }),
+  })
+}
+
+/** Apagar posts (até 50 por chamada; listas maiores vão em lotes). */
+export function useDeletePosts(): UseMutationResult<{ deleted: number }, ApiError, { postIds: string[] }> {
+  const { companyId } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation<{ deleted: number }, ApiError, { postIds: string[] }>({
+    mutationFn: async ({ postIds }) => {
+      let deleted = 0
+      for (const ids of chunks(postIds, IDS_PER_CALL)) {
+        const r = await apiFetch<{ deleted: number }>('/v1/posts/delete', {
+          method: 'POST',
+          json: { postIds: ids },
+          companyId,
+        })
+        deleted += r.deleted
+      }
+      return { deleted }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: postsKey(companyId) }),
+  })
+}
+
+/** Reanalisar posts: um job por post; o `analysis_status` vira `pending` na hora. */
+export function useReanalyzePosts(): UseMutationResult<{ jobIds: string[] }, ApiError, { postIds: string[] }> {
+  const { companyId } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation<{ jobIds: string[] }, ApiError, { postIds: string[] }>({
+    mutationFn: async ({ postIds }) => {
+      const jobIds: string[] = []
+      for (const ids of chunks(postIds, IDS_PER_CALL)) {
+        const r = await apiFetch<{ jobIds: string[] }>('/v1/posts/reanalyze', {
+          method: 'POST',
+          json: { postIds: ids },
+          companyId,
+        })
+        jobIds.push(...r.jobIds)
+      }
+      return { jobIds }
+    },
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: postsKey(companyId) }),
+        qc.invalidateQueries({ queryKey: activeJobsKey(companyId) }),
+      ])
+    },
+  })
+}
+
+/** Card da pipeline como a api devolve (Drizzle, camelCase); só o que as telas usam daqui. */
+export type ApiPipelineCard = { id: string; title: string; format: CardFormat; status: string }
+
+export type CardSourceInput =
+  | { sourcePostId: string; sourceRedditPostId?: never; title: string; format: CardFormat }
+  | { sourceRedditPostId: string; sourcePostId?: never; title: string; format: CardFormat }
+
+/**
+ * Cria um card da pipeline a partir de um post (Instagram ou Reddit): `POST /v1/pipeline`.
+ * O core resolve o `source_type` pela fonte. `companyId` omitido = a company atuante.
+ */
+export async function createCardFromSource(input: CardSourceInput, companyId?: string): Promise<ApiPipelineCard> {
+  const { card } = await apiFetch<{ card: ApiPipelineCard }>('/v1/pipeline', {
+    method: 'POST',
+    json: input,
+    ...(companyId === undefined ? {} : { companyId }),
+  })
+  return card
+}
+
+async function fetchRedditPage(companyId: string, f: RedditFilters, page: number): Promise<RedditPage> {
+  let q = getSupabaseBrowser()
+    .from('reddit_post')
+    .select(
+      'id, subreddit_id, title, body, score, num_comments, posted_at, url, ' +
+        'subreddit:subreddit!reddit_post_company_id_subreddit_id_fkey!inner(name)',
+      { count: 'exact' },
+    )
+    .eq('company_id', companyId)
+  if (f.subredditId) q = q.eq('subreddit_id', f.subredditId)
+  if (f.minScore) q = q.gte('score', f.minScore)
+  if (f.period) {
+    const { from, to } = periodRange(f.period)
+    q = q.gte('posted_at', from.toISOString()).lt('posted_at', to.toISOString())
+  }
+  const start = page * PAGE_SIZE
+  const { data, error, count } = await q
+    .order('score', { ascending: false, nullsFirst: false })
+    .order('posted_at', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: false })
+    .range(start, start + PAGE_SIZE - 1)
+  if (error) throw error
+  return { items: (data ?? []) as unknown as RedditPostItem[], total: count ?? null }
+}
+
+/** Posts do Reddit da company, por score, 40 por página. */
+export function useRedditPosts(companyId: string, f: RedditFilters): UseInfiniteQueryResult<InfiniteData<RedditPage>> {
+  return useInfiniteQuery({
+    queryKey: [...redditPostsKey(companyId), f],
+    queryFn: ({ pageParam }) => fetchRedditPage(companyId, f, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.items.length === PAGE_SIZE ? pages.length : undefined),
+    enabled: Boolean(companyId),
+  })
+}
+
+/** Fim da última coleta do Reddit que deu certo ("Última coleta: hoje, 04:30"). */
+export function useLastRedditSync(companyId: string): UseQueryResult<string | null> {
+  return useQuery({
+    queryKey: ['jobs', 'last-reddit', companyId],
+    queryFn: async () => {
+      const { data, error } = await getSupabaseBrowser()
+        .from('job')
+        .select('finished_at')
+        .eq('company_id', companyId)
+        .eq('kind', 'sync_reddit')
+        .eq('status', 'succeeded')
+        .order('finished_at', { ascending: false, nullsFirst: false })
+        .limit(1)
+      if (error) throw error
+      return ((data ?? [])[0] as { finished_at: string | null } | undefined)?.finished_at ?? null
+    },
+    enabled: Boolean(companyId),
+  })
+}

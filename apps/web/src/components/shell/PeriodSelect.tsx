@@ -36,10 +36,10 @@ function todaySP(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date())
 }
 
-function CustomRangeForm({ value, onApply }: { value: PeriodValue; onApply: (v: PeriodValue) => void }) {
+function CustomRangeForm({ value, onApply }: { value: PeriodValue | null; onApply: (v: PeriodValue) => void }) {
   const today = todaySP()
-  const [from, setFrom] = useState(value.preset === 'custom' ? value.from : '')
-  const [to, setTo] = useState(value.preset === 'custom' ? value.to : today)
+  const [from, setFrom] = useState(value?.preset === 'custom' ? value.from : '')
+  const [to, setTo] = useState(value?.preset === 'custom' ? value.to : today)
   const invalid = !from || !to || from > to
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -56,26 +56,30 @@ function CustomRangeForm({ value, onApply }: { value: PeriodValue; onApply: (v: 
   )
 }
 
+/** Sem `allowAll` o período é obrigatório; com ele, "Todos" (sem filtro) vira `null`. */
+export type PeriodSelectProps =
+  | { allowAll?: false; value: PeriodValue; onChange: (v: PeriodValue) => void; className?: string }
+  | { allowAll: true; value: PeriodValue | null; onChange: (v: PeriodValue | null) => void; className?: string }
+
+type Choice = Preset | 'all'
+const ALL_OPTION: { value: Choice; label: string } = { value: 'all', label: 'Todos' }
+
 /** Seletor de período: Segmented "7 dias · 30 dias · 90 dias · Personalizado" (pill compacta no celular). */
-export function PeriodSelect({
-  value,
-  onChange,
-  className,
-}: {
-  value: PeriodValue
-  onChange: (v: PeriodValue) => void
-  className?: string
-}) {
+export function PeriodSelect(props: PeriodSelectProps) {
+  const { value, className, allowAll } = props
+  const emit = (v: PeriodValue | null) => (props.allowAll ? props.onChange(v) : v && props.onChange(v))
   const [customOpen, setCustomOpen] = useState(false)
-  const pick = (preset: Preset) => {
-    if (preset === 'custom') setCustomOpen(true)
-    else onChange({ preset })
+  const options: { value: Choice; label: string; icon?: typeof Calendar }[] = allowAll ? [ALL_OPTION, ...OPTIONS] : OPTIONS
+  const selected: Choice = value?.preset ?? 'all'
+  const pick = (choice: Choice) => {
+    if (choice === 'custom') setCustomOpen(true)
+    else emit(choice === 'all' ? null : { preset: choice })
   }
   const apply = (v: PeriodValue) => {
-    onChange(v)
+    emit(v)
     setCustomOpen(false)
   }
-  const current = OPTIONS.find((o) => o.value === value.preset)!
+  const current = options.find((o) => o.value === selected) ?? options[0]!
 
   return (
     <Popover open={customOpen} onOpenChange={setCustomOpen}>
@@ -84,8 +88,8 @@ export function PeriodSelect({
         <div className={cn('inline-flex', className)}>
           <Segmented
             label="Período"
-            options={OPTIONS}
-            value={value.preset}
+            options={options}
+            value={selected}
             onValueChange={pick}
             className="hidden md:inline-flex"
           />
@@ -99,8 +103,8 @@ export function PeriodSelect({
               <ChevronDown aria-hidden className="size-4 text-text-secondary" />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-48">
-              <DropdownMenuRadioGroup value={value.preset} onValueChange={(v) => pick(v as Preset)}>
-                {OPTIONS.map((o) => (
+              <DropdownMenuRadioGroup value={selected} onValueChange={(v) => pick(v as Choice)}>
+                {options.map((o) => (
                   <DropdownMenuRadioItem key={o.value} value={o.value}>
                     {o.label}
                   </DropdownMenuRadioItem>

@@ -3,7 +3,8 @@ import { Clapperboard, GalleryHorizontalEnd, Image } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { LABELS, type PostFormat } from '@/lib/labels'
 
-const icons: Record<PostFormat, LucideIcon> = {
+/** Ícone de cada formato (capa, tabela, filtros). */
+export const FORMAT_ICONS: Record<PostFormat, LucideIcon> = {
   reel: Clapperboard,
   carousel: GalleryHorizontalEnd,
   image: Image,
@@ -11,7 +12,7 @@ const icons: Record<PostFormat, LucideIcon> = {
 
 /** Formato do post, por cima da capa. */
 export function FormatBadge({ format, className }: { format: PostFormat; className?: string }) {
-  const Icon = icons[format]
+  const Icon = FORMAT_ICONS[format]
   return (
     <span
       className={cn(

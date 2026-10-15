@@ -59,6 +59,25 @@ export function DropdownMenuRadioItem({ className, children, ...props }: Compone
   )
 }
 
+/** Opção marcável de um filtro com várias escolhas (Formato, Outlier…); fica aberto ao marcar. */
+export function DropdownMenuCheckboxItem({ className, children, onSelect, ...props }: ComponentProps<typeof Menu.CheckboxItem>) {
+  return (
+    <Menu.CheckboxItem
+      className={cn(itemClass, className)}
+      onSelect={(e) => {
+        e.preventDefault()
+        onSelect?.(e)
+      }}
+      {...props}
+    >
+      <span className="flex-1 truncate">{children}</span>
+      <Menu.ItemIndicator>
+        <Check aria-hidden className="size-3.5 text-text-primary" />
+      </Menu.ItemIndicator>
+    </Menu.CheckboxItem>
+  )
+}
+
 export function DropdownMenuLabel({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-micro font-medium text-text-tertiary uppercase', className)}>
