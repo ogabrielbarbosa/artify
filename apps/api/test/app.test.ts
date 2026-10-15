@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
@@ -10,6 +10,17 @@ const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:55321'
 const SUPABASE_ANON_KEY =
   process.env.SUPABASE_ANON_KEY ??
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0'
+
+// Segredo HS256 da stack local (`supabase status -o env`, JWT_SECRET); padrão do CLI.
+const SUPABASE_JWT_SECRET =
+  process.env.SUPABASE_JWT_SECRET ?? 'super-secret-jwt-token-with-at-least-32-characters-long'
+
+/** JWT HS256 assinado à mão, para cenários que o GoTrue não emite (expirado, segredo errado). */
+function signJwt(payload: Record<string, unknown>, secret: string): string {
+  const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
+  const unsigned = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(payload)}`
+  return `${unsigned}.${createHmac('sha256', secret).update(unsigned).digest('base64url')}`
+}
 
 type TestUser = { userId: string; companyId: string; token: string }
 
@@ -79,6 +90,46 @@ describe('apps/api', () => {
 
   it('GET /v1/me com token lixo → 401', async () => {
     const res = await get('/v1/me', { authorization: 'Bearer abc.def.ghi' })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthorized' })
+  })
+
+  // Controle dos dois testes seguintes: com o segredo certo e exp no futuro o token passa,
+  // então o 401 deles vem de exp/assinatura, não de um token mal montado.
+  it('token assinado à mão com o segredo local e não expirado → 200', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const token = signJwt(
+      { sub: a.userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 },
+      SUPABASE_JWT_SECRET,
+    )
+    const res = await get('/v1/me', { authorization: `Bearer ${token}` })
+    expect(res.status).toBe(200)
+  })
+
+  it('GET /v1/me com token expirado → 401', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const token = signJwt(
+      { sub: a.userId, role: 'authenticated', aud: 'authenticated', iat: now - 7200, exp: now - 3600 },
+      SUPABASE_JWT_SECRET,
+    )
+    const res = await get('/v1/me', { authorization: `Bearer ${token}` })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthorized' })
+  })
+
+  it('GET /v1/me com token assinado por outro segredo → 401', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const token = signJwt(
+      { sub: a.userId, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 },
+      'outro-segredo-qualquer-com-pelo-menos-32-caracteres',
+    )
+    const res = await get('/v1/me', { authorization: `Bearer ${token}` })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthorized' })
+  })
+
+  it('qualquer outra rota /v1/* sem token → 401 (só health é pública)', async () => {
+    const res = await get('/v1/rota-que-nao-existe')
     expect(res.status).toBe(401)
     expect(await res.json()).toEqual({ error: 'unauthorized' })
   })
