@@ -31,7 +31,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 /** Chaves (o primeiro e o segundo elemento) que a ação invalidou. */
-function invalidated(spy: ReturnType<typeof vi.spyOn>) {
+function invalidated(spy: { mock: { calls: unknown[][] } }) {
   return spy.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey.slice(0, 2))
 }
 
