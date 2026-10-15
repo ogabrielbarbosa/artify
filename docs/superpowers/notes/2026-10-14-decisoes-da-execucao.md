@@ -87,6 +87,21 @@ que discordar.
 - Parked: `replica identity full` em `post` provavelmente não muda nada para o canal filtrado (DELETE no Realtime não aceita filtro e em tabela com RLS o `old` só traz a PK); inofensivo, revisar no plano 4.
 - Para o plano 4 (MCP): decidir se tokens OAuth de clientes MCP valem em `/v1` (checar `client_id`/audience); tela de consentimento fora de `(app)` e sem `WorkspaceProvider`; `logAccess` do core padrão `true`.
 
+## MCP
+- Ruling M1: PROMPTS for the web are exposed from a side-effect-free subpath `@repo/core/mcp-prompts` (pure data, no db imports) — cost if wrong: duplicate list.
+- Ruling M2: the spec's manual first-connection test with ChatGPT/Claude.ai needs a public URL + Gabriel's accounts → replaced by an automated local OAuth e2e (DCR + PKCE + consent + token + MCP call); the manual test stays pending for Gabriel after deploy — cost if wrong: client-specific quirks found later.
+- Ruling M3: if supabase-js lacks a grants API, a single api endpoint may use the service key, scoped to the token's user — the only service-key use in app code — cost if wrong: security review needed.
+- Ruling M4: the OAuth e2e (needs Chromium + servers) moves out of `pnpm test` into `pnpm --filter @repo/mcp test:e2e`, run in final verification; MCP transport enables DNS-rebinding protection with allowedHosts derived from MCP_PUBLIC_URL host + localhost/127.0.0.1; tokens from any OAuth client of the project are accepted (user-scoped, client_id required) — cost if wrong: none.
+- Ruling M5: grant execute on admin_companies() to app_user (MCP core runs as app_user); the function still raises 42501 for non-superadmins; list_accounts/list_companies have no limit/cursor per spec table — cost if wrong: none.
+- Ruling M6: analyze_post_url rate-limit check before the already-analyzed shortcut is acceptable (shortcut is rare under a loop); pending/failed → analyzePostUrl; non-object content → invalid_body — cost if wrong: a spurious rate_limited.
+- Ruling M7: prompt/resource markdown embedded at build via gen-markdown.mjs → markdown.generated.ts (drift test); .md stay source of truth; web must depend on @repo/core and the web build must build core first (Task 7 handles Vercel/turbo) — cost if wrong: none.
+- Ruling M8: revoked grant must stop MCP access promptly: apps/mcp verifies tokens with a session check (auth.getUser(token) or equivalent server-side validation) with a ≤60s positive cache per token; plus index mcp_audit_log (profile_id, client_id, created_at) — owned by Task 8 — cost if wrong: one Auth call per minute per token.
+- Ruling M9: tool errors carry NO structuredContent (SDK clients validate it against outputSchema even on isError); the text starts with "[code] message" plus options; `_meta: { code, options }` mirrors it — cost if wrong: none.
+- Ruling M10: get_job accepts wait_seconds 0–60 but waits at most 45 s server-side (client default timeout 60 s); text says to call again — cost if wrong: one extra call.
+- Ruling M11: MCP_PUBLIC_URL required in production; extra allowed hosts via MCP_ALLOWED_HOSTS (comma list); body limit 1 MB on /mcp; Railway build with devDependencies — cost if wrong: none.
+- Pendente (Gabriel): teste manual com ChatGPT (Developer Mode) e Claude.ai depois do deploy, com URL pública; ligar o OAuth server no projeto da nuvem (registro dinâmico + consentimento em `https://<web>/oauth/consentimento`).
+- Limitação conhecida: tokens OAuth do assistente também leem pelo PostgREST (só SELECT, sob RLS), fora do `mcp_audit_log`.
+
 ## Pendências
 - **Task 9 da coleta (smoke test real)** não rodou: precisa de `APIFY_TOKEN`,
   `GEMINI_API_KEY`, gasto real e a decisão do Gabriel sobre Gemini × Whisper.
