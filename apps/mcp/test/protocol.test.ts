@@ -4,9 +4,10 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import { TOOLS } from '@repo/core/mcp'
 import { createJobsPort } from '@repo/jobs'
 import { createMcpApp } from '../src/app.js'
-import { grantsClientName } from '../src/auth.js'
+import { activeSession, grantsClientName } from '../src/auth.js'
 import {
   deleteOAuthClients,
   oauthToken,
@@ -16,6 +17,8 @@ import {
   supabaseClient,
   type TestUser,
 } from './helpers/oauth.js'
+import { seedCompany, unitVector, type SeededCompany } from './helpers/seed.js'
+import { listenMcp, mcpClient } from './helpers/servers.js'
 
 const PUBLIC_URL = 'http://localhost:8788'
 
@@ -311,5 +314,234 @@ describe('apps/mcp — nome do cliente', () => {
   it('lê o client_name do registro OAuth com o próprio token', async () => {
     const lookup = grantsClientName(SUPABASE_URL, SUPABASE_ANON_KEY)
     expect(await lookup(token.accessToken, token.clientId)).toBe('Claude')
+  })
+})
+
+describe('apps/mcp — concessão revogada', () => {
+  it('depois de revogar a concessão, o /mcp responde 401 assim que o cache da sessão vence', async () => {
+    let now = 1_000_000
+    const supabase = supabaseClient()
+    const local = createMcpApp({
+      sql,
+      supabase,
+      jobs: createJobsPort({ sql, enqueue: async () => {} }),
+      publicUrl: PUBLIC_URL,
+      supabaseUrl: SUPABASE_URL,
+      sessionCheck: activeSession(supabase, { ttlMs: 60_000, now: () => now }),
+    })
+    const revogado = await oauthToken(user, 'Revogado')
+    const call = () =>
+      local.request(`${PUBLIC_URL}/mcp`, {
+        method: 'POST',
+        headers: {
+          host: 'localhost:8788',
+          authorization: `Bearer ${revogado.accessToken}`,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'mcp-client-name': 'Revogado',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      })
+    expect((await call()).status).toBe(200)
+
+    const { error } = await user.supabase.auth.oauth.revokeGrant({ clientId: revogado.clientId })
+    expect(error).toBeNull()
+    // Dentro da janela do cache (≤ 60 s) a sessão ainda conta como válida.
+    expect((await call()).status).toBe(200)
+
+    now += 60_001
+    const res = await call()
+    expect(res.status).toBe(401)
+    expect(res.headers.get('www-authenticate')).toContain('error="invalid_token"')
+    // O token do outro cliente, não revogado, segue valendo.
+    const client = await connect(token.accessToken)
+    await expect(client.listTools()).resolves.toBeDefined()
+    await client.close()
+  })
+
+  it('cache da sessão: guarda só o positivo, por token, com limite de entradas', async () => {
+    const calls: string[] = []
+    const valid = new Set(['a', 'b', 'c'])
+    const fake = {
+      auth: {
+        getUser: async (jwt: string) => {
+          calls.push(jwt)
+          return valid.has(jwt)
+            ? { data: { user: { id: jwt } }, error: null }
+            : { data: { user: null }, error: new Error('Auth session missing!') }
+        },
+      },
+    } as unknown as ReturnType<typeof supabaseClient>
+    let now = 0
+    const check = activeSession(fake, { ttlMs: 60_000, maxEntries: 2, now: () => now })
+
+    expect(await check('a')).toBe(true)
+    expect(await check('a')).toBe(true)
+    expect(calls).toEqual(['a'])
+    expect(await check('x')).toBe(false)
+    expect(await check('x')).toBe(false)
+    expect(calls).toEqual(['a', 'x', 'x']) // negativo não fica guardado
+    await check('b')
+    await check('c') // passa do limite: sai o mais antigo ('a')
+    await check('a')
+    expect(calls).toEqual(['a', 'x', 'x', 'b', 'c', 'a'])
+    now += 60_001
+    await check('a') // venceu
+    expect(calls.at(-1)).toBe('a')
+    expect(calls).toHaveLength(7)
+  })
+})
+
+const READ_TOOLS = [
+  'get_workspace',
+  'list_accounts',
+  'get_account_overview',
+  'list_posts',
+  'get_post',
+  'search_posts',
+  'top_outliers',
+  'posting_time_performance',
+  'list_reddit_posts',
+  'list_pipeline',
+  'get_pipeline_card',
+  'get_job',
+]
+const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'remove_subreddit', 'delete_pipeline_card']
+const WRITE_TOOLS = [
+  'add_account',
+  'remove_account',
+  'sync_account',
+  'analyze_post_url',
+  'reanalyze_post',
+  'delete_post',
+  'add_subreddit',
+  'remove_subreddit',
+  'sync_reddit',
+  'create_pipeline_card',
+  'create_pipeline_cards',
+  'update_pipeline_card',
+  'delete_pipeline_card',
+]
+
+describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com dados)', () => {
+  let srv: Awaited<ReturnType<typeof listenMcp>>
+  let creator: TestUser
+  let creatorToken: string
+  let adminToken: string
+  let data: SeededCompany
+
+  beforeAll(async () => {
+    srv = await listenMcp(sql, { ai: { embed: async () => unitVector(0) } })
+    creator = await signUpUser('Estúdio Lumen da Suite', created)
+    data = await seedCompany(creator.companyId, creator.userId, creator.userId.slice(0, 8))
+    creatorToken = (await oauthToken(creator, 'Claude')).accessToken
+    const admin = await signUpUser('Consultoria da Suite', created)
+    await makePlatformAdmin(admin.userId)
+    adminToken = (await oauthToken(admin, 'ChatGPT')).accessToken
+  })
+
+  afterAll(async () => {
+    await srv.stop()
+  })
+
+  it('initialize + tools/list: as 25 tools (26 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+    const client = await mcpClient(srv.url, creatorToken)
+    expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
+    expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
+    const { tools } = await client.listTools()
+    expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
+    expect(tools).toHaveLength(25)
+    for (const t of tools) {
+      expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
+      expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
+      expect(t.description, t.name).not.toMatch(/\b(the|when|returns|use this)\b/i)
+      expect(t.inputSchema, t.name).toMatchObject({ type: 'object' })
+      expect(t.outputSchema, t.name).toMatchObject({ type: 'object' })
+      expect(Object.keys(t.outputSchema!.properties ?? {}).length, t.name).toBeGreaterThan(0)
+    }
+    await client.close()
+
+    const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
+    const adminTools = (await adminClient.listTools()).tools
+    expect(adminTools).toHaveLength(26)
+    expect(adminTools.map((t) => t.name)).toContain('list_companies')
+    await adminClient.close()
+  })
+
+  it('anotações: leituras readOnlyHint, as 4 destrutivas destructiveHint', async () => {
+    const client = await mcpClient(srv.url, adminToken)
+    const { tools } = await client.listTools()
+    const byName = new Map(tools.map((t) => [t.name, t]))
+    for (const name of [...READ_TOOLS, 'list_companies']) {
+      expect(byName.get(name)!.annotations, name).toMatchObject({ readOnlyHint: true })
+      expect(byName.get(name)!.annotations?.destructiveHint, name).toBeFalsy()
+    }
+    for (const name of WRITE_TOOLS) {
+      expect(byName.get(name)!.annotations?.readOnlyHint, name).toBeFalsy()
+      expect(Boolean(byName.get(name)!.annotations?.destructiveHint), name).toBe(DESTRUCTIVE_TOOLS.includes(name))
+    }
+    await client.close()
+  })
+
+  it('prompts/list e resources/list completos', async () => {
+    const client = await mcpClient(srv.url, creatorToken)
+    const { prompts } = await client.listPrompts()
+    expect(prompts).toHaveLength(7)
+    for (const p of prompts) {
+      expect(p.description, p.name).toBeTruthy()
+      expect(p.title, p.name).toBeTruthy()
+    }
+    const { resources } = await client.listResources()
+    expect(resources).toHaveLength(5)
+    for (const r of resources) {
+      expect(r.name, r.uri).toBeTruthy()
+      expect(r.mimeType, r.uri).toMatch(/^(application\/json|text\/markdown)$/)
+      const read = await client.readResource({ uri: r.uri })
+      expect((read.contents[0] as { text: string }).text.length, r.uri).toBeGreaterThan(0)
+    }
+    await client.close()
+  })
+
+  it('todas as tools de leitura respondem com texto + structuredContent no tenant do seed', async () => {
+    const args: Record<string, Record<string, unknown>> = {
+      get_workspace: {},
+      list_accounts: {},
+      get_account_overview: { account: `@${data.rivalHandle.toUpperCase()}` },
+      list_posts: { account: data.ownHandle, limit: 5 },
+      get_post: { post_id: data.postIds[8] },
+      search_posts: { query: 'atrair pacientes' },
+      top_outliers: { kind: 'all', min_tier: 'average' },
+      posting_time_performance: {},
+      list_reddit_posts: { subreddit: `r/${data.subreddit}` },
+      list_pipeline: {},
+      get_pipeline_card: { card_id: data.cardId },
+      get_job: { job_id: data.jobId },
+    }
+    const client = await mcpClient(srv.url, creatorToken)
+    await client.listTools() // o SDK guarda os outputSchema e valida cada structuredContent
+    for (const name of READ_TOOLS) {
+      const res = await client.callTool({ name, arguments: args[name] })
+      expect(res.isError, `${name}: ${JSON.stringify(res.structuredContent)}`).toBeFalsy()
+      const [first] = res.content as { type: string; text: string }[]
+      expect(first!.type, name).toBe('text')
+      expect(first!.text.length, name).toBeGreaterThan(0)
+      const def = TOOLS.find((t) => t.name === name)!
+      expect(def.output.safeParse(res.structuredContent).success, name).toBe(true)
+    }
+    // Os dados do seed aparecem de fato (não é lista vazia).
+    const posts = await client.callTool({ name: 'list_posts', arguments: { account: data.ownHandle } })
+    expect((posts.structuredContent as { posts: unknown[] }).posts.length).toBeGreaterThan(0)
+    const hits = await client.callTool({ name: 'search_posts', arguments: { query: 'x' } })
+    expect((hits.structuredContent as { posts: { id: string }[] }).posts.map((p) => p.id)).toEqual([data.postIds[0]])
+    const card = await client.callTool({ name: 'get_pipeline_card', arguments: { card_id: data.cardId } })
+    expect(card.structuredContent).toMatchObject({ id: data.cardId, title: 'Três erros na primeira consulta' })
+    await client.close()
+
+    const adminClient = await mcpClient(srv.url, adminToken)
+    const res = await adminClient.callTool({ name: 'list_companies', arguments: { query: 'Lumen da Suite' } })
+    expect(res.isError).toBeFalsy()
+    expect((res.content as { text: string }[])[0]!.text.length).toBeGreaterThan(0)
+    expect((res.structuredContent as { companies: { id: string }[] }).companies.map((c) => c.id)).toContain(creator.companyId)
+    await adminClient.close()
   })
 })

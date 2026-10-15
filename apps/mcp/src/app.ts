@@ -33,7 +33,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
 import { recordToolCall } from './audit.js'
-import { verifyMcpToken, type ClientNameLookup } from './auth.js'
+import { activeSession, verifyMcpToken, type ClientNameLookup, type SessionCheck } from './auth.js'
 
 /**
  * `publicUrl` é a URL pública do serviço (sem `/mcp`); `supabaseUrl` é a do
@@ -49,6 +49,8 @@ export type McpAppDeps = {
   publicUrl: string
   supabaseUrl: string
   clientName?: ClientNameLookup
+  /** Confere no Auth se a sessão do token segue viva (padrão: `activeSession(supabase)`, cache de 60 s). */
+  sessionCheck?: SessionCheck
   /** Porta em que o processo escuta (padrão: a do `publicUrl`); entra nos hosts aceitos. */
   port?: number
 }
@@ -156,6 +158,7 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   const resourceMetadataUrl = `${publicUrl}/.well-known/oauth-protected-resource`
   const hosts = allowedHosts(publicUrl, deps.port)
   const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
+  const sessionCheck = deps.sessionCheck ?? activeSession(deps.supabase)
 
   // Clientes no navegador (ex.: MCP Inspector) precisam ler o WWW-Authenticate.
   app.use(
@@ -184,7 +187,7 @@ export function createMcpApp(deps: McpAppDeps): Hono {
     // O `initialize` não persiste (sem estado): o cliente pode mandar o nome a cada requisição;
     // só sem ele vale consultar o registro OAuth.
     const headerName = c.req.header('mcp-client-name')?.trim() || null
-    const auth = await verifyMcpToken(deps.supabase, authorization, headerName ? undefined : deps.clientName)
+    const auth = await verifyMcpToken(deps.supabase, authorization, sessionCheck, headerName ? undefined : deps.clientName)
     if (!auth) {
       const error = authorization ? ', error="invalid_token"' : ''
       c.header('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl}"${error}`)

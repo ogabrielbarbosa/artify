@@ -123,7 +123,7 @@ export async function exchangeCode(client: RegisteredClient, code: string, verif
 }
 
 /** Token OAuth de verdade para `user`, emitido para um cliente recém-registrado. */
-export async function oauthToken(user: TestUser, clientName = 'Cliente de Teste'): Promise<{ accessToken: string; clientId: string }> {
+export async function oauthToken(user: Pick<TestUser, 'supabase'>, clientName = 'Cliente de Teste'): Promise<{ accessToken: string; clientId: string }> {
   const client = await registerClient(clientName)
   const { verifier, challenge } = pkce()
   const { authorizationId } = await startAuthorization(client, challenge)

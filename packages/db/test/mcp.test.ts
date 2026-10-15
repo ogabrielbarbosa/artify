@@ -45,6 +45,15 @@ describe('mcp_audit_log', () => {
     expect(rows.map((r) => r.column_name)).toEqual(expect.arrayContaining(['duration_ms', 'error_code']))
   })
 
+  it('tem índice (profile_id, client_id, created_at) para o histórico por app conectado', async () => {
+    const rows = await adminSql<{ indexdef: string }[]>`
+      select indexdef from pg_indexes
+      where schemaname = 'public' and tablename = 'mcp_audit_log'
+        and indexname = 'mcp_audit_log_profile_client_created_idx'`
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.indexdef).toContain('(profile_id, client_id, created_at)')
+  })
+
   it('app_user insere em mcp_audit_log só para si e para a própria company', async () => {
     const ok = await withUser(sql, a.userId, (tx) => tx.execute(insert(a.companyId, a.userId)))
     expect(ok).toHaveLength(1)

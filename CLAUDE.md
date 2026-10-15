@@ -107,15 +107,6 @@ curl -s localhost:8787/v1/health               # {"ok":true}
 set -a; source .env.example; set +a; PORT=8788 pnpm --filter @repo/mcp dev   # MCP em :8788/mcp
 ```
 
-O `apps/mcp` lê `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT`
-(8788), `MCP_PUBLIC_URL` (URL pública sem `/mcp`, padrão
-`http://localhost:8788`), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
-`GEMINI_*` opcionais (só a busca semântica). O OAuth é o servidor OAuth 2.1 do
-Supabase Auth (`[auth.oauth_server]` no `config.toml`: registro dinâmico ligado,
-consentimento em `/oauth/consentimento` do web). O e2e do OAuth fica fora do
-`pnpm test`: `pnpm --filter @repo/mcp test:e2e` (Playwright; sobe o MCP em :8788
-e reaproveita o web em :3000, ou sobe o `next dev`; precisa do `pnpm build`).
-
 O `apps/api` não carrega `.env` sozinho: as variáveis vêm do ambiente (modelo
 em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
 (`node dist/server.js`).
@@ -174,6 +165,39 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
 - Mudou `[auth]` no `supabase/config.toml` (ex.: redirects)? Reinicie a stack
   do creatorhub: `pnpm exec supabase stop && pnpm exec supabase start`.
 
+### MCP (`apps/mcp`)
+
+```bash
+set -a; source .env.example; set +a; PORT=8788 pnpm --filter @repo/mcp dev   # http://localhost:8788/mcp
+pnpm --filter @repo/mcp test       # protocolo, isolamento, auditoria, revogação (stack local de pé)
+pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa do `pnpm build`)
+```
+
+- Servidor MCP **Streamable HTTP sem estado** em `/mcp` (só `POST`; `GET`/`DELETE`
+  → 405), com proteção contra DNS rebinding (hosts aceitos: o de
+  `MCP_PUBLIC_URL` e localhost/127.0.0.1 na porta local). Metadata OAuth (RFC
+  9728) em `/.well-known/oauth-protected-resource`; healthcheck em `/health`.
+- **Env:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` (8788),
+  `MCP_PUBLIC_URL` (URL pública **sem** `/mcp`, padrão `http://localhost:8788`;
+  entra no `resource` do metadata e no `WWW-Authenticate`, então tem de ser a
+  URL que o assistente enxerga), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
+  `GEMINI_*` opcionais (só a busca semântica; sem eles, `not_configured`). O MCP
+  só enfileira: os workers rodam no `apps/api`.
+- **OAuth:** o authorization server é o OAuth 2.1 do Supabase Auth
+  (`[auth.oauth_server]` no `config.toml`: registro dinâmico ligado,
+  consentimento em `/oauth/consentimento` do web). O `/mcp` só aceita token com
+  `client_id` (o token de sessão do web leva 401, e o `/v1` recusa token OAuth).
+  Além da assinatura, confere a sessão no Auth (`auth.getUser`) com cache de
+  até 60 s por token: revogar a concessão em `/conectar` corta o acesso em no
+  máximo um minuto.
+- Cada `tools/call` grava `mcp_audit_log` (sem argumentos), indexado por
+  `(profile_id, client_id, created_at)` para o histórico de Apps conectados.
+- **Teste manual pendente:** conectar o ChatGPT (Developer Mode → conector com
+  a URL pública `https://<mcp>/mcp`) e o Claude.ai (Settings → Connectors →
+  custom connector com a mesma URL), fazer o OAuth e chamar `get_workspace`.
+  Só dá depois do deploy (precisa de URL pública e das contas do Gabriel); o
+  e2e local cobre o fluxo, não as manias de cada cliente.
+
 ### Deploy (checklist)
 
 - **Vercel (web):** Root Directory `apps/web`; Build Command
@@ -195,11 +219,19 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
   `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o
   link de recuperar senha cai no lugar errado.
 - **Supabase nuvem, OAuth do MCP:** em Auth → OAuth Server, ligar o servidor,
-  Authorization Path `/oauth/consentimento` e o registro dinâmico de clientes
-  (espelho do `[auth.oauth_server]` local).
-- **Railway (mcp):** `pnpm build && pnpm --filter @repo/mcp start`, com
-  `MCP_PUBLIC_URL` = URL pública do serviço (sem `/mcp`). Falta o teste manual
-  da conexão no ChatGPT (Developer Mode) e no Claude.ai depois do deploy.
+  ligar o **registro dinâmico de clientes** e apontar a tela de consentimento
+  para `https://<web>/oauth/consentimento` (Authorization Path
+  `/oauth/consentimento` sobre a Site URL do web), espelho do
+  `[auth.oauth_server]` local.
+- **Railway (mcp), segundo serviço do mesmo projeto da api:** mesmo repo, Build
+  Command `pnpm install --frozen-lockfile && pnpm turbo run build
+  --filter=@repo/mcp`, Start Command `pnpm --filter @repo/mcp start` (`node
+  dist/server.js`), healthcheck `/health`. Env: `DATABASE_URL` (session pooler
+  5432, como a api), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MCP_PUBLIC_URL` = o
+  domínio público do serviço **sem** `/mcp` (ex.: `https://mcp.<domínio>`); o
+  `PORT` vem do Railway. Depois, `NEXT_PUBLIC_MCP_URL` do web = essa URL **com**
+  `/mcp` (redeploy do web) e o **teste manual pendente** com ChatGPT e Claude.ai
+  (seção MCP acima).
 
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),

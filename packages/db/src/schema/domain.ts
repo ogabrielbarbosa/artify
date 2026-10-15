@@ -285,5 +285,8 @@ export const mcpAuditLog = pgTable(
     durationMs: integer('duration_ms'),
     errorCode: text('error_code'),
   },
-  (t) => [unique().on(t.companyId, t.id)],
+  (t) => [
+    unique().on(t.companyId, t.id),
+    index('mcp_audit_log_profile_client_created_idx').on(t.profileId, t.clientId, t.createdAt),
+  ],
 )

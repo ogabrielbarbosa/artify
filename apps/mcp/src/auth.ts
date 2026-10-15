@@ -13,11 +13,14 @@ const bearer = (authorization: string | undefined) => /^Bearer\s+(\S+)$/i.exec(a
 /**
  * Valida o JWT do Supabase (`getClaims`: assinatura, `exp`) e exige `sub` uuid e
  * `client_id`: só token emitido para um cliente OAuth entra no MCP; o token de
- * sessão do web (sem `client_id`) não. Qualquer falha → `null` (o app responde 401).
+ * sessão do web (sem `client_id`) não. Depois confere a sessão no Auth
+ * (`isActive`), para que revogar a concessão corte o acesso sem esperar o `exp`.
+ * Qualquer falha → `null` (o app responde 401).
  */
 export async function verifyMcpToken(
   supabase: SupabaseClient,
   authorization: string | undefined,
+  isActive: SessionCheck,
   lookupName?: ClientNameLookup,
 ): Promise<McpAuth | null> {
   const token = bearer(authorization)
@@ -33,6 +36,7 @@ export async function verifyMcpToken(
   const { sub, client_id: clientId } = claims
   if (typeof sub !== 'string' || !UUID.test(sub)) return null
   if (typeof clientId !== 'string' || !clientId) return null
+  if (!(await isActive(token))) return null
   const clientName = lookupName ? await lookupName(token, clientId).catch(() => null) : null
   return { userId: sub.toLowerCase(), clientId, clientName }
 }
@@ -71,5 +75,38 @@ export function grantsClientName(
     if (!res.ok) return null
     const grants = (await res.json()) as { client?: { id?: string; name?: string | null } }[]
     return remember(clientId, grants.find((g) => g.client?.id === clientId)?.client?.name?.trim() || null)
+  }
+}
+
+/** Diz se a sessão por trás do token ainda existe no Auth (concessão não revogada). */
+export type SessionCheck = (accessToken: string) => Promise<boolean>
+
+/**
+ * Confere a sessão no Auth (`GET /auth/v1/user`, via `auth.getUser(token)`):
+ * revogar a concessão apaga a sessão do cliente OAuth e o Auth passa a recusar
+ * o token, que o `getClaims` (só assinatura e `exp`) ainda aceitaria até expirar.
+ * Guarda só o "válido", por token, por `ttlMs` (≤ 60 s: é o atraso máximo para
+ * a revogação valer), com no máximo `maxEntries` tokens (sai o mais antigo).
+ * Recusa e falha do Auth não entram no cache.
+ */
+export function activeSession(
+  supabase: Pick<SupabaseClient, 'auth'>,
+  { ttlMs = 60_000, maxEntries = 1000, now = Date.now }: { ttlMs?: number; maxEntries?: number; now?: () => number } = {},
+): SessionCheck {
+  const ttl = Math.min(ttlMs, 60_000)
+  const until = new Map<string, number>()
+  return async (accessToken) => {
+    const hit = until.get(accessToken)
+    if (hit !== undefined && hit > now()) return true
+    until.delete(accessToken)
+    try {
+      const { data, error } = await supabase.auth.getUser(accessToken)
+      if (error || !data.user) return false
+    } catch {
+      return false
+    }
+    if (until.size >= maxEntries) until.delete(until.keys().next().value!)
+    until.set(accessToken, now() + ttl)
+    return true
   }
 }

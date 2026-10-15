@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { serve, type ServerType } from '@hono/node-server'
 import type { Sql } from '@repo/db'
 import { createJobsPort } from '@repo/jobs'
-import { createMcpApp } from '../../src/app.js'
+import type { AddressInfo } from 'node:net'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { createMcpApp, type McpAppDeps } from '../../src/app.js'
 import { grantsClientName } from '../../src/auth.js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseClient } from './oauth.js'
 
@@ -27,6 +30,30 @@ export async function startMcp(sql: Sql): Promise<() => Promise<void>> {
     s.once('error', reject)
   })
   return () => new Promise<void>((resolve) => server.close(() => resolve()))
+}
+
+/**
+ * O `apps/mcp` de verdade numa porta efêmera de 127.0.0.1 (o `publicUrl` é essa
+ * URL, então o Host bate com a proteção contra DNS rebinding). `extra` troca
+ * dependências (ex.: `ai` falso para a busca semântica).
+ */
+export async function listenMcp(sql: Sql, extra: Partial<McpAppDeps> = {}): Promise<{ url: string; stop: () => Promise<void> }> {
+  let app: ReturnType<typeof createMcpApp> | undefined
+  const server: ServerType = await new Promise((resolve, reject) => {
+    const s = serve({ fetch: (req) => app!.fetch(req), port: 0, hostname: '127.0.0.1' }, () => resolve(s))
+    s.once('error', reject)
+  })
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  app = createMcpApp({
+    sql,
+    supabase: supabaseClient(),
+    jobs: createJobsPort({ sql, enqueue: async () => {} }),
+    publicUrl: url,
+    supabaseUrl: SUPABASE_URL,
+    clientName: grantsClientName(SUPABASE_URL, SUPABASE_ANON_KEY),
+    ...extra,
+  })
+  return { url, stop: () => new Promise<void>((resolve) => server.close(() => resolve())) }
 }
 
 async function isUp(url: string): Promise<boolean> {
@@ -70,4 +97,15 @@ export async function ensureWeb(timeoutMs = 120_000): Promise<() => Promise<void
     }
     await new Promise((r) => setTimeout(r, 500))
   }
+}
+
+/** Cliente MCP do SDK oficial pela rede, com o token OAuth no `Authorization`. */
+export async function mcpClient(url: string, accessToken: string, name = 'claude-ai'): Promise<Client> {
+  const client = new Client({ name, version: '1.0.0' })
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${accessToken}` } },
+    }),
+  )
+  return client
 }
