@@ -284,6 +284,59 @@ describe('Conexões', () => {
     expect(meCalls()).toBe(meBefore)
   })
 
+  it('Trocar @ com sucesso remove, adiciona e só então recarrega o /v1/me', async () => {
+    db.account.push(account('clinicasorriso', 'own', { posts: [{ count: 50 }] }))
+    const user = await renderPage()
+    await screen.findByText('@clinicasorriso')
+    const meBefore = callsTo('GET', '/v1/me').length
+
+    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
+    await user.type(within(dialog).getByLabelText('Novo @'), '@clinica.nova')
+    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
+
+    expect(await screen.findByText('@clinica.nova')).toBeInTheDocument()
+    expect(callsTo('DELETE', '/v1/accounts/a-1')).toHaveLength(1)
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ handle: '@clinica.nova', kind: 'own' })
+    const order = fetchMock.mock.calls.map(([u, i]) => `${i?.method ?? 'GET'} ${new URL(String(u)).pathname}`)
+    const del = order.indexOf('DELETE /v1/accounts/a-1')
+    const post = order.indexOf('POST /v1/accounts')
+    expect(del).toBeLessThan(post)
+    await waitFor(() => expect(callsTo('GET', '/v1/me').length).toBeGreaterThan(meBefore))
+    expect(order.lastIndexOf('GET /v1/me')).toBeGreaterThan(post)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('Trocar @ para um @ que já é rival não apaga nada', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival'))
+    const user = await renderPage()
+    await screen.findByText('@dra.julianasmile')
+
+    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
+    await user.type(within(dialog).getByLabelText('Novo @'), 'instagram.com/Dra.JulianaSmile')
+    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
+
+    expect(await within(dialog).findByText('Essa conta já está em Rivais ou Referências')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'DELETE')).toHaveLength(0)
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
+  })
+
+  it('Trocar @ para o mesmo @ não faz nada', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    const user = await renderPage()
+    await screen.findByText('@clinicasorriso')
+
+    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
+    await user.type(within(dialog).getByLabelText('Novo @'), '@ClinicaSorriso')
+    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'DELETE' || i?.method === 'POST')).toHaveLength(0)
+  })
+
   it('sem conta própria mostra o formulário do onboarding', async () => {
     await renderPage()
     expect(await screen.findByLabelText('@ do seu Instagram')).toBeInTheDocument()

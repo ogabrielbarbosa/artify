@@ -33,6 +33,8 @@ function ownDetail(a: AccountListItem): string {
 export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const { companyId } = useWorkspace()
   const accounts = useAccounts(companyId, 'own')
+  const rivals = useAccounts(companyId, 'rival')
+  const refs = useAccounts(companyId, 'reference')
   const sync = useSyncAccount()
   const remove = useRemoveAccount()
   const add = useAddAccount()
@@ -64,8 +66,15 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
       setSwapError(connectionErrorMessage(new ApiError(400, 'invalid_handle')))
       return
     }
-    if (looseHandle(nextHandle) === own.handle) {
-      setSwapError('Essa já é a sua conta')
+    const handle = looseHandle(nextHandle)
+    // Mesmo @: nada a trocar (e nada é apagado).
+    if (handle === own.handle) {
+      setSwapOpen(false)
+      return
+    }
+    // O `addAccount own` falharia com `account_exists` depois de já ter apagado a conta antiga.
+    if ([...(rivals.data ?? []), ...(refs.data ?? [])].some((a) => a.handle === handle)) {
+      setSwapError('Essa conta já está em Rivais ou Referências')
       return
     }
     setSwapFrom(own)
