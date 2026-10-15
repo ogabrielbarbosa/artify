@@ -2,7 +2,16 @@ import { sql as dsql } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser } from '@repo/db'
 import type { ToolDef } from '../define.js'
-import { fmtNumber, metricFields, metricWithReason, toNumber, toSaoPauloIso } from '../format.js'
+import { addAccount, removeAccount, syncAccountNow, type AccountRow } from '../../actions/accounts.js'
+import {
+  CONFIRM_FIRST,
+  fmtNumber,
+  jobQueuedLine,
+  metricFields,
+  metricWithReason,
+  toNumber,
+  toSaoPauloIso,
+} from '../format.js'
 import { resolveAccountRef } from '../refs.js'
 import { AccountKind, postLine, PostSummary, selectPostSummaries } from './posts.js'
 
@@ -181,5 +190,102 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
       ]
       return { summary: lines.join('\n'), data }
     })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Ações: add_account, remove_account, sync_account
+// ---------------------------------------------------------------------------
+
+const AccountRef = z.object({
+  id: z.string(),
+  handle: z.string(),
+  kind: AccountKind,
+  status: AccountStatus,
+  origin: Origin,
+  origin_detail: z.string().nullable(),
+})
+const toAccountRef = (r: AccountRow): z.infer<typeof AccountRef> => ({
+  id: r.id,
+  handle: r.handle,
+  kind: r.kind,
+  status: r.status,
+  origin: r.origin,
+  origin_detail: r.originDetail,
+})
+const accountArg = z.string().min(1).describe('Conta: id ou @ (com ou sem `@`).')
+
+const AddAccountInput = z.object({
+  handle: z.string().min(1).describe('@ do Instagram (com ou sem `@`) ou link do perfil.'),
+  kind: z.enum(['own', 'rival']).describe('`own` para a conta do próprio criador (só uma por company), `rival` para concorrente.'),
+})
+const AddAccountOutput = z.object({ account: AccountRef, job_id: z.string() })
+
+export const addAccountTool: ToolDef<typeof AddAccountInput, typeof AddAccountOutput> = {
+  name: 'add_account',
+  title: 'Adicionar conta',
+  description:
+    'Use quando o usuário pedir para acompanhar uma conta do Instagram: a própria (`own`) ou de um rival (`rival`). ' +
+    'Cadastra e dispara a coleta completa dos posts (demora alguns minutos). Conta já cadastrada → ' +
+    '`account_exists`; para atualizar, use `sync_account`.',
+  input: AddAccountInput,
+  output: AddAccountOutput,
+  annotations: {},
+  collects: true,
+  async handler(ctx, args, tc) {
+    const { account, jobId } = await addAccount(tc.deps, ctx, args)
+    return {
+      summary: `Conta @${account.handle} (${KIND_PT[account.kind]}) cadastrada e coleta iniciada (id ${account.id}). ${jobQueuedLine(jobId)}`,
+      data: { account: toAccountRef(account), job_id: jobId },
+    }
+  },
+}
+
+const RemoveAccountInput = z.object({ account: accountArg })
+const RemoveAccountOutput = z.object({
+  account_id: z.string(),
+  handle: z.string(),
+  deleted_posts: z.number().int().describe('Posts da conta apagados junto (com métricas e análises).'),
+})
+
+export const removeAccountTool: ToolDef<typeof RemoveAccountInput, typeof RemoveAccountOutput> = {
+  name: 'remove_account',
+  title: 'Remover conta',
+  description:
+    'Use quando o usuário quiser parar de acompanhar uma conta. Apaga a conta e todos os posts, métricas e ' +
+    `análises dela; devolve quantos posts saíram. ${CONFIRM_FIRST}`,
+  input: RemoveAccountInput,
+  output: RemoveAccountOutput,
+  annotations: { destructiveHint: true },
+  async handler(ctx, args, tc) {
+    const acc = await withUser(tc.deps.sql, ctx.userId, (tx) => resolveAccountRef(tx, ctx, args.account))
+    const { deletedPosts } = await removeAccount(tc.deps, ctx, acc.id)
+    return {
+      summary: `Conta @${acc.handle} removida, com ${deletedPosts} posts apagados.`,
+      data: { account_id: acc.id, handle: acc.handle, deleted_posts: deletedPosts },
+    }
+  },
+}
+
+const SyncAccountInput = z.object({ account: accountArg })
+const SyncAccountOutput = z.object({ account_id: z.string(), handle: z.string(), job_id: z.string() })
+
+export const syncAccountTool: ToolDef<typeof SyncAccountInput, typeof SyncAccountOutput> = {
+  name: 'sync_account',
+  title: 'Sincronizar conta',
+  description:
+    'Use para atualizar agora os posts e métricas recentes de uma conta já cadastrada (sem esperar a coleta ' +
+    'diária). Conta que nunca foi coletada recebe a coleta completa.',
+  input: SyncAccountInput,
+  output: SyncAccountOutput,
+  annotations: {},
+  collects: true,
+  async handler(ctx, args, tc) {
+    const acc = await withUser(tc.deps.sql, ctx.userId, (tx) => resolveAccountRef(tx, ctx, args.account))
+    const { jobId } = await syncAccountNow(tc.deps, ctx, acc.id)
+    return {
+      summary: `Sincronização de @${acc.handle} iniciada. ${jobQueuedLine(jobId)}`,
+      data: { account_id: acc.id, handle: acc.handle, job_id: jobId },
+    }
   },
 }

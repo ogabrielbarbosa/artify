@@ -18,6 +18,7 @@ export {
 } from './actions/pipeline-content.js'
 export {
   createPipelineCard,
+  createPipelineCards,
   deletePipelineCard,
   reorderPipelineCard,
   updatePipelineCard,

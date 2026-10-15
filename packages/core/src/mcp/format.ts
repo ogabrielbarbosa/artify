@@ -165,3 +165,17 @@ export function decodeCursor(cursor: string): Record<string, string> {
   }
   throw new ActionError('invalid_body', 'cursor inválido: use o `next_cursor` devolvido pela própria tool')
 }
+
+// ---------------------------------------------------------------------------
+// Textos das tools de ação
+// ---------------------------------------------------------------------------
+
+/** Fim do texto de toda ação que dispara coleta. */
+export const FOLLOW_JOB = 'use `get_job` com `wait_seconds: 60` para acompanhar'
+
+/** "Job <id> na fila; use `get_job` …": a última frase do texto de uma ação de coleta. */
+export const jobQueuedLine = (jobId: string) => `Job ${jobId} na fila; ${FOLLOW_JOB}`
+
+/** Frase final da descrição das tools destrutivas. */
+export const CONFIRM_FIRST =
+  'Destrutiva e sem desfazer: antes de chamar, confirme com o usuário na conversa o que vai ser apagado.'

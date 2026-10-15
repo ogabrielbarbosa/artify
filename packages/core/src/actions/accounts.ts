@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { normalizeHandle, normalizePostUrl } from '../normalize.js'
@@ -61,16 +61,28 @@ export async function addAccount(
   return { account, jobId }
 }
 
-/** Remove a conta da company do contexto; posts, snapshots e análises vão junto (cascata). */
-export async function removeAccount(deps: ActionDeps, ctx: RequestContext, accountId: string): Promise<void> {
+/**
+ * Remove a conta da company do contexto; posts, snapshots e análises vão junto
+ * (cascata). Devolve quantos posts saíram, contados na mesma transação, antes do delete.
+ */
+export async function removeAccount(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  accountId: string,
+): Promise<{ deletedPosts: number }> {
   if (!isUuid(accountId)) throw new ActionError('not_found')
-  const deleted = await withUser(deps.sql, ctx.userId, (tx) =>
-    tx
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const [posts] = await tx
+      .select({ n: count() })
+      .from(schema.post)
+      .where(and(eq(schema.post.accountId, accountId), eq(schema.post.companyId, ctx.companyId)))
+    const deleted = await tx
       .delete(schema.account)
       .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId)))
-      .returning({ id: schema.account.id }),
-  )
-  if (deleted.length === 0) throw new ActionError('not_found')
+      .returning({ id: schema.account.id })
+    if (deleted.length === 0) throw new ActionError('not_found')
+    return { deletedPosts: posts?.n ?? 0 }
+  })
 }
 
 /**

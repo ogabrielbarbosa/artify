@@ -10,6 +10,7 @@ type CardSource = (typeof schema.cardSource.enumValues)[number]
 type CardPatch = Partial<typeof schema.pipelineCard.$inferInsert>
 
 const card = schema.pipelineCard
+const MAX_BATCH = 10
 
 function cleanTitle(title: string): string {
   const t = title.trim()
@@ -61,6 +62,49 @@ async function lockCard(tx: Tx, ctx: RequestContext, cardId: string): Promise<Pi
   return row
 }
 
+export type NewPipelineCard = {
+  title: string
+  format: CardFormat
+  status?: CardStatus
+  sourcePostId?: string
+  sourceRedditPostId?: string
+  content?: unknown
+}
+
+/** Validação que não precisa do banco: uma origem só, título e `content` do formato. */
+function prepareCard(a: NewPipelineCard) {
+  if (a.sourcePostId !== undefined && a.sourceRedditPostId !== undefined) {
+    throw new ActionError('invalid_body', 'use só uma origem: sourcePostId ou sourceRedditPostId')
+  }
+  return { ...a, title: cleanTitle(a.title), content: parseContent(a.format, a.content ?? {}), status: a.status ?? 'idea' }
+}
+
+async function insertCard(tx: Tx, ctx: RequestContext, a: ReturnType<typeof prepareCard>): Promise<PipelineCardRow> {
+  let sourceType: CardSource = 'free'
+  if (a.sourcePostId !== undefined) {
+    sourceType = await sourceOfPost(tx, ctx, a.sourcePostId)
+  } else if (a.sourceRedditPostId !== undefined) {
+    await assertRedditPost(tx, ctx, a.sourceRedditPostId)
+    sourceType = 'reddit'
+  }
+  const [row] = await tx
+    .insert(card)
+    .values({
+      companyId: ctx.companyId,
+      title: a.title,
+      format: a.format,
+      status: a.status,
+      sourceType,
+      sourcePostId: a.sourcePostId ?? null,
+      sourceRedditPostId: a.sourceRedditPostId ?? null,
+      content: a.content,
+      position: await topPosition(tx, ctx, a.status),
+      ...originOf(ctx),
+    })
+    .returning()
+  return row!
+}
+
 /**
  * Cria um card no topo da coluna (`status`, padrão `idea`). A origem é um post
  * do Instagram (`source_type` = kind da conta), um post do Reddit ou nenhuma
@@ -70,46 +114,53 @@ async function lockCard(tx: Tx, ctx: RequestContext, cardId: string): Promise<Pi
 export async function createPipelineCard(
   deps: ActionDeps,
   ctx: RequestContext,
-  a: {
-    title: string
-    format: CardFormat
-    status?: CardStatus
-    sourcePostId?: string
-    sourceRedditPostId?: string
-    content?: unknown
-  },
+  a: NewPipelineCard,
 ): Promise<PipelineCardRow> {
-  if (a.sourcePostId !== undefined && a.sourceRedditPostId !== undefined) {
-    throw new ActionError('invalid_body', 'use só uma origem: sourcePostId ou sourceRedditPostId')
-  }
-  const title = cleanTitle(a.title)
-  const content = parseContent(a.format, a.content ?? {})
-  const status = a.status ?? 'idea'
+  const prepared = prepareCard(a)
+  return withUser(deps.sql, ctx.userId, (tx) => insertCard(tx, ctx, prepared))
+}
 
-  return withUser(deps.sql, ctx.userId, async (tx) => {
-    let sourceType: CardSource = 'free'
-    if (a.sourcePostId !== undefined) {
-      sourceType = await sourceOfPost(tx, ctx, a.sourcePostId)
-    } else if (a.sourceRedditPostId !== undefined) {
-      await assertRedditPost(tx, ctx, a.sourceRedditPostId)
-      sourceType = 'reddit'
+/**
+ * `detail` com o índice do item: `cards.1.content.slides: …` (caminho do erro
+ * do `content`) ou `cards.1: …`.
+ */
+function batchDetail(i: number, err: ActionError): string {
+  if (!err.detail) return `cards.${i}`
+  if (err.code === 'invalid_content') {
+    return err.detail.startsWith('(content)')
+      ? `cards.${i}.content${err.detail.slice('(content)'.length)}`
+      : `cards.${i}.content.${err.detail}`
+  }
+  return `cards.${i}: ${err.detail}`
+}
+
+/**
+ * Cria de 1 a 10 cards (regras de `createPipelineCard`), tudo ou nada: valida
+ * todos antes e grava numa transação só. Se algum falha, nenhum é criado e o
+ * `detail` do erro começa com `cards.<índice>`.
+ */
+export async function createPipelineCards(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  items: NewPipelineCard[],
+): Promise<PipelineCardRow[]> {
+  if (!Array.isArray(items) || items.length === 0 || items.length > MAX_BATCH) {
+    throw new ActionError('invalid_body', `cards: de 1 a ${MAX_BATCH} itens`)
+  }
+  const atIndex = async <T>(i: number, fn: () => T | Promise<T>): Promise<T> => {
+    try {
+      return await fn()
+    } catch (err) {
+      if (err instanceof ActionError) throw new ActionError(err.code, batchDetail(i, err), err.data)
+      throw err
     }
-    const [row] = await tx
-      .insert(card)
-      .values({
-        companyId: ctx.companyId,
-        title,
-        format: a.format,
-        status,
-        sourceType,
-        sourcePostId: a.sourcePostId ?? null,
-        sourceRedditPostId: a.sourceRedditPostId ?? null,
-        content,
-        position: await topPosition(tx, ctx, status),
-        ...originOf(ctx),
-      })
-      .returning()
-    return row!
+  }
+  const prepared: ReturnType<typeof prepareCard>[] = []
+  for (const [i, item] of items.entries()) prepared.push(await atIndex(i, () => prepareCard(item)))
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const rows: PipelineCardRow[] = []
+    for (const [i, item] of prepared.entries()) rows.push(await atIndex(i, () => insertCard(tx, ctx, item)))
+    return rows
   })
 }
 

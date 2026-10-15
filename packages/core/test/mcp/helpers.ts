@@ -11,8 +11,8 @@ const noJobs = new Proxy({} as JobsPort, {
   get: () => () => Promise.reject(new Error('tool de leitura não enfileira')),
 })
 
-export const makeCaller = (sql: Sql) => {
-  const deps: ActionDeps = { sql, jobs: noJobs }
+export const makeCaller = (sql: Sql, jobs: JobsPort = noJobs) => {
+  const deps: ActionDeps = { sql, jobs }
   return async (name: string, args: Record<string, unknown>, u: U) => {
     const def = TOOLS.find((t) => t.name === name)
     if (!def) throw new Error(`tool ${name} não existe`)

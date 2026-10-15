@@ -2,15 +2,18 @@ import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser, type Tx } from '@repo/db'
 import { ActionError, isUuid } from '../../actions/deps.js'
-import { searchPosts } from '../../actions/posts.js'
+import { analyzePostUrl } from '../../actions/accounts.js'
+import { deletePosts, reanalyzePosts, searchPosts } from '../../actions/posts.js'
 import { normalizePostUrl } from '../../normalize.js'
 import type { ToolDef } from '../define.js'
 import {
+  CONFIRM_FIRST,
   CURSOR_TIME,
   cursorArg,
   decodeCursor,
   encodeCursor,
   fmtNumber,
+  jobQueuedLine,
   limitArg,
   metricFields,
   metricWithReason,
@@ -276,7 +279,7 @@ const GetPostInput = z.object({
 
 const Snapshot = z.object({ captured_at: z.string(), ...metricFields(POST_METRICS) })
 
-const Analysis = z.object({
+export const Analysis = z.object({
   model: z.string(),
   created_at: z.string(),
   transcript: z.string().nullable(),
@@ -296,6 +299,8 @@ const Analysis = z.object({
   content_structure: z.string().nullable(),
   cta: z.string().nullable(),
 })
+
+export type Analysis = z.infer<typeof Analysis>
 
 const GetPostOutput = PostSummary.extend({
   caption: z.string().nullable(),
@@ -329,7 +334,26 @@ const ANALYSIS_COLUMNS = [
 ] as const
 
 /** O código do post no link normalizado (`https://www.instagram.com/p/<code>/`). */
-const shortcodeOf = (normalized: string) => normalized.split('/').at(-2)!
+export const shortcodeOf = (normalized: string) => normalized.split('/').at(-2)!
+
+/** Análise mais recente do post (transcrição ou slides e todos os campos), ou nula. */
+export async function readLatestAnalysis(tx: Tx, companyId: string, postId: string): Promise<Analysis | null> {
+  const [an] = await tx.execute<Record<string, unknown>>(dsql`
+    select model, created_at, slides, ${dsql.raw(ANALYSIS_COLUMNS.join(', '))} from public.post_analysis
+    where post_id = ${postId}::uuid and company_id = ${companyId}::uuid
+    order by created_at desc, id desc limit 1
+  `)
+  if (!an) return null
+  return {
+    model: an.model as string,
+    created_at: toSaoPauloIso(an.created_at as string)!,
+    slides: (typeof an.slides === 'string' ? JSON.parse(an.slides) : an.slides) as Record<string, unknown>[] | null,
+    ...(Object.fromEntries(ANALYSIS_COLUMNS.map((c) => [c, (an[c] as string | null) ?? null])) as Record<
+      (typeof ANALYSIS_COLUMNS)[number],
+      string | null
+    >),
+  }
+}
 
 export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
   name: 'get_post',
@@ -385,24 +409,8 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
         where post_id = ${id}::uuid and company_id = ${ctx.companyId}::uuid
         order by captured_at asc, id asc
       `)
-      const [an] = await tx.execute<Record<string, unknown>>(dsql`
-        select model, created_at, slides, ${dsql.raw(ANALYSIS_COLUMNS.join(', '))} from public.post_analysis
-        where post_id = ${id}::uuid and company_id = ${ctx.companyId}::uuid
-        order by created_at desc, id desc limit 1
-      `)
-
       const baseline = toNumber(extra!.baseline_median)
-      const analysis = an
-        ? {
-            model: an.model as string,
-            created_at: toSaoPauloIso(an.created_at as string)!,
-            slides: (typeof an.slides === 'string' ? JSON.parse(an.slides) : an.slides) as Record<string, unknown>[] | null,
-            ...(Object.fromEntries(ANALYSIS_COLUMNS.map((c) => [c, (an[c] as string | null) ?? null])) as Record<
-              (typeof ANALYSIS_COLUMNS)[number],
-              string | null
-            >),
-          }
-        : null
+      const analysis = await readLatestAnalysis(tx, ctx.companyId, id)
       const data = {
         ...strip(summary),
         caption: extra!.caption,
@@ -639,5 +647,102 @@ export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof Times
         data: { account: { id: acc.id, handle: acc.handle, kind: acc.kind }, period_days: days, cells, best_windows },
       }
     })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Ações: analyze_post_url, reanalyze_post, delete_post
+// ---------------------------------------------------------------------------
+
+const AnalyzeUrlInput = z.object({
+  url: z.string().min(1).describe('Link do post no Instagram (`/p/`, `/reel/`, `/tv/`), com ou sem parâmetros.'),
+})
+const AnalyzeUrlOutput = z.object({
+  job_id: z.string().nullable().describe('Job da análise; nulo quando o post já estava analisado.'),
+  already_analyzed: z.boolean(),
+  post_id: z.string().nullable().describe('Id do post quando ele já está na biblioteca e analisado.'),
+  analysis: Analysis.nullable().describe('A análise pronta (mesmos campos do `get_post`), quando já existia.'),
+})
+
+export const analyzePostUrlTool: ToolDef<typeof AnalyzeUrlInput, typeof AnalyzeUrlOutput> = {
+  name: 'analyze_post_url',
+  title: 'Analisar post por link',
+  description:
+    'Use quando o usuário mandar o link de um post do Instagram para estudar (de qualquer conta). Se o post já ' +
+    'está na biblioteca e analisado, devolve a análise na hora; senão coleta e analisa (transcrição ou slides, ' +
+    'hooks, estrutura) e depois o post aparece em `get_post`.',
+  input: AnalyzeUrlInput,
+  output: AnalyzeUrlOutput,
+  annotations: {},
+  collects: true,
+  async handler(ctx, args, tc) {
+    const normalized = normalizePostUrl(args.url)
+    if (!normalized) throw new ActionError('invalid_url')
+    const done = await withUser(tc.deps.sql, ctx.userId, async (tx) => {
+      const [row] = await tx.execute<{ id: string }>(dsql`
+        select p.id from public.post p
+        where p.company_id = ${ctx.companyId}::uuid and p.platform = 'instagram'
+          and p.external_id = ${shortcodeOf(normalized)} and p.analysis_status = 'done'
+        limit 1`)
+      if (!row) return null
+      const analysis = await readLatestAnalysis(tx, ctx.companyId, row.id)
+      return analysis ? { postId: row.id, analysis } : null
+    })
+    if (done) {
+      const { postId, analysis } = done
+      return {
+        summary:
+          `Esse post já foi analisado (id ${postId}); nada foi enfileirado. Análise (${analysis.model}): ` +
+          `tema "${analysis.topic ?? '—'}"; hook "${analysis.spoken_hook ?? analysis.text_hook ?? '—'}". ` +
+          'Para o post completo use `get_post`.',
+        data: { job_id: null, already_analyzed: true, post_id: postId, analysis },
+      }
+    }
+    const { jobId } = await analyzePostUrl(tc.deps, ctx, normalized)
+    return {
+      summary: `Análise de ${normalized} iniciada. ${jobQueuedLine(jobId)}`,
+      data: { job_id: jobId, already_analyzed: false, post_id: null, analysis: null },
+    }
+  },
+}
+
+const PostIdInput = z.object({ post_id: z.string().min(1).describe('Id do post (de `list_posts`, `get_post` etc.).') })
+const ReanalyzeOutput = z.object({ post_id: z.string(), job_id: z.string() })
+
+export const reanalyzePostTool: ToolDef<typeof PostIdInput, typeof ReanalyzeOutput> = {
+  name: 'reanalyze_post',
+  title: 'Reanalisar post',
+  description:
+    'Use quando a análise de um post falhou (`analysis_status: failed`) ou está incompleta e o usuário quer ' +
+    'refazer. Busca a mídia de novo e substitui a análise.',
+  input: PostIdInput,
+  output: ReanalyzeOutput,
+  annotations: {},
+  collects: true,
+  async handler(ctx, args, tc) {
+    const { jobIds } = await reanalyzePosts(tc.deps, ctx, [args.post_id])
+    const jobId = jobIds[0]!
+    return {
+      summary: `Reanálise do post ${args.post_id} iniciada. ${jobQueuedLine(jobId)}`,
+      data: { post_id: args.post_id, job_id: jobId },
+    }
+  },
+}
+
+const DeletePostOutput = z.object({ post_id: z.string(), deleted: z.literal(true) })
+
+export const deletePostTool: ToolDef<typeof PostIdInput, typeof DeletePostOutput> = {
+  name: 'delete_post',
+  title: 'Apagar post',
+  description:
+    'Use quando o usuário quiser tirar um post da biblioteca (com métricas e análise); cards que apontavam para ' +
+    `ele ficam sem o post. ${CONFIRM_FIRST}`,
+  input: PostIdInput,
+  output: DeletePostOutput,
+  annotations: { destructiveHint: true },
+  async handler(ctx, args, tc) {
+    const { deleted } = await deletePosts(tc.deps, ctx, [args.post_id])
+    if (deleted === 0) throw new ActionError('not_found')
+    return { summary: `Post ${args.post_id} apagado.`, data: { post_id: args.post_id, deleted: true as const } }
   },
 }

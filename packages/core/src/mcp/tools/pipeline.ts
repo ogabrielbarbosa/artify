@@ -2,8 +2,15 @@ import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser } from '@repo/db'
 import { ActionError, isUuid } from '../../actions/deps.js'
+import {
+  createPipelineCard,
+  createPipelineCards,
+  deletePipelineCard,
+  updatePipelineCard,
+  type PipelineCardRow,
+} from '../../actions/pipeline.js'
 import type { ToolDef } from '../define.js'
-import { CURSOR_TIME, cursorArg, decodeCursor, encodeCursor, limitArg, toSaoPauloIso } from '../format.js'
+import { CONFIRM_FIRST, CURSOR_TIME, cursorArg, decodeCursor, encodeCursor, limitArg, toSaoPauloIso } from '../format.js'
 import { PostSummary, postLine, selectPostSummaries } from './posts.js'
 import { REDDIT_COLUMNS, RedditPostSummary, redditLine, toRedditSummary, type RedditRow } from './reddit.js'
 
@@ -188,5 +195,159 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         },
       }
     })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Ações: create_pipeline_card(s), update_pipeline_card, delete_pipeline_card
+// ---------------------------------------------------------------------------
+
+const CONTENT_SHAPES =
+  'Reel: `{ spoken_hook, on_screen_hook, beats: string[], cta, recording_notes }`; ' +
+  'carrossel: `{ slides: [{ title, body }], cta }`. Chaves de outro formato são recusadas (`invalid_content`).'
+
+const contentArg = z.record(z.string(), z.unknown()).describe(`Roteiro do card. ${CONTENT_SHAPES}`)
+
+const CardOutput = CardItem.extend({
+  content: z.record(z.string(), z.unknown()),
+  created_at: z.string(),
+  source_post_id: z.string().nullable(),
+  source_reddit_post_id: z.string().nullable(),
+  published_post_id: z.string().nullable(),
+})
+type CardOutput = z.infer<typeof CardOutput>
+
+const toCard = (r: PipelineCardRow): CardOutput => ({
+  id: r.id,
+  title: r.title,
+  status: r.status,
+  format: r.format,
+  source_type: r.sourceType,
+  origin: r.origin,
+  origin_detail: r.originDetail,
+  updated_at: toSaoPauloIso(r.updatedAt)!,
+  content: (r.content ?? {}) as Record<string, unknown>,
+  created_at: toSaoPauloIso(r.createdAt)!,
+  source_post_id: r.sourcePostId,
+  source_reddit_post_id: r.sourceRedditPostId,
+  published_post_id: r.publishedPostId,
+})
+
+const NewCardInput = z.object({
+  title: z.string().min(1).describe('Título curto da ideia.'),
+  format: CardFormat.describe('`reel` ou `carousel`.'),
+  status: CardStatus.optional().describe('Coluna inicial (padrão `idea`).'),
+  source_post_id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Post do Instagram que inspirou o card; a fonte (`own`/`rival`/`reference`) é deduzida dele.'),
+  source_reddit_post_id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Post do Reddit que inspirou o card (não use junto com `source_post_id`).'),
+  content: contentArg.optional(),
+})
+type NewCardInput = z.infer<typeof NewCardInput>
+
+const toNewCard = (c: NewCardInput) => ({
+  title: c.title,
+  format: c.format,
+  ...(c.status !== undefined ? { status: c.status } : {}),
+  ...(c.source_post_id !== undefined ? { sourcePostId: c.source_post_id } : {}),
+  ...(c.source_reddit_post_id !== undefined ? { sourceRedditPostId: c.source_reddit_post_id } : {}),
+  ...(c.content !== undefined ? { content: c.content } : {}),
+})
+
+export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOutput> = {
+  name: 'create_pipeline_card',
+  title: 'Criar card na pipeline',
+  description:
+    'Use para guardar uma ideia ou roteiro aprovado pelo usuário na pipeline (entra no topo da coluna). Ligue ao ' +
+    'post (`source_post_id`) ou ao post do Reddit (`source_reddit_post_id`) que inspirou; sem nenhum, a fonte é ' +
+    `livre. ${CONTENT_SHAPES} Para várias ideias de uma vez use \`create_pipeline_cards\`.`,
+  input: NewCardInput,
+  output: CardOutput,
+  annotations: {},
+  async handler(ctx, args, tc) {
+    const row = await createPipelineCard(tc.deps, ctx, toNewCard(args))
+    const c = toCard(row)
+    return { summary: `Card criado: ${cardLine(c).slice(2)}`, data: c }
+  },
+}
+
+const NewCardsInput = z.object({
+  cards: z.array(NewCardInput).min(1).max(10).describe('De 1 a 10 cards, cada um no formato de `create_pipeline_card`.'),
+})
+const NewCardsOutput = z.object({ cards: z.array(CardOutput) })
+
+export const createPipelineCardsTool: ToolDef<typeof NewCardsInput, typeof NewCardsOutput> = {
+  name: 'create_pipeline_cards',
+  title: 'Criar vários cards na pipeline',
+  description:
+    'Use para guardar de 1 a 10 ideias aprovadas pelo usuário de uma vez (mesmos campos de ' +
+    '`create_pipeline_card`). Tudo ou nada: se um card for inválido, nenhum é criado e o erro diz o índice ' +
+    '(`cards.<n>`) a corrigir; corrija e mande a lista inteira de novo.',
+  input: NewCardsInput,
+  output: NewCardsOutput,
+  annotations: {},
+  async handler(ctx, args, tc) {
+    const rows = await createPipelineCards(tc.deps, ctx, args.cards.map(toNewCard))
+    const cards = rows.map(toCard)
+    return { summary: [`${cards.length} cards criados.`, ...cards.map(cardLine)].join('\n'), data: { cards } }
+  },
+}
+
+const UpdateCardInput = z.object({
+  card_id: z.string().min(1).describe('Id do card (de `list_pipeline`).'),
+  title: z.string().min(1).optional(),
+  status: CardStatus.optional().describe('Nova coluna: `idea`, `script`, `ready` ou `published`.'),
+  content: contentArg
+    .optional()
+    .describe(`Merge raso: só as chaves enviadas são substituídas, as demais ficam. ${CONTENT_SHAPES}`),
+  published_post_id: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Post da conta própria em que o card virou conteúdo; move o card para `published`. `null` desliga.'),
+})
+
+export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof CardOutput> = {
+  name: 'update_pipeline_card',
+  title: 'Editar card da pipeline',
+  description:
+    'Use para escrever ou revisar o roteiro de um card, mudar o título ou movê-lo de coluna, depois que o usuário ' +
+    'aprovar. O `content` faz merge raso (mande só as chaves que mudam). Quando o conteúdo for publicado, passe ' +
+    '`published_post_id` com o post da conta própria.',
+  input: UpdateCardInput,
+  output: CardOutput,
+  annotations: { idempotentHint: true },
+  async handler(ctx, args, tc) {
+    const row = await updatePipelineCard(tc.deps, ctx, args.card_id, {
+      ...(args.title !== undefined ? { title: args.title } : {}),
+      ...(args.status !== undefined ? { status: args.status } : {}),
+      ...(args.content !== undefined ? { content: args.content } : {}),
+      ...(args.published_post_id !== undefined ? { publishedPostId: args.published_post_id } : {}),
+    })
+    const c = toCard(row)
+    return { summary: `Card atualizado: ${cardLine(c).slice(2)}`, data: c }
+  },
+}
+
+const DeleteCardInput = z.object({ card_id: z.string().min(1).describe('Id do card (de `list_pipeline`).') })
+const DeleteCardOutput = z.object({ card_id: z.string(), deleted: z.literal(true) })
+
+export const deletePipelineCardTool: ToolDef<typeof DeleteCardInput, typeof DeleteCardOutput> = {
+  name: 'delete_pipeline_card',
+  title: 'Apagar card da pipeline',
+  description: `Use quando o usuário quiser descartar um card da pipeline. ${CONFIRM_FIRST}`,
+  input: DeleteCardInput,
+  output: DeleteCardOutput,
+  annotations: { destructiveHint: true },
+  async handler(ctx, args, tc) {
+    await deletePipelineCard(tc.deps, ctx, args.card_id)
+    return { summary: `Card ${args.card_id} apagado.`, data: { card_id: args.card_id, deleted: true as const } }
   },
 }

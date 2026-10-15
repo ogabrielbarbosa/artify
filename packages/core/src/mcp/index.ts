@@ -1,15 +1,31 @@
 import type { ToolDef } from './define.js'
-import { getAccountOverviewTool, listAccountsTool } from './tools/accounts.js'
-import { getJobTool } from './tools/jobs.js'
-import { getPipelineCardTool, listPipelineTool } from './tools/pipeline.js'
 import {
+  addAccountTool,
+  getAccountOverviewTool,
+  listAccountsTool,
+  removeAccountTool,
+  syncAccountTool,
+} from './tools/accounts.js'
+import { getJobTool } from './tools/jobs.js'
+import {
+  createPipelineCardsTool,
+  createPipelineCardTool,
+  deletePipelineCardTool,
+  getPipelineCardTool,
+  listPipelineTool,
+  updatePipelineCardTool,
+} from './tools/pipeline.js'
+import {
+  analyzePostUrlTool,
+  deletePostTool,
   getPostTool,
   listPostsTool,
   postingTimePerformanceTool,
+  reanalyzePostTool,
   searchPostsTool,
   topOutliersTool,
 } from './tools/posts.js'
-import { listRedditPostsTool } from './tools/reddit.js'
+import { addSubredditTool, listRedditPostsTool, removeSubredditTool, syncRedditTool } from './tools/reddit.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 
 export * from './define.js'
@@ -17,8 +33,10 @@ export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
 export { resolveAccountRef, resolveSubredditRef } from './refs.js'
 export { resolveToolCompany, type CompanyOption } from './company.js'
 export {
+  CONFIRM_FIRST,
   decodeCursor,
   encodeCursor,
+  FOLLOW_JOB,
   metricFields,
   metricWithReason,
   NullReason,
@@ -44,4 +62,17 @@ export const TOOLS: ToolDef<any, any>[] = [
   listPipelineTool,
   getPipelineCardTool,
   getJobTool,
+  addAccountTool,
+  removeAccountTool,
+  syncAccountTool,
+  analyzePostUrlTool,
+  reanalyzePostTool,
+  deletePostTool,
+  addSubredditTool,
+  removeSubredditTool,
+  syncRedditTool,
+  createPipelineCardTool,
+  createPipelineCardsTool,
+  updatePipelineCardTool,
+  deletePipelineCardTool,
 ]

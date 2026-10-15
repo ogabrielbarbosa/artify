@@ -210,7 +210,7 @@ describe('removeAccount', () => {
     await expectActionError(removeAccount(deps, ctxOf(a), 'nao-e-uuid'), 'not_found')
   })
 
-  it('apaga a conta e os posts dela', async () => {
+  it('apaga a conta e os posts dela e devolve quantos posts saíram', async () => {
     const u = await user()
     const id = await insertAccount(u, 'vaisumir', 'rival')
     await adminSql`
@@ -218,7 +218,7 @@ describe('removeAccount', () => {
       values (${u.companyId}, ${id}, 'POST1', 'reel')
     `
     const { deps } = fakeDeps()
-    await removeAccount(deps, ctxOf(u), id)
+    expect(await removeAccount(deps, ctxOf(u), id)).toEqual({ deletedPosts: 1 })
     expect(await accountById(id)).toBeUndefined()
     expect(await adminSql`select id from public.post where account_id = ${id}`).toHaveLength(0)
   })
