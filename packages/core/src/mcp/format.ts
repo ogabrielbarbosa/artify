@@ -1,4 +1,7 @@
-/** Convenções de saída das tools do MCP: datas no fuso de São Paulo e mensagens de erro. */
+/** Convenções de saída das tools do MCP: datas no fuso de São Paulo, erros, métricas nulas e cursor. */
+
+import { z } from 'zod'
+import { ActionError } from '../actions/deps.js'
 
 const TZ = 'America/Sao_Paulo'
 
@@ -77,3 +80,85 @@ export function toolErrorMessage(code: ToolErrorCode, detail?: string): string {
 const nf = new Intl.NumberFormat('pt-BR')
 /** Número para o texto do resumo (`1.234`); nulo vira "desconhecido". */
 export const fmtNumber = (n: number | null) => (n === null ? 'desconhecido' : nf.format(n))
+
+// ---------------------------------------------------------------------------
+// Métricas nulas
+// ---------------------------------------------------------------------------
+
+/** Por que uma métrica veio nula: curtidas ocultas pela conta ou dado não fornecido. */
+export const NullReason = z.enum(['hidden_by_account', 'not_provided'])
+export type NullReason = z.infer<typeof NullReason>
+
+/**
+ * Forma única de métrica em todas as tools: campos irmãos `x` e
+ * `x_null_reason`. Valor presente → `x_null_reason: null`; nulo → `likes`
+ * (e o que deriva de curtidas) vira `hidden_by_account`, o resto `not_provided`.
+ * Nunca 0 no lugar de nulo.
+ */
+export function metricWithReason<K extends string>(
+  name: K,
+  value: number | null,
+  reason: NullReason = name === 'likes' ? 'hidden_by_account' : 'not_provided',
+): { [P in K]: number | null } & { [P in `${K}_null_reason`]: NullReason | null } {
+  return { [name]: value, [`${name}_null_reason`]: value === null ? reason : null } as never
+}
+
+/** Shape Zod dos campos de `metricWithReason` (para o `outputSchema`). */
+export function metricFields<const K extends readonly string[]>(
+  names: K,
+  value: z.ZodType<number | null> = z.number().nullable(),
+): { [P in K[number]]: z.ZodType<number | null> } & {
+  [P in K[number] as `${P}_null_reason`]: z.ZodNullable<typeof NullReason>
+} {
+  const shape: Record<string, z.ZodType> = {}
+  for (const n of names) {
+    shape[n] = value
+    shape[`${n}_null_reason`] = NullReason.nullable()
+  }
+  return shape as never
+}
+
+/** numeric/bigint do Postgres chegam como texto: número ou nulo. */
+export const toNumber = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))
+
+// ---------------------------------------------------------------------------
+// Paginação
+// ---------------------------------------------------------------------------
+
+/** Lista: `limit` padrão 20, máximo 50. */
+export const limitArg = z
+  .number()
+  .int()
+  .min(1)
+  .max(50)
+  .optional()
+  .describe('Quantos itens devolver (padrão 20, máximo 50).')
+
+export const cursorArg = z
+  .string()
+  .min(1)
+  .optional()
+  .describe('`next_cursor` da página anterior, para continuar a lista. Use com os mesmos filtros e `sort`.')
+
+/** Cursor opaco: base64url do JSON da chave de ordenação (keyset). */
+export function encodeCursor(value: Record<string, string>): string {
+  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
+}
+
+/** Lê um cursor de `encodeCursor`; qualquer coisa fora disso → `invalid_body`. */
+export function decodeCursor(cursor: string): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.values(value).every((v) => typeof v === 'string')
+    ) {
+      return value as Record<string, string>
+    }
+  } catch {
+    // cai no erro abaixo
+  }
+  throw new ActionError('invalid_body', 'cursor inválido: use o `next_cursor` devolvido pela própria tool')
+}

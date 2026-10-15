@@ -1,0 +1,534 @@
+import { sql as dsql, type SQL } from 'drizzle-orm'
+import { z } from 'zod'
+import { withUser, type Tx } from '@repo/db'
+import { ActionError, isUuid } from '../../actions/deps.js'
+import { searchPosts } from '../../actions/posts.js'
+import { normalizePostUrl } from '../../normalize.js'
+import type { ToolDef } from '../define.js'
+import {
+  cursorArg,
+  decodeCursor,
+  encodeCursor,
+  fmtNumber,
+  limitArg,
+  metricFields,
+  metricWithReason,
+  NullReason,
+  toNumber,
+  toSaoPauloIso,
+} from '../format.js'
+import { resolveAccountRef } from '../refs.js'
+
+// ---------------------------------------------------------------------------
+// Resumo de post: a linha que list_posts, search_posts, top_outliers e o top 3
+// do get_account_overview devolvem (sem transcrição).
+// ---------------------------------------------------------------------------
+
+/** Do maior para o menor: `min_tier` pega este e os anteriores. */
+export const OUTLIER_TIERS = ['viral', 'hit', 'above_average', 'average', 'below_average'] as const
+export const OutlierTier = z.enum(OUTLIER_TIERS)
+export const AccountKind = z.enum(['own', 'rival', 'reference'])
+export const PostFormat = z.enum(['reel', 'carousel', 'image'])
+const AnalysisStatus = z.enum(['pending', 'done', 'failed'])
+
+export const POST_METRICS = ['views', 'likes', 'comments', 'shares'] as const
+
+export const PostSummary = z.object({
+  id: z.string(),
+  account_id: z.string(),
+  account_handle: z.string(),
+  account_kind: AccountKind,
+  format: PostFormat,
+  posted_at: z.string().nullable(),
+  ...metricFields(POST_METRICS),
+  outlier_score: z
+    .number()
+    .nullable()
+    .describe('Views ÷ mediana dos 20 posts anteriores da conta. Nulo com menos de 5 anteriores.'),
+  outlier_tier: OutlierTier.nullable(),
+  topic: z.string().nullable(),
+  spoken_hook: z.string().nullable().describe('Hook falado do reel ou, no carrossel, o texto do slide 1.'),
+  analysis_status: AnalysisStatus,
+  url: z.string().nullable(),
+})
+export type PostSummary = z.infer<typeof PostSummary>
+
+type SummaryRow = {
+  id: string
+  account_id: string
+  account_handle: string
+  account_kind: PostSummary['account_kind']
+  format: PostSummary['format']
+  posted_at: string | null
+  views: number | null
+  likes: number | null
+  comments: number | null
+  shares: number | null
+  outlier_score: string | null
+  outlier_tier: PostSummary['outlier_tier']
+  topic: string | null
+  spoken_hook: string | null
+  analysis_status: PostSummary['analysis_status']
+  url: string | null
+  sort_k: string
+  sort_t: string
+}
+
+const round = (n: number | null, places = 2) => (n === null ? null : Math.round(n * 10 ** places) / 10 ** places)
+
+function toSummary(r: SummaryRow): PostSummary {
+  return {
+    id: r.id,
+    account_id: r.account_id,
+    account_handle: r.account_handle,
+    account_kind: r.account_kind,
+    format: r.format,
+    posted_at: toSaoPauloIso(r.posted_at),
+    ...metricWithReason('views', r.views),
+    ...metricWithReason('likes', r.likes),
+    ...metricWithReason('comments', r.comments),
+    ...metricWithReason('shares', r.shares),
+    outlier_score: round(toNumber(r.outlier_score)),
+    outlier_tier: r.outlier_tier,
+    topic: r.topic,
+    spoken_hook: r.spoken_hook,
+    analysis_status: r.analysis_status,
+    url: r.url,
+  }
+}
+
+/** Chave de ordenação (sempre numeric, nulo por último) de cada `sort`. */
+const SORT_KEY = {
+  recent: dsql`0::numeric`,
+  views: dsql`coalesce(p.views, -1)::numeric`,
+  comments: dsql`coalesce(p.comments, -1)::numeric`,
+  outlier: dsql`coalesce(p.outlier_score, -1)::numeric`,
+} as const
+export type PostSort = keyof typeof SORT_KEY
+
+const SORT_TIME = dsql`coalesce(p.posted_at, '-infinity'::timestamptz)`
+
+/**
+ * Resumos de posts da company `companyId` (`post_with_score` + conta + análise
+ * mais recente), em ordem `sort` desc com desempate por `posted_at` e `id`.
+ * `after` é a chave do último item da página anterior (keyset).
+ */
+export async function selectPostSummaries(
+  tx: Tx,
+  a: {
+    companyId: string
+    where?: SQL[]
+    sort: PostSort
+    limit: number
+    after?: { k: string; t: string; id: string }
+  },
+): Promise<(PostSummary & { cursorKey: { k: string; t: string; id: string } })[]> {
+  const k = SORT_KEY[a.sort]
+  const conds: SQL[] = [dsql`p.company_id = ${a.companyId}::uuid`, ...(a.where ?? [])]
+  if (a.after) {
+    conds.push(dsql`(${k}, ${SORT_TIME}, p.id) < (${a.after.k}::numeric, ${a.after.t}::timestamptz, ${a.after.id}::uuid)`)
+  }
+  const rows = await tx.execute<SummaryRow>(dsql`
+    select
+      p.id, p.account_id, acc.handle as account_handle, acc.kind as account_kind, p.format, p.posted_at,
+      p.views, p.likes, p.comments, p.shares, p.outlier_score, p.outlier_tier, p.analysis_status, p.url,
+      la.topic, coalesce(la.spoken_hook, la.slides -> 0 ->> 'text') as spoken_hook,
+      ${k}::text as sort_k, ${SORT_TIME}::text as sort_t
+    from public.post_with_score p
+    join public.account acc on acc.id = p.account_id and acc.company_id = p.company_id
+    left join lateral (
+      select pa.topic, pa.spoken_hook, pa.slides
+      from public.post_analysis pa
+      where pa.post_id = p.id and pa.company_id = p.company_id
+      order by pa.created_at desc, pa.id desc
+      limit 1
+    ) la on true
+    where ${dsql.join(conds, dsql` and `)}
+    order by ${k} desc, ${SORT_TIME} desc, p.id desc
+    limit ${a.limit}
+  `)
+  return [...rows].map((r) => ({ ...toSummary(r), cursorKey: { k: r.sort_k, t: r.sort_t, id: r.id } }))
+}
+
+const strip = ({ cursorKey: _c, ...p }: PostSummary & { cursorKey?: unknown }): PostSummary => p
+
+/** "2 viral, 3 hit" (só os tiers presentes, do maior ao menor); vazio se nenhum. */
+export function tierCounts(posts: PostSummary[]): string {
+  return OUTLIER_TIERS.map((t) => [t, posts.filter((p) => p.outlier_tier === t).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([t, n]) => `${n} ${t}`)
+    .join(', ')
+}
+
+/** Uma linha por post para o texto: "@fulano reel 12/10: 6x viral, 600 views — tema". */
+export function postLine(p: PostSummary): string {
+  const date = p.posted_at ? p.posted_at.slice(0, 10) : 'sem data'
+  const score = p.outlier_score === null ? '' : ` ${String(p.outlier_score).replace('.', ',')}x ${p.outlier_tier}`
+  return `- @${p.account_handle} ${p.format} ${date}:${score} ${fmtNumber(p.views)} views${p.topic ? ` — ${p.topic}` : ''} (id ${p.id})`
+}
+
+/** `since`/`until`: data (dia de São Paulo) ou data e hora ISO 8601. */
+const dateArg = (what: string) =>
+  z
+    .union([z.iso.datetime({ offset: true }), z.iso.date()])
+    .optional()
+    .describe(`${what} (ISO 8601: \`2026-10-01\` ou \`2026-10-01T09:00:00-03:00\`).`)
+const asTimestamp = (v: string) => (v.length === 10 ? `${v}T00:00:00-03:00` : v)
+
+// ---------------------------------------------------------------------------
+// list_posts
+// ---------------------------------------------------------------------------
+
+const ListPostsInput = z.object({
+  account: z.string().min(1).optional().describe('Conta: id ou @ (com ou sem `@`).'),
+  kind: AccountKind.optional().describe('Tipo de conta: `own` (própria), `rival` ou `reference`.'),
+  format: PostFormat.optional(),
+  since: dateArg('Posts publicados a partir de'),
+  until: dateArg('Posts publicados antes de'),
+  outlier_tier: OutlierTier.optional(),
+  sort: z
+    .enum(['recent', 'views', 'outlier', 'comments'])
+    .optional()
+    .describe('Ordem: `recent` (padrão), `views`, `outlier` ou `comments`; sempre do maior para o menor.'),
+  limit: limitArg,
+  cursor: cursorArg,
+})
+
+const ListPostsOutput = z.object({
+  posts: z.array(PostSummary),
+  next_cursor: z.string().nullable().describe('Passe em `cursor` para a próxima página; nulo quando acabou.'),
+})
+
+const NUMERIC = /^-?\d+(\.\d+)?$/
+
+function readPostsCursor(cursor: string, sort: PostSort): { k: string; t: string; id: string } {
+  const c = decodeCursor(cursor)
+  const { s, k, t, id } = c
+  if (s !== sort) throw new ActionError('invalid_body', `cursor é de outra ordenação (\`sort: ${s}\`)`)
+  if (!k || !NUMERIC.test(k) || !id || !isUuid(id) || !t || (t !== '-infinity' && Number.isNaN(Date.parse(t)))) {
+    throw new ActionError('invalid_body', 'cursor inválido: use o `next_cursor` devolvido pela própria tool')
+  }
+  return { k, t, id }
+}
+
+export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutput> = {
+  name: 'list_posts',
+  title: 'Listar posts',
+  description:
+    'Use para navegar pelos posts coletados (próprios, de rivais e referências) com filtros: conta, tipo de conta, ' +
+    'formato, período, tier de outlier. Ordena por `recent`, `views`, `outlier` ou `comments`. Devolve resumos ' +
+    '(métricas, outlier, tema e hook), sem transcrição; para o post completo use `get_post`. ' +
+    'Pagina com `cursor` (`next_cursor` da resposta anterior).',
+  input: ListPostsInput,
+  output: ListPostsOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  async handler(ctx, args, tc) {
+    const sort = args.sort ?? 'recent'
+    const limit = args.limit ?? 20
+    const after = args.cursor ? readPostsCursor(args.cursor, sort) : undefined
+    return withUser(tc.deps.sql, ctx.userId, async (tx) => {
+      const where: SQL[] = []
+      let handle: string | null = null
+      if (args.account) {
+        const acc = await resolveAccountRef(tx, ctx, args.account)
+        handle = acc.handle
+        where.push(dsql`p.account_id = ${acc.id}::uuid`)
+      }
+      if (args.kind) where.push(dsql`acc.kind = ${args.kind}::public.account_kind`)
+      if (args.format) where.push(dsql`p.format = ${args.format}::public.post_format`)
+      if (args.since) where.push(dsql`p.posted_at >= ${asTimestamp(args.since)}::timestamptz`)
+      if (args.until) where.push(dsql`p.posted_at < ${asTimestamp(args.until)}::timestamptz`)
+      if (args.outlier_tier) where.push(dsql`p.outlier_tier = ${args.outlier_tier}`)
+
+      const rows = await selectPostSummaries(tx, {
+        companyId: ctx.companyId,
+        where,
+        sort,
+        limit: limit + 1,
+        ...(after ? { after } : {}),
+      })
+      const page = rows.slice(0, limit)
+      const last = page.at(-1)
+      const next_cursor = rows.length > limit && last ? encodeCursor({ s: sort, ...last.cursorKey }) : null
+      const posts = page.map(strip)
+
+      const of = handle ? ` de @${handle}` : ''
+      const tiers = tierCounts(posts)
+      const lines = [
+        `${posts.length} posts${of} (ordem: ${sort})${tiers ? `; ${tiers}` : ''}.`,
+        ...posts.map(postLine),
+      ]
+      if (next_cursor) lines.push('Há mais: passe `next_cursor` em `cursor` para a próxima página.')
+      return { summary: lines.join('\n'), data: { posts, next_cursor } }
+    })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// get_post
+// ---------------------------------------------------------------------------
+
+const GetPostInput = z.object({
+  post_id: z.string().min(1).optional().describe('Id do post (de `list_posts`, `top_outliers` etc.).'),
+  url: z.string().min(1).optional().describe('Link do post no Instagram (`/p/`, `/reel/`), se não tiver o id.'),
+})
+
+const Snapshot = z.object({ captured_at: z.string(), ...metricFields(POST_METRICS) })
+
+const Analysis = z.object({
+  model: z.string(),
+  created_at: z.string(),
+  transcript: z.string().nullable(),
+  slides: z.array(z.record(z.string(), z.unknown())).nullable(),
+  spoken_hook: z.string().nullable(),
+  hook_framework: z.string().nullable(),
+  hook_structure: z.string().nullable(),
+  text_hook: z.string().nullable(),
+  visual_hook_graphic: z.string().nullable(),
+  visual_hook_movement: z.string().nullable(),
+  visual_hook_layout: z.string().nullable(),
+  visual_format: z.string().nullable(),
+  audio_hook_structure: z.string().nullable(),
+  audio_hook_specifics: z.string().nullable(),
+  topic: z.string().nullable(),
+  topic_summary: z.string().nullable(),
+  content_structure: z.string().nullable(),
+  cta: z.string().nullable(),
+})
+
+const GetPostOutput = PostSummary.extend({
+  caption: z.string().nullable(),
+  thumbnail_url: z.string().nullable(),
+  duration_seconds: z.number().nullable(),
+  is_pinned: z.boolean(),
+  metrics_updated_at: z.string().nullable(),
+  analysis_error: z.string().nullable(),
+  baseline_median: z.number().nullable().describe('Mediana de views dos 20 posts anteriores da conta.'),
+  baseline_median_null_reason: NullReason.nullable(),
+  snapshots: z.array(Snapshot).describe('Métricas ao longo do tempo, da mais antiga à mais recente.'),
+  analysis: Analysis.nullable().describe('Análise mais recente (transcrição ou slides e todos os campos).'),
+})
+
+const ANALYSIS_COLUMNS = [
+  'transcript',
+  'spoken_hook',
+  'hook_framework',
+  'hook_structure',
+  'text_hook',
+  'visual_hook_graphic',
+  'visual_hook_movement',
+  'visual_hook_layout',
+  'visual_format',
+  'audio_hook_structure',
+  'audio_hook_specifics',
+  'topic',
+  'topic_summary',
+  'content_structure',
+  'cta',
+] as const
+
+/** O código do post no link normalizado (`https://www.instagram.com/p/<code>/`). */
+const shortcodeOf = (normalized: string) => normalized.split('/').at(-2)!
+
+export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
+  name: 'get_post',
+  title: 'Post completo',
+  description:
+    'Use quando precisar do post inteiro para estudar ou se inspirar: métricas e histórico (`snapshots`), outlier ' +
+    'com a mediana de base, legenda e a análise completa (transcrição ou slides, hooks, estrutura, CTA). ' +
+    'Passe `post_id` ou `url`. Post que não está na biblioteca → `not_found`; aí use `analyze_post_url`.',
+  input: GetPostInput,
+  output: GetPostOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  async handler(ctx, args, tc) {
+    if (!args.post_id && !args.url) throw new ActionError('invalid_body', 'passe `post_id` ou `url`')
+    let by: SQL
+    if (args.post_id) {
+      if (!isUuid(args.post_id)) throw new ActionError('not_found')
+      by = dsql`p.id = ${args.post_id.toLowerCase()}::uuid`
+    } else {
+      const normalized = normalizePostUrl(args.url!)
+      if (!normalized) throw new ActionError('invalid_url')
+      by = dsql`p.platform = 'instagram' and p.external_id = ${shortcodeOf(normalized)}`
+    }
+
+    return withUser(tc.deps.sql, ctx.userId, async (tx) => {
+      const [summary] = await selectPostSummaries(tx, { companyId: ctx.companyId, where: [by], sort: 'recent', limit: 1 })
+      if (!summary) {
+        throw new ActionError(
+          'not_found',
+          args.post_id ? 'post não está nesta company' : 'post fora da biblioteca: use `analyze_post_url` com esse link',
+        )
+      }
+      const id = summary.id
+      const [extra] = await tx.execute<{
+        caption: string | null
+        thumbnail_url: string | null
+        duration_seconds: string | null
+        is_pinned: boolean
+        metrics_updated_at: string | null
+        analysis_error: string | null
+        baseline_median: string | null
+      }>(dsql`
+        select caption, thumbnail_url, duration_seconds, is_pinned, metrics_updated_at, analysis_error, baseline_median
+        from public.post_with_score where id = ${id}::uuid and company_id = ${ctx.companyId}::uuid
+      `)
+      const snaps = await tx.execute<{
+        captured_at: string
+        views: number | null
+        likes: number | null
+        comments: number | null
+        shares: number | null
+      }>(dsql`
+        select captured_at, views, likes, comments, shares from public.post_snapshot
+        where post_id = ${id}::uuid and company_id = ${ctx.companyId}::uuid
+        order by captured_at asc, id asc
+      `)
+      const [an] = await tx.execute<Record<string, unknown>>(dsql`
+        select model, created_at, slides, ${dsql.raw(ANALYSIS_COLUMNS.join(', '))} from public.post_analysis
+        where post_id = ${id}::uuid and company_id = ${ctx.companyId}::uuid
+        order by created_at desc, id desc limit 1
+      `)
+
+      const baseline = toNumber(extra!.baseline_median)
+      const analysis = an
+        ? {
+            model: an.model as string,
+            created_at: toSaoPauloIso(an.created_at as string)!,
+            slides: (typeof an.slides === 'string' ? JSON.parse(an.slides) : an.slides) as Record<string, unknown>[] | null,
+            ...(Object.fromEntries(ANALYSIS_COLUMNS.map((c) => [c, (an[c] as string | null) ?? null])) as Record<
+              (typeof ANALYSIS_COLUMNS)[number],
+              string | null
+            >),
+          }
+        : null
+      const data = {
+        ...strip(summary),
+        caption: extra!.caption,
+        thumbnail_url: extra!.thumbnail_url,
+        duration_seconds: toNumber(extra!.duration_seconds),
+        is_pinned: extra!.is_pinned,
+        metrics_updated_at: toSaoPauloIso(extra!.metrics_updated_at),
+        analysis_error: extra!.analysis_error,
+        ...metricWithReason('baseline_median', round(baseline)),
+        snapshots: [...snaps].map((s) => ({
+          captured_at: toSaoPauloIso(s.captured_at)!,
+          ...metricWithReason('views', s.views),
+          ...metricWithReason('likes', s.likes),
+          ...metricWithReason('comments', s.comments),
+          ...metricWithReason('shares', s.shares),
+        })),
+        analysis,
+      }
+
+      const lines = [
+        `Post de @${data.account_handle} (${data.format}, ${data.posted_at ?? 'sem data'}): ${fmtNumber(data.views)} views, ` +
+          `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`,
+        data.outlier_score === null
+          ? 'Outlier: sem base suficiente (menos de 5 posts anteriores).'
+          : `Outlier: ${String(data.outlier_score).replace('.', ',')}x (${data.outlier_tier}) sobre a mediana de ${fmtNumber(data.baseline_median)} views.`,
+        analysis
+          ? `Análise (${analysis.model}): tema "${analysis.topic ?? '—'}"; hook "${data.spoken_hook ?? '—'}".`
+          : `Sem análise ainda (status ${data.analysis_status}).`,
+        `${data.snapshots.length} snapshots de métricas.`,
+      ]
+      return { summary: lines.join('\n'), data }
+    })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// search_posts
+// ---------------------------------------------------------------------------
+
+const SearchPostsInput = z.object({
+  query: z.string().trim().min(1).describe('O que procurar, em linguagem natural (ex.: "preço de clareamento").'),
+  kind: AccountKind.optional().describe('Só posts de contas deste tipo.'),
+  limit: limitArg,
+})
+
+const SearchHit = PostSummary.extend({ similarity: z.number().describe('Similaridade de cosseno, de 0 a 1.') })
+const SearchPostsOutput = z.object({ posts: z.array(SearchHit) })
+
+export const searchPostsTool: ToolDef<typeof SearchPostsInput, typeof SearchPostsOutput> = {
+  name: 'search_posts',
+  title: 'Buscar posts por assunto',
+  description:
+    'Use para achar posts já analisados sobre um assunto, por significado e não só por palavra (busca semântica ' +
+    'sobre tema e hook). Bom para "o que já foi feito sobre X?". Devolve resumos com `similarity`.',
+  input: SearchPostsInput,
+  output: SearchPostsOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  async handler(ctx, args, tc) {
+    const hits = await searchPosts(tc.deps, ctx, {
+      query: args.query,
+      ...(args.kind ? { kind: args.kind } : {}),
+      ...(args.limit ? { limit: args.limit } : {}),
+    })
+    const posts = hits.length
+      ? await withUser(tc.deps.sql, ctx.userId, async (tx) => {
+          const ids = hits.map((h) => h.postId)
+          const rows = await selectPostSummaries(tx, {
+            companyId: ctx.companyId,
+            where: [dsql`p.id in (${dsql.join(ids.map((id) => dsql`${id}::uuid`), dsql`, `)})`],
+            sort: 'recent',
+            limit: ids.length,
+          })
+          const byId = new Map(rows.map((r) => [r.id, strip(r)]))
+          return hits
+            .filter((h) => byId.has(h.postId))
+            .map((h) => ({ ...byId.get(h.postId)!, similarity: round(h.similarity, 3)! }))
+        })
+      : []
+    const lines = [`${posts.length} posts parecidos com "${args.query}".`, ...posts.map(postLine)]
+    return { summary: lines.join('\n'), data: { posts } }
+  },
+}
+
+// ---------------------------------------------------------------------------
+// top_outliers
+// ---------------------------------------------------------------------------
+
+const TopOutliersInput = z.object({
+  kind: z.enum(['own', 'rival', 'all']).optional().describe('`own` (só os seus), `rival` ou `all` (padrão).'),
+  period_days: z.number().int().min(1).max(365).optional().describe('Janela em dias até hoje (padrão 30).'),
+  min_tier: OutlierTier.optional().describe(
+    'Tier mínimo (padrão `hit`), na ordem viral > hit > above_average > average > below_average.',
+  ),
+  limit: limitArg,
+})
+
+const TopOutliersOutput = z.object({ posts: z.array(PostSummary) })
+
+export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutliersOutput> = {
+  name: 'top_outliers',
+  title: 'Posts que mais performaram',
+  description:
+    'Use para achar o que funcionou: os posts com maior outlier (views acima da mediana da própria conta) no ' +
+    'período, seus ou de rivais. É o ponto de partida para gerar ideias. Ordenado por `outlier_score`.',
+  input: TopOutliersInput,
+  output: TopOutliersOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  async handler(ctx, args, tc) {
+    const kind = args.kind ?? 'all'
+    const days = args.period_days ?? 30
+    const minTier = args.min_tier ?? 'hit'
+    const tiers = OUTLIER_TIERS.slice(0, OUTLIER_TIERS.indexOf(minTier) + 1)
+    const where: SQL[] = [
+      dsql`p.outlier_tier in (${dsql.join(tiers.map((t) => dsql`${t}`), dsql`, `)})`,
+      dsql`p.posted_at >= now() - make_interval(days => ${days})`,
+    ]
+    if (kind !== 'all') where.push(dsql`acc.kind = ${kind}::public.account_kind`)
+    const rows = await withUser(tc.deps.sql, ctx.userId, (tx) =>
+      selectPostSummaries(tx, { companyId: ctx.companyId, where, sort: 'outlier', limit: args.limit ?? 20 }),
+    )
+    const posts = rows.map(strip)
+    const who = kind === 'own' ? 'seus' : kind === 'rival' ? 'de rivais' : 'de todas as contas'
+    const tiersText = tierCounts(posts)
+    const lines = [
+      `${posts.length} posts ${who} com tier ≥ ${minTier} nos últimos ${days} dias${tiersText ? `; ${tiersText}` : ''}.`,
+      ...posts.map(postLine),
+    ]
+    return { summary: lines.join('\n'), data: { posts } }
+  },
+}

@@ -323,8 +323,11 @@ describe('admin_companies', () => {
     const err = await pgErrorOf(asAuthenticated(sql, a.userId, (tx) => tx`select * from admin_companies()`))
     expect(err.code).toBe('42501')
 
-    const appUser = await pgErrorOf(withUser(sql, admin.userId, (tx) => tx.execute(dsql`select * from admin_companies()`)))
-    expect(appUser.message).toMatch(/permission denied/)
+    // app_user (core/MCP `list_companies`) também executa, com a mesma checagem de superadmin.
+    const appUser = await pgErrorOf(withUser(sql, a.userId, (tx) => tx.execute(dsql`select * from admin_companies()`)))
+    expect(appUser.code).toBe('42501')
+    const viaCore = await withUser(sql, admin.userId, (tx) => tx.execute(dsql`select company_id from admin_companies()`))
+    expect([...viaCore].some((r) => r.company_id === a.companyId)).toBe(true)
 
     const handle = uniq('own_admin')
     const own = await newAccount(b, 'own', handle)

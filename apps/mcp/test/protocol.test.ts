@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
-import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import { createJobsPort } from '@repo/jobs'
 import { createMcpApp } from '../src/app.js'
 import { grantsClientName } from '../src/auth.js'
@@ -121,6 +121,28 @@ describe('apps/mcp — protocolo', () => {
     expect(tool!.outputSchema!.properties).toHaveProperty('pipeline')
     expect(tool!.annotations).toMatchObject({ readOnlyHint: true })
     await client.close()
+  })
+
+  it('tools/list tem as tools de leitura; list_companies só para o superadmin', async () => {
+    const client = await connect(token.accessToken)
+    const names = (await client.listTools()).tools.map((t) => t.name)
+    for (const name of ['get_workspace', 'list_accounts', 'get_account_overview', 'list_posts', 'get_post', 'search_posts', 'top_outliers']) {
+      expect(names).toContain(name)
+    }
+    expect(names).not.toContain('list_companies')
+    // Escondida = inexistente para quem não é superadmin.
+    await expect(client.callTool({ name: 'list_companies', arguments: {} })).rejects.toThrow(/não existe/)
+    await client.close()
+
+    const admin = await signUpUser('Estúdio do Superadmin', created)
+    await makePlatformAdmin(admin.userId)
+    const adminClient = await connect((await oauthToken(admin, 'Claude')).accessToken)
+    const { tools } = await adminClient.listTools()
+    expect(tools.map((t) => t.name)).toContain('list_companies')
+    const res = await adminClient.callTool({ name: 'list_companies', arguments: { query: 'Estúdio do Protocolo' } })
+    expect(res.isError).toBeFalsy()
+    expect((res.structuredContent as { companies: { id: string }[] }).companies.map((c) => c.id)).toContain(user.companyId)
+    await adminClient.close()
   })
 
   it('tools/call get_workspace devolve resumo em texto e structuredContent válido', async () => {

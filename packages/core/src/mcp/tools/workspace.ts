@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql as dsql } from 'drizzle-orm'
 import { z } from 'zod'
 import { schema, withUser } from '@repo/db'
-import type { ActionDeps } from '../../actions/deps.js'
+import { ActionError, type ActionDeps } from '../../actions/deps.js'
 import type { RequestContext } from '../../context.js'
 import type { ToolDef } from '../define.js'
 import { fmtNumber, toSaoPauloIso } from '../format.js'
@@ -174,5 +174,62 @@ export const getWorkspaceTool: ToolDef<z.ZodObject<{}>, typeof WorkspaceOutput> 
   async handler(ctx, _args, tc) {
     const data = await getWorkspace(tc.deps, ctx)
     return { summary: summarizeWorkspace(data), data }
+  },
+}
+
+// ---------------------------------------------------------------------------
+// list_companies (superadmin)
+// ---------------------------------------------------------------------------
+
+const ListCompaniesInput = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Filtra por parte do nome da company, do @ da conta própria ou do e-mail do dono.'),
+})
+
+const ListCompaniesOutput = z.object({
+  companies: z.array(
+    z.object({ id: z.string(), name: z.string(), own_handle: z.string().nullable(), owner_email: z.string().nullable() }),
+  ),
+})
+
+/** Sem acento, minúsculo: a busca do `query` não depende de caixa nem de acento. */
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+export const listCompaniesTool: ToolDef<typeof ListCompaniesInput, typeof ListCompaniesOutput> = {
+  name: 'list_companies',
+  title: 'Listar companies (superadmin)',
+  description:
+    'Só para superadmin. Use para achar a company de um cliente antes de agir nela: devolve id, nome, @ da conta ' +
+    'própria e e-mail do dono. Depois passe `company` (id, nome ou @) nas outras tools.',
+  input: ListCompaniesInput,
+  output: ListCompaniesOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  adminOnly: true,
+  async handler(ctx, args, tc) {
+    if (!tc.isPlatformAdmin) throw new ActionError('forbidden', 'list_companies é só para superadmin')
+    const rows = await withUser(tc.deps.sql, ctx.userId, (tx) =>
+      tx.execute<{ company_id: string; name: string; own_handle: string | null; owner_email: string | null }>(
+        dsql`select company_id, name, own_handle, owner_email from public.admin_companies()`,
+      ),
+    )
+    const q = args.query ? fold(args.query.replace(/^@/, '')) : null
+    const companies = [...rows]
+      .map((r) => ({ id: r.company_id, name: r.name, own_handle: r.own_handle, owner_email: r.owner_email }))
+      .filter((c) => !q || [c.name, c.own_handle, c.owner_email].some((v) => v !== null && fold(v).includes(q)))
+    const lines = [
+      `${companies.length} companies${args.query ? ` para "${args.query}"` : ''}.`,
+      ...companies.map(
+        (c) => `- ${c.name}${c.own_handle ? ` (@${c.own_handle})` : ''}${c.owner_email ? `, dono ${c.owner_email}` : ''}: ${c.id}`,
+      ),
+    ]
+    return { summary: lines.join('\n'), data: { companies } }
   },
 }
