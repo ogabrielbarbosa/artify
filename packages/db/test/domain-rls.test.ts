@@ -132,6 +132,11 @@ describe('RLS do domínio', () => {
     expect(rows.map((r) => r.company_id)).toEqual([a.companyId])
   })
 
+  it.each(USER_WRITABLE)('%s: A não grava created_by de outro usuário', async (table) => {
+    const msg = await pgErrorOf(withUser(sql, a.userId, (tx) => tx.execute(userInsert(table, a.companyId, b.userId))))
+    expect(msg).toMatch(/violates row-level security/)
+  })
+
   it.each(WORKER_ONLY)('%s: authenticated não escreve', async (table) => {
     const msg = await pgErrorOf(
       withUser(sql, a.userId, (tx) =>
@@ -199,10 +204,30 @@ describe('integridade', () => {
     await adminSql`delete from pipeline_card where id = ${card!.id}`
   })
 
+  it('card sem format nasce como reel', async () => {
+    const [card] = await withUser(sql, a.userId, (tx) =>
+      tx.execute<{ format: string }>(dsql`insert into pipeline_card (company_id, title, origin)
+        values (${a.companyId}, 'sem formato', 'web') returning format`),
+    )
+    expect(card!.format).toBe('reel')
+  })
+
+  it('update em card avança updated_at', async () => {
+    const [card] = await adminSql`
+      insert into pipeline_card (company_id, title, origin, updated_at)
+      values (${a.companyId}, 'antigo', 'web', now() - interval '1 hour') returning id, updated_at`
+    await withUser(sql, a.userId, (tx) =>
+      tx.execute(dsql`update pipeline_card set title = 'novo' where id = ${card!.id}`),
+    )
+    const [after] = await adminSql`select updated_at from pipeline_card where id = ${card!.id}`
+    expect((after!.updated_at as Date).getTime()).toBeGreaterThan((card!.updated_at as Date).getTime())
+    expect(Date.now() - (after!.updated_at as Date).getTime()).toBeLessThan(60_000)
+  })
+
   it('toda tabela de public tem RLS ligada e ao menos uma policy', async () => {
     const rows = await adminSql`
       select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r'
+      where n.nspname = 'public' and c.relkind in ('r', 'p')
         and (not c.relrowsecurity or not exists (select 1 from pg_policy p where p.polrelid = c.oid))`
     expect(rows.map((r) => r.relname)).toEqual([])
   })

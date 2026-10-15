@@ -241,7 +241,7 @@ export const pipelineCard = pgTable(
   {
     ...common(),
     status: cardStatus('status').notNull().default('idea'),
-    format: cardFormat('format'),
+    format: cardFormat('format').notNull().default('reel'),
     title: text('title').notNull(),
     sourceType: cardSource('source_type').notNull().default('free'),
     sourcePostId: uuid('source_post_id'),

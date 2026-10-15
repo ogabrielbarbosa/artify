@@ -197,7 +197,7 @@ create table public.pipeline_card (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.company (id) on delete cascade,
   status public.card_status not null default 'idea',
-  format public.card_format,
+  format public.card_format not null default 'reel',
   title text not null,
   source_type public.card_source not null default 'free',
   source_post_id uuid,
@@ -236,6 +236,29 @@ create table public.mcp_audit_log (
 );
 
 -- ---------------------------------------------------------------------------
+-- updated_at
+-- ---------------------------------------------------------------------------
+
+create function public.set_updated_at()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- Só roda como trigger; ninguém chama direto.
+revoke all on function public.set_updated_at() from public, anon, authenticated;
+
+create trigger pipeline_card_set_updated_at
+  before update on public.pipeline_card
+  for each row execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------------
 -- Grants: authenticated escreve só o que é dele; o resto vem dos workers
 -- (conexão privilegiada). anon não recebe nada (default privileges da tenancy).
 -- ---------------------------------------------------------------------------
@@ -268,21 +291,76 @@ alter table public.reddit_post enable row level security;
 alter table public.pipeline_card enable row level security;
 alter table public.mcp_audit_log enable row level security;
 
--- Escrita pelo usuário.
-create policy account_all on public.account
-  for all to authenticated
-  using (company_id in (select public.current_company_ids()))
-  with check (company_id in (select public.current_company_ids()));
+-- Escrita pelo usuário: select/delete pela company; insert/update também exigem
+-- que created_by seja nulo ou o próprio usuário.
+create policy account_select on public.account
+  for select to authenticated
+  using (company_id in (select public.current_company_ids()));
 
-create policy subreddit_all on public.subreddit
-  for all to authenticated
-  using (company_id in (select public.current_company_ids()))
-  with check (company_id in (select public.current_company_ids()));
+create policy account_insert on public.account
+  for insert to authenticated
+  with check (
+    company_id in (select public.current_company_ids())
+    and (created_by is null or created_by = (select auth.uid()))
+  );
 
-create policy pipeline_card_all on public.pipeline_card
-  for all to authenticated
+create policy account_update on public.account
+  for update to authenticated
   using (company_id in (select public.current_company_ids()))
-  with check (company_id in (select public.current_company_ids()));
+  with check (
+    company_id in (select public.current_company_ids())
+    and (created_by is null or created_by = (select auth.uid()))
+  );
+
+create policy account_delete on public.account
+  for delete to authenticated
+  using (company_id in (select public.current_company_ids()));
+
+create policy subreddit_select on public.subreddit
+  for select to authenticated
+  using (company_id in (select public.current_company_ids()));
+
+create policy subreddit_insert on public.subreddit
+  for insert to authenticated
+  with check (
+    company_id in (select public.current_company_ids())
+    and (created_by is null or created_by = (select auth.uid()))
+  );
+
+create policy subreddit_update on public.subreddit
+  for update to authenticated
+  using (company_id in (select public.current_company_ids()))
+  with check (
+    company_id in (select public.current_company_ids())
+    and (created_by is null or created_by = (select auth.uid()))
+  );
+
+create policy subreddit_delete on public.subreddit
+  for delete to authenticated
+  using (company_id in (select public.current_company_ids()));
+
+create policy pipeline_card_select on public.pipeline_card
+  for select to authenticated
+  using (company_id in (select public.current_company_ids()));
+
+create policy pipeline_card_insert on public.pipeline_card
+  for insert to authenticated
+  with check (
+    company_id in (select public.current_company_ids())
+    and (created_by is null or created_by = (select auth.uid()))
+  );
+
+create policy pipeline_card_update on public.pipeline_card
+  for update to authenticated
+  using (company_id in (select public.current_company_ids()))
+  with check (
+    company_id in (select public.current_company_ids())
+    and (created_by is null or created_by = (select auth.uid()))
+  );
+
+create policy pipeline_card_delete on public.pipeline_card
+  for delete to authenticated
+  using (company_id in (select public.current_company_ids()));
 
 -- Só worker escreve; usuário lê.
 create policy account_snapshot_select on public.account_snapshot
