@@ -2,8 +2,9 @@
 // domínio gravados direto no banco (conexão superuser de `@repo/db/testing`). Sem Apify nem Gemini.
 import { randomBytes } from 'node:crypto'
 import type { TxSql } from '@repo/db'
-import { adminSql, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import { seedFixture, type SeedFixture } from './fixture'
+import { assertLocalDatabase } from './local-db'
 
 export { seedFixture, type SeedFixture }
 
@@ -29,6 +30,7 @@ export const generatePassword = () => randomBytes(12).toString('base64url')
 
 /** Apaga os usuários do seed (e as companies de que são donos). */
 export async function purgeSeed(prefix: string, all = false): Promise<void> {
+  assertLocalDatabase(databaseUrl)
   const rows = all
     ? await adminSql<{ id: string }[]>`
         select id from auth.users where email = ${`${prefix}@teste.dev`} or email like ${`${prefix}-%@teste.dev`}`
@@ -354,6 +356,7 @@ async function insertOtherCompanyData(tx: Tx, f: SeedFixture, u: SeedUser) {
  * segunda company.
  */
 export async function seed(o: SeedOptions): Promise<SeedResult> {
+  assertLocalDatabase(databaseUrl)
   const fixture = seedFixture(o.prefix)
   await purgeSeed(o.prefix, o.purgeAll)
   const creator = await signUp(o, fixture.creator, generatePassword())

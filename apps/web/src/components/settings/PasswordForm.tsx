@@ -35,23 +35,28 @@ export function PasswordForm() {
     if (Object.keys(found).length > 0) return
 
     setLoading(true)
-    const supabase = getSupabaseBrowser()
-    const check = await supabase.auth.signInWithPassword({ email, password: current })
-    if (check.error) {
-      setLoading(false)
-      setErrors({ current: 'Senha atual incorreta' })
-      return
-    }
-    const { error } = await supabase.auth.updateUser({ password: next })
-    setLoading(false)
-    if (error) {
+    try {
+      const supabase = getSupabaseBrowser()
+      const check = await supabase.auth.signInWithPassword({ email, password: current })
+      if (check.error) {
+        setErrors({ current: 'Senha atual incorreta' })
+        return
+      }
+      const { error } = await supabase.auth.updateUser({ password: next })
+      if (error) {
+        setFailed(true)
+        return
+      }
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+      toast({ title: 'Senha alterada' })
+    } catch {
+      // Rede caiu (fetch rejeitou): mesmo aviso, e o botão volta.
       setFailed(true)
-      return
+    } finally {
+      setLoading(false)
     }
-    setCurrent('')
-    setNext('')
-    setConfirm('')
-    toast({ title: 'Senha alterada' })
   }
 
   return (

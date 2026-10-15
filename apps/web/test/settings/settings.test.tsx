@@ -146,6 +146,19 @@ describe('Configurações', () => {
     expect(auth.updateUser).not.toHaveBeenCalled()
   })
 
+  it('falha de rede ao trocar senha mostra o aviso e libera o botão', async () => {
+    auth.signInWithPassword.mockResolvedValue({ error: null })
+    auth.updateUser.mockRejectedValue(new TypeError('Failed to fetch'))
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Senha atual'), 'senhaantiga1')
+    await user.type(screen.getByLabelText('Nova senha'), 'nova-senha-123!')
+    await user.type(screen.getByLabelText('Confirmar nova senha'), 'nova-senha-123!')
+    await user.click(screen.getByRole('button', { name: 'Trocar senha' }))
+    expect(await screen.findByText('Não foi possível trocar a senha')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Trocar senha' })).toBeEnabled()
+  })
+
   it('zona de perigo: apagar projeto desabilitado', () => {
     renderPage()
     expect(screen.getByRole('button', { name: 'Apagar projeto' })).toBeDisabled()

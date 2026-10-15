@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from './lib/database.types'
+import { safeNext } from './lib/safe-next'
 
 /** Rotas abertas sem sessão. */
 const PUBLIC_PATHS = [
@@ -11,7 +12,7 @@ const PUBLIC_PATHS = [
   // Vitrine do design system; em produção a página responde 404.
   ...(process.env.NODE_ENV === 'production' ? [] : ['/ui']),
 ]
-/** Com sessão, estas mandam para o Dashboard. */
+/** Com sessão, estas mandam para o `?next=` (ou o Dashboard). */
 const GUEST_ONLY_PATHS = ['/login', '/cadastro']
 
 const matches = (pathname: string, paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))
@@ -19,6 +20,9 @@ const matches = (pathname: string, paths: string[]) => paths.some((p) => pathnam
 /** Renova a sessão do Supabase (cookies) e protege as rotas do app. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
+  // Cache-Control/Expires/Pragma de quando a sessão renova: resposta com cookie de auth não pode
+  // ficar em cache de CDN (o token de um iria para outro). O Supabase só os passa na 1ª escrita.
+  const noCache: Record<string, string> = {}
 
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,10 +30,12 @@ export async function proxy(request: NextRequest) {
     {
       cookies: {
         getAll: () => request.cookies.getAll(),
-        setAll: (toSet) => {
+        setAll: (toSet, headers) => {
+          Object.assign(noCache, headers)
           for (const { name, value } of toSet) request.cookies.set(name, value)
           response = NextResponse.next({ request })
           for (const { name, value, options } of toSet) response.cookies.set(name, value, options)
+          for (const [key, value] of Object.entries(noCache)) response.headers.set(key, value)
         },
       },
     },
@@ -42,8 +48,9 @@ export async function proxy(request: NextRequest) {
 
   const redirect = (to: URL) => {
     const res = NextResponse.redirect(to)
-    // Leva junto os cookies da sessão renovada.
+    // Leva junto os cookies da sessão renovada (e os headers que impedem cache).
     for (const cookie of response.cookies.getAll()) res.cookies.set(cookie)
+    for (const [key, value] of Object.entries(noCache)) res.headers.set(key, value)
     return res
   }
 
@@ -53,7 +60,8 @@ export async function proxy(request: NextRequest) {
     return redirect(to)
   }
   if (signedIn && matches(pathname, GUEST_ONLY_PATHS)) {
-    return redirect(new URL('/', request.url))
+    // Já logado: vai para onde ia (`?next=` seguro) em vez de sempre para o Dashboard.
+    return redirect(new URL(safeNext(request.nextUrl.searchParams.get('next')), request.url))
   }
   return response
 }

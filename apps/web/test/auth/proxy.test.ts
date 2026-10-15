@@ -1,0 +1,78 @@
+import { NextRequest } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+type SetAll = (
+  cookies: { name: string; value: string; options: Record<string, unknown> }[],
+  headers: Record<string, string>,
+) => void
+
+/** Supabase falso: `claims` decide se há sessão; `refresh` simula a renovação (cookies + cache headers). */
+const ssr = vi.hoisted(() => ({ signedIn: false, refresh: false }))
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: (_url: string, _key: string, opts: { cookies: { setAll: SetAll } }) => ({
+    auth: {
+      getClaims: async () => {
+        if (ssr.refresh) {
+          opts.cookies.setAll([{ name: 'sb-token', value: 'novo', options: { path: '/' } }], {
+            'Cache-Control': 'private, no-cache, no-store, must-revalidate, max-age=0',
+            Expires: '0',
+            Pragma: 'no-cache',
+          })
+        }
+        return { data: ssr.signedIn ? { claims: { sub: 'u-1' } } : null }
+      },
+    },
+  }),
+}))
+
+import { proxy } from '../../src/proxy'
+
+const req = (path: string) => new NextRequest(new URL(path, 'http://localhost:3000'))
+
+beforeEach(() => {
+  ssr.signedIn = false
+  ssr.refresh = false
+})
+
+describe('proxy', () => {
+  it('sem sessão em rota do app → /login?next=', async () => {
+    const res = await proxy(req('/pipeline?card=1'))
+    expect(res.status).toBe(307)
+    const to = new URL(res.headers.get('location')!)
+    expect(to.pathname).toBe('/login')
+    expect(to.searchParams.get('next')).toBe('/pipeline?card=1')
+  })
+
+  it('com sessão em /login respeita o ?next= seguro', async () => {
+    ssr.signedIn = true
+    const res = await proxy(req('/login?next=%2Fbiblioteca%3Fkind%3Drival'))
+    expect(new URL(res.headers.get('location')!).pathname + new URL(res.headers.get('location')!).search).toBe(
+      '/biblioteca?kind=rival',
+    )
+  })
+
+  it('com sessão em /cadastro com ?next= de fora (ou de auth) vai para /', async () => {
+    ssr.signedIn = true
+    for (const next of ['https://evil.example', '//evil.example', '/login']) {
+      const res = await proxy(req(`/cadastro?next=${encodeURIComponent(next)}`))
+      expect(res.headers.get('location')).toBe('http://localhost:3000/')
+    }
+    const plain = await proxy(req('/login'))
+    expect(plain.headers.get('location')).toBe('http://localhost:3000/')
+  })
+
+  it('sessão renovada: cookies e cache-control vão na resposta e no redirect', async () => {
+    ssr.signedIn = true
+    ssr.refresh = true
+    const next = await proxy(req('/pipeline'))
+    expect(next.cookies.get('sb-token')?.value).toBe('novo')
+    expect(next.headers.get('cache-control')).toMatch(/no-store/)
+    expect(next.headers.get('pragma')).toBe('no-cache')
+
+    const redirect = await proxy(req('/login'))
+    expect(redirect.status).toBe(307)
+    expect(redirect.cookies.get('sb-token')?.value).toBe('novo')
+    expect(redirect.headers.get('cache-control')).toMatch(/no-store/)
+    expect(redirect.headers.get('expires')).toBe('0')
+  })
+})
