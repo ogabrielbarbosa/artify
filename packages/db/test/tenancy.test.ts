@@ -156,15 +156,15 @@ describe('isolamento', () => {
     }
   })
 
-  it('privilégios em public: authenticated/anon só leem; app_user sem TRUNCATE/REFERENCES/TRIGGER (nem em tabela nova)', async () => {
+  it('privilégios em public: authenticated/anon só leem; app_user sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN (nem em tabela nova)', async () => {
     const offending = (tx: Sql | postgres.TransactionSql) => tx<{ rel: string; role: string; priv: string }[]>`
       select c.relname as rel, r.role, p.priv
       from pg_class c
       cross join (values ('authenticated'), ('anon'), ('app_user')) r(role)
-      cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(priv)
+      cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER'), ('MAINTAIN')) p(priv)
       where c.relnamespace = 'public'::regnamespace
         and c.relkind in ('r', 'p', 'v', 'm', 'f')
-        and (r.role <> 'app_user' or p.priv in ('TRUNCATE', 'REFERENCES', 'TRIGGER'))
+        and (r.role <> 'app_user' or p.priv in ('TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'))
         and (
           has_table_privilege(r.role, c.oid, p.priv)
           or (p.priv in ('INSERT', 'UPDATE', 'REFERENCES') and has_any_column_privilege(r.role, c.oid, p.priv))

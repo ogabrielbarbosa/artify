@@ -54,10 +54,10 @@ export function createServiceDb(sql: Sql): PostgresJsDatabase<Schema> {
 /**
  * Roda `fn` numa transação como o usuário: claims do JWT (role `authenticated`,
  * como o PostgREST) e papel `app_user`, o único que escreve como usuário, para
- * que a RLS decida o que ele enxerga e altera. `auth.uid()` lê as claims, então
- * as policies funcionam igual. Os dois `set_config` usam `is_local = true`,
- * então valem só até o fim da transação e não vazam para a próxima consulta da
- * mesma conexão do pool.
+ * que a RLS decida o que ele enxerga e altera. As policies usam
+ * `current_profile_id()`, que lê essas claims. Os dois `set_config` usam
+ * `is_local = true`, então valem só até o fim da transação e não vazam para a
+ * próxima consulta da mesma conexão do pool.
  */
 export function withUser<T>(sql: Sql, userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const claims = JSON.stringify({ sub: userId, role: 'authenticated' })
