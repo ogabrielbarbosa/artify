@@ -72,11 +72,22 @@ export type PostCardProps = {
   selecting?: boolean
   onRetry?: () => void
   retrying?: boolean
+  /** @ em destaque (lime): Outliers recentes do Dashboard, onde se misturam meus posts e dos rivais. */
+  highlightHandle?: boolean
   className?: string
 }
 
 /** Card de post (mapa §0): capa, formato, outlier, @, data, métricas e a linha de análise. */
-export function PostCard({ post, selected = false, onSelectedChange, selecting, onRetry, retrying, className }: PostCardProps) {
+export function PostCard({
+  post,
+  selected = false,
+  onSelectedChange,
+  selecting,
+  onRetry,
+  retrying,
+  highlightHandle,
+  className,
+}: PostCardProps) {
   const handle = `@${post.account.handle}`
   const date = post.posted_at ? formatRelative(post.posted_at) : null
   return (
@@ -125,7 +136,10 @@ export function PostCard({ post, selected = false, onSelectedChange, selecting, 
         <div className="flex items-center justify-between gap-2">
           <Link
             href={postHref(post.id)}
-            className="min-w-0 truncate rounded-xs text-sm font-medium text-text-primary outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
+            className={cn(
+              'min-w-0 truncate rounded-xs text-sm font-medium outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring',
+              highlightHandle ? 'text-brand' : 'text-text-primary',
+            )}
           >
             {handle}
           </Link>

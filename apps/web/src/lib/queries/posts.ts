@@ -79,12 +79,12 @@ const POST_SELECT =
   'account:account!post_company_id_account_id_fkey!inner(handle, avatar_url, kind), ' +
   'analysis:post_analysis!post_analysis_company_id_post_id_fkey(topic, created_at)'
 
-type PostQueryRow = Omit<PostListItem, 'topic' | 'outlier_score'> & {
+export type PostQueryRow = Omit<PostListItem, 'topic' | 'outlier_score'> & {
   outlier_score: number | string | null
   analysis: { topic: string | null }[] | null
 }
 
-function toItem({ analysis, outlier_score, ...row }: PostQueryRow): PostListItem {
+export function toItem({ analysis, outlier_score, ...row }: PostQueryRow): PostListItem {
   return {
     ...row,
     // numeric do Postgres pode vir como texto.
@@ -93,7 +93,8 @@ function toItem({ analysis, outlier_score, ...row }: PostQueryRow): PostListItem
   }
 }
 
-function postsQuery(companyId: string) {
+/** `post_with_score` com conta e tema, já filtrado pela company (Biblioteca e Dashboard). */
+export function postsQuery(companyId: string) {
   return (
     getSupabaseBrowser()
       .from('post_with_score')
