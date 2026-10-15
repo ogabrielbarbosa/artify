@@ -8,7 +8,7 @@ import { Alert, Button, Input } from '@/components/ui'
 import { getSupabaseBrowser } from '@/lib/supabase-browser'
 import { AuthCard } from './AuthCard'
 
-type LoginError = 'credentials' | 'unknown' | null
+type LoginError = 'credentials' | 'unconfirmed' | 'unknown' | null
 
 /** Login com e-mail e senha; sucesso vai para `next` (já sanitizado pela página). */
 export function LoginForm({ next }: { next: string }) {
@@ -25,7 +25,9 @@ export function LoginForm({ next }: { next: string }) {
     const { error: err } = await getSupabaseBrowser().auth.signInWithPassword({ email: email.trim(), password })
     if (err) {
       setLoading(false)
-      setError(err.code === 'invalid_credentials' || err.status === 400 ? 'credentials' : 'unknown')
+      setError(
+        err.code === 'invalid_credentials' ? 'credentials' : err.code === 'email_not_confirmed' ? 'unconfirmed' : 'unknown',
+      )
       return
     }
     // O (app)/layout manda para o onboarding se a company ainda não tem conta própria.
@@ -41,6 +43,14 @@ export function LoginForm({ next }: { next: string }) {
             icon={CircleAlert}
             title="E-mail ou senha incorretos"
             description="Confira os dados e tente de novo."
+          />
+        )}
+        {error === 'unconfirmed' && (
+          <Alert
+            tone="error"
+            icon={CircleAlert}
+            title="Confirme seu e-mail para entrar"
+            description="Abra o link que enviamos para o seu e-mail."
           />
         )}
         {error === 'unknown' && (

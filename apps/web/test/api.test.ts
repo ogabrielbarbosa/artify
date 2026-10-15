@@ -58,6 +58,27 @@ describe('apiFetch', () => {
     expect(headersOf(0).has('x-company-id')).toBe(false)
   })
 
+  it('companyId explícito vence a company atuante (e null omite o header)', async () => {
+    setActingCompany('c-global')
+    fetchMock.mockImplementation(async () => json(200, {}))
+    await apiFetch('/v1/me', { companyId: 'c-explicita' })
+    await apiFetch('/v1/me', { companyId: null })
+    expect(headersOf(0).get('x-company-id')).toBe('c-explicita')
+    expect(headersOf(1).has('x-company-id')).toBe(false)
+  })
+
+  it('o header é o da hora da chamada, mesmo se a company mudar durante o getSession', async () => {
+    setActingCompany('c-a')
+    let release!: () => void
+    auth.getSession.mockReturnValueOnce(new Promise((r) => (release = () => r(session('tok-1')))))
+    fetchMock.mockImplementation(async () => json(200, {}))
+    const p = apiFetch('/v1/accounts')
+    setActingCompany('c-b')
+    release()
+    await p
+    expect(headersOf(0).get('x-company-id')).toBe('c-a')
+  })
+
   it('json vira corpo JSON com content-type', async () => {
     fetchMock.mockResolvedValueOnce(json(201, { id: 'a' }))
     await apiFetch('/v1/accounts', { method: 'POST', json: { handle: '@x' } })

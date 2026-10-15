@@ -40,6 +40,23 @@ describe('LoginForm', () => {
     expect(nav.replace).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['email_not_confirmed', 400, 'Confirme seu e-mail para entrar'],
+    ['over_request_rate_limit', 429, 'Não foi possível entrar agora'],
+    ['validation_failed', 400, 'Não foi possível entrar agora'],
+  ])('erro %s mostra a mensagem certa', async (code, status, text) => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: Object.assign(new Error(code), { code, status }),
+    })
+    render(<LoginForm next="/" />)
+    await userEvent.type(screen.getByLabelText('E-mail'), 'a@b.co')
+    await userEvent.type(screen.getByLabelText('Senha'), 'x1234567')
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    expect(screen.queryByText('E-mail ou senha incorretos')).not.toBeInTheDocument()
+  })
+
   it('sucesso vai para o next', async () => {
     auth.signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null })
     render(<LoginForm next="/pipeline?card=1" />)

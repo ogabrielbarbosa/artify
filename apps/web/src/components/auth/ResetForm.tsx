@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, CircleAlert, CircleCheck, House, LockKeyhole, LogIn } from 'lucide-react'
+import { Check, CircleAlert, CircleCheck, House, LockKeyhole } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -104,19 +104,13 @@ export function ResetForm() {
           Tudo certo! Sua senha foi alterada. Por segurança, encerramos as sessões abertas em outros dispositivos.
         </AuthCardHeader>
         <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-4 py-3 text-sm" role="status">
-          <span className="text-text-primary">Redirecionando para o login</span>
+          <span className="text-text-primary">Redirecionando para o início</span>
           <span className="font-mono text-text-tertiary">em 0:{String(Math.max(wait, 0)).padStart(2, '0')}</span>
         </div>
-        <Button icon={LogIn} className="h-11 w-full" onClick={() => router.replace('/')}>
-          Ir para o login
+        {/* Depois da recuperação a sessão continua aberta: o destino é o app, não o login. */}
+        <Button icon={House} className="h-11 w-full" onClick={() => router.replace('/')}>
+          Ir para o início
         </Button>
-        <Link
-          href="/"
-          className="inline-flex items-center justify-center gap-2 self-center rounded-xs text-body text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <House aria-hidden className="size-3.5" />
-          Voltar para o início
-        </Link>
       </AuthCard>
     )
   }

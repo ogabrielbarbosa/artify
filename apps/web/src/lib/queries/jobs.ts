@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import type { Tables } from '../database.types'
 import type { JobKind, JobStatus } from '../labels'
 import { getSupabaseBrowser } from '../supabase-browser'
@@ -66,6 +66,8 @@ function applyChange(qc: QueryClient, companyId: string, change: JobChange): boo
  */
 export function useActiveJobs(companyId: string): { jobs: JobRow[] } {
   const qc = useQueryClient()
+  // Tópico único por instância: o shell e a tela de Conexões podem escutar ao mesmo tempo.
+  const instance = useId()
   const query = useQuery({
     queryKey: activeJobsKey(companyId),
     queryFn: () => fetchActiveJobs(companyId),
@@ -76,10 +78,12 @@ export function useActiveJobs(companyId: string): { jobs: JobRow[] } {
     if (!companyId) return
     const supabase = getSupabaseBrowser()
     const channel = supabase
-      .channel(`jobs:${companyId}`)
+      .channel(`jobs:${companyId}:${instance}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'job', filter: `company_id=eq.${companyId}` },
+        // O Realtime não aplica o filtro de coluna a DELETE (o `old` só traz a PK): aqui ele só
+        // remove do cache um id que já esteja na lista desta company, então não vaza nada.
         (payload: JobChange) => {
           if (applyChange(qc, companyId, payload)) void qc.invalidateQueries({ queryKey: activeJobsKey(companyId) })
         },
@@ -88,7 +92,7 @@ export function useActiveJobs(companyId: string): { jobs: JobRow[] } {
     return () => {
       void supabase.removeChannel(channel)
     }
-  }, [companyId, qc])
+  }, [companyId, qc, instance])
 
   return { jobs: query.data ?? [] }
 }

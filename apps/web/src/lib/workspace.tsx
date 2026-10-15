@@ -35,12 +35,6 @@ type Bindings = {
   setActingId: (companyId: string | null) => void
 }
 let bindings: Bindings | null = null
-let actingId: string | null = null
-
-function setActing(companyId: string | null): void {
-  actingId = companyId
-  setActingCompany(companyId)
-}
 
 const WorkspaceContext = createContext<Workspace | null>(null)
 
@@ -59,20 +53,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient, router])
 
-  useEffect(() => setActing(acting), [acting])
+  // Única fonte do `x-company-id` global: o estado (vindo do cookie). Os filhos só montam depois
+  // do /v1/me desta company, então este efeito já rodou quando eles chamam a api.
+  useEffect(() => setActingCompany(acting), [acting])
 
   const me = useQuery({
     queryKey: meKey(acting),
     queryFn: async () => {
-      // Antes de qualquer chamada: tudo que sair daqui em diante leva esta company.
-      setActing(acting)
+      // A company da chave vai explícita: o /v1/me nunca depende (nem mexe) na global.
       try {
-        return await apiFetch<Me>('/v1/me')
+        return await apiFetch<Me>('/v1/me', { companyId: acting })
       } catch (err) {
         // Cookie de company que não dá mais acesso (ex.: deixou de ser superadmin): volta para a própria.
         if (err instanceof ApiError && err.status === 403 && acting !== null) {
           writeActingCookie(null)
-          setActing(null)
           setActingId(null)
         }
         throw err
@@ -129,25 +123,23 @@ export function useWorkspace(): Workspace {
 
 /** Superadmin "entra" numa company: `POST /v1/admin/enter` com `x-company-id` (grava o log de acesso). */
 export async function enterCompany(companyId: string): Promise<void> {
-  const previous = actingId
-  setActing(companyId)
-  try {
-    await apiFetch('/v1/admin/enter', { method: 'POST' })
-  } catch (err) {
-    setActing(previous)
-    throw err
-  }
-  writeActingCookie(companyId)
-  bindings?.setActingId(companyId)
-  await bindings?.queryClient.invalidateQueries()
-  bindings?.navigate('/')
+  await apiFetch('/v1/admin/enter', { method: 'POST', companyId })
+  switchCompany(companyId, '/')
 }
 
 /** Sai da company alheia e volta para o Admin, de onde o superadmin entrou. */
 export function leaveCompany(): void {
-  writeActingCookie(null)
-  setActing(null)
-  bindings?.setActingId(null)
-  void bindings?.queryClient.invalidateQueries()
-  bindings?.navigate('/admin')
+  switchCompany(null, '/admin')
+}
+
+/**
+ * Troca o workspace: cookie, estado do provider (que atualiza o header global) e cache.
+ * `clear()` em vez de invalidar: nada da company anterior refaz fetch nem fica no cache.
+ */
+function switchCompany(companyId: string | null, href: string): void {
+  writeActingCookie(companyId)
+  bindings?.setActingId(companyId)
+  bindings?.queryClient.removeQueries({ queryKey: ['me'] })
+  bindings?.queryClient.clear()
+  bindings?.navigate(href)
 }

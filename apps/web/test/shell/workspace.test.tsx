@@ -20,7 +20,7 @@ vi.mock('../../src/lib/supabase-browser', () => ({
 
 import { SuperadminBanner } from '../../src/components/shell/SuperadminBanner'
 import { apiFetch, setActingCompany } from '../../src/lib/api'
-import { enterCompany, useWorkspace, WorkspaceProvider } from '../../src/lib/workspace'
+import { enterCompany, leaveCompany, useWorkspace, WorkspaceProvider, type Workspace } from '../../src/lib/workspace'
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (status: number, body: unknown) =>
@@ -60,8 +60,7 @@ function Probe() {
   )
 }
 
-function renderWithProviders(children: ReactNode) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderWithProviders(children: ReactNode, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <WorkspaceProvider>{children}</WorkspaceProvider>
@@ -138,6 +137,71 @@ describe('WorkspaceProvider', () => {
     expect(document.cookie).toContain('acting_company_id=c-cafe')
     expect(nav.push).toHaveBeenCalledWith('/')
     expect(await screen.findByText('company: Café Moinho')).toBeInTheDocument()
+  })
+})
+
+describe('trocar de company (Review Focus 1)', () => {
+  it('enter → leave → re-enter: cada chamada leva a company mostrada e nada fica no cache errado', async () => {
+    const shown: Workspace[] = []
+    function Recorder() {
+      const ws = useWorkspace()
+      shown.push(ws)
+      return (
+        <div>
+          <p>company: {ws.companyName}</p>
+          <button type="button" onClick={() => void apiFetch('/v1/accounts')}>
+            chamar api
+          </button>
+        </div>
+      )
+    }
+    // Respostas lentas: um refetch do /v1/me antigo cruza com a troca de company.
+    fetchMock.mockImplementation(async (input, init) => {
+      await new Promise((r) => setTimeout(r, 15))
+      const company = new Headers(init?.headers).get('x-company-id')
+      if (String(input).endsWith('/v1/admin/enter')) return json(200, { companyId: company, actingAsAdmin: true })
+      if (String(input).endsWith('/v1/me')) {
+        if (!company) return json(200, me())
+        return json(200, { ...me({ companyId: company, companyName: 'Café Moinho', actingAsAdmin: true }), ownAccount: null })
+      }
+      return json(200, [])
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderWithProviders(<Recorder />, qc)
+    await screen.findByText('company: Minha Company')
+
+    const callApi = async (expected: string | null) => {
+      const before = fetchMock.mock.calls.length
+      await userEvent.click(screen.getByRole('button', { name: 'chamar api' }))
+      await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 1))
+      expect(pathOf(before)).toBe('http://api.test/v1/accounts')
+      expect(companyHeaderOf(before)).toBe(expected)
+    }
+
+    await callApi(null)
+    await enterCompany('c-cafe')
+    await screen.findByText('company: Café Moinho')
+    await callApi('c-cafe')
+    leaveCompany()
+    await screen.findByText('company: Minha Company')
+    await callApi(null)
+    await enterCompany('c-cafe')
+    await screen.findByText('company: Café Moinho')
+    await callApi('c-cafe')
+    await new Promise((r) => setTimeout(r, 60))
+
+    // Todo /v1/me saiu com o header da company da chave e caiu na chave certa.
+    for (const q of qc.getQueryCache().findAll({ queryKey: ['me'] })) {
+      const data = q.state.data as { company: { id: string } } | undefined
+      if (!data) continue
+      expect(data.company.id).toBe(q.queryKey[1] === 'own' ? 'c-own' : q.queryKey[1])
+    }
+    // O que apareceu na tela sempre foi coerente: a própria company (com conta) ou a alheia como admin.
+    for (const ws of shown) {
+      expect(ws.actingAsAdmin).toBe(ws.companyId !== 'c-own')
+      expect(!ws.ownAccount && !ws.actingAsAdmin).toBe(false)
+    }
+    expect(nav.replace).not.toHaveBeenCalledWith('/onboarding')
   })
 })
 
