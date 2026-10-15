@@ -275,6 +275,24 @@ describe('updatePipelineCard', () => {
     expect(unlinked).toMatchObject({ publishedPostId: null, status: 'ready' })
   })
 
+  it('PATCH que muda a coluna põe o card no topo dela; mesma coluna mantém a posição', async () => {
+    const u = await user()
+    const s1 = await createPipelineCard(deps, ctxOf(u), { title: 's1', format: 'reel', status: 'script' })
+    const s2 = await createPipelineCard(deps, ctxOf(u), { title: 's2', format: 'reel', status: 'script' })
+    const idea = await createPipelineCard(deps, ctxOf(u), { title: 'i', format: 'reel' })
+    await createPipelineCard(deps, ctxOf(u), { title: 'i2', format: 'reel' })
+
+    const toScript = await updatePipelineCard(deps, ctxOf(u), idea.id, { status: 'script' })
+    expect(toScript).toMatchObject({ status: 'script', position: Math.min(s1.position, s2.position) - 1 })
+
+    const p1 = await createPipelineCard(deps, ctxOf(u), { title: 'p1', format: 'reel', status: 'published' })
+    const linked = await updatePipelineCard(deps, ctxOf(u), s1.id, { publishedPostId: await insertPost(u, 'own') })
+    expect(linked).toMatchObject({ status: 'published', position: p1.position - 1 })
+
+    const same = await updatePipelineCard(deps, ctxOf(u), s2.id, { status: 'script', title: 'renomeado' })
+    expect(same).toMatchObject({ status: 'script', title: 'renomeado', position: s2.position })
+  })
+
   it('ligar post de rival ou de outra company → invalid_post', async () => {
     const a = await user()
     const b = await user()

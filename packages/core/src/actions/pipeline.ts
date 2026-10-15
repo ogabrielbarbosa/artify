@@ -118,7 +118,8 @@ export async function createPipelineCard(
  * validado pelo formato; trocar `format` recomeça do default do novo formato
  * (mais o `content` enviado junto). `publishedPostId` precisa ser post de conta
  * `own` da company (senão `invalid_post`) e move o card para `published`;
- * `null` desliga. Com `expectedUpdatedAt` diferente do `updated_at` atual
+ * `null` desliga. Se a coluna efetiva muda, o card vai para o topo da nova
+ * (mesma coluna mantém a posição). Com `expectedUpdatedAt` diferente do `updated_at` atual
  * (precisão de milissegundo) → `conflict`, sem gravar.
  */
 export async function updatePipelineCard(
@@ -177,6 +178,11 @@ export async function updatePipelineCard(
       if (!own) throw new ActionError('invalid_post')
       patch.publishedPostId = own.id
       patch.status = 'published'
+    }
+
+    // Mudou de coluna (por `status` ou por ligar o post publicado): entra no topo da nova.
+    if (patch.status !== undefined && patch.status !== current.status) {
+      patch.position = await topPosition(tx, ctx, patch.status, current.id)
     }
 
     if (Object.keys(patch).length === 0) return current
