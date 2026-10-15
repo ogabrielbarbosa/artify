@@ -13,6 +13,6 @@
   "devDependencies": {
     "supabase": "^2.121.0",
     "turbo": "^2.11.8",
-    "typescript": "^7.0.2"
+    "typescript": "^5.9"
   }
 }
