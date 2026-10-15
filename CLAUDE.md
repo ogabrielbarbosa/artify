@@ -26,17 +26,26 @@ herdado por padrão.
 
 ## Supabase
 
-- **Local** (desenvolvimento e testes): `pnpm exec supabase start`. O projeto
-  local é `creatorhub` e usa as portas **553xx** (api 55321, db 55322, studio
-  55323, inbucket 55324) para não brigar com o Supabase do gabriel-ai (543xx,
-  nunca pare ele). DB: `postgresql://postgres:postgres@127.0.0.1:55322/postgres`.
-  Confirmação de e-mail desligada. Os testes leem `DATABASE_URL`,
-  `SUPABASE_URL` e `SUPABASE_ANON_KEY` do env e caem nesses valores locais.
-- **Nuvem:** projeto `autor-ai`, ref `nvswhfklyjhkyplpzlop`, região `sa-east-1`,
-  org Personal. URL e publishable key em `.env.cloud` (gitignored); a senha do
-  banco e a secret key o Gabriel preenche lá. Migrations chegam na nuvem com
-  `supabase link --project-ref nvswhfklyjhkyplpzlop` + `supabase db push`, nunca
-  editando o banco remoto à mão.
+- **O banco de trabalho é a nuvem:** projeto `autor-ai`, ref
+  `nvswhfklyjhkyplpzlop`, região `sa-east-1`. O app (api, mcp e web) roda no
+  seu Mac apontando para ele. Credenciais em `.env.cloud` (gitignored, na raiz
+  do repo principal); o `.env` da raiz e o `apps/web/.env.local` (gitignored)
+  são gerados a partir dele, e os scripts `dev` da api e do mcp carregam o
+  `.env` sozinhos (`--env-file-if-exists`).
+- **Migrations:** escreva em `supabase/migrations/` e aplique com
+  `pnpm exec supabase db push --db-url "$DATABASE_URL"` (a `DATABASE_URL` do
+  `.env.cloud`). Nunca edite o banco remoto à mão.
+- **Config de Auth da nuvem** (redirects, OAuth server): o bloco
+  `[remotes.autor-ai]` no fim do `supabase/config.toml` (confirmação de e-mail e
+  MFA ligados, OAuth server com registro dinâmico e consentimento em
+  `/oauth/consentimento`); a base do arquivo é a do Supabase local dos testes.
+  Aplique pelo painel ou com `supabase config push --project-ref
+  nvswhfklyjhkyplpzlop` (o CLI usa o token do Keychain do macOS).
+- **Testes automatizados não rodam na nuvem:** eles criam e apagam usuários e
+  dados e fazem `db reset`. Rodam num Supabase local descartável
+  (`pnpm exec supabase start`, projeto `creatorhub`, portas 553xx, sem
+  confirmação de e-mail — o `config.toml` local continua valendo só para isso).
+  O seed e o `@repo/db/testing` recusam `DATABASE_URL` que não seja `127.0.0.1`/`localhost`.
 
 ## Arquitetura
 
@@ -96,19 +105,20 @@ Requer **Node 22** (`.nvmrc`): rode `nvm use` antes; pnpm 10 vem do corepack.
 
 ```bash
 pnpm install
-pnpm exec supabase start                       # stack local (Docker), projeto creatorhub
-pnpm exec supabase db reset                    # reaplica migrations + seed
+pnpm exec supabase start                       # só para os testes: stack local descartável (creatorhub)
+pnpm exec supabase db reset                    # só local: reaplica migrations
 pnpm typecheck                                 # turbo, todos os pacotes
 pnpm test                                      # turbo; precisa da stack local de pé
 pnpm build
 pnpm --filter @repo/db test test/tenancy.test.ts   # um arquivo de teste só (sem `--`)
-set -a; source .env.example; set +a; pnpm --filter @repo/api dev   # API em :8787
+pnpm --filter @repo/api dev                    # API em :8787, contra a nuvem (lê o .env)
 curl -s localhost:8787/v1/health               # {"ok":true}
-set -a; source .env.example; set +a; PORT=8788 pnpm --filter @repo/mcp dev   # MCP em :8788/mcp
+pnpm --filter @repo/mcp dev                    # MCP em :8788/mcp, contra a nuvem
+pnpm --filter web dev                          # web em :3000, contra a nuvem (lê apps/web/.env.local)
 ```
 
-O `apps/api` não carrega `.env` sozinho: as variáveis vêm do ambiente (modelo
-em `.env.example`). Produção: `pnpm build && pnpm --filter @repo/api start`
+Em dev, a api e o mcp carregam o `.env` da raiz (gerado do `.env.cloud`; modelo
+em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Produção: `pnpm build && pnpm --filter @repo/api start`
 (`node dist/server.js`).
 
 | Variável | O que é |
@@ -134,11 +144,11 @@ Next.js **16** (App Router): a API mudou em relação ao que você conhece (ex.:
 o guia em `apps/web/node_modules/next/dist/docs/` e respeite as depreciações.
 
 ```bash
-pnpm --filter web dev          # :3000 (precisa da api em :8787 e da stack local)
+pnpm --filter web dev          # :3000, contra a nuvem (precisa da api em :8787)
 pnpm --filter web test         # vitest (Supabase e api mockados)
 pnpm --filter web e2e          # Playwright/chromium; sobe api (ENABLE_WORKERS=false) e web, ou reaproveita os de pé
 pnpm --filter web gen:types    # src/lib/database.types.ts a partir da stack local
-pnpm seed:dev                  # usuário de teste + superadmin com dados; imprime as senhas
+pnpm seed:dev                  # só no Supabase local: usuário de teste + superadmin com dados
 ```
 
 - **O web lê pelo Supabase e age pela API:** leituras direto no PostgREST com o
@@ -168,7 +178,7 @@ pnpm seed:dev                  # usuário de teste + superadmin com dados; impri
 ### MCP (`apps/mcp`)
 
 ```bash
-set -a; source .env.example; set +a; PORT=8788 pnpm --filter @repo/mcp dev   # http://localhost:8788/mcp
+pnpm --filter @repo/mcp dev        # http://localhost:8788/mcp, contra a nuvem
 pnpm --filter @repo/mcp test       # protocolo, isolamento, auditoria, revogação (stack local de pé)
 pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa do `pnpm build`)
 ```

@@ -7,6 +7,20 @@ import type { Sql } from './client.js'
 export const databaseUrl =
   process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:55322/postgres'
 
+// Os testes criam e apagam usuários com conexão superuser: nunca no banco da nuvem.
+const testHost = (() => {
+  try {
+    return new URL(databaseUrl).hostname
+  } catch {
+    return null
+  }
+})()
+if (testHost === null || !['127.0.0.1', 'localhost', '[::1]'].includes(testHost)) {
+  throw new Error(
+    `Testes só rodam no Supabase local: DATABASE_URL aponta para "${testHost ?? 'URL inválida'}".`,
+  )
+}
+
 export const adminSql: Sql = postgres(databaseUrl, { onnotice: () => {} })
 
 /** Insere direto em `auth.users`; o trigger de cadastro cria profile, company e owner. */
