@@ -1,0 +1,81 @@
+import { and, eq } from 'drizzle-orm'
+import { createServiceDb, schema, type Origin } from '@repo/db'
+import type { AnalyzePostData, JobDeps } from '../deps.js'
+import { failJob, startJob } from '../store/jobs.js'
+import { upsertPosts } from '../store/posts.js'
+
+export type AnalyzeUrlData = {
+  companyId: string
+  jobId: string
+  url: string
+  createdBy: string | null
+  origin: Origin
+  originDetail: string | null
+}
+
+/**
+ * Post avulso por link. Reaproveita a conta do autor se já existir (própria,
+ * rival ou referência); senão cria uma `reference`, que o `dailySync` ignora.
+ * Post apagado/privado é definitivo (job `failed`, sem lançar); erro do Apify lança.
+ */
+export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<void> {
+  const post = await deps.instagram.fetchPost(data.url)
+  if (!post) {
+    await failJob(deps.sql, data.jobId, 'not_found')
+    return
+  }
+
+  const db = createServiceDb(deps.sql)
+  const handle = post.ownerHandle.toLowerCase()
+  // on conflict do nothing + select: duas análises do mesmo autor desconhecido não disputam a unique.
+  await db
+    .insert(schema.account)
+    .values({
+      companyId: data.companyId,
+      platform: 'instagram',
+      handle,
+      kind: 'reference',
+      origin: data.origin,
+      originDetail: data.originDetail,
+      createdBy: data.createdBy,
+    })
+    .onConflictDoNothing({ target: [schema.account.companyId, schema.account.platform, schema.account.handle] })
+  const [account] = await db
+    .select({ id: schema.account.id })
+    .from(schema.account)
+    .where(
+      and(
+        eq(schema.account.companyId, data.companyId),
+        eq(schema.account.platform, 'instagram'),
+        eq(schema.account.handle, handle),
+      ),
+    )
+  const accountId = account!.id
+
+  await db
+    .update(schema.job)
+    .set({ accountId })
+    .where(and(eq(schema.job.id, data.jobId), eq(schema.job.companyId, data.companyId)))
+
+  const [upserted] = await upsertPosts(deps.sql, {
+    companyId: data.companyId,
+    accountId,
+    jobId: data.jobId,
+    posts: [post],
+    capturedAt: deps.now(),
+  })
+  const postId = upserted!.postId
+
+  const [row] = await db
+    .select({ analysisStatus: schema.post.analysisStatus })
+    .from(schema.post)
+    .where(and(eq(schema.post.id, postId), eq(schema.post.companyId, data.companyId)))
+  if (row!.analysisStatus === 'done') {
+    await startJob(deps.sql, data.jobId, 0)
+    return
+  }
+
+  await startJob(deps.sql, data.jobId, 1)
+  const payload: AnalyzePostData = { postId, companyId: data.companyId, jobId: data.jobId, media: post.media }
+  await deps.enqueue('analyze_post', payload)
+}
