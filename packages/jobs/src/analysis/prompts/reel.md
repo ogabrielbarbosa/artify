@@ -7,8 +7,17 @@ Responda **só** com o objeto JSON pedido, com exatamente os campos abaixo. Camp
 ## Idioma
 
 - `transcript`, `spoken_hook`, `text_hook` e `cta` são **citações literais**: ficam no idioma original do vídeo, sem traduzir nem corrigir.
+- `hook_framework` é um modelo tirado da fala: também fica no idioma do vídeo.
 - Os campos descritivos (`topic`, `topic_summary`, `visual_hook_*`, `audio_hook_*`) são escritos em português do Brasil.
 - Os campos de lista fechada (`hook_structure`, `content_structure`, `visual_format`) usam exatamente um dos valores listados, como estão escritos.
+
+## Como ler o gancho
+
+Para entender a abertura (e preencher `spoken_hook`, `hook_framework`, `hook_structure` e os `visual_hook_*`), use a **Fórmula do Gancho em 3 Passos** como lente de análise. Ela não é valor de nenhum campo:
+
+1. **Context Lean** (1 ou 2 primeiras frases): deixa o tema claro e faz a pessoa se inclinar, estabelecendo terreno comum, citando um benefício ou uma dor, usando uma metáfora ou dizendo algo que explode a cabeça.
+2. **Scroll Stop Interjection** (1 frase): um contraste que trava a pessoa ("mas", "porém", "só que", "no entanto").
+3. **Contrarian Snapback** (1 ou 2 frases): puxa a pessoa na direção oposta ao que ela esperava.
 
 ## Campos
 
@@ -19,12 +28,10 @@ Responda **só** com o objeto JSON pedido, com exatamente os campos abaixo. Camp
 
 ### Gancho (hook)
 
-- `hook_framework`: quais partes da **Fórmula do Gancho em 3 Passos** aparecem na abertura (fala e texto na tela), na ordem em que aparecem, separadas por ` + `. Use só estes valores:
-  - `Context Lean (<tática>)`: as 1 ou 2 primeiras frases deixam o tema claro e fazem a pessoa se inclinar para ouvir. A tática é uma de: `terreno comum` (estabelece algo em comum com quem assiste), `benefício ou dor` (cita um benefício ou uma dor que a pessoa tem), `metáfora` (simplifica uma ideia complexa com uma metáfora), `fato surpreendente` (diz algo que explode a cabeça de quem assiste).
-  - `Scroll Stop Interjection`: uma frase de contraste que trava a pessoa (com palavras como "mas", "porém", "só que", "no entanto", "por outro lado").
-  - `Contrarian Snapback`: 1 ou 2 frases que puxam a pessoa na direção oposta ao que ela esperava; quanto maior o choque, melhor.
-
-  Exemplo: `Context Lean (benefício ou dor) + Scroll Stop Interjection + Contrarian Snapback`. Se a abertura não tem nenhuma dessas partes, `null`.
+- `hook_framework`: o gancho reduzido a um **modelo reutilizável estilo mad-lib**, curto, usando **só** `X`, `Y` e `Z` como lacunas: no máximo 3, de preferência 2. Escreva no idioma do post.
+  - CERTO: `Eu troquei X por Y`, `X acabou de matar Y?`, `Quem usa X não sabe que Y existe`, `I replaced X with Y`.
+  - ERRADO: mais de 3 lacunas, outras letras ou nomes de lacuna (`[ferramenta]`, `A`, `B`), o gancho inteiro copiado sem lacunas, ou nome de categoria como `Educational` ou `Contrarian` (categoria vai em `hook_structure`).
+  - `null` se não há gancho.
 - `hook_structure`: o tipo de gancho, exatamente um de: `Secret Reveal` | `Educational` | `Contrarian` | `Question` | `Raw Shock` | `Experimentation` | `Comparison`.
 - `text_hook`: o texto que aparece na tela na abertura do vídeo (primeiros segundos), copiado literalmente. `null` se não há texto na tela.
 - `visual_hook_graphic`: os elementos gráficos da abertura (texto sobreposto, cores, setas, emojis, legendas animadas, prints, logos), numa frase curta.

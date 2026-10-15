@@ -10,3 +10,7 @@ export const ANALYZE_CONCURRENCY = 3
 /** Tentativas por job, com backoff exponencial (`retryBackoff` do pg-boss). */
 export const JOB_RETRY_LIMIT = 3
 export { GEMINI_INLINE_MAX_BYTES } from '@repo/integrations'
+/** Download de mídia: tempo máximo (conexão + corpo); estourar é transitório (retry). */
+export const DOWNLOAD_TIMEOUT_MS = 120_000
+/** Download de mídia: tamanho máximo; acima disso é falha definitiva (`DownloadError(413)`). */
+export const DOWNLOAD_MAX_BYTES = 500 * 1024 * 1024

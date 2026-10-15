@@ -13,6 +13,7 @@ import { ReelAnalysis, SlidesAnalysis } from '../src/analysis/schemas.js'
 import type { AnalyzePostData } from '../src/deps.js'
 import { analyzePost, markAnalysisFailed } from '../src/handlers/analyze-post.js'
 import { DownloadError, downloadToTemp } from '../src/media.js'
+import { DOWNLOAD_MAX_BYTES, DOWNLOAD_TIMEOUT_MS } from '../src/config.js'
 import { startJob } from '../src/store/jobs.js'
 import { endTestSql, fakeAI, fakeDeps, testSql } from './fakes.js'
 import { created, db, getJob, insertAccount, newCompany, newJob } from './helpers.js'
@@ -30,6 +31,14 @@ beforeAll(async () => {
     if (path === '/expired.mp4') return void res.writeHead(403).end('URL signature expired')
     if (path === '/gone.jpg') return void res.writeHead(404).end()
     if (path === '/boom.mp4') return void res.writeHead(502).end()
+    // Manda o cabeçalho e um pedaço, e nunca termina o corpo.
+    if (path === '/slow.mp4') return void res.writeHead(200, { 'content-type': 'video/mp4' }).write('abc')
+    // Sem Content-Length (chunked): o limite tem de ser contado no stream.
+    if (path === '/chunked.mp4') {
+      res.writeHead(200, { 'content-type': 'video/mp4' })
+      res.write(Buffer.alloc(8))
+      return void setTimeout(() => res.end(Buffer.alloc(8)), 5)
+    }
     const [, mode, file] = path.split('/')
     try {
       const body = await asset(file!)
@@ -45,6 +54,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  server.closeAllConnections()
   await new Promise((r) => server.close(r))
   await deleteTestUsers(created)
   await endTestSql()
@@ -175,6 +185,27 @@ describe('downloadToTemp', () => {
   })
 })
 
+describe('downloadToTemp: limites', () => {
+  it('timeout (DOWNLOAD_TIMEOUT_MS) aborta o download e lança erro transitório', async () => {
+    expect(DOWNLOAD_TIMEOUT_MS).toBe(120_000)
+    const err = await downloadToTemp(`${base}/slow.mp4`, tmp, 'v', { timeoutMs: 100 }).catch((e) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(err).not.toBeInstanceOf(DownloadError)
+    expect(String(err.message)).toMatch(/timeout|abort/i)
+  })
+
+  it('acima de DOWNLOAD_MAX_BYTES é DownloadError(413), pelo Content-Length ou contando o stream', async () => {
+    expect(DOWNLOAD_MAX_BYTES).toBe(500 * 1024 * 1024)
+    const byHeader = await downloadToTemp(`${base}/ct/reel.mp4`, tmp, 'a', { maxBytes: 10 }).catch((e) => e)
+    expect(byHeader).toBeInstanceOf(DownloadError)
+    expect(byHeader.status).toBe(413)
+    const byStream = await downloadToTemp(`${base}/chunked.mp4`, tmp, 'b', { maxBytes: 12 }).catch((e) => e)
+    expect(byStream).toBeInstanceOf(DownloadError)
+    expect(byStream.status).toBe(413)
+    expect((await downloadToTemp(`${base}/chunked.mp4`, tmp, 'c', { maxBytes: 16 })).bytes).toBe(16)
+  })
+})
+
 // --- schemas e prompts ------------------------------------------------------
 
 describe('schemas e prompts', () => {
@@ -192,6 +223,21 @@ describe('schemas e prompts', () => {
     for (const field of Object.keys(ReelAnalysis.shape)) expect(REEL_PROMPT).toContain(field)
     for (const field of Object.keys(SlidesAnalysis.shape)) expect(SLIDES_PROMPT).toContain(field)
     for (const field of ['index', 'text', 'role']) expect(SLIDES_PROMPT).toContain(field)
+  })
+
+  it('hook_framework é mad-lib com X/Y/Z (semântica do legado); hook_structure é categoria', () => {
+    for (const p of [REEL_PROMPT, SLIDES_PROMPT]) {
+      expect(p).toMatch(/mad-lib/i)
+      expect(p).toContain('`Eu troquei X por Y`')
+      expect(p).toMatch(/no máximo 3/)
+      expect(p).toContain('Fórmula do Gancho em 3 Passos')
+    }
+    for (const c of ['Secret Reveal', 'Educational', 'Contrarian', 'Question', 'Raw Shock', 'Experimentation', 'Comparison'])
+      expect(REEL_PROMPT).toContain(`\`${c}\``)
+    // Os fixtures seguem a mesma semântica.
+    expect(reelResult.hook_framework).toMatch(/\bX\b/)
+    expect(slidesResult.hook_framework).toMatch(/\bX\b.*\bY\b/)
+    expect(reelResult.hook_structure).toBe('Contrarian')
   })
 })
 
@@ -355,6 +401,20 @@ describe('analyzePost', () => {
 
     expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('pending')
     expect((await getJob(s.jobId)).progress).toBe(0)
+  })
+
+  it('reanálise avulsa de post já analisado com download 403 mantém done e a análise anterior', async () => {
+    const s = await scenario('reel', { total: 1 })
+    await analyzePost(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+
+    await analyzePost(fakeDeps({ ai: recordingAI(reelResult, { model: 'novo' }).ai, tmpDir: tmp }), {
+      ...reelData(s, s.postIds[0]!, `${base}/expired.mp4`),
+      jobId: null,
+    })
+    const post = await getPost(s.postIds[0]!)
+    expect(post).toMatchObject({ analysisStatus: 'done', analysisError: null })
+    expect((await analysesOf(s.postIds[0]!)).map((a) => a.model)).toEqual(['fake-model'])
   })
 
   it('reel sem URL de vídeo é falha definitiva (no_media)', async () => {

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import { analyzeReel, analyzeSlides } from '../analysis/analyze.js'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
@@ -92,11 +92,21 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
   if (data.jobId) await incrementProgress(deps.sql, data.jobId)
 }
 
-/** Falha definitiva (ou retries esgotados, via dead letter): grava o erro e avança o job uma vez. */
+/**
+ * Falha definitiva (ou retries esgotados, via dead letter): grava o erro e
+ * avança o job uma vez. Post que já está `done` (reanálise que falhou) fica
+ * como está: a análise anterior continua valendo e nada é sobrescrito.
+ */
 export async function markAnalysisFailed(deps: JobDeps, data: AnalyzePostData, error: string): Promise<void> {
   await createServiceDb(deps.sql)
     .update(schema.post)
     .set({ analysisStatus: 'failed', analysisError: error })
-    .where(and(eq(schema.post.id, data.postId), eq(schema.post.companyId, data.companyId)))
+    .where(
+      and(
+        eq(schema.post.id, data.postId),
+        eq(schema.post.companyId, data.companyId),
+        ne(schema.post.analysisStatus, 'done'),
+      ),
+    )
   if (data.jobId) await incrementProgress(deps.sql, data.jobId)
 }
