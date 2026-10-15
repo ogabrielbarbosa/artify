@@ -62,6 +62,31 @@ que discordar.
 - Ruling 22: syncAccountNow enqueues a full ingest when account.last_synced_at is null (recovers failed initial enqueue) — cost if wrong: none.
 - Ruling 23: DOWNLOAD_MAX_BYTES env-configurable, default 200 MB; createJobsPort moves to @repo/jobs (MCP reuse); apps/api gets `start` script; CLAUDE.md gets Task 9 Step 5 docs — cost if wrong: none.
 
+## Frontend
+- | T9,T10 create cards (POST /v1/pipeline) but useCreateCard defined in T11 | ordering | Ruling F1 |
+- Ruling F1: T9 adds `createCardFromSource({ sourcePostId? | sourceRedditPostId?, title, format })` in queries/posts.ts calling apiFetch('/v1/pipeline'); T10 reuses it; T11's useCreateCard may wrap it — cost if wrong: none.
+- Ruling F2: Next.js version = latest stable at install (pin exact); React 19; Tailwind v4 — cost if wrong: none.
+- Ruling F3: web tests mock Supabase/api at the query-hook boundary (vi.mock of lib modules) rather than MSW — keeps tests fast; E2E (T14) covers the real integration — cost if wrong: less integration coverage until T14.
+- Ruling F4: PATCH that changes status (incl. via publishedPostId) puts the card at the top of the new column (min-1), like create; reorder without neighbours = top; creating directly as published without post allowed (MCP may log published content) — cost if wrong: card position surprise.
+- Ruling F5: updateCompany by a plain member → not_found (members can't be invited in MVP; no forbidden code needed); post 'pending' set inside privileged enqueueReanalyze — cost if wrong: none.
+- Ruling F6: Next 16 → `src/proxy.ts` replaces `middleware.ts` everywhere the plan says middleware.ts — cost if wrong: none.
+- Ruling F7: outlier null tier label via LABELS.outlierTier.none ('Sem base'); callers use `tier ?? 'none'`.
+- Ruling F8: superadmin acting in another company skips the onboarding redirect; leaveCompany returns to /admin; "Manter conectado" not built (Supabase sessions persist anyway); footer links plain text until pages exist — cost if wrong: small UI tweaks.
+- Ruling F9: rival/subreddit counters "x/10" from the design are dropped (spec: no limits in MVP); onboarding step lives in URL (?passo=2|3) and the "has own account → /" redirect only applies without ?passo — so a reload mid-onboarding stays put — cost if wrong: none.
+- Ruling F10: after a failed 'Trocar @' the ['me'] cache stays stale (no refetch) so the user stays on Conexões to retry; a reload sends them to onboarding (no own account) — acceptable — cost if wrong: one confusing state until reload.
+- Ruling F11: Biblioteca default period 'Todos' (archive view; design's 30 dias is illustrative); Reddit cards default format reel; 'Carregar mais' instead of numbered pages; select-all = loaded posts — cost if wrong: small UI tweaks.
+- Ruling F12: analysis category values (hook_structure, content_structure, visual_format, slide roles) are stored in English (legacy lists) and translated to PT-BR only in the UI via labels.analysisValueLabel; unknown values shown raw — cost if wrong: copy tweak.
+- Ruling F13: conflict copy, since last-editor isn't stored: 'Este card foi alterado em outro lugar <há X> — recarregar' (never 'por Você'); pipeline filters local state OK; 'Livre' per labels table over PNG 'Ideia própria' — cost if wrong: copy tweak / add last_edited_origin column later.
+- Ruling F14: Dashboard heatmap follows the account selector (subtitle 'só @conta'); outliers 'Ver todos' → Biblioteca Rivais Viral/Hit 30d; single follower snapshot shows 'Variação após 2 coletas' — cost if wrong: small tweaks.
+- Ruling F15: password change verifies 'Senha atual' via signInWithPassword before updateUser; Admin 'Último job' shows relative time (no status in admin_companies); admin log actions mapped by adminActionLabel — cost if wrong: small tweaks.
+- Ruling F16: Realtime hooks invalidate their queries on every SUBSCRIBED (rejoin gap); cross-screen invalidation per review; post DELETEs via `alter table post replica identity full` (new migration) so filtered DELETE events arrive (plan 4 MCP deletes) — cost if wrong: a bit more WAL.
+- Ruling F17: Vercel build uses tsconfig.build.json (src only) via next.config typescript.tsconfigPath; deploy checklist in CLAUDE.md — cost if wrong: none.
+- Ruling F18: WEB_ORIGIN accepts a comma-separated list; optional WEB_ORIGIN_PATTERN for *.vercel.app previews off by default — cost if wrong: none.
+- Ruling F19: admin_access_log records only POST /v1/admin/enter and non-GET requests while acting (GET reads not logged) — cost if wrong: less audit detail on reads (reads via Supabase were never logged anyway).
+- Ruling F20: proxy honors safeNext(next) for signed-in users on /login; acting cookie gets `secure` on https and Max-Age 12h — cost if wrong: superadmin re-enters after 12h.
+- Parked: `replica identity full` em `post` provavelmente não muda nada para o canal filtrado (DELETE no Realtime não aceita filtro e em tabela com RLS o `old` só traz a PK); inofensivo, revisar no plano 4.
+- Para o plano 4 (MCP): decidir se tokens OAuth de clientes MCP valem em `/v1` (checar `client_id`/audience); tela de consentimento fora de `(app)` e sem `WorkspaceProvider`; `logAccess` do core padrão `true`.
+
 ## Pendências
 - **Task 9 da coleta (smoke test real)** não rodou: precisa de `APIFY_TOKEN`,
   `GEMINI_API_KEY`, gasto real e a decisão do Gabriel sobre Gemini × Whisper.
