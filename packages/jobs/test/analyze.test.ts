@@ -1,0 +1,440 @@
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { schema } from '@repo/db'
+import { adminSql, deleteTestUsers } from '@repo/db/testing'
+import type { AI, MediaInput } from '@repo/integrations'
+import { analyzeReel, analyzeSlides, REEL_PROMPT, SLIDES_PROMPT } from '../src/analysis/analyze.js'
+import { ReelAnalysis, SlidesAnalysis } from '../src/analysis/schemas.js'
+import type { AnalyzePostData } from '../src/deps.js'
+import { analyzePost, markAnalysisFailed } from '../src/handlers/analyze-post.js'
+import { DownloadError, downloadToTemp } from '../src/media.js'
+import { startJob } from '../src/store/jobs.js'
+import { endTestSql, fakeAI, fakeDeps, testSql } from './fakes.js'
+import { created, db, getJob, insertAccount, newCompany, newJob } from './helpers.js'
+
+// --- Servidor HTTP local com as mídias de test/assets ------------------------
+
+const assets = new URL('./assets/', import.meta.url)
+const asset = (name: string) => readFile(new URL(name, assets))
+
+let server: Server
+let base: string
+beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    const path = new URL(req.url!, 'http://x').pathname
+    if (path === '/expired.mp4') return void res.writeHead(403).end('URL signature expired')
+    if (path === '/gone.jpg') return void res.writeHead(404).end()
+    if (path === '/boom.mp4') return void res.writeHead(502).end()
+    const [, mode, file] = path.split('/')
+    try {
+      const body = await asset(file!)
+      const type = file!.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg'
+      // /ct/... manda Content-Type com parâmetro; /bare/... não manda nenhum.
+      res.writeHead(200, mode === 'ct' ? { 'content-type': `${type}; charset=binary` } : {}).end(body)
+    } catch {
+      res.writeHead(404).end()
+    }
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+
+afterAll(async () => {
+  await new Promise((r) => server.close(r))
+  await deleteTestUsers(created)
+  await endTestSql()
+  await adminSql.end()
+})
+
+// --- Fakes ------------------------------------------------------------------
+
+const reelResult = {
+  transcript: 'Você está usando o ChatGPT errado. Eu testei três jeitos e só um funciona.',
+  spoken_hook: 'Você está usando o ChatGPT errado.',
+  hook_framework: 'Você está usando X errado',
+  hook_structure: 'Contrarian',
+  text_hook: 'PARE DE FAZER ISSO',
+  visual_hook_graphic: 'Texto grande em amarelo no topo',
+  visual_hook_movement: 'Zoom rápido no rosto',
+  visual_hook_layout: 'Rosto centralizado, texto em cima',
+  visual_format: 'Talking Head',
+  audio_hook_structure: 'Voz direto, sem música',
+  audio_hook_specifics: null,
+  topic: 'ChatGPT produtividade',
+  topic_summary: 'Mostra o jeito certo de pedir tarefas ao ChatGPT.',
+  content_structure: 'Problem/Solution',
+  cta: 'Comenta "prompt" que eu te mando',
+}
+
+const slidesResult = {
+  slides: [
+    { index: 1, text: '5 erros no Instagram', role: 'hook' },
+    { index: 2, text: 'Erro 1: postar sem gancho', role: 'body' },
+  ],
+  hook_framework: 'X erros em Y',
+  topic: 'Instagram crescimento',
+  topic_summary: 'Lista os erros que travam o crescimento no Instagram.',
+  content_structure: 'Listicle',
+  cta: null,
+}
+
+type StructuredCall = { system: string; text: string; media: MediaInput[]; bytes: Buffer[] }
+
+/** Registra a chamada e lê as mídias enquanto ainda existem no diretório temporário. */
+function recordingAI(result: unknown, opts: { model?: string; fail?: Error } = {}) {
+  const calls: StructuredCall[] = []
+  const embeds: string[] = []
+  const ai: AI = fakeAI({
+    analysisModel: opts.model ?? 'fake-model',
+    structured: (async (a: { system: string; text: string; media?: MediaInput[] }) => {
+      const media = a.media ?? []
+      const bytes = await Promise.all(media.map((m) => readFile('path' in m ? m.path : '')))
+      calls.push({ system: a.system, text: a.text, media, bytes })
+      if (opts.fail) throw opts.fail
+      return result
+    }) as AI['structured'],
+    embed: async (text) => {
+      embeds.push(text)
+      return Array.from({ length: 1536 }, (_, i) => (i === 0 ? 0.5 : 0))
+    },
+  })
+  return { ai, calls, embeds }
+}
+
+let tmp: string
+beforeEach(async () => {
+  tmp = await mkdtemp(join(tmpdir(), 'analyze-test-'))
+  return () => rm(tmp, { recursive: true, force: true })
+})
+
+// --- Cenário no banco -------------------------------------------------------
+
+async function scenario(format: 'reel' | 'carousel' | 'image', opts: { total?: number; posts?: number } = {}) {
+  const u = await newCompany()
+  const accountId = await insertAccount(u)
+  const jobId = await newJob(u, accountId)
+  const n = opts.posts ?? 1
+  const rows = await db()
+    .insert(schema.post)
+    .values(
+      Array.from({ length: n }, (_, i) => ({
+        companyId: u.companyId,
+        accountId,
+        externalId: `${format}-${i}-${crypto.randomUUID().slice(0, 8)}`,
+        format,
+        caption: 'Legenda do post #ia',
+        firstJobId: jobId,
+      })),
+    )
+    .returning({ id: schema.post.id })
+  await startJob(testSql(), jobId, opts.total ?? n)
+  return { ...u, accountId, jobId, postIds: rows.map((r) => r.id) }
+}
+
+const reelData = (s: { companyId: string; jobId: string }, postId: string, videoUrl = `${base}/ct/reel.mp4`): AnalyzePostData => ({
+  postId,
+  companyId: s.companyId,
+  jobId: s.jobId,
+  media: { videoUrl, slideUrls: [] },
+})
+
+const getPost = async (id: string) => (await db().select().from(schema.post).where(eq(schema.post.id, id)))[0]!
+const analysesOf = (postId: string) =>
+  db().select().from(schema.postAnalysis).where(eq(schema.postAnalysis.postId, postId))
+
+// --- media.ts ---------------------------------------------------------------
+
+describe('downloadToTemp', () => {
+  it('grava o arquivo e tira o mimeType do Content-Type (sem parâmetros)', async () => {
+    const out = await downloadToTemp(`${base}/ct/reel.mp4`, tmp, 'video')
+    expect(out).toEqual({ path: join(tmp, 'video'), mimeType: 'video/mp4', bytes: 24 })
+    expect(await readFile(out.path)).toEqual(await asset('reel.mp4'))
+  })
+
+  it('sem Content-Type, deduz o mimeType pela extensão da URL', async () => {
+    expect((await downloadToTemp(`${base}/bare/reel.mp4?sig=abc`, tmp, 'v')).mimeType).toBe('video/mp4')
+    expect((await downloadToTemp(`${base}/bare/slide-1.jpg`, tmp, 's')).mimeType).toBe('image/jpeg')
+  })
+
+  it('4xx vira DownloadError(status); 5xx lança erro comum (transitório)', async () => {
+    const e403 = await downloadToTemp(`${base}/expired.mp4`, tmp, 'v').catch((e) => e)
+    expect(e403).toBeInstanceOf(DownloadError)
+    expect(e403.status).toBe(403)
+    const e404 = await downloadToTemp(`${base}/gone.jpg`, tmp, 's').catch((e) => e)
+    expect(e404).toBeInstanceOf(DownloadError)
+    expect(e404.status).toBe(404)
+    const e502 = await downloadToTemp(`${base}/boom.mp4`, tmp, 'v').catch((e) => e)
+    expect(e502).toBeInstanceOf(Error)
+    expect(e502).not.toBeInstanceOf(DownloadError)
+    expect(e502.message).toMatch(/502/)
+  })
+})
+
+// --- schemas e prompts ------------------------------------------------------
+
+describe('schemas e prompts', () => {
+  it('schemas aceitam os resultados e exigem os campos (nulos permitidos)', () => {
+    expect(ReelAnalysis.parse(reelResult)).toEqual(reelResult)
+    expect(SlidesAnalysis.parse(slidesResult)).toEqual(slidesResult)
+    expect(() => ReelAnalysis.parse({ ...reelResult, transcript: null })).toThrow()
+    const { cta: _cta, ...semCta } = slidesResult
+    expect(() => SlidesAnalysis.parse(semCta)).toThrow()
+  })
+
+  it('prompts em português cobrem todos os campos do schema', () => {
+    expect(REEL_PROMPT).toMatch(/transcri/i)
+    expect(REEL_PROMPT).toMatch(/idioma original/i)
+    for (const field of Object.keys(ReelAnalysis.shape)) expect(REEL_PROMPT).toContain(field)
+    for (const field of Object.keys(SlidesAnalysis.shape)) expect(SLIDES_PROMPT).toContain(field)
+    for (const field of ['index', 'text', 'role']) expect(SLIDES_PROMPT).toContain(field)
+  })
+})
+
+// --- analyze.ts -------------------------------------------------------------
+
+describe('analyzeReel / analyzeSlides', () => {
+  it('reel: uma chamada com system = reel.md, legenda no texto e o vídeo como media', async () => {
+    const { ai, calls } = recordingAI(reelResult)
+    const out = await analyzeReel(fakeDeps({ ai, tmpDir: tmp }), { caption: 'minha legenda', videoUrl: `${base}/ct/reel.mp4` })
+    expect(out).toEqual(reelResult)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.system).toBe(REEL_PROMPT)
+    expect(calls[0]!.text).toContain('minha legenda')
+    expect(calls[0]!.media).toHaveLength(1)
+    expect(calls[0]!.media[0]!.mimeType).toBe('video/mp4')
+    expect(calls[0]!.bytes[0]).toEqual(await asset('reel.mp4'))
+  })
+
+  it('legenda nula não vira "null" no texto', async () => {
+    const { ai, calls } = recordingAI(slidesResult)
+    await analyzeSlides(fakeDeps({ ai, tmpDir: tmp }), { caption: null, slideUrls: [`${base}/ct/slide-1.jpg`] })
+    expect(calls[0]!.text).not.toContain('null')
+    expect(calls[0]!.system).toBe(SLIDES_PROMPT)
+  })
+})
+
+// --- analyzePost ------------------------------------------------------------
+
+describe('analyzePost', () => {
+  it('reel: manda o vídeo como media e grava transcript e campos', async () => {
+    const s = await scenario('reel')
+    const { ai, calls, embeds } = recordingAI(reelResult, { model: 'gemini-x' })
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.media[0]!.mimeType).toBe('video/mp4')
+    expect(calls[0]!.text).toContain('Legenda do post #ia')
+    expect(embeds).toEqual([`${reelResult.topic_summary} ${reelResult.spoken_hook}`])
+
+    const [a] = await analysesOf(s.postIds[0]!)
+    expect(a).toMatchObject({
+      companyId: s.companyId,
+      model: 'gemini-x',
+      transcript: reelResult.transcript,
+      slides: null,
+      spokenHook: reelResult.spoken_hook,
+      hookFramework: reelResult.hook_framework,
+      hookStructure: reelResult.hook_structure,
+      textHook: reelResult.text_hook,
+      visualHookGraphic: reelResult.visual_hook_graphic,
+      visualHookMovement: reelResult.visual_hook_movement,
+      visualHookLayout: reelResult.visual_hook_layout,
+      visualFormat: reelResult.visual_format,
+      audioHookStructure: reelResult.audio_hook_structure,
+      audioHookSpecifics: null,
+      topic: reelResult.topic,
+      topicSummary: reelResult.topic_summary,
+      contentStructure: reelResult.content_structure,
+      cta: reelResult.cta,
+    })
+    expect(a!.embedding).toHaveLength(1536)
+    expect(a!.embedding![0]).toBeCloseTo(0.5)
+  })
+
+  it('carousel: manda as imagens na ordem e grava slides', async () => {
+    const s = await scenario('carousel')
+    const { ai, calls, embeds } = recordingAI(slidesResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [`${base}/ct/slide-2.jpg`, `${base}/bare/slide-1.jpg`] },
+    })
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.media.map((m) => m.mimeType)).toEqual(['image/jpeg', 'image/jpeg'])
+    expect(calls[0]!.bytes).toEqual([await asset('slide-2.jpg'), await asset('slide-1.jpg')])
+    expect(embeds).toEqual([`${slidesResult.topic_summary} ${slidesResult.slides[0]!.text}`])
+
+    const [a] = await analysesOf(s.postIds[0]!)
+    expect(a).toMatchObject({
+      transcript: null,
+      spokenHook: null,
+      textHook: null,
+      slides: slidesResult.slides,
+      hookFramework: slidesResult.hook_framework,
+      topic: slidesResult.topic,
+      topicSummary: slidesResult.topic_summary,
+      contentStructure: slidesResult.content_structure,
+      cta: null,
+    })
+  })
+
+  it('image: post de imagem única também vai pelos slides', async () => {
+    const s = await scenario('image')
+    const { ai, calls } = recordingAI({ ...slidesResult, slides: [slidesResult.slides[0]] })
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [`${base}/ct/slide-1.jpg`] },
+    })
+    expect(calls[0]!.system).toBe(SLIDES_PROMPT)
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+  })
+
+  it('embedding sem hook não leva "null" nem "undefined"', async () => {
+    const s = await scenario('reel')
+    const { ai, embeds } = recordingAI({ ...reelResult, spoken_hook: null })
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+    expect(embeds).toEqual([reelResult.topic_summary])
+  })
+
+  it('marca analysis_status done e incrementa o job', async () => {
+    const s = await scenario('reel', { total: 2, posts: 1 })
+    const { ai } = recordingAI(reelResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+
+    const post = await getPost(s.postIds[0]!)
+    expect(post.analysisStatus).toBe('done')
+    expect(post.analysisError).toBeNull()
+    const job = await getJob(s.jobId)
+    expect(job.progress).toBe(1)
+    expect(job.status).toBe('running')
+  })
+
+  it('sem jobId (reanálise avulsa) grava sem mexer em job', async () => {
+    const s = await scenario('reel')
+    const { ai } = recordingAI(reelResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), { ...reelData(s, s.postIds[0]!), jobId: null })
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+    expect((await getJob(s.jobId)).progress).toBe(0)
+  })
+
+  it('download 403 → failed, analysis_error preenchido, job avança, não lança', async () => {
+    const s = await scenario('reel', { total: 2, posts: 1 })
+    const { ai, calls } = recordingAI(reelResult)
+    await expect(
+      analyzePost(fakeDeps({ ai, tmpDir: tmp }), reelData(s, s.postIds[0]!, `${base}/expired.mp4`)),
+    ).resolves.toBeUndefined()
+
+    expect(calls).toHaveLength(0)
+    const post = await getPost(s.postIds[0]!)
+    expect(post.analysisStatus).toBe('failed')
+    expect(post.analysisError).toMatch(/403/)
+    expect(await analysesOf(s.postIds[0]!)).toHaveLength(0)
+    expect((await getJob(s.jobId)).progress).toBe(1)
+  })
+
+  it('download 5xx e erro do Gemini lançam (retry do pg-boss), sem mexer no post nem no job', async () => {
+    const s = await scenario('reel')
+    const { ai } = recordingAI(reelResult)
+    await expect(
+      analyzePost(fakeDeps({ ai, tmpDir: tmp }), reelData(s, s.postIds[0]!, `${base}/boom.mp4`)),
+    ).rejects.toThrow(/502/)
+
+    const failing = recordingAI(reelResult, { fail: new Error('Gemini 503') })
+    await expect(analyzePost(fakeDeps({ ai: failing.ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))).rejects.toThrow(
+      'Gemini 503',
+    )
+
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('pending')
+    expect((await getJob(s.jobId)).progress).toBe(0)
+  })
+
+  it('reel sem URL de vídeo é falha definitiva (no_media)', async () => {
+    const s = await scenario('reel')
+    const { ai, calls } = recordingAI(reelResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), { ...reelData(s, s.postIds[0]!), media: { videoUrl: null, slideUrls: [] } })
+    expect(calls).toHaveLength(0)
+    const post = await getPost(s.postIds[0]!)
+    expect(post.analysisStatus).toBe('failed')
+    expect(post.analysisError).toBe('no_media')
+    expect((await getJob(s.jobId)).status).toBe('succeeded')
+  })
+
+  it('job pai fica succeeded quando o último post termina (sucesso ou falha)', async () => {
+    const s = await scenario('reel', { posts: 2 })
+    const { ai } = recordingAI(reelResult)
+    const deps = fakeDeps({ ai, tmpDir: tmp })
+
+    await analyzePost(deps, reelData(s, s.postIds[0]!))
+    expect((await getJob(s.jobId)).status).toBe('running')
+
+    await analyzePost(deps, reelData(s, s.postIds[1]!, `${base}/expired.mp4`))
+    const job = await getJob(s.jobId)
+    expect(job).toMatchObject({ status: 'succeeded', progress: 2, total: 2 })
+    expect(job.finishedAt).not.toBeNull()
+  })
+
+  it('reanalisar com o mesmo model não duplica (e cada execução avança o job uma vez)', async () => {
+    const s = await scenario('reel', { total: 3 })
+    const deps = fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp })
+    await analyzePost(deps, reelData(s, s.postIds[0]!))
+    await analyzePost(deps, reelData(s, s.postIds[0]!))
+    expect(await analysesOf(s.postIds[0]!)).toHaveLength(1)
+    expect((await getJob(s.jobId)).progress).toBe(2)
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+
+    await analyzePost(fakeDeps({ ai: recordingAI(reelResult, { model: 'outro-model' }).ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+    const rows = await analysesOf(s.postIds[0]!)
+    expect(rows.map((r) => r.model).sort()).toEqual(['fake-model', 'outro-model'])
+  })
+
+  it('diretório temporário é apagado mesmo em erro', async () => {
+    const s = await scenario('carousel', { total: 5 })
+    const carousel = (urls: string[]): AnalyzePostData => ({
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: urls },
+    })
+
+    // sucesso
+    await analyzePost(fakeDeps({ ai: recordingAI(slidesResult).ai, tmpDir: tmp }), carousel([`${base}/ct/slide-1.jpg`]))
+    expect(await readdir(tmp)).toEqual([])
+    // erro do Gemini depois de baixar
+    const failing = recordingAI(slidesResult, { fail: new Error('Gemini caiu') })
+    await expect(
+      analyzePost(fakeDeps({ ai: failing.ai, tmpDir: tmp }), carousel([`${base}/ct/slide-1.jpg`])),
+    ).rejects.toThrow()
+    expect(failing.calls).toHaveLength(1)
+    expect(await readdir(tmp)).toEqual([])
+    // download definitivo no segundo slide, com o primeiro já baixado
+    await analyzePost(
+      fakeDeps({ ai: recordingAI(slidesResult).ai, tmpDir: tmp }),
+      carousel([`${base}/ct/slide-1.jpg`, `${base}/gone.jpg`]),
+    )
+    expect(await readdir(tmp)).toEqual([])
+    // download transitório
+    await expect(
+      analyzeReel(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), { caption: null, videoUrl: `${base}/boom.mp4` }),
+    ).rejects.toThrow()
+    expect(await readdir(tmp)).toEqual([])
+  })
+})
+
+describe('markAnalysisFailed', () => {
+  it('grava failed e analysis_error e incrementa o job uma vez', async () => {
+    const s = await scenario('reel', { total: 2 })
+    await markAnalysisFailed(fakeDeps(), reelData(s, s.postIds[0]!), 'Gemini: 3 tentativas falharam')
+    const post = await getPost(s.postIds[0]!)
+    expect(post).toMatchObject({ analysisStatus: 'failed', analysisError: 'Gemini: 3 tentativas falharam' })
+    expect((await getJob(s.jobId)).progress).toBe(1)
+  })
+})
