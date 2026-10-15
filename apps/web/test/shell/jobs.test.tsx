@@ -12,6 +12,7 @@ const sb = vi.hoisted(() => {
     filter: null as unknown,
     calls: [] as [string, ...unknown[]][],
     removed: 0,
+    onStatus: null as ((status: string) => void) | null,
   }
   const query: Record<string, unknown> = {}
   for (const m of ['select', 'eq', 'in', 'order']) {
@@ -27,7 +28,10 @@ const sb = vi.hoisted(() => {
       state.handler = handler
       return channel
     },
-    subscribe: () => channel,
+    subscribe: (cb?: (status: string) => void) => {
+      state.onStatus = cb ?? null
+      return channel
+    },
   }
   const client = {
     from: (table: string) => {
@@ -67,6 +71,7 @@ beforeEach(() => {
   sb.state.handler = null
   sb.state.calls = []
   sb.state.removed = 0
+  sb.state.onStatus = null
 })
 
 describe('useActiveJobs', () => {
@@ -101,5 +106,19 @@ describe('useActiveJobs', () => {
 
     await waitFor(() => expect(result.current.jobs.map((j) => j.id)).toEqual(['j-9']))
     await waitFor(() => expect(result.current.jobs[0]!.account).toEqual({ handle: 'novo' }))
+  })
+
+  it('a cada SUBSCRIBED (inclusive reconexão) relê a lista: eventos perdidos no intervalo voltam', async () => {
+    const { result } = renderHook(() => useActiveJobs('c-1'), { wrapper })
+    await waitFor(() => expect(result.current.jobs).toHaveLength(1))
+    expect(sb.state.onStatus).not.toBeNull()
+
+    // Enquanto o canal esteve fora, o job terminou e outro entrou: nenhum evento chegou.
+    sb.state.rows = [{ ...row({ id: 'j-2', status: 'queued' }), account: { handle: 'outro' } }]
+    act(() => sb.state.onStatus!('CHANNEL_ERROR'))
+    expect(result.current.jobs.map((j) => j.id)).toEqual(['j-1'])
+
+    act(() => sb.state.onStatus!('SUBSCRIBED'))
+    await waitFor(() => expect(result.current.jobs.map((j) => j.id)).toEqual(['j-2']))
   })
 })

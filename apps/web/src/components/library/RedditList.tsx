@@ -21,7 +21,7 @@ import { cn } from '@/lib/cn'
 import { formatCompact, formatRelative } from '@/lib/format'
 import type { LibraryState } from '@/lib/library-url'
 import { useSubreddits, useSyncReddit, type SubredditListItem } from '@/lib/queries/connections'
-import { createCardFromSource, useRedditPosts, type RedditPostItem } from '@/lib/queries/posts'
+import { useCreateCardFromSource, useRedditPosts, type RedditPostItem } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
 
 const EXCERPT_MAX = 280
@@ -207,6 +207,7 @@ export function RedditList({ state, onChange }: { state: LibraryState; onChange:
   const filters = { subredditId: state.subredditId, period: state.period, minScore: state.minScore }
   const posts = useRedditPosts(companyId, filters)
   const sync = useSyncReddit()
+  const createFromSource = useCreateCardFromSource()
   const [creatingId, setCreatingId] = useState<string | null>(null)
   const subreddits = subs.data ?? []
   const items = posts.data?.pages.flatMap((p) => p.items) ?? []
@@ -216,7 +217,7 @@ export function RedditList({ state, onChange }: { state: LibraryState; onChange:
   async function createCard(post: RedditPostItem) {
     setCreatingId(post.id)
     try {
-      const card = await createCardFromSource({ sourceRedditPostId: post.id, title: post.title, format: 'reel' }, companyId)
+      const card = await createFromSource.mutateAsync({ sourceRedditPostId: post.id, title: post.title, format: 'reel' })
       router.push(`/pipeline?card=${encodeURIComponent(card.id)}`)
     } catch {
       toast({ title: 'Não deu para criar o card', description: 'Tente de novo em instantes.', tone: 'error' })

@@ -18,6 +18,7 @@ import { periodRange, type PeriodValue } from '../period'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 import { activeJobsKey } from './jobs'
+import { pipelineKey } from './pipeline'
 
 export const PAGE_SIZE = 40
 /** Limite do core por chamada de apagar/reanalisar. */
@@ -200,7 +201,10 @@ export function usePostsRealtime(companyId: string): void {
     const channel = supabase
       .channel(`posts:${companyId}:${instance}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'post', filter: `company_id=eq.${companyId}` }, refresh)
-      .subscribe()
+      // A cada (re)conexão relê: eventos perdidos enquanto o canal esteve fora não voltam.
+      .subscribe((status: string) => {
+        if (status === 'SUBSCRIBED') void qc.invalidateQueries({ queryKey: postsKey(companyId) })
+      })
     return () => {
       clearTimeout(timer)
       void supabase.removeChannel(channel)
@@ -397,7 +401,13 @@ export function useDeletePosts(): UseMutationResult<{ deleted: number }, ApiErro
       }
       return { deleted }
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: postsKey(companyId) }),
+    // Cards que tinham o post como fonte mostram a fonte apagada.
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: postsKey(companyId) }),
+        qc.invalidateQueries({ queryKey: pipelineKey(companyId) }),
+      ])
+    },
   })
 }
 
@@ -445,6 +455,16 @@ export async function createCardFromSource(input: CardSourceInput, companyId?: s
     ...(companyId === undefined ? {} : { companyId }),
   })
   return card
+}
+
+/** `createCardFromSource` na company do workspace; recarrega a Pipeline ao criar. */
+export function useCreateCardFromSource(): UseMutationResult<ApiPipelineCard, ApiError, CardSourceInput> {
+  const { companyId } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation<ApiPipelineCard, ApiError, CardSourceInput>({
+    mutationFn: (input) => createCardFromSource(input, companyId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: pipelineKey(companyId) }),
+  })
 }
 
 async function fetchRedditPage(companyId: string, f: RedditFilters, page: number): Promise<RedditPage> {

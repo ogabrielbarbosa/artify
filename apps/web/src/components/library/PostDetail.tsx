@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 import { LABELS, type CardFormat } from '@/lib/labels'
 import { KIND_TAB, libraryReturnHref } from '@/lib/library-url'
 import {
-  createCardFromSource,
+  useCreateCardFromSource,
   useDeletePosts,
   usePost,
   usePostsRealtime,
@@ -143,6 +143,7 @@ export function PostDetail({ id }: { id: string }) {
   const query = usePost(companyId, id)
   const reanalyze = useReanalyzePosts()
   const del = useDeletePosts()
+  const createFromSource = useCreateCardFromSource()
   const [confirming, setConfirming] = useState(false)
   const [creating, setCreating] = useState(false)
   const post = query.data
@@ -164,7 +165,7 @@ export function PostDetail({ id }: { id: string }) {
   async function createCard(p: PostDetailData) {
     setCreating(true)
     try {
-      const card = await createCardFromSource({ sourcePostId: p.id, title: cardTitleFor(p), format: cardFormatFor(p) }, companyId)
+      const card = await createFromSource.mutateAsync({ sourcePostId: p.id, title: cardTitleFor(p), format: cardFormatFor(p) })
       router.push(`/pipeline?card=${encodeURIComponent(card.id)}`)
     } catch {
       toast({ title: 'Não deu para criar o card', description: 'Tente de novo em instantes.', tone: 'error' })

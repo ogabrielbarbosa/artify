@@ -397,4 +397,10 @@ describe('job e realtime', () => {
       select tablename from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'`
     expect(rows.map((r) => r.tablename)).toEqual(expect.arrayContaining(['account', 'job', 'post']))
   })
+
+  it('post tem replica identity full (DELETE chega ao canal filtrado por company_id)', async () => {
+    const [row] = await adminSql<{ relreplident: string }[]>`
+      select relreplident from pg_class where oid = 'public.post'::regclass`
+    expect(row!.relreplident).toBe('f')
+  })
 })

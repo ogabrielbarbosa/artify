@@ -88,7 +88,10 @@ export function useActiveJobs(companyId: string): { jobs: JobRow[] } {
           if (applyChange(qc, companyId, payload)) void qc.invalidateQueries({ queryKey: activeJobsKey(companyId) })
         },
       )
-      .subscribe()
+      // A cada (re)conexão relê a lista: eventos perdidos enquanto o canal esteve fora não voltam.
+      .subscribe((status: string) => {
+        if (status === 'SUBSCRIBED') void qc.invalidateQueries({ queryKey: activeJobsKey(companyId) })
+      })
     return () => {
       void supabase.removeChannel(channel)
     }

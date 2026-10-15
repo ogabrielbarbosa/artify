@@ -7,6 +7,8 @@ import type { AccountKind, AccountStatus, JobKind, JobStatus, Origin } from '../
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 import { activeJobsKey, type JobRow } from './jobs'
+import { pipelineKey } from './pipeline'
+import { postsKey, redditPostsKey } from './posts'
 
 /** Último job da conta (ativo ou o mais recente). */
 export type AccountJob = {
@@ -192,7 +194,14 @@ export function useRemoveAccount(): UseMutationResult<void, ApiError, { id: stri
       apiFetch<void>(`/v1/accounts/${encodeURIComponent(id)}`, { method: 'DELETE', companyId }),
     // Sem `['me']`: "Trocar @" remove e adiciona a própria em sequência, e um /v1/me sem conta
     // no meio mandaria o shell para o onboarding. Quem remove a própria sem trocar invalida o `me`.
-    (companyId) => [accountsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
+    // Os posts da conta saem junto (Biblioteca, Dashboard) e os cards perdem a fonte.
+    (companyId) => [
+      accountsKey(companyId),
+      activeJobsKey(companyId),
+      jobHistoryKey(companyId),
+      postsKey(companyId),
+      pipelineKey(companyId),
+    ],
   )
 }
 
@@ -216,7 +225,8 @@ export function useRemoveSubreddit(): UseMutationResult<void, ApiError, { id: st
   return useConnectionMutation(
     (companyId, { id }: { id: string }) =>
       apiFetch<void>(`/v1/subreddits/${encodeURIComponent(id)}`, { method: 'DELETE', companyId }),
-    (companyId) => [subredditsKey(companyId)],
+    // Os posts do subreddit saem junto e os cards perdem a fonte.
+    (companyId) => [subredditsKey(companyId), redditPostsKey(companyId), pipelineKey(companyId)],
   )
 }
 
