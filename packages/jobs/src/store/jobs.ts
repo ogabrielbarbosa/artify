@@ -42,6 +42,19 @@ export async function startJob(sql: Sql, jobId: string, total: number): Promise<
     .where(eq(schema.job.id, jobId))
 }
 
+/** Fecha como `succeeded` sem mexer em `total`/`progress` (jobs sem contagem, como `sync_profile`). */
+export async function finishJob(sql: Sql, jobId: string): Promise<void> {
+  await createServiceDb(sql)
+    .update(schema.job)
+    .set({
+      status: 'succeeded',
+      startedAt: dsql`coalesce(${schema.job.startedAt}, now())`,
+      finishedAt: dsql`now()`,
+      error: null,
+    })
+    .where(eq(schema.job.id, jobId))
+}
+
 export async function failJob(sql: Sql, jobId: string, error: string): Promise<void> {
   await createServiceDb(sql)
     .update(schema.job)

@@ -135,7 +135,7 @@ export function normalizeIgPost(raw: unknown): IgPost {
   }
 }
 
-/** Último segmento do pathname da URL da foto, sem extensão; null se inválida. */
+/** Último segmento do pathname da URL da foto, sem extensão; null se inválida ou fora de `[A-Za-z0-9_-]` (entra em caminho do Storage). */
 export function avatarSourceId(url: string | null): string | null {
   if (!url) return null
   try {
@@ -143,7 +143,7 @@ export function avatarSourceId(url: string | null): string | null {
     if (!last) return null
     const dot = last.lastIndexOf('.')
     const id = dot > 0 ? last.slice(0, dot) : last
-    return id || null
+    return /^[A-Za-z0-9_-]+$/.test(id) ? id : null
   } catch {
     return null
   }

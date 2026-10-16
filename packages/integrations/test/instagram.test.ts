@@ -136,6 +136,11 @@ describe('avatarSourceId', () => {
   it('pega o arquivo da URL sem extensão', () => {
     expect(avatarSourceId('https://x.fbcdn.net/v/t51/abc_n.jpg?stp=1')).toBe('abc_n')
   })
+  it('id com %2F ou .. → null (vai para o caminho do Storage)', () => {
+    expect(avatarSourceId('https://x.fbcdn.net/v/a%2F..%2Fb.jpg')).toBeNull()
+    expect(avatarSourceId('https://x.fbcdn.net/v/a..b.jpg')).toBeNull()
+    expect(avatarSourceId('https://x.fbcdn.net/v/..jpg')).toBeNull()
+  })
   it('null ou URL inválida → null', () => {
     expect(avatarSourceId(null)).toBeNull()
     expect(avatarSourceId('not a url')).toBeNull()

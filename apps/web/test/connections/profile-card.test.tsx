@@ -44,6 +44,13 @@ describe('avatarUrl', () => {
     expect(avatarUrl('c/a/x.jpg')).toBe(`${SUPABASE_URL}/storage/v1/object/public/avatars/c/a/x.jpg`)
     expect(avatarUrl(null)).toBeNull()
   })
+
+  it('sem NEXT_PUBLIC_SUPABASE_URL → null; barra final da base é aparada', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '')
+    expect(avatarUrl('c/a/x.jpg')).toBeNull()
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', `${SUPABASE_URL}/`)
+    expect(avatarUrl('c/a/x.jpg')).toBe(`${SUPABASE_URL}/storage/v1/object/public/avatars/c/a/x.jpg`)
+  })
 })
 
 describe('ProfileCard', () => {
@@ -81,6 +88,15 @@ describe('ProfileCard', () => {
     expect(links[0]).toHaveTextContent('@liderhub.ai')
     expect(links[0]).toHaveAttribute('href', 'https://www.instagram.com/liderhub.ai/')
     expect(within(bio).queryByRole('link', { name: /site\.com/ })).not.toBeInTheDocument()
+  })
+
+  it('ponto final da menção fica como texto', () => {
+    render(<ProfileCard account={own({ bio: 'Parceria com @studio.norte.' })} />)
+    const bio = screen.getByTestId('profile-bio')
+    const link = within(bio).getByRole('link')
+    expect(link).toHaveTextContent('@studio.norte')
+    expect(link).toHaveAttribute('href', 'https://www.instagram.com/studio.norte/')
+    expect(bio.textContent).toBe('Parceria com @studio.norte.')
   })
 
   it('link da bio aparece sem https:// e abre em nova aba', () => {

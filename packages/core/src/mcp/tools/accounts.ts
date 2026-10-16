@@ -258,7 +258,7 @@ export const addAccountTool: ToolDef<typeof AddAccountInput, typeof AddAccountOu
   description:
     'Use quando o usuário pedir para acompanhar uma conta do Instagram: a própria (`own`) ou de um rival (`rival`). ' +
     'Cadastra e dispara a coleta completa dos posts (demora alguns minutos). Conta já cadastrada → ' +
-    '`account_exists`; para atualizar, use `sync_account`.',
+    '`account_exists`; para atualizar, use `sync_account` (posts) ou `sync_profile` (foto, nome, bio e seguidores).',
   input: AddAccountInput,
   output: AddAccountOutput,
   annotations: {},
@@ -305,8 +305,9 @@ export const syncAccountTool: ToolDef<typeof SyncAccountInput, typeof SyncAccoun
   name: 'sync_account',
   title: 'Sincronizar conta',
   description:
-    'Use para atualizar agora os posts e métricas recentes de uma conta já cadastrada (sem esperar a coleta ' +
-    'diária). Conta que nunca foi coletada recebe a coleta completa.',
+    'Use para atualizar agora os posts recentes e as métricas deles numa conta já cadastrada (sem esperar a coleta ' +
+    'diária). Conta que nunca foi coletada recebe a coleta completa. Não atualiza foto, nome, bio nem ' +
+    'seguidores: para isso use `sync_profile`.',
   input: SyncAccountInput,
   output: SyncAccountOutput,
   annotations: {},

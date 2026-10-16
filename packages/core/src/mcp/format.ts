@@ -59,7 +59,7 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   invalid_handle: 'Esse @ não parece válido. Peça ao usuário o @ correto do Instagram.',
   invalid_url: 'Esse link não parece um post do Instagram. Peça ao usuário o link correto.',
   invalid_subreddit: 'Esse subreddit não parece válido. Peça ao usuário o nome correto.',
-  account_exists: 'Essa conta já está cadastrada. Para atualizar os dados, use `sync_account`.',
+  account_exists: 'Essa conta já está cadastrada. Para atualizar: posts com `sync_account`; foto, nome, bio e seguidores com `sync_profile`.',
   subreddit_exists: 'Esse subreddit já está cadastrado; siga em frente.',
   not_found: 'Não encontrado nesta company. Confira o id ou o @; para um post fora da biblioteca, use `analyze_post_url`.',
   invalid_content: 'O `content` não segue o schema do formato. Corrija o campo indicado e tente de novo.',

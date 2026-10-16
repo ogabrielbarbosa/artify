@@ -6,5 +6,7 @@
  */
 export function avatarUrl(path: string | null): string | null {
   if (!path) return null
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '')
+  if (!base) return null
+  return `${base}/storage/v1/object/public/avatars/${path}`
 }

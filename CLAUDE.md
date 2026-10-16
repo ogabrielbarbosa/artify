@@ -240,7 +240,10 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   (workers sobem as fotos no Storage).
 - **Supabase nuvem:** migrations por `supabase db push`. A migration
   `20261016000002_drop_avatar_url.sql` remove `account.avatar_url`: o `db push`
-  tem de sair junto com o redeploy do web. Depois do push, rode um
+  tem de sair junto com o redeploy do **api e do web** (e do mcp, se de pé) a
+  partir deste branch, com `SUPABASE_SERVICE_ROLE_KEY` já configurada. Os
+  workers do api antigo gravam `avatar_url` e falham; rodar `main` local contra
+  a nuvem também quebra depois do push. Depois do push, rode um
   `sync_profile` (botão ou rotina das 3h) para preencher foto e bio das contas
   existentes. Em Auth → URL
   Configuration: **Site URL** = domínio do web e, em **Redirect URLs**,

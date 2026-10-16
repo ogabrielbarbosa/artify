@@ -12,7 +12,9 @@ function withMentions(text: string): ReactNode[] {
   const parts: ReactNode[] = []
   let last = 0
   for (const m of text.matchAll(MENTION)) {
-    const handle = m[1]!
+    // Handle do Instagram não termina em `.`: pontos finais são pontuação do texto.
+    const handle = m[1]!.replace(/\.+$/, '')
+    if (!handle) continue
     if (m.index > last) parts.push(text.slice(last, m.index))
     parts.push(
       <a
@@ -25,7 +27,7 @@ function withMentions(text: string): ReactNode[] {
         @{handle}
       </a>,
     )
-    last = m.index + m[0].length
+    last = m.index + 1 + handle.length
   }
   if (last < text.length) parts.push(text.slice(last))
   return parts

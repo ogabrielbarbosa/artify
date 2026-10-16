@@ -11,13 +11,13 @@ afterAll(async () => {
 })
 
 describe('syncProfile', () => {
-  it('ok → job succeeded com total 0, sem buscar posts', async () => {
+  it('ok → job succeeded com total null, sem buscar posts', async () => {
     const u = await newCompany()
     const accountId = await insertAccount(u)
     const jobId = await newJob(u, accountId, 'sync_profile')
     const deps = fakeDeps()
     await syncProfile(deps, { accountId, companyId: u.companyId, jobId })
-    expect(await getJob(jobId)).toMatchObject({ status: 'succeeded', total: 0 })
+    expect(await getJob(jobId)).toMatchObject({ status: 'succeeded', total: null, progress: 0 })
     expect(deps.instagram.calls.fetchProfile).toEqual(['ogabarbosa'])
     expect(deps.instagram.calls.fetchPosts).toEqual([])
   })
