@@ -13,6 +13,8 @@ const webEnv = {
   NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? 'http://127.0.0.1:55321',
   NEXT_PUBLIC_SUPABASE_ANON_KEY: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? env.SUPABASE_ANON_KEY ?? '',
   NEXT_PUBLIC_API_URL: env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8787',
+  // O e2e roda na 3000 (Supabase local); o `pnpm dev` do dia a dia usa 3100.
+  WEB_PORT: '3000',
 }
 const reuseExistingServer = !process.env.CI
 

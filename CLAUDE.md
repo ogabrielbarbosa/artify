@@ -111,10 +111,11 @@ pnpm typecheck                                 # turbo, todos os pacotes
 pnpm test                                      # turbo; precisa da stack local de pé
 pnpm build
 pnpm --filter @repo/db test test/tenancy.test.ts   # um arquivo de teste só (sem `--`)
-pnpm --filter @repo/api dev                    # API em :8787, contra a nuvem (lê o .env)
+pnpm dev                                       # sobe tudo: api :8787, mcp :8788/mcp e web :3100, contra a nuvem
+pnpm --filter @repo/api dev                    # só a API (lê o .env)
 curl -s localhost:8787/v1/health               # {"ok":true}
-pnpm --filter @repo/mcp dev                    # MCP em :8788/mcp, contra a nuvem
-pnpm --filter web dev                          # web em :3000, contra a nuvem (lê apps/web/.env.local)
+pnpm --filter @repo/mcp dev                    # só o MCP
+pnpm --filter web dev                          # só o web em :3100 (WEB_PORT=... muda; 3000/3001 costumam estar ocupadas)
 ```
 
 Em dev, a api e o mcp carregam o `.env` da raiz (gerado do `.env.cloud`; modelo
@@ -144,7 +145,7 @@ Next.js **16** (App Router): a API mudou em relação ao que você conhece (ex.:
 o guia em `apps/web/node_modules/next/dist/docs/` e respeite as depreciações.
 
 ```bash
-pnpm --filter web dev          # :3000, contra a nuvem (precisa da api em :8787)
+pnpm --filter web dev          # :3100 (WEB_PORT muda), contra a nuvem; precisa da api em :8787
 pnpm --filter web test         # vitest (Supabase e api mockados)
 pnpm --filter web e2e          # Playwright/chromium; sobe api (ENABLE_WORKERS=false) e web, ou reaproveita os de pé
 pnpm --filter web gen:types    # src/lib/database.types.ts a partir da stack local

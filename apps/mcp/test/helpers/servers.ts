@@ -76,6 +76,7 @@ export async function ensureWeb(timeoutMs = 120_000): Promise<() => Promise<void
       NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: SUPABASE_ANON_KEY,
       NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8787',
+      WEB_PORT: '3000',
     },
     stdio: 'ignore',
     detached: true,
