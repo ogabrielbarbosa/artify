@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ProfileCard } from '@/components/connections/ProfileCard'
+import { ProfileHeader } from '@/components/connections/ProfileHeader'
 import { avatarUrl } from '@/lib/avatar'
 import type { AccountListItem } from '@/lib/queries/connections'
 
@@ -53,9 +53,9 @@ describe('avatarUrl', () => {
   })
 })
 
-describe('ProfileCard', () => {
+describe('ProfileHeader', () => {
   it('mostra foto, @, selo de verificado, nome, categoria e as métricas do último snapshot', () => {
-    render(<ProfileCard account={own()} />)
+    render(<ProfileHeader account={own()} />)
 
     expect(screen.getByRole('img', { name: 'Gabriel Barbosa' })).toHaveAttribute(
       'src',
@@ -71,12 +71,12 @@ describe('ProfileCard', () => {
   })
 
   it('sem verificado, sem selo', () => {
-    render(<ProfileCard account={own({ is_verified: false })} />)
+    render(<ProfileHeader account={own({ is_verified: false })} />)
     expect(screen.queryByRole('img', { name: 'Conta verificada' })).not.toBeInTheDocument()
   })
 
   it('bio mantém as quebras de linha e a menção vira link; e-mail não', () => {
-    render(<ProfileCard account={own({ bio: 'SJC - SP\n@liderhub.ai 🚀\ncontato@site.com' })} />)
+    render(<ProfileHeader account={own({ bio: 'SJC - SP\n@liderhub.ai 🚀\ncontato@site.com' })} />)
 
     const bio = screen.getByTestId('profile-bio')
     expect(bio.tagName).toBe('P')
@@ -91,7 +91,7 @@ describe('ProfileCard', () => {
   })
 
   it('ponto final da menção fica como texto', () => {
-    render(<ProfileCard account={own({ bio: 'Parceria com @studio.norte.' })} />)
+    render(<ProfileHeader account={own({ bio: 'Parceria com @studio.norte.' })} />)
     const bio = screen.getByTestId('profile-bio')
     const link = within(bio).getByRole('link')
     expect(link).toHaveTextContent('@studio.norte')
@@ -100,7 +100,7 @@ describe('ProfileCard', () => {
   })
 
   it('link da bio aparece sem https:// e abre em nova aba', () => {
-    render(<ProfileCard account={own({ external_url: 'https://liderhub.ai/x' })} />)
+    render(<ProfileHeader account={own({ external_url: 'https://liderhub.ai/x' })} />)
     const link = screen.getByRole('link', { name: 'liderhub.ai/x' })
     expect(link).toHaveAttribute('href', 'https://liderhub.ai/x')
     expect(link).toHaveAttribute('target', '_blank')
@@ -108,14 +108,14 @@ describe('ProfileCard', () => {
   })
 
   it('link que não é http(s) aparece como texto, sem link', () => {
-    render(<ProfileCard account={own({ external_url: 'javascript:alert(1)' })} />)
+    render(<ProfileHeader account={own({ external_url: 'javascript:alert(1)' })} />)
     expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('sem snapshot: "Aguardando a primeira coleta" no lugar das métricas; sem foto, iniciais', () => {
     render(
-      <ProfileCard
+      <ProfileHeader
         account={own({
           avatar_path: null,
           followers: null,

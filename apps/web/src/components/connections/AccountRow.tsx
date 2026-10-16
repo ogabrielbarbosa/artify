@@ -2,13 +2,13 @@
 
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Avatar, Badge, Metric, OriginBadge, Progress, type BadgeTone } from '@/components/ui'
-import { avatarUrl } from '@/lib/avatar'
+import { Badge, Metric, OriginBadge, Progress, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
 import { jobErrorLabel, LABELS, type AccountStatus, type JobKind, type JobStatus } from '@/lib/labels'
 import type { AccountListItem } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
+import { ProfileHoverCard } from './ProfileHoverCard'
 
 /** O que a linha precisa do job: o ativo (Realtime) ou o último da conta. */
 export type RowJob = {
@@ -106,8 +106,11 @@ export function AccountRow({ account, activeJob, detail, href, actions }: Accoun
   const handle = `@${account.handle}`
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-border bg-surface px-4 py-3.5 md:flex-nowrap">
-      <div className="order-1 flex min-w-0 grow basis-[calc(100%-3rem)] items-center gap-3 md:w-65 md:grow-0 md:basis-auto">
-        <Avatar name={account.display_name ?? account.handle} src={avatarUrl(account.avatar_path)} size={40} />
+      <ProfileHoverCard
+        account={account}
+        avatarSize={40}
+        className="order-1 grow basis-[calc(100%-3rem)] md:w-65 md:grow-0 md:basis-auto"
+      >
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
             {href ? (
@@ -124,7 +127,7 @@ export function AccountRow({ account, activeJob, detail, href, actions }: Accoun
           </div>
           <span className="truncate text-caption text-text-secondary">{detail}</span>
         </div>
-      </div>
+      </ProfileHoverCard>
       {actions && <div className="order-2 shrink-0 md:order-last">{actions}</div>}
       <div className="order-3 flex w-27.5 shrink-0 flex-col gap-0.5">
         <Metric

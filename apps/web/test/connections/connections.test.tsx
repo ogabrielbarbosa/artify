@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -218,7 +218,7 @@ async function renderPage() {
 }
 
 describe('Conexões', () => {
-  it('Minha conta é o card do perfil e "Sincronizar perfil" chama a rota sync-profile', async () => {
+  it('Minha conta é uma linha (sem card) e "Sincronizar perfil" chama a rota sync-profile', async () => {
     db.account.push(
       account('ogabarbosa', 'own', {
         display_name: 'Gabriel Barbosa',
@@ -229,18 +229,67 @@ describe('Conexões', () => {
     )
     const user = await renderPage()
 
-    const card = await screen.findByRole('region', { name: 'Minha conta' })
-    expect(await within(card).findByText('SJC - SP')).toBeInTheDocument()
-    expect(within(card).getByText('Gabriel Barbosa')).toBeInTheDocument()
-    expect(within(card).getAllByRole('listitem').map((m) => m.textContent)).toEqual([
-      '9 posts',
-      '7.965 seguidores',
-      '302 seguindo',
-    ])
-    await user.click(within(card).getByRole('button', { name: 'Sincronizar perfil' }))
+    const section = await screen.findByRole('region', { name: 'Minha conta' })
+    const row = await within(section).findByRole('listitem')
+    expect(within(row).getByText('@ogabarbosa')).toBeInTheDocument()
+    expect(within(section).queryByRole('article')).not.toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: 'Sincronizar perfil' }))
 
     await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-1/sync-profile')).toHaveLength(1))
     expect(callsTo('POST', '/v1/accounts/a-1/sync')).toHaveLength(0)
+    expect(within(section).getByRole('button', { name: 'Trocar @' })).toBeInTheDocument()
+  })
+
+  it('passar o mouse no @ do rival abre o cartão do perfil', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(
+      account('dra.julianasmile', 'rival', {
+        display_name: 'Dra. Juliana',
+        bio: 'Ortodontista em SP',
+        is_verified: true,
+      }),
+    )
+    const user = await renderPage()
+
+    const link = await screen.findByRole('link', { name: '@dra.julianasmile' })
+    await user.hover(link)
+
+    expect(await screen.findByText('Ortodontista em SP', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Conta verificada' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Números do perfil' })).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', expect.stringContaining('/biblioteca'))
+  })
+
+  it('foco no @ do rival abre o cartão', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
+    await renderPage()
+
+    const link = await screen.findByRole('link', { name: '@dra.julianasmile' })
+    act(() => link.focus())
+    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+  })
+
+  it('as referências também têm o cartão do perfil', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('marketingodonto', 'reference', { bio: 'Marketing para dentistas' }))
+    const user = await renderPage()
+
+    const handle = await screen.findByText('@marketingodonto')
+    await user.hover(handle)
+    expect(await screen.findByText('Marketing para dentistas')).toBeInTheDocument()
+  })
+
+  it('um toque no avatar abre e fecha o cartão', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
+    await renderPage()
+
+    const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
+    fireEvent.click(avatar)
+    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+    fireEvent.click(avatar)
+    await waitFor(() => expect(screen.queryByText('Ortodontista em SP')).not.toBeInTheDocument())
   })
 
   it('as linhas de rivais mostram a foto pelo avatar_path', async () => {
