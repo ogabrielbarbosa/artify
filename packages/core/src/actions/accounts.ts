@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, inArray } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { normalizeHandle, normalizePostUrl } from '../normalize.js'
@@ -105,6 +105,41 @@ export async function syncAccountNow(
   if (!account) throw new ActionError('not_found')
   const job = { companyId: ctx.companyId, accountId, ...originOf(ctx) }
   return account.lastSyncedAt === null ? deps.jobs.enqueueIngest(job) : deps.jobs.enqueueSync(job)
+}
+
+/**
+ * Atualiza só o perfil da conta (bio, foto, seguidores), inclusive conta pausada.
+ * Se já há um `sync_profile` na fila ou rodando para a conta, devolve o job dele
+ * em vez de enfileirar outro.
+ */
+export async function syncProfileNow(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  accountId: string,
+): Promise<{ jobId: string }> {
+  if (!isUuid(accountId)) throw new ActionError('not_found')
+  const active = await withUser(deps.sql, ctx.userId, async (tx) => {
+    const [account] = await tx
+      .select({ id: schema.account.id })
+      .from(schema.account)
+      .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId)))
+    if (!account) throw new ActionError('not_found')
+    const [job] = await tx
+      .select({ id: schema.job.id })
+      .from(schema.job)
+      .where(
+        and(
+          eq(schema.job.companyId, ctx.companyId),
+          eq(schema.job.accountId, accountId),
+          eq(schema.job.kind, 'sync_profile'),
+          inArray(schema.job.status, ['queued', 'running']),
+        ),
+      )
+      .limit(1)
+    return job
+  })
+  if (active) return { jobId: active.id }
+  return deps.jobs.enqueueSyncProfile({ companyId: ctx.companyId, accountId, ...originOf(ctx) })
 }
 
 /** Analisa um post avulso por link; a conta do autor é resolvida pelo worker. */

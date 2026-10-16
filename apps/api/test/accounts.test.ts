@@ -207,6 +207,25 @@ describe('reddit', () => {
     expect((await call(a, 'DELETE', `/v1/subreddits/${row.id}`)).status).toBe(204)
   })
 
+  it('POST /v1/accounts/:id/sync-profile → 202 { jobId }', async () => {
+    const created = await (await call(a, 'POST', '/v1/accounts', { handle: 'perfilsync', kind: 'rival' })).json()
+    const res = await call(a, 'POST', `/v1/accounts/${created.account.id}/sync-profile`)
+    expect(res.status).toBe(202)
+    const { jobId } = await res.json()
+    expect(await jobRow(jobId)).toMatchObject({
+      kind: 'sync_profile',
+      company_id: a.companyId,
+      account_id: created.account.id,
+      origin: 'web',
+    })
+  })
+
+  it('sync-profile de conta de outra company → 404', async () => {
+    const created = await (await call(b, 'POST', '/v1/accounts', { handle: 'perfilalheio', kind: 'rival' })).json()
+    const res = await call(a, 'POST', `/v1/accounts/${created.account.id}/sync-profile`)
+    expect(res.status).toBe(404)
+  })
+
   it('POST /v1/reddit/sync → 202', async () => {
     const res = await call(a, 'POST', '/v1/reddit/sync')
     expect(res.status).toBe(202)

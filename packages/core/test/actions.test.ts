@@ -10,6 +10,7 @@ import {
   removeAccount,
   removeSubreddit,
   syncAccountNow,
+  syncProfileNow,
   syncRedditNow,
   type ActionDeps,
   type JobsPort,
@@ -60,6 +61,7 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
     enqueueAnalyzeUrl: record('enqueueAnalyzeUrl'),
     enqueueRedditSync: record('enqueueRedditSync'),
     enqueueReanalyze: record('enqueueReanalyze'),
+    enqueueSyncProfile: record('enqueueSyncProfile'),
   }
   const deps: ActionDeps = { sql, jobs }
   return { deps, calls }
@@ -260,6 +262,67 @@ describe('syncAccountNow', () => {
     const { deps, calls } = fakeDeps()
     await expectActionError(syncAccountNow(deps, ctxOf(a), id), 'not_found')
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('syncProfileNow', () => {
+  it('enfileira sync_profile com a origem do ctx', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'perfil', 'own')
+    const { deps, calls } = fakeDeps()
+    const { jobId } = await syncProfileNow(deps, ctxOf(u, 'mcp', 'Claude'), id)
+    expect(jobId).toBeTruthy()
+    expect(calls).toEqual([
+      {
+        method: 'enqueueSyncProfile',
+        args: { companyId: u.companyId, accountId: id, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
+      },
+    ])
+  })
+
+  it('id inválido ou de outra company → not_found', async () => {
+    const a = await user()
+    const b = await user()
+    const id = await insertAccount(b, 'alheia-perfil', 'rival')
+    const { deps, calls } = fakeDeps()
+    await expectActionError(syncProfileNow(deps, ctxOf(a), id), 'not_found')
+    await expectActionError(syncProfileNow(deps, ctxOf(a), 'nao-e-uuid'), 'not_found')
+    expect(calls).toHaveLength(0)
+  })
+
+  it.each(['queued', 'running'])('com sync_profile %s da mesma conta devolve o job dele', async (status) => {
+    const u = await user()
+    const id = await insertAccount(u, `ativo-${status}`, 'own')
+    const [job] = await adminSql<{ id: string }[]>`
+      insert into public.job (company_id, kind, status, account_id, origin, created_by)
+      values (${u.companyId}, 'sync_profile', ${status}, ${id}, 'web', ${u.userId})
+      returning id
+    `
+    const { deps, calls } = fakeDeps()
+    const res = await syncProfileNow(deps, ctxOf(u), id)
+    expect(res).toEqual({ jobId: job!.id })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('job sync_profile já concluído não bloqueia', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'concluido', 'own')
+    await adminSql`
+      insert into public.job (company_id, kind, status, account_id, origin, created_by)
+      values (${u.companyId}, 'sync_profile', 'succeeded', ${id}, 'web', ${u.userId})
+    `
+    const { deps, calls } = fakeDeps()
+    await syncProfileNow(deps, ctxOf(u), id)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('conta pausada enfileira normalmente', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'pausada', 'rival')
+    await adminSql`update public.account set status = 'paused' where id = ${id}`
+    const { deps, calls } = fakeDeps()
+    await syncProfileNow(deps, ctxOf(u), id)
+    expect(calls).toHaveLength(1)
   })
 })
 

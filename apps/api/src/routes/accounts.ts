@@ -1,4 +1,4 @@
-import { addAccount, analyzePostUrl, removeAccount, syncAccountNow, type ActionDeps } from '@repo/core'
+import { addAccount, analyzePostUrl, removeAccount, syncAccountNow, syncProfileNow, type ActionDeps } from '@repo/core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppEnv } from '../app.js'
@@ -21,6 +21,9 @@ export function accountRoutes(deps: ActionDeps) {
     })
     .post('/accounts/:id/sync', async (c) => {
       return c.json(await syncAccountNow(deps, c.get('ctx'), c.req.param('id')), 202)
+    })
+    .post('/accounts/:id/sync-profile', async (c) => {
+      return c.json(await syncProfileNow(deps, c.get('ctx'), c.req.param('id')), 202)
     })
     .post('/posts/analyze', async (c) => {
       const body = await readBody(c, AnalyzeBody)

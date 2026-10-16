@@ -16,6 +16,8 @@ export type JobsPort = {
   enqueueRedditSync(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
   /** Marca o post `pending` e cria o job `reanalyze_post` na mesma transação. */
   enqueueReanalyze(a: { companyId: string; postId: string } & JobOrigin): Promise<{ jobId: string }>
+  /** Cria o job `sync_profile` (atualiza só o perfil da conta: bio, foto, seguidores). */
+  enqueueSyncProfile(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */

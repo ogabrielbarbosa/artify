@@ -8,7 +8,7 @@ export {
   type JobOrigin,
   type JobsPort,
 } from './actions/deps.js'
-export { addAccount, analyzePostUrl, removeAccount, syncAccountNow, type AccountRow } from './actions/accounts.js'
+export { addAccount, analyzePostUrl, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from './actions/accounts.js'
 export { addSubreddit, removeSubreddit, syncRedditNow, type SubredditRow } from './actions/reddit.js'
 export {
   CarouselContent,

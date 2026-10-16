@@ -15,6 +15,7 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueAnalyzeUrl: 'analyze_url',
   enqueueRedditSync: 'sync_reddit',
   enqueueReanalyze: 'reanalyze_post',
+  enqueueSyncProfile: 'sync_profile',
 }
 
 let sql: Sql
