@@ -34,7 +34,7 @@ export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded',
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
 export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
 
-export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post'] as const
+export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile'] as const
 
 const tz = { withTimezone: true } as const
 
@@ -62,6 +62,13 @@ export const account = pgTable(
     externalId: text('external_id'),
     displayName: text('display_name'),
     avatarUrl: text('avatar_url'),
+    bio: text('bio'),
+    externalUrl: text('external_url'),
+    isVerified: boolean('is_verified'),
+    isBusiness: boolean('is_business'),
+    category: text('category'),
+    avatarPath: text('avatar_path'),
+    avatarSourceId: text('avatar_source_id'),
     status: accountStatus('status').notNull().default('active'),
     lastSyncedAt: timestamp('last_synced_at', tz),
     ...originColumns(),
@@ -82,6 +89,13 @@ export const accountSnapshot = pgTable(
     followers: integer('followers'),
     following: integer('following'),
     postCount: integer('post_count'),
+    displayName: text('display_name'),
+    bio: text('bio'),
+    externalUrl: text('external_url'),
+    isVerified: boolean('is_verified'),
+    isBusiness: boolean('is_business'),
+    category: text('category'),
+    avatarPath: text('avatar_path'),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -110,7 +124,7 @@ export const job = pgTable(
     unique().on(t.companyId, t.id),
     check(
       'job_kind_check',
-      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post')`,
+      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile')`,
     ),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
       'set null',
