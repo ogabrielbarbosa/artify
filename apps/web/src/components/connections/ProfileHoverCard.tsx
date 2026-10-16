@@ -20,11 +20,13 @@ export type ProfileHoverCardProps = {
 
 /**
  * Avatar + @ de uma conta; passar o mouse ou focar abre o cartão do perfil. O Radix não abre no
- * toque, então o avatar é um botão que alterna o cartão (o clique do mouse é ignorado: o hover já abriu).
+ * toque, então o avatar é um botão: o toque alterna o cartão, o teclado só abre e o clique do mouse é ignorado (o hover já abriu).
  */
 export function ProfileHoverCard({ account, avatarSize, children, className }: ProfileHoverCardProps) {
   const [open, setOpen] = useState(false)
   const pointer = useRef<string | null>(null)
+  // Estado ao apertar: o pointerdown fora do cartão o fecha (dismiss) antes do click.
+  const openAtPress = useRef(false)
   return (
     <HoverCard.Root open={open} onOpenChange={setOpen} openDelay={300} closeDelay={150}>
       <HoverCard.Trigger asChild>
@@ -32,13 +34,25 @@ export function ProfileHoverCard({ account, avatarSize, children, className }: P
           <button
             type="button"
             aria-label={`Ver perfil de @${account.handle}`}
+            aria-expanded={open}
+            aria-haspopup="dialog"
             onPointerDown={(e) => {
               pointer.current = e.pointerType
+              openAtPress.current = open
+            }}
+            onPointerCancel={() => {
+              pointer.current = null
+            }}
+            onPointerLeave={() => {
+              pointer.current = null
             }}
             onClick={() => {
-              const wasMouse = pointer.current === 'mouse'
+              const type = pointer.current
               pointer.current = null
-              if (!wasMouse) setOpen((v) => !v)
+              if (type === 'mouse') return // o hover já abriu; clicar não deve fechar
+              // Toque alterna; teclado (sem pointerdown) só abre, pois o foco já abriu o cartão.
+              if (type === null) setOpen(true)
+              else setOpen(!openAtPress.current)
             }}
             className="shrink-0 cursor-default rounded-full outline-none focus-visible:outline-2 focus-visible:outline-ring"
           >

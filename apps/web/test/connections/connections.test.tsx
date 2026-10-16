@@ -280,16 +280,74 @@ describe('Conexões', () => {
     expect(await screen.findByText('Marketing para dentistas')).toBeInTheDocument()
   })
 
-  it('um toque no avatar abre e fecha o cartão', async () => {
+  it('um toque (pointerdown touch + click) no avatar abre e fecha o cartão', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
     await renderPage()
 
     const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
+    expect(avatar).toHaveAttribute('aria-expanded', 'false')
+    expect(avatar).toHaveAttribute('aria-haspopup', 'dialog')
+    fireEvent.pointerDown(avatar, { pointerType: 'touch' })
     fireEvent.click(avatar)
     expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+    expect(avatar).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.pointerDown(avatar, { pointerType: 'touch' })
     fireEvent.click(avatar)
     await waitFor(() => expect(screen.queryByText('Ortodontista em SP')).not.toBeInTheDocument())
+    expect(avatar).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('Enter no avatar já focado (cartão aberto pelo foco) não fecha o cartão', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
+    const user = await renderPage()
+
+    const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
+    act(() => avatar.focus())
+    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('Ortodontista em SP')).toBeInTheDocument()
+    expect(avatar).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('clique de mouse no avatar não alterna; um pointerdown antigo de mouse não engole o teclado', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
+    await renderPage()
+
+    const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
+    fireEvent.pointerDown(avatar, { pointerType: 'mouse' })
+    fireEvent.pointerLeave(avatar, { pointerType: 'mouse' })
+    fireEvent.click(avatar, { detail: 0 })
+    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+  })
+
+  it('Minha conta mostra "N posts coletados" e a barra de progresso do job', async () => {
+    db.account.push(
+      account('ogabarbosa', 'own', {
+        display_name: 'Gabriel Barbosa',
+        posts: [{ count: 9 }],
+        jobs: [
+          {
+            id: 'j-y',
+            kind: 'sync_account',
+            status: 'running',
+            progress: 3,
+            total: 9,
+            error: null,
+            created_at: '2026-10-15T07:00:00Z',
+            started_at: '2026-10-15T07:00:00Z',
+            finished_at: null,
+          },
+        ],
+      }),
+    )
+    await renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Minha conta' })
+    expect(await within(section).findByText('Gabriel Barbosa · 9 posts coletados')).toBeInTheDocument()
+    expect(within(section).getByRole('progressbar', { name: /@ogabarbosa$/ })).toBeInTheDocument()
   })
 
   it('as linhas de rivais mostram a foto pelo avatar_path', async () => {
