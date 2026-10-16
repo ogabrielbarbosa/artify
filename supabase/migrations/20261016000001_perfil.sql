@@ -4,8 +4,8 @@
 alter table public.account
   add column bio text,
   add column external_url text,
-  add column is_verified boolean,
-  add column is_business boolean,
+  add column is_verified boolean not null default false,
+  add column is_business boolean not null default false,
   add column category text,
   add column avatar_path text,
   add column avatar_source_id text;
@@ -14,8 +14,8 @@ alter table public.account_snapshot
   add column display_name text,
   add column bio text,
   add column external_url text,
-  add column is_verified boolean,
-  add column is_business boolean,
+  add column is_verified boolean not null default false,
+  add column is_business boolean not null default false,
   add column category text,
   add column avatar_path text;
 

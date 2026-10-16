@@ -78,7 +78,7 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
         category: string | null
       }>(dsql`
         select a.id, a.handle, a.kind, a.status, a.last_synced_at, a.origin, a.origin_detail,
-          a.display_name, a.bio, a.external_url, coalesce(a.is_verified, false) as is_verified, a.category,
+          a.display_name, a.bio, a.external_url, a.is_verified, a.category,
           (select s.followers from public.account_snapshot s
            where s.account_id = a.id and s.company_id = a.company_id and s.followers is not null
            order by s.captured_at desc limit 1) as followers,
@@ -193,7 +193,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
           display_name: acc.displayName,
           bio: acc.bio,
           external_url: acc.externalUrl,
-          is_verified: acc.isVerified ?? false,
+          is_verified: acc.isVerified,
           category: acc.category,
         },
         period_days: days,

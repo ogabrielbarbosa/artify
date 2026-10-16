@@ -56,6 +56,14 @@ describe('perfil da conta', () => {
     expect(snap).toMatchObject({ display_name: 'Nome', bio: 'bio snap', is_verified: true, avatar_path: 'a/c.jpg' })
   })
 
+  it('is_verified e is_business da account são false por padrão', async () => {
+    const [acc] = await adminSql`
+      insert into account (company_id, kind, platform, handle, origin, created_by)
+      values (${a.companyId}, 'rival', 'instagram', ${`padrao_${a.userId.slice(0, 8)}`}, 'web', ${a.userId})
+      returning is_verified, is_business`
+    expect(acc).toMatchObject({ is_verified: false, is_business: false })
+  })
+
   it('outra company não lê bio nem avatar_path', async () => {
     const accounts = await withUser(sql, b.userId, (tx) =>
       tx.execute(dsql`select bio, avatar_path from account where id = ${a.accountId}`),
