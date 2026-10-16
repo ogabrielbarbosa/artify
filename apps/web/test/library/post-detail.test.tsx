@@ -130,7 +130,7 @@ function post(over: Row = {}): Row {
     outlier_tier: 'viral',
     outlier_score: '5.2',
     baseline_median: '60100',
-    account: { handle: 'dra.marinaodonto', avatar_url: null, kind: 'rival' },
+    account: { handle: 'dra.marinaodonto', avatar_path: null, kind: 'rival' },
     snapshots: [],
     analysis: [analysis()],
     ...over,

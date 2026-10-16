@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Avatar, formatDelta, Metric, Skeleton, TBody, TCell, TH, TRow } from '@/components/ui'
+import { avatarUrl } from '@/lib/avatar'
 import { cn } from '@/lib/cn'
 import { variation, type RivalSummary } from '@/lib/queries/dashboard'
 import { Panel } from './Panel'
@@ -65,7 +66,7 @@ export function RivalsSummary({
                         className="inline-flex cursor-pointer items-center gap-2.5 rounded-xs text-left text-body font-medium text-text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <span aria-hidden>
-                          <Avatar name={r.display_name ?? r.handle} src={r.avatar_url} size={28} />
+                          <Avatar name={r.display_name ?? r.handle} src={avatarUrl(r.avatar_path)} size={28} />
                         </span>
                         {handle}
                       </button>

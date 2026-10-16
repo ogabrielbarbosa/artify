@@ -83,12 +83,16 @@ function account(handle: string, kind: string, over: Row = {}): Row {
     kind,
     status: 'active',
     display_name: null,
-    avatar_url: null,
+    avatar_path: null,
+    bio: null,
+    external_url: null,
+    is_verified: false,
+    category: null,
     origin: 'web',
     origin_detail: null,
     created_at: new Date(2026, 9, 1, 10, seq).toISOString(),
     last_synced_at: '2026-10-15T10:00:00Z',
-    snapshots: [{ followers: 12_400, captured_at: '2026-10-15T10:00:00Z' }],
+    snapshots: [{ followers: 12_400, following: 310, post_count: 48, captured_at: '2026-10-15T10:00:00Z' }],
     jobs: [],
     posts: [{ count: 0 }],
     ...over,
@@ -162,6 +166,9 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     return new Response(null, { status: 204 })
   }
   if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/sync$/.test(url.pathname)) return json(202, { jobId: 'j-sync' })
+  if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/sync-profile$/.test(url.pathname)) {
+    return json(202, { jobId: 'j-profile' })
+  }
   if (method === 'PATCH' && url.pathname.startsWith('/v1/subreddits/')) {
     const id = url.pathname.split('/').pop()
     const sub = db.subreddit.find((s) => s.id === id)!
@@ -179,6 +186,7 @@ const bodyOf = (call: Parameters<typeof fetch>) => JSON.parse(String(call[1]!.bo
 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test')
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://supabase.test')
   fetchMock.mockImplementation(api)
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
@@ -210,6 +218,42 @@ async function renderPage() {
 }
 
 describe('Conexões', () => {
+  it('Minha conta é o card do perfil e "Sincronizar perfil" chama a rota sync-profile', async () => {
+    db.account.push(
+      account('ogabarbosa', 'own', {
+        display_name: 'Gabriel Barbosa',
+        bio: 'SJC - SP',
+        avatar_path: 'c-1/a-1/x.jpg',
+        snapshots: [{ followers: 7965, following: 302, post_count: 9, captured_at: '2026-10-15T10:00:00Z' }],
+      }),
+    )
+    const user = await renderPage()
+
+    const card = await screen.findByRole('region', { name: 'Minha conta' })
+    expect(await within(card).findByText('SJC - SP')).toBeInTheDocument()
+    expect(within(card).getByText('Gabriel Barbosa')).toBeInTheDocument()
+    expect(within(card).getAllByRole('listitem').map((m) => m.textContent)).toEqual([
+      '9 posts',
+      '7.965 seguidores',
+      '302 seguindo',
+    ])
+    await user.click(within(card).getByRole('button', { name: 'Sincronizar perfil' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-1/sync-profile')).toHaveLength(1))
+    expect(callsTo('POST', '/v1/accounts/a-1/sync')).toHaveLength(0)
+  })
+
+  it('as linhas de rivais mostram a foto pelo avatar_path', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { display_name: 'Dra. Juliana', avatar_path: 'c-1/a-2/y.jpg' }))
+    await renderPage()
+
+    expect(await screen.findByRole('img', { name: 'Dra. Juliana' })).toHaveAttribute(
+      'src',
+      'http://supabase.test/storage/v1/object/public/avatars/c-1/a-2/y.jpg',
+    )
+  })
+
   it('remover rival pede confirmação com a contagem de posts', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('dra.julianasmile', 'rival', { posts: [{ count: 50 }] }))

@@ -56,7 +56,7 @@ export type RivalSummary = {
   account_id: string
   handle: string
   display_name: string | null
-  avatar_url: string | null
+  avatar_path: string | null
   followers: number | null
   followers_growth: number | null
   posts: number
@@ -234,7 +234,7 @@ export function useRivalsSummary(companyId: string, range: DashboardRange): UseQ
         account_id: String(r.account_id),
         handle: String(r.handle),
         display_name: (r.display_name as string | null) ?? null,
-        avatar_url: (r.avatar_url as string | null) ?? null,
+        avatar_path: (r.avatar_path as string | null) ?? null,
         followers: num(r.followers),
         followers_growth: num(r.followers_growth),
         posts: num(r.posts) ?? 0,

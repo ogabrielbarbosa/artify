@@ -17,6 +17,7 @@ import { TopPosts } from '@/components/dashboard/TopPosts'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { PeriodSelect } from '@/components/shell/PeriodSelect'
 import { Alert, Button, EmptyState, InstagramIcon } from '@/components/ui'
+import { avatarUrl } from '@/lib/avatar'
 import { formatRelative } from '@/lib/format'
 import { libraryQueryString, type LibraryState } from '@/lib/library-url'
 import { DEFAULT_PERIOD, periodRange, type PeriodValue } from '@/lib/period'
@@ -90,8 +91,8 @@ function Dashboard({
   const ownRow = accounts.data?.find((a) => a.id === ownId)
   const rivals = (accounts.data ?? []).filter((a) => a.kind === 'rival')
   const options: AccountOption[] = [
-    { id: ownId, handle: ownRow?.handle ?? ownHandle, avatarUrl: ownRow?.avatar_url ?? null, own: true },
-    ...rivals.map((r) => ({ id: r.id, handle: r.handle, avatarUrl: r.avatar_url, own: false })),
+    { id: ownId, handle: ownRow?.handle ?? ownHandle, avatarUrl: avatarUrl(ownRow?.avatar_path ?? null), own: true },
+    ...rivals.map((r) => ({ id: r.id, handle: r.handle, avatarUrl: avatarUrl(r.avatar_path), own: false })),
   ]
   const current = options.find((o) => o.id === selected) ?? options[0]!
   const accountId = current.id

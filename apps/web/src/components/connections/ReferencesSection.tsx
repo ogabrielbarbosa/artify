@@ -3,6 +3,7 @@
 import { Swords, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Avatar, Button, ConfirmDialog, OriginBadge, Skeleton } from '@/components/ui'
+import { avatarUrl } from '@/lib/avatar'
 import {
   connectionErrorMessage,
   useAccounts,
@@ -67,7 +68,7 @@ export function ReferencesSection() {
           {list.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="flex min-w-0 flex-1 basis-full items-center gap-3 md:basis-0">
-                <Avatar name={a.display_name ?? a.handle} src={a.avatar_url} size={32} />
+                <Avatar name={a.display_name ?? a.handle} src={avatarUrl(a.avatar_path)} size={32} />
                 <span className="truncate text-body font-medium text-text-primary">@{a.handle}</span>
                 <OriginBadge origin={a.origin} originDetail={a.origin_detail} />
               </div>

@@ -61,7 +61,6 @@ export const account = pgTable(
     handle: text('handle').notNull(),
     externalId: text('external_id'),
     displayName: text('display_name'),
-    avatarUrl: text('avatar_url'),
     bio: text('bio'),
     externalUrl: text('external_url'),
     isVerified: boolean('is_verified').notNull().default(false),

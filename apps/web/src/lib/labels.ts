@@ -16,7 +16,13 @@ export type Origin = Enums['origin']
 /** `post_with_score.outlier_tier` é texto na view; nulo (sem base) é a chave `none`. */
 export type OutlierTier = 'viral' | 'hit' | 'above_average' | 'average' | 'below_average'
 /** `job.kind` é texto com check constraint (packages/db `jobKinds`). */
-export type JobKind = 'ingest_account' | 'sync_account' | 'analyze_url' | 'sync_reddit' | 'reanalyze_post'
+export type JobKind =
+  | 'ingest_account'
+  | 'sync_account'
+  | 'analyze_url'
+  | 'sync_reddit'
+  | 'reanalyze_post'
+  | 'sync_profile'
 
 export const LABELS = {
   accountKind: { own: 'Minha conta', rival: 'Rival', reference: 'Referência' },
@@ -41,6 +47,7 @@ export const LABELS = {
     analyze_url: 'Análise de link',
     sync_reddit: 'Reddit',
     reanalyze_post: 'Reanálise',
+    sync_profile: 'Atualização do perfil',
   },
 } as const satisfies {
   accountKind: Record<AccountKind, string>

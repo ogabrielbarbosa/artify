@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Avatar, Badge, Metric, OriginBadge, Progress, type BadgeTone } from '@/components/ui'
+import { avatarUrl } from '@/lib/avatar'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
 import { jobErrorLabel, LABELS, type AccountStatus, type JobKind, type JobStatus } from '@/lib/labels'
@@ -10,7 +11,7 @@ import type { AccountListItem } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
 
 /** O que a linha precisa do job: o ativo (Realtime) ou o último da conta. */
-type RowJob = {
+export type RowJob = {
   kind: JobKind
   status: JobStatus
   progress: number
@@ -37,7 +38,7 @@ export function postsText(n: number, suffix = ''): string {
   return `${n} ${n === 1 ? 'post' : 'posts'}${suffix ? ` ${n === 1 ? suffix : `${suffix}s`}` : ''}`
 }
 
-function StatusCell({ account, job }: { account: AccountListItem; job: RowJob | null }) {
+export function StatusCell({ account, job }: { account: AccountListItem; job: RowJob | null }) {
   const collecting = job !== null && isActiveJob(job.status)
   let detail: string
   if (collecting) detail = formatRelative(job.created_at)
@@ -106,7 +107,7 @@ export function AccountRow({ account, activeJob, detail, href, actions }: Accoun
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-border bg-surface px-4 py-3.5 md:flex-nowrap">
       <div className="order-1 flex min-w-0 grow basis-[calc(100%-3rem)] items-center gap-3 md:w-65 md:grow-0 md:basis-auto">
-        <Avatar name={account.display_name ?? account.handle} src={account.avatar_url} size={40} />
+        <Avatar name={account.display_name ?? account.handle} src={avatarUrl(account.avatar_path)} size={40} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
             {href ? (

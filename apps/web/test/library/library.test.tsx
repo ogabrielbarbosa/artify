@@ -91,7 +91,7 @@ function post(handle: string, kind: string, over: Row = {}): Row {
     analysis_status: 'done',
     outlier_tier: 'viral',
     outlier_score: 6.8,
-    account: { handle, avatar_url: null, kind },
+    account: { handle, avatar_path: null, kind },
     analysis: [{ topic: `Tema ${seq}` }],
     ...over,
   }

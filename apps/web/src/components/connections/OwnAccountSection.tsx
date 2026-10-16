@@ -11,31 +11,27 @@ import {
   useAccounts,
   useAddAccount,
   useRemoveAccount,
-  useSyncAccount,
+  useSyncProfile,
   type AccountListItem,
 } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
 import { useWorkspace } from '@/lib/workspace'
-import { AccountRow, isActiveJob, postsText, rowJob } from './AccountRow'
+import { isActiveJob, rowJob } from './AccountRow'
+import { ProfileCard } from './ProfileCard'
 import { SectionHeader } from './Section'
 
 const OWN_FORM_ID = 'conexoes-own-account'
 
-/** "Clínica Sorriso · 50 posts coletados". */
-function ownDetail(a: AccountListItem): string {
-  return [a.display_name, postsText(a.postCount, 'coletado')].filter(Boolean).join(' · ')
-}
-
 /**
- * Minha conta (mapa §6.1): linha completa, Sincronizar agora e Trocar @ (remove a própria e
- * adiciona a nova). Sem conta, o formulário do passo 1 do onboarding.
+ * Minha conta (mapa §6.1, spec do perfil §7): card do perfil, Sincronizar perfil e Trocar @
+ * (remove a própria e adiciona a nova). Sem conta, o formulário do passo 1 do onboarding.
  */
 export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const { companyId } = useWorkspace()
   const accounts = useAccounts(companyId, 'own')
   const rivals = useAccounts(companyId, 'rival')
   const refs = useAccounts(companyId, 'reference')
-  const sync = useSyncAccount()
+  const sync = useSyncProfile()
   const remove = useRemoveAccount()
   const add = useAddAccount()
 
@@ -120,26 +116,10 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
         id="conexoes-minha-conta"
         title="Minha conta"
         description="A conta do Instagram que o autor.ai acompanha diariamente"
-        actions={
-          own && (
-            <>
-              {swapButton('md')}
-              <Button
-                variant="secondary"
-                icon={RefreshCw}
-                loading={sync.isPending}
-                disabled={collecting || swapping}
-                onClick={() => void syncNow()}
-              >
-                Sincronizar agora
-              </Button>
-            </>
-          )
-        }
       />
 
       {accounts.isPending ? (
-        <Skeleton className="h-17.5 w-full rounded-md" />
+        <Skeleton className="h-52 w-full rounded-md" />
       ) : accounts.isError ? (
         <p role="alert" className="text-caption text-error">
           Não conseguimos carregar sua conta. Recarregue a página.
@@ -160,9 +140,25 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
               {syncError}
             </p>
           )}
-          <ul aria-label="Minha conta" className="flex flex-col">
-            <AccountRow account={own} activeJob={activeJob} detail={ownDetail(own)} />
-          </ul>
+          <ProfileCard
+            account={own}
+            activeJob={activeJob}
+            actions={
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={RefreshCw}
+                  loading={sync.isPending}
+                  disabled={collecting || swapping}
+                  onClick={() => void syncNow()}
+                >
+                  Sincronizar perfil
+                </Button>
+                {swapButton('sm')}
+              </>
+            }
+          />
         </>
       ) : (
         <div className="flex flex-col gap-5 rounded-md border border-border bg-surface p-5 md:p-6">

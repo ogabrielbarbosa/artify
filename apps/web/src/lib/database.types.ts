@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "account": {
                   Row: {
-                    "avatar_url": string | null,"company_id": string,"created_at": string,"created_by": string | null,"display_name": string | null,"external_id": string | null,"handle": string,"id": string,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"status": Database["public"]['Enums']["account_status"]
+                    "avatar_path": string | null,"avatar_source_id": string | null,"bio": string | null,"category": string | null,"company_id": string,"created_at": string,"created_by": string | null,"display_name": string | null,"external_id": string | null,"external_url": string | null,"handle": string,"id": string,"is_business": boolean,"is_verified": boolean,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"status": Database["public"]['Enums']["account_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"handle": string,"id"?: string,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"status"?: Database["public"]['Enums']["account_status"]
+                    "avatar_path"?: string | null,"avatar_source_id"?: string | null,"bio"?: string | null,"category"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"external_url"?: string | null,"handle": string,"id"?: string,"is_business"?: boolean,"is_verified"?: boolean,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"status"?: Database["public"]['Enums']["account_status"]
                   }
                   Update: {
-                    "avatar_url"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"handle"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"status"?: Database["public"]['Enums']["account_status"]
+                    "avatar_path"?: string | null,"avatar_source_id"?: string | null,"bio"?: string | null,"category"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"external_url"?: string | null,"handle"?: string,"id"?: string,"is_business"?: boolean,"is_verified"?: boolean,"kind"?: Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"status"?: Database["public"]['Enums']["account_status"]
                   }
                   Relationships: [
                     {
@@ -33,14 +33,14 @@ isOneToOne: false
                   ]
                 },"account_snapshot": {
                   Row: {
-                    "account_id": string,"captured_at": string,"company_id": string,"created_at": string,"followers": number | null,"following": number | null,"id": string,"post_count": number | null
+                    "account_id": string,"avatar_path": string | null,"bio": string | null,"captured_at": string,"category": string | null,"company_id": string,"created_at": string,"display_name": string | null,"external_url": string | null,"followers": number | null,"following": number | null,"id": string,"is_business": boolean | null,"is_verified": boolean | null,"post_count": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"captured_at": string,"company_id": string,"created_at"?: string,"followers"?: number | null,"following"?: number | null,"id"?: string,"post_count"?: number | null
+                    "account_id": string,"avatar_path"?: string | null,"bio"?: string | null,"captured_at": string,"category"?: string | null,"company_id": string,"created_at"?: string,"display_name"?: string | null,"external_url"?: string | null,"followers"?: number | null,"following"?: number | null,"id"?: string,"is_business"?: boolean | null,"is_verified"?: boolean | null,"post_count"?: number | null
                   }
                   Update: {
-                    "account_id"?: string,"captured_at"?: string,"company_id"?: string,"created_at"?: string,"followers"?: number | null,"following"?: number | null,"id"?: string,"post_count"?: number | null
+                    "account_id"?: string,"avatar_path"?: string | null,"bio"?: string | null,"captured_at"?: string,"category"?: string | null,"company_id"?: string,"created_at"?: string,"display_name"?: string | null,"external_url"?: string | null,"followers"?: number | null,"following"?: number | null,"id"?: string,"is_business"?: boolean | null,"is_verified"?: boolean | null,"post_count"?: number | null
                   }
                   Relationships: [
                     {
@@ -157,14 +157,14 @@ isOneToOne: false
                   ]
                 },"mcp_audit_log": {
                   Row: {
-                    "client_id": string | null,"client_name": string | null,"company_id": string,"created_at": string,"id": string,"profile_id": string | null,"tool": string
+                    "client_id": string | null,"client_name": string | null,"company_id": string,"created_at": string,"duration_ms": number | null,"error_code": string | null,"id": string,"profile_id": string | null,"tool": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id"?: string | null,"client_name"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"profile_id"?: string | null,"tool": string
+                    "client_id"?: string | null,"client_name"?: string | null,"company_id": string,"created_at"?: string,"duration_ms"?: number | null,"error_code"?: string | null,"id"?: string,"profile_id"?: string | null,"tool": string
                   }
                   Update: {
-                    "client_id"?: string | null,"client_name"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"profile_id"?: string | null,"tool"?: string
+                    "client_id"?: string | null,"client_name"?: string | null,"company_id"?: string,"created_at"?: string,"duration_ms"?: number | null,"error_code"?: string | null,"id"?: string,"profile_id"?: string | null,"tool"?: string
                   }
                   Relationships: [
                     {
@@ -488,7 +488,7 @@ isOneToOne: false
                            },
 "rivals_summary":
 { Args: { "p_company_id": string,"p_from": string,"p_to": string }; Returns: {
-              "account_id": string,"avatar_url": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_views": number,"posts": number
+              "account_id": string,"avatar_path": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_views": number,"posts": number
             }[]
                            },
 "search_posts":

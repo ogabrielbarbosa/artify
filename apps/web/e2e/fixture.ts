@@ -14,6 +14,12 @@ export function seedFixture(prefix: string) {
       company: prefix === 'dev' ? 'Outra Marca' : `Outra Marca (${prefix})`,
     },
     own: 'estudio.lumen',
+    /** Perfil da conta própria (bio com várias linhas e uma menção, como no Instagram). */
+    ownProfile: {
+      bio: 'Fotografia e design em SP\nParceria com @studio.norte\nAgenda aberta',
+      externalUrl: 'https://estudiolumen.com.br/links',
+      category: 'Criador de conteúdo digital',
+    },
     rivals: ['marca.aurora', 'studio.norte'] as const,
     reference: 'ref.criativa',
     subreddits: ['marketing', 'socialmedia'] as const,

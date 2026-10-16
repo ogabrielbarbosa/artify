@@ -27,6 +27,7 @@ describe('LABELS', () => {
         analyze_url: 'Análise de link',
         sync_reddit: 'Reddit',
         reanalyze_post: 'Reanálise',
+        sync_profile: 'Atualização do perfil',
       },
     })
   })

@@ -31,6 +31,12 @@ export async function seedCompany(companyId: string, userId: string, tag: string
       const [row] = await tx<{ id: string }[]>`
         insert into public.account (company_id, kind, handle, display_name, status, last_synced_at, origin, created_by)
         values (${companyId}, ${kind}, ${h}, ${h}, 'active', now(), 'web', ${userId}) returning id`
+      // Perfil como o sync_profile grava (a foto é só o caminho no bucket `avatars`).
+      await tx`
+        update public.account
+        set bio = ${kind === 'own' ? 'Bio de teste\ncom @mencao' : null},
+            avatar_path = ${`${companyId}/${row!.id}/seed.jpg`}
+        where id = ${row!.id}`
       const snapshots = Array.from({ length: 5 }, (_, i) => ({
         company_id: companyId,
         account_id: row!.id,

@@ -50,7 +50,7 @@ export type PostListItem = {
   analysis_status: AnalysisStatus
   outlier_tier: OutlierTier | null
   outlier_score: number | null
-  account: { handle: string; avatar_url: string | null; kind: AccountKind }
+  account: { handle: string; avatar_path: string | null; kind: AccountKind }
   topic: string | null
 }
 
@@ -77,7 +77,7 @@ export const redditPostsKey = (companyId: string) => ['reddit-posts', companyId]
 const POST_SELECT =
   'id, account_id, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
   'analysis_status, outlier_tier, outlier_score, ' +
-  'account:account!post_company_id_account_id_fkey!inner(handle, avatar_url, kind), ' +
+  'account:account!post_company_id_account_id_fkey!inner(handle, avatar_path, kind), ' +
   'analysis:post_analysis!post_analysis_company_id_post_id_fkey(topic, created_at)'
 
 export type PostQueryRow = Omit<PostListItem, 'topic' | 'outlier_score'> & {
@@ -267,7 +267,7 @@ const ANALYSIS_COLUMNS =
 const POST_DETAIL_SELECT =
   'id, account_id, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
   'caption, is_pinned, metrics_updated_at, analysis_status, analysis_error, outlier_tier, outlier_score, baseline_median, ' +
-  'account:account!post_company_id_account_id_fkey!inner(handle, avatar_url, kind), ' +
+  'account:account!post_company_id_account_id_fkey!inner(handle, avatar_path, kind), ' +
   'snapshots:post_snapshot!post_snapshot_company_id_post_id_fkey(captured_at, views, likes, comments, shares), ' +
   `analysis:post_analysis!post_analysis_company_id_post_id_fkey(${ANALYSIS_COLUMNS})`
 

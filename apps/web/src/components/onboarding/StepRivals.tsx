@@ -3,6 +3,7 @@
 import { AtSign, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Avatar } from '@/components/ui'
+import { avatarUrl } from '@/lib/avatar'
 import { formatCompact } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
 import {
@@ -86,7 +87,7 @@ export function StepRivals() {
           {list.map((a) => (
             <AddedRow
               key={a.id}
-              leading={<Avatar name={a.display_name ?? a.handle} src={a.avatar_url} size={40} className="size-9" />}
+              leading={<Avatar name={a.display_name ?? a.handle} src={avatarUrl(a.avatar_path)} size={40} className="size-9" />}
               title={`@${a.handle}`}
               detail={rivalDetail(a)}
               removeLabel={`Remover @${a.handle}`}

@@ -184,6 +184,12 @@ async function insertPosts(
 async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
   const c = u.companyId
   const ownId = await insertAccount(tx, c, u.id, 'own', f.own, 'Estúdio Lumen')
+  // Perfil como o sync_profile grava; a foto não existe no Storage local, então o web cai nas iniciais.
+  await tx`
+    update public.account
+    set bio = ${f.ownProfile.bio}, external_url = ${f.ownProfile.externalUrl}, is_verified = true,
+        category = ${f.ownProfile.category}, avatar_path = ${`${c}/${ownId}/seed.jpg`}
+    where id = ${ownId}`
   await insertFollowers(tx, c, ownId, 12_000, 48)
   const ownPosts = await insertPosts(tx, c, ownId, f.own, ownSpecs(), { failedIndex: 7 })
 

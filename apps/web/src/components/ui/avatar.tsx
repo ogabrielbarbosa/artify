@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { cn } from '@/lib/cn'
 
-export type AvatarSize = 24 | 28 | 32 | 40 | 48
+export type AvatarSize = 24 | 28 | 32 | 40 | 48 | 88
 
 const sizes: Record<AvatarSize, string> = {
   24: 'size-6 text-[10px]',
@@ -11,6 +11,7 @@ const sizes: Record<AvatarSize, string> = {
   32: 'size-8 text-caption',
   40: 'size-10 text-sm',
   48: 'size-12 text-body',
+  88: 'size-22 text-h2',
 }
 
 /** "Gabriel Barbosa" → "GB"; "@clinica.sorriso" → "CS"; "ana" → "AN". */

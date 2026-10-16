@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, CalendarDays, Pin, Play, Timer } from 'lucide-react'
 import { Avatar, FORMAT_ICONS, FormatBadge, InstagramIcon, SourceBadge } from '@/components/ui'
+import { avatarUrl } from '@/lib/avatar'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDuration } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
@@ -67,7 +68,7 @@ export function PostIdentity({ post }: { post: PostDetailData }) {
   const FormatIcon = FORMAT_ICONS[post.format]
   return (
     <div className="flex min-w-0 items-center gap-3.5">
-      <Avatar name={handle} src={post.account.avatar_url} size={48} />
+      <Avatar name={handle} src={avatarUrl(post.account.avatar_path)} size={48} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 className="min-w-0 truncate font-display text-section font-medium text-text-primary">{handle}</h2>

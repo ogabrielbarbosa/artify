@@ -29,13 +29,22 @@ export type AccountListItem = {
   kind: AccountKind
   status: AccountStatus
   display_name: string | null
-  avatar_url: string | null
+  /** Caminho da foto no bucket `avatars` (vira URL pelo `avatarUrl`). */
+  avatar_path: string | null
+  bio: string | null
+  external_url: string | null
+  is_verified: boolean
+  category: string | null
   origin: Origin
   origin_detail: string | null
   created_at: string
   last_synced_at: string | null
   /** Seguidores do último `account_snapshot`; nulo enquanto não há coleta (nunca 0 no lugar). */
   followers: number | null
+  /** Seguindo, do último snapshot; nulo sem coleta. */
+  following: number | null
+  /** Posts que o perfil tem no Instagram (último snapshot); `postCount` são os coletados. */
+  igPostCount: number | null
   postCount: number
   job: AccountJob | null
 }
@@ -86,8 +95,10 @@ export function looseHandle(input: string): string {
     .toLowerCase()
 }
 
-type AccountQueryRow = Omit<AccountListItem, 'followers' | 'postCount' | 'job'> & {
-  snapshots: { followers: number | null; captured_at: string }[] | null
+type AccountQueryRow = Omit<AccountListItem, 'followers' | 'following' | 'igPostCount' | 'postCount' | 'job'> & {
+  snapshots:
+    | { followers: number | null; following: number | null; post_count: number | null; captured_at: string }[]
+    | null
   jobs: AccountJob[] | null
   posts: { count: number }[] | null
 }
@@ -96,8 +107,9 @@ async function fetchAccounts(companyId: string, kind?: AccountKind): Promise<Acc
   let query = getSupabaseBrowser()
     .from('account')
     .select(
-      'id, handle, kind, status, display_name, avatar_url, origin, origin_detail, created_at, last_synced_at, ' +
-        'snapshots:account_snapshot!account_snapshot_company_id_account_id_fkey(followers, captured_at), ' +
+      'id, handle, kind, status, display_name, avatar_path, bio, external_url, is_verified, category, ' +
+        'origin, origin_detail, created_at, last_synced_at, ' +
+        'snapshots:account_snapshot!account_snapshot_company_id_account_id_fkey(followers, following, post_count, captured_at), ' +
         'jobs:job!job_company_id_account_id_fkey(id, kind, status, progress, total, error, created_at, started_at, finished_at), ' +
         'posts:post!post_company_id_account_id_fkey(count)',
     )
@@ -114,6 +126,8 @@ async function fetchAccounts(companyId: string, kind?: AccountKind): Promise<Acc
   return ((data ?? []) as unknown as AccountQueryRow[]).map(({ snapshots, jobs, posts, ...account }) => ({
     ...account,
     followers: snapshots?.[0]?.followers ?? null,
+    following: snapshots?.[0]?.following ?? null,
+    igPostCount: snapshots?.[0]?.post_count ?? null,
     postCount: posts?.[0]?.count ?? 0,
     job: jobs?.[0] ?? null,
   }))
@@ -209,6 +223,15 @@ export function useSyncAccount(): UseMutationResult<{ jobId: string }, ApiError,
   return useConnectionMutation(
     (companyId, { id }: { id: string }) =>
       apiFetch<{ jobId: string }>(`/v1/accounts/${encodeURIComponent(id)}/sync`, { method: 'POST', companyId }),
+    (companyId) => [accountsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
+  )
+}
+
+/** Atualiza só o perfil (foto, bio, números) pelo job `sync_profile`. */
+export function useSyncProfile(): UseMutationResult<{ jobId: string }, ApiError, { id: string }> {
+  return useConnectionMutation(
+    (companyId, { id }: { id: string }) =>
+      apiFetch<{ jobId: string }>(`/v1/accounts/${encodeURIComponent(id)}/sync-profile`, { method: 'POST', companyId }),
     (companyId) => [accountsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
   )
 }

@@ -229,7 +229,7 @@ describe('papéis: web lê, core escreve', () => {
     expect(row!.n).toBeGreaterThanOrEqual(1)
   })
 
-  it.each(['external_id', 'display_name', 'avatar_url', 'last_synced_at'])(
+  it.each(['external_id', 'display_name', 'avatar_path', 'last_synced_at'])(
     'account.%s é do worker: app_user não altera',
     async (column) => {
       const value = column === 'last_synced_at' ? new Date().toISOString() : 'x'
