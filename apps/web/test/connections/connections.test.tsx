@@ -280,6 +280,14 @@ describe('Conexões', () => {
     expect(await screen.findByText('Marketing para dentistas')).toBeInTheDocument()
   })
 
+  // Toque real: pointerdown, pointerup, o ponteiro some (pointerleave) e só então o click.
+  const tap = (el: Element) => {
+    fireEvent.pointerDown(el, { pointerType: 'touch' })
+    fireEvent.pointerUp(el, { pointerType: 'touch' })
+    fireEvent.pointerLeave(el, { pointerType: 'touch' })
+    fireEvent.click(el)
+  }
+
   it('um toque (pointerdown touch + click) no avatar abre e fecha o cartão', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
@@ -287,13 +295,11 @@ describe('Conexões', () => {
 
     const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
     expect(avatar).toHaveAttribute('aria-expanded', 'false')
-    expect(avatar).toHaveAttribute('aria-haspopup', 'dialog')
-    fireEvent.pointerDown(avatar, { pointerType: 'touch' })
-    fireEvent.click(avatar)
+    expect(avatar).toHaveAttribute('aria-haspopup', 'true')
+    tap(avatar)
     expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
     expect(avatar).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.pointerDown(avatar, { pointerType: 'touch' })
-    fireEvent.click(avatar)
+    tap(avatar)
     await waitFor(() => expect(screen.queryByText('Ortodontista em SP')).not.toBeInTheDocument())
     expect(avatar).toHaveAttribute('aria-expanded', 'false')
   })

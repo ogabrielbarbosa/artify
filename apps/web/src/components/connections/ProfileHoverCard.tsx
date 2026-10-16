@@ -35,7 +35,7 @@ export function ProfileHoverCard({ account, avatarSize, children, className }: P
             type="button"
             aria-label={`Ver perfil de @${account.handle}`}
             aria-expanded={open}
-            aria-haspopup="dialog"
+            aria-haspopup="true"
             onPointerDown={(e) => {
               pointer.current = e.pointerType
               openAtPress.current = open
@@ -43,7 +43,11 @@ export function ProfileHoverCard({ account, avatarSize, children, className }: P
             onPointerCancel={() => {
               pointer.current = null
             }}
-            onPointerLeave={() => {
+            // No toque o ponteiro some (pointerleave) antes do click: só o mouse zera aqui.
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') pointer.current = null
+            }}
+            onBlur={() => {
               pointer.current = null
             }}
             onClick={() => {
