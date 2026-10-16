@@ -5,6 +5,7 @@ import {
   listAccountsTool,
   removeAccountTool,
   syncAccountTool,
+  syncProfileTool,
 } from './tools/accounts.js'
 import { getJobTool } from './tools/jobs.js'
 import {
@@ -82,6 +83,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   addAccountTool,
   removeAccountTool,
   syncAccountTool,
+  syncProfileTool,
   analyzePostUrlTool,
   reanalyzePostTool,
   deletePostTool,

@@ -97,6 +97,8 @@ afterAll(async () => {
 
 describe('list_accounts', () => {
   it('lista as contas da company com seguidores, posts coletados e origem; kind filtra', async () => {
+    await adminSql`update public.account set display_name = 'Fulano da Silva', bio = 'bio do fulano',
+      external_url = 'https://fulano.com', is_verified = true, category = 'Creator' where id = ${fulano}`
     const res = await call('list_accounts', {}, a)
     expect(res.isError).toBeUndefined()
     const list = res.structuredContent.accounts as Record<string, unknown>[]
@@ -111,7 +113,13 @@ describe('list_accounts', () => {
       posts_collected: 9,
       origin: 'mcp',
       origin_detail: 'Claude',
+      display_name: 'Fulano da Silva',
+      bio: 'bio do fulano',
+      external_url: 'https://fulano.com',
+      is_verified: true,
+      category: 'Creator',
     })
+    expect(list.find((x) => x.handle === 'eu')).toMatchObject({ display_name: null, bio: null, is_verified: false })
     expect(f.last_synced_at).toMatch(/-03:00$/)
     expect(list.find((x) => x.handle === 'eu')).toMatchObject({ followers: null, followers_null_reason: 'not_provided', posts_collected: 0 })
 
@@ -126,7 +134,16 @@ describe('get_account_overview', () => {
     const res = await call('get_account_overview', { account: '@Fulano' }, a)
     expect(res.isError).toBeUndefined()
     const d = res.structuredContent as Record<string, any>
-    expect(d.account).toMatchObject({ id: fulano, handle: 'fulano', kind: 'rival' })
+    expect(d.account).toMatchObject({
+      id: fulano,
+      handle: 'fulano',
+      kind: 'rival',
+      display_name: 'Fulano da Silva',
+      bio: 'bio do fulano',
+      external_url: 'https://fulano.com',
+      is_verified: true,
+      category: 'Creator',
+    })
     expect(d.period_days).toBe(30)
     expect(d).toMatchObject({
       followers_start: 1000,

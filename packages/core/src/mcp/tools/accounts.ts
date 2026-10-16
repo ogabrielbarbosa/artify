@@ -2,7 +2,7 @@ import { sql as dsql } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser } from '@repo/db'
 import type { ToolDef } from '../define.js'
-import { addAccount, removeAccount, syncAccountNow, type AccountRow } from '../../actions/accounts.js'
+import { addAccount, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from '../../actions/accounts.js'
 import {
   CONFIRM_FIRST,
   fmtNumber,
@@ -27,11 +27,20 @@ const ListAccountsInput = z.object({
   kind: AccountKind.optional().describe('Só contas deste tipo: `own` (própria), `rival` ou `reference`.'),
 })
 
+const ProfileFields = {
+  display_name: z.string().nullable(),
+  bio: z.string().nullable(),
+  external_url: z.string().nullable(),
+  is_verified: z.boolean(),
+  category: z.string().nullable(),
+}
+
 const AccountItem = z.object({
   id: z.string(),
   handle: z.string(),
   kind: AccountKind,
   status: AccountStatus,
+  ...ProfileFields,
   ...metricFields(['followers'] as const),
   posts_collected: z.number().int(),
   last_synced_at: z.string().nullable(),
@@ -62,8 +71,14 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
         last_synced_at: string | null
         origin: z.infer<typeof Origin>
         origin_detail: string | null
+        display_name: string | null
+        bio: string | null
+        external_url: string | null
+        is_verified: boolean
+        category: string | null
       }>(dsql`
         select a.id, a.handle, a.kind, a.status, a.last_synced_at, a.origin, a.origin_detail,
+          a.display_name, a.bio, a.external_url, coalesce(a.is_verified, false) as is_verified, a.category,
           (select s.followers from public.account_snapshot s
            where s.account_id = a.id and s.company_id = a.company_id and s.followers is not null
            order by s.captured_at desc limit 1) as followers,
@@ -79,6 +94,11 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
       handle: r.handle,
       kind: r.kind,
       status: r.status,
+      display_name: r.display_name,
+      bio: r.bio,
+      external_url: r.external_url,
+      is_verified: r.is_verified,
+      category: r.category,
       ...metricWithReason('followers', r.followers),
       posts_collected: r.posts_collected,
       last_synced_at: toSaoPauloIso(r.last_synced_at),
@@ -89,7 +109,7 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
       `${accounts.length} contas.`,
       ...accounts.map(
         (a) =>
-          `- @${a.handle} (${KIND_PT[a.kind]}, ${a.status}): ` +
+          `- @${a.handle} (${KIND_PT[a.kind]}, ${a.status}${a.is_verified ? ', verificado' : ''}): ` +
           `${a.followers === null ? 'seguidores desconhecidos' : `${fmtNumber(a.followers)} seguidores`}, ` +
           `${a.posts_collected} posts coletados (id ${a.id})`,
       ),
@@ -108,7 +128,7 @@ const OverviewInput = z.object({
 })
 
 const OverviewOutput = z.object({
-  account: z.object({ id: z.string(), handle: z.string(), kind: AccountKind, status: AccountStatus }),
+  account: z.object({ id: z.string(), handle: z.string(), kind: AccountKind, status: AccountStatus, ...ProfileFields }),
   period_days: z.number().int(),
   period_start: z.string(),
   period_end: z.string(),
@@ -165,7 +185,17 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
       const end = s?.followers_now ?? null
       const change = start !== null && end !== null ? end - start : null
       const data = {
-        account: { id: acc.id, handle: acc.handle, kind: acc.kind, status: acc.status },
+        account: {
+          id: acc.id,
+          handle: acc.handle,
+          kind: acc.kind,
+          status: acc.status,
+          display_name: acc.displayName,
+          bio: acc.bio,
+          external_url: acc.externalUrl,
+          is_verified: acc.isVerified ?? false,
+          category: acc.category,
+        },
         period_days: days,
         period_start: toSaoPauloIso(from)!,
         period_end: toSaoPauloIso(to)!,
@@ -286,6 +316,29 @@ export const syncAccountTool: ToolDef<typeof SyncAccountInput, typeof SyncAccoun
     const { jobId } = await syncAccountNow(tc.deps, ctx, acc.id)
     return {
       summary: `Sincronização de @${acc.handle} iniciada. ${jobQueuedLine(jobId)}`,
+      data: { account_id: acc.id, handle: acc.handle, job_id: jobId },
+    }
+  },
+}
+
+const SyncProfileInput = z.object({ account: accountArg })
+const SyncProfileOutput = z.object({ account_id: z.string(), handle: z.string(), job_id: z.string() })
+
+export const syncProfileTool: ToolDef<typeof SyncProfileInput, typeof SyncProfileOutput> = {
+  name: 'sync_profile',
+  title: 'Sincronizar perfil',
+  description:
+    'Use para atualizar agora a foto, o nome, a bio, o link e os seguidores de uma conta já cadastrada, sem ' +
+    'coletar posts.',
+  input: SyncProfileInput,
+  output: SyncProfileOutput,
+  annotations: {},
+  collects: true,
+  async handler(ctx, args, tc) {
+    const acc = await withUser(tc.deps.sql, ctx.userId, (tx) => resolveAccountRef(tx, ctx, args.account))
+    const { jobId } = await syncProfileNow(tc.deps, ctx, acc.id)
+    return {
+      summary: `Atualização do perfil de @${acc.handle} iniciada. ${jobQueuedLine(jobId)}`,
       data: { account_id: acc.id, handle: acc.handle, job_id: jobId },
     }
   },

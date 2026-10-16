@@ -83,7 +83,7 @@ describe('anotações e descrições', () => {
       expect(byName[n]!.annotations.destructiveHint).toBe(true)
       expect(byName[n]!.description).toMatch(/confirm/i)
     }
-    for (const n of ['add_account', 'sync_account', 'analyze_post_url', 'reanalyze_post', 'sync_reddit']) {
+    for (const n of ['add_account', 'sync_account', 'sync_profile', 'analyze_post_url', 'reanalyze_post', 'sync_reddit']) {
       expect(byName[n]!.collects).toBe(true)
     }
     for (const n of ['add_subreddit', 'create_pipeline_card', 'create_pipeline_cards', 'update_pipeline_card']) {
@@ -128,6 +128,19 @@ describe('contas', () => {
     await account(b.companyId, 'rival', 'dob')
     expect((await call('sync_account', { account: 'dob' }, a))._meta?.code).toBe('not_found')
     expect(calls).toHaveLength(1)
+  })
+
+  it('sync_profile por @ enfileira sync_profile, cita @handle e devolve job_id; outra company → not_found', async () => {
+    await account(a.companyId, 'rival', 'paraperfil')
+    const res = await call('sync_profile', { account: '@ParaPerfil' }, a)
+    expect(res.isError).toBeUndefined()
+    expect(res.structuredContent).toMatchObject({ handle: 'paraperfil', job_id: expect.any(String) })
+    expect(res.content[0].text).toContain('@paraperfil')
+    expect(res.content[0].text.trimEnd().endsWith(FOLLOW)).toBe(true)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.method).toBe('enqueueSyncProfile')
+    await account(b.companyId, 'rival', 'dob2')
+    expect((await call('sync_profile', { account: 'dob2' }, a))._meta?.code).toBe('not_found')
   })
 
   it('11ª ação de coleta no minuto → rate_limited e nenhum job novo', async () => {
