@@ -64,6 +64,13 @@ describe('perfil da conta', () => {
     expect(acc).toMatchObject({ is_verified: false, is_business: false })
   })
 
+  it('is_verified e is_business do snapshot ficam null quando não informados', async () => {
+    const [snap] = await adminSql`
+      insert into account_snapshot (company_id, account_id, captured_at)
+      values (${a.companyId}, ${a.accountId}, now()) returning is_verified, is_business`
+    expect(snap).toMatchObject({ is_verified: null, is_business: null })
+  })
+
   it('outra company não lê bio nem avatar_path', async () => {
     const accounts = await withUser(sql, b.userId, (tx) =>
       tx.execute(dsql`select bio, avatar_path from account where id = ${a.accountId}`),
