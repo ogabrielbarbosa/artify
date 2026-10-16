@@ -121,7 +121,8 @@ Assim cada dia gera **um** snapshot por conta, vindo da rotina de perfil.
 - Ganha `bio text`, `external_url text`, `is_verified boolean not null default false`,
   `is_business boolean not null default false`, `category text`,
   `avatar_path text` e `avatar_source_id text`.
-- Remove `avatar_url`. A URL antiga do CDN não serve. A primeira
+- Remove `avatar_url`, numa segunda migration (`20261016000002_drop_avatar_url.sql`,
+  que também recria `rivals_summary`). A URL antiga do CDN não serve. A primeira
   `sync_profile` preenche o `avatar_path`.
 - Nenhuma coluna nova vira editável pelo `app_user`: só o worker escreve.
 
@@ -185,8 +186,9 @@ a foto aparecendo.
 **Avatar em todo o web:**
 
 - O web monta a URL pública pelo `avatar_path` com um helper único
-  (`avatarUrl(path)` → `supabase.storage.from('avatars').getPublicUrl`, sem
-  rede).
+  (`avatarUrl(path)`, sem rede). A URL pública é montada à mão,
+  `${NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/<path>`, em vez
+  de `getPublicUrl`.
 - Troca `avatar_url` por `avatar_path` nas queries e nos componentes que usam:
   - queries: `connections`, `dashboard`, `posts`;
   - componentes: `AccountRow`, `ReferencesSection`, `RivalsSummary`,

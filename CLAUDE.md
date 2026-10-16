@@ -35,6 +35,8 @@ herdado por padrão.
 - **Migrations:** escreva em `supabase/migrations/` e aplique com
   `pnpm exec supabase db push --db-url "$DATABASE_URL"` (a `DATABASE_URL` do
   `.env.cloud`). Nunca edite o banco remoto à mão.
+- **Storage:** o bucket público `avatars` (fotos de perfil das contas) é criado
+  por migration; só os workers escrevem nele, com a service role.
 - **Config de Auth da nuvem** (redirects, OAuth server): o bloco
   `[remotes.autor-ai]` no fim do `supabase/config.toml` (confirmação de e-mail e
   MFA ligados, OAuth server com registro dinâmico e consentimento em
@@ -127,8 +129,9 @@ em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Pro
 | `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
 | `WEB_ORIGIN` | Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (padrão `http://localhost:3000`) |
-| `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as quatro abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
+| `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as cinco abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
 | `APIFY_TOKEN` | Apify (Instagram e Reddit) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
 | `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
 | `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
@@ -233,8 +236,13 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 - **Railway (api):** `pnpm build && pnpm --filter @repo/api start`. `WEB_ORIGIN`
   com a lista de origens do web (domínio de produção e, se usar, os previews
   da Vercel, separados por vírgula); `DATABASE_URL` do **session pooler**
-  (5432), nunca o transaction pooler (6543); demais variáveis da tabela acima.
-- **Supabase nuvem:** migrations por `supabase db push`. Em Auth → URL
+  (5432), nunca o transaction pooler (6543); demais variáveis da tabela acima, incluindo `SUPABASE_SERVICE_ROLE_KEY`
+  (workers sobem as fotos no Storage).
+- **Supabase nuvem:** migrations por `supabase db push`. A migration
+  `20261016000002_drop_avatar_url.sql` remove `account.avatar_url`: o `db push`
+  tem de sair junto com o redeploy do web. Depois do push, rode um
+  `sync_profile` (botão ou rotina das 3h) para preencher foto e bio das contas
+  existentes. Em Auth → URL
   Configuration: **Site URL** = domínio do web e, em **Redirect URLs**,
   `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o
   link de recuperar senha cai no lugar errado.

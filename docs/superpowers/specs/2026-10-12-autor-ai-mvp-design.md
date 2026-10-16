@@ -220,8 +220,8 @@ tabelas de dados.
 
 | Tabela | Colunas-chave |
 |---|---|
-| `account` | `kind` (`own` / `rival` / `reference`), `platform` (só `instagram` no MVP), `handle`, `external_id`, `display_name`, `avatar_url`, `status` (active/not_found/paused), `last_synced_at`, colunas de origem. Única por (`company_id`, `platform`, `handle`); no máximo uma `own` por company |
-| `account_snapshot` | `account_id`, `captured_at timestamptz`, `followers`, `following`, `post_count` |
+| `account` | `kind` (`own` / `rival` / `reference`), `platform` (só `instagram` no MVP), `handle`, `external_id`, `display_name`, `avatar_path` (Storage; ver perfil da conta), `status` (active/not_found/paused), `last_synced_at`, colunas de origem. Única por (`company_id`, `platform`, `handle`); no máximo uma `own` por company |
+| `account_snapshot` | `account_id`, `captured_at timestamptz`, `followers`, `following`, `post_count` (perfil da conta: ver [spec do perfil](2026-10-16-perfil-da-conta-design.md)) |
 
 Conta `reference` existe para guardar posts analisados avulsos. Ela **não entra
 na medição diária** nem na ingestão dos 50 posts.
@@ -268,13 +268,15 @@ O formato de `content` é validado por um schema Zod em `packages/core`.
 
 | Tabela | Colunas-chave |
 |---|---|
-| `job` | `kind` (`ingest_account` / `sync_account` / `analyze_url` / `sync_reddit`), `status` (queued/running/succeeded/failed), `progress`, `total`, `error`, `account_id`, `started_at`, `finished_at`, colunas de origem |
+| `job` | `kind` (`ingest_account` / `sync_account` / `analyze_url` / `sync_reddit` / `sync_profile`, este último descrito na [spec do perfil](2026-10-16-perfil-da-conta-design.md)), `status` (queued/running/succeeded/failed), `progress`, `total`, `error`, `account_id`, `started_at`, `finished_at`, colunas de origem |
 | `mcp_audit_log` | `profile_id`, `client_id`, `client_name`, `tool`, `created_at` |
 
 A fila é o pg-boss, que vive no seu próprio schema. A tabela `job` existe para o
 app acompanhar o progresso pelo Realtime e para o MCP responder `get_job`.
 
 ## 6. Fluxos de coleta
+
+> Coleta do perfil (bio, foto, verificado) e job `sync_profile`: ver [perfil da conta](2026-10-16-perfil-da-conta-design.md).
 
 ### Ingestão de conta (própria ou rival)
 
