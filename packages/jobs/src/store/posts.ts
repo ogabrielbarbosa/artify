@@ -94,11 +94,13 @@ export async function upsertPosts(
   })
 }
 
+/** Um snapshot completo do perfil por coleta (séries temporais só crescem). */
 export async function insertAccountSnapshot(
   sql: Sql,
   companyId: string,
   accountId: string,
   p: IgProfile,
+  avatarPath: string | null,
   capturedAt: Date,
 ): Promise<void> {
   await createServiceDb(sql).insert(schema.accountSnapshot).values({
@@ -108,5 +110,12 @@ export async function insertAccountSnapshot(
     followers: p.followers,
     following: p.following,
     postCount: p.postCount,
+    displayName: p.displayName,
+    bio: p.bio,
+    externalUrl: p.externalUrl,
+    isVerified: p.isVerified,
+    isBusiness: p.isBusiness,
+    category: p.category,
+    avatarPath,
   })
 }

@@ -13,6 +13,7 @@ import {
   type RedditPost,
   type RedditSource,
 } from '@repo/integrations'
+import type { AvatarStore } from '../src/avatars.js'
 import type { JobDeps, QueueName } from '../src/deps.js'
 
 // Fixtures do @repo/integrations (sintéticas, nomes de campo reais do actor),
@@ -87,17 +88,43 @@ export function fakeAI(
   }
 }
 
+export type FakeAvatars = AvatarStore & {
+  downloads: string[]
+  puts: { path: string; contentType: string }[]
+}
+
+/** Storage em memória: `download` devolve bytes fixos (ou lança com `failDownload`); `put` só registra. */
+export function fakeAvatars(opts: { failDownload?: boolean } = {}): FakeAvatars {
+  const downloads: string[] = []
+  const puts: FakeAvatars['puts'] = []
+  return {
+    downloads,
+    puts,
+    async download(url) {
+      downloads.push(url)
+      if (opts.failDownload) throw new Error('fakeAvatars: download falhou')
+      return { bytes: new Uint8Array([0xff, 0xd8, 0xff]), contentType: 'image/jpeg' }
+    },
+    async put(path, _bytes, contentType) {
+      puts.push({ path, contentType })
+    },
+  }
+}
+
 export type EnqueueCall = { queue: QueueName; data: any }
 
-export type FakeDeps = JobDeps & { instagram: FakeInstagram; enqueued: EnqueueCall[] }
+export type FakeDeps = JobDeps & { instagram: FakeInstagram; avatars: FakeAvatars; enqueued: EnqueueCall[] }
 
-export function fakeDeps(overrides: Partial<Omit<JobDeps, 'instagram'>> & { instagram?: FakeInstagram } = {}): FakeDeps {
+export function fakeDeps(
+  overrides: Partial<Omit<JobDeps, 'instagram' | 'avatars'>> & { instagram?: FakeInstagram; avatars?: FakeAvatars } = {},
+): FakeDeps {
   const enqueued: EnqueueCall[] = []
   return {
     sql: testSql(),
     instagram: fakeInstagram(),
     reddit: fakeReddit(),
     ai: fakeAI(),
+    avatars: fakeAvatars(),
     enqueue: async (queue, data) => {
       enqueued.push({ queue, data })
     },

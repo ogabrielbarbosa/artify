@@ -1,5 +1,6 @@
 import type { Origin, Sql, TxSql } from '@repo/db'
 import type { AI, IgPost, InstagramSource, RedditSource } from '@repo/integrations'
+import type { AvatarStore } from './avatars.js'
 import type { QueueName } from './queues.js'
 
 export type { QueueName }
@@ -23,6 +24,8 @@ export type JobDeps = {
   instagram: InstagramSource
   reddit: RedditSource
   ai: AI
+  /** Foto de perfil no Storage (bucket `avatars`); em produção, `createAvatarStore`. */
+  avatars: AvatarStore
   enqueue: Enqueue
   now: () => Date
   tmpDir: string

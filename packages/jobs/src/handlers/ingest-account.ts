@@ -18,7 +18,7 @@ export async function collectAccount(
 ): Promise<void> {
   const db = createServiceDb(deps.sql)
   const [account] = await db
-    .select({ handle: schema.account.handle })
+    .select({ handle: schema.account.handle, avatarPath: schema.account.avatarPath })
     .from(schema.account)
     .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
   if (!account) {
@@ -38,7 +38,7 @@ export async function collectAccount(
   }
 
   const capturedAt = deps.now()
-  await insertAccountSnapshot(deps.sql, data.companyId, data.accountId, profile, capturedAt)
+  await insertAccountSnapshot(deps.sql, data.companyId, data.accountId, profile, account.avatarPath, capturedAt)
   await db
     .update(schema.account)
     .set({

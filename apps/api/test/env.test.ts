@@ -6,10 +6,16 @@ const base = {
   SUPABASE_URL: 'http://127.0.0.1:55321',
   SUPABASE_ANON_KEY: 'anon',
 }
-const keys = { APIFY_TOKEN: 't', GEMINI_API_KEY: 'k', GEMINI_MODEL_ANALYSIS: 'a', GEMINI_MODEL_EMBEDDING: 'e' }
+const keys = {
+  APIFY_TOKEN: 't',
+  GEMINI_API_KEY: 'k',
+  GEMINI_MODEL_ANALYSIS: 'a',
+  GEMINI_MODEL_EMBEDDING: 'e',
+  SUPABASE_SERVICE_ROLE_KEY: 's',
+}
 
 describe('env', () => {
-  it('ENABLE_WORKERS=false dispensa as chaves do Apify e do Gemini', () => {
+  it('ENABLE_WORKERS=false dispensa as chaves do Apify, do Gemini e a service role', () => {
     expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).ENABLE_WORKERS).toBe(false)
   })
 

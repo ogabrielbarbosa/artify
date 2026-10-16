@@ -4,6 +4,7 @@ import { createSql } from '@repo/db'
 import { createGemini, createInstagramSource, createRedditSource } from '@repo/integrations'
 import {
   bossEnqueue,
+  createAvatarStore,
   createBoss,
   createJobsPort,
   createQueues,
@@ -40,6 +41,7 @@ if (env.ENABLE_WORKERS) {
     instagram: createInstagramSource(env.APIFY_TOKEN!),
     reddit: createRedditSource(env.APIFY_TOKEN!),
     ai: ai!,
+    avatars: createAvatarStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY! }),
     enqueue,
     now: () => new Date(),
     tmpDir: tmpdir(),

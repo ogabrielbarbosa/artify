@@ -4,6 +4,14 @@ export type { AnalyzePostData, Enqueue, JobDeps, JobOrigin, QueueName } from './
 export { createJob, failJob, incrementProgress, startJob, type JobKind } from './store/jobs.js'
 export { insertAccountSnapshot, upsertPosts } from './store/posts.js'
 export { ingestAccount, type AccountJobData } from './handlers/ingest-account.js'
+export { refreshProfile } from './handlers/profile.js'
+export {
+  AVATAR_BUCKET,
+  AVATAR_MAX_BYTES,
+  AVATAR_TIMEOUT_MS,
+  createAvatarStore,
+  type AvatarStore,
+} from './avatars.js'
 export { syncAccount } from './handlers/sync-account.js'
 export { dailySync } from './handlers/daily.js'
 export { dailyReddit, syncReddit } from './handlers/reddit.js'
