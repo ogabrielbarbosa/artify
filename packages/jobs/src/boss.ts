@@ -6,6 +6,7 @@ import {
   ANALYZE_HEARTBEAT_SECONDS,
   APIFY_QUEUE_EXPIRE_SECONDS,
   CRON_TZ,
+  DAILY_PROFILES_CRON,
   DAILY_REDDIT_CRON,
   DAILY_SYNC_CRON,
   JOB_RETRY_LIMIT,
@@ -15,11 +16,12 @@ import {
 import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 import { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
-import { dailySync } from './handlers/daily.js'
+import { dailyProfiles, dailySync } from './handlers/daily.js'
 import { ingestAccount, type AccountJobData } from './handlers/ingest-account.js'
 import { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
 import { dailyReddit, syncReddit } from './handlers/reddit.js'
 import { syncAccount } from './handlers/sync-account.js'
+import { syncProfile } from './handlers/sync-profile.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
 
@@ -54,6 +56,7 @@ const JOB_QUEUES = [
   'analyze_url',
   'sync_reddit',
   'reanalyze_post',
+  'sync_profile',
 ] as const satisfies QueueName[]
 
 /**
@@ -79,6 +82,7 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ],
   ['daily_sync', retries],
   ['daily_reddit', retries],
+  ['daily_profiles', retries],
 ]
 
 /**
@@ -151,6 +155,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work<AnalyzeUrlData>('analyze_url', each((j) => analyzeUrl(deps, j.data)))
   await boss.work<{ companyId: string; jobId: string }>('sync_reddit', each((j) => syncReddit(deps, j.data)))
   await boss.work<ReanalyzePostData>('reanalyze_post', each((j) => reanalyzePost(deps, j.data)))
+  await boss.work<AccountJobData>('sync_profile', each((j) => syncProfile(deps, j.data)))
   await boss.work<AnalyzePostData>(
     'analyze_post',
     { localConcurrency: ANALYZE_CONCURRENCY },
@@ -158,6 +163,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   )
   await boss.work('daily_sync', each(() => dailySync(deps)))
   await boss.work('daily_reddit', each(() => dailyReddit(deps)))
+  await boss.work('daily_profiles', each(() => dailyProfiles(deps)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -185,4 +191,5 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
 export async function scheduleCrons(boss: PgBoss): Promise<void> {
   await boss.schedule('daily_sync', DAILY_SYNC_CRON, null, { tz: CRON_TZ })
   await boss.schedule('daily_reddit', DAILY_REDDIT_CRON, null, { tz: CRON_TZ })
+  await boss.schedule('daily_profiles', DAILY_PROFILES_CRON, null, { tz: CRON_TZ })
 }

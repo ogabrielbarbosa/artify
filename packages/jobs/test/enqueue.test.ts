@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import type { Enqueue, QueueName } from '../src/deps.js'
-import { enqueueAnalyzeUrl, enqueueIngest, enqueueRedditSync, enqueueSync } from '../src/enqueue.js'
+import { enqueueAnalyzeUrl, enqueueIngest, enqueueRedditSync, enqueueSync, enqueueSyncProfile } from '../src/enqueue.js'
 import { dailySync } from '../src/handlers/daily.js'
 import { dailyReddit } from '../src/handlers/reddit.js'
 import { endTestSql, fakeDeps, testSql } from './fakes.js'
@@ -88,6 +88,22 @@ describe('enqueue*', () => {
     expect(await getJob(sync.jobId)).toMatchObject({ kind: 'sync_account', accountId })
     expect(await getJob(analyze.jobId)).toMatchObject({ kind: 'analyze_url', accountId: null })
     expect(await getJob(reddit.jobId)).toMatchObject({ kind: 'sync_reddit', accountId: null })
+  })
+})
+
+describe('enqueueSyncProfile', () => {
+  it('grava o job sync_profile com account_id e envia para a fila na mesma transação', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const { sent, enqueue } = recordingEnqueue()
+    const r = await enqueueSyncProfile(
+      { sql: testSql(), enqueue },
+      { companyId: u.companyId, accountId, origin: 'web', originDetail: null, createdBy: u.userId },
+    )
+    expect(sent).toEqual([
+      { queue: 'sync_profile', data: { accountId, companyId: u.companyId, jobId: r.jobId }, inTx: true },
+    ])
+    expect(await getJob(r.jobId)).toMatchObject({ kind: 'sync_profile', accountId, status: 'queued' })
   })
 })
 

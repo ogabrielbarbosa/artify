@@ -1,55 +1,41 @@
-import { and, eq, sql as dsql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { INGEST_POST_LIMIT } from '../config.js'
 import { failJob, startJob } from '../store/jobs.js'
-import { insertAccountSnapshot, upsertPosts } from '../store/posts.js'
+import { refreshProfile } from './profile.js'
+import { upsertPosts } from '../store/posts.js'
 
 export type AccountJobData = { accountId: string; companyId: string; jobId: string }
 
 /**
- * Caminho comum de `ingestAccount` e `syncAccount`. Erros do Apify lançam (o
- * pg-boss faz o retry); perfil inexistente ou privado é definitivo e não lança.
+ * Caminho comum de `ingestAccount` e `syncAccount`. Com `profile`, coleta o
+ * perfil antes (`refreshProfile`); sem, só confere que a conta existe. Erros do
+ * Apify lançam (o pg-boss faz o retry); perfil inexistente ou privado é
+ * definitivo e não lança.
  */
 export async function collectAccount(
   deps: JobDeps,
   data: AccountJobData,
-  opts: { newerThan?: Date } = {},
+  opts: { newerThan?: Date; profile: boolean },
 ): Promise<void> {
   const db = createServiceDb(deps.sql)
-  const [account] = await db
-    .select({ handle: schema.account.handle, avatarPath: schema.account.avatarPath })
-    .from(schema.account)
-    .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
+  const where = and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId))
+
+  if (opts.profile) {
+    const result = await refreshProfile(deps, { companyId: data.companyId, accountId: data.accountId })
+    if (result !== 'ok') {
+      await failJob(deps.sql, data.jobId, result)
+      return
+    }
+  }
+
+  const [account] = await db.select({ handle: schema.account.handle }).from(schema.account).where(where)
   if (!account) {
     // Conta removida depois de enfileirar: nada a coletar, sem retry.
     await failJob(deps.sql, data.jobId, 'account_deleted')
     return
   }
-
-  const profile = await deps.instagram.fetchProfile(account.handle)
-  if (!profile) {
-    await db
-      .update(schema.account)
-      .set({ status: 'not_found' })
-      .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
-    await failJob(deps.sql, data.jobId, 'not_found')
-    return
-  }
-
-  const capturedAt = deps.now()
-  await insertAccountSnapshot(deps.sql, data.companyId, data.accountId, profile, account.avatarPath, capturedAt)
-  await db
-    .update(schema.account)
-    .set({
-      externalId: profile.externalId,
-      displayName: profile.displayName,
-      avatarUrl: profile.avatarUrl,
-      lastSyncedAt: capturedAt,
-      // Perfil reapareceu: not_found volta a active; paused continua pausada.
-      status: dsql`case when ${schema.account.status} = 'not_found' then 'active'::account_status else ${schema.account.status} end`,
-    })
-    .where(and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId)))
 
   const fetched = await deps.instagram.fetchPosts(account.handle, {
     limit: INGEST_POST_LIMIT,
@@ -64,7 +50,7 @@ export async function collectAccount(
     accountId: data.accountId,
     jobId: data.jobId,
     posts,
-    capturedAt,
+    capturedAt: deps.now(),
   })
   const fresh = upserted.filter((u) => u.isNew)
 
@@ -85,5 +71,5 @@ export async function collectAccount(
 
 /** Perfil + últimos `INGEST_POST_LIMIT` posts; um `analyze_post` por post novo. */
 export function ingestAccount(deps: JobDeps, data: AccountJobData): Promise<void> {
-  return collectAccount(deps, data)
+  return collectAccount(deps, data, { profile: true })
 }

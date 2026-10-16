@@ -4,8 +4,8 @@ import { collectAccount, type AccountJobData } from './ingest-account.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Como a ingestão, mas só mede posts publicados nos últimos `SYNC_WINDOW_DAYS` dias. */
+/** Só posts (sem perfil, que é do `sync_profile`): mede posts publicados nos últimos `SYNC_WINDOW_DAYS` dias. */
 export function syncAccount(deps: JobDeps, data: AccountJobData): Promise<void> {
   const newerThan = new Date(deps.now().getTime() - SYNC_WINDOW_DAYS * DAY_MS)
-  return collectAccount(deps, data, { newerThan })
+  return collectAccount(deps, data, { newerThan, profile: false })
 }

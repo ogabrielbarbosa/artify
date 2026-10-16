@@ -9,6 +9,7 @@ import {
   APIFY_ACTOR_TIMEOUT_SECS,
   APIFY_QUEUE_EXPIRE_SECONDS,
   CRON_TZ,
+  DAILY_PROFILES_CRON,
   DAILY_REDDIT_CRON,
   DAILY_SYNC_CRON,
   JOB_RETRY_LIMIT,
@@ -64,7 +65,7 @@ describe('pg-boss', () => {
     expect(APIFY_ACTOR_TIMEOUT_SECS).toBeLessThan(APIFY_QUEUE_EXPIRE_SECONDS)
 
     const queues = new Map((await boss.getQueues()).map((q) => [q.name, q]))
-    for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post']) {
+    for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile']) {
       expect(queues.get(name)).toMatchObject({
         ...retries,
         deadLetter: 'job_failed',
@@ -79,7 +80,7 @@ describe('pg-boss', () => {
       heartbeatSeconds: ANALYZE_HEARTBEAT_SECONDS,
     })
     expect([ANALYZE_EXPIRE_SECONDS, ANALYZE_HEARTBEAT_SECONDS]).toEqual([900, 60])
-    for (const name of ['analyze_post_failed', 'job_failed', 'daily_sync', 'daily_reddit']) {
+    for (const name of ['analyze_post_failed', 'job_failed', 'daily_sync', 'daily_reddit', 'daily_profiles']) {
       expect(queues.get(name)).toMatchObject(retries)
       expect(queues.get(name)!.deadLetter ?? null).toBeNull()
     }
@@ -189,6 +190,8 @@ describe('pg-boss', () => {
     const schedules = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
     expect(schedules.get('daily_sync')).toMatchObject({ cron: DAILY_SYNC_CRON, timezone: CRON_TZ })
     expect(schedules.get('daily_reddit')).toMatchObject({ cron: DAILY_REDDIT_CRON, timezone: CRON_TZ })
+    expect(schedules.get('daily_profiles')).toMatchObject({ cron: '0 3 * * *', timezone: 'America/Sao_Paulo' })
+    expect(DAILY_PROFILES_CRON).toBe('0 3 * * *')
     expect(CRON_TZ).toBe('America/Sao_Paulo')
   })
 })

@@ -13,7 +13,8 @@ export {
   type AvatarStore,
 } from './avatars.js'
 export { syncAccount } from './handlers/sync-account.js'
-export { dailySync } from './handlers/daily.js'
+export { syncProfile } from './handlers/sync-profile.js'
+export { dailyProfiles, dailySync } from './handlers/daily.js'
 export { dailyReddit, syncReddit } from './handlers/reddit.js'
 export { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
 export { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
@@ -30,5 +31,6 @@ export {
   enqueueReanalyze,
   enqueueRedditSync,
   enqueueSync,
+  enqueueSyncProfile,
   type EnqueueDeps,
 } from './enqueue.js'

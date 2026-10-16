@@ -5,6 +5,8 @@ export const SYNC_WINDOW_DAYS = 30
 export const REDDIT_POSTS_PER_SUBREDDIT = 10
 export const DAILY_SYNC_CRON = '0 4 * * *'
 export const DAILY_REDDIT_CRON = '30 4 * * *'
+/** Perfis de todas as contas ativas, antes do sync de posts das 4h. */
+export const DAILY_PROFILES_CRON = '0 3 * * *'
 export const CRON_TZ = 'America/Sao_Paulo'
 export const ANALYZE_CONCURRENCY = 3
 /** Retries por job além da primeira tentativa: 3 tentativas no total (spec: "tenta até 3 vezes"). */
@@ -14,9 +16,10 @@ export const RETRY_DELAY_SECONDS = 60
 export const RETRY_DELAY_MAX_SECONDS = 15 * 60
 /**
  * Tempo máximo `active` das filas que chamam o Apify (ingest_account,
- * sync_account, analyze_url, sync_reddit). O run do actor tem timeout
- * `APIFY_ACTOR_TIMEOUT_SECS` (25 min), abaixo disso. Ingestão e sync fazem dois
+ * sync_account, sync_profile, analyze_url, sync_reddit). O run do actor tem timeout
+ * `APIFY_ACTOR_TIMEOUT_SECS` (25 min), abaixo disso. A ingestão faz dois
  * runs em sequência (perfil e posts): só os dois no limite estourariam a fila.
+ * O sync de posts e o de perfil fazem um run cada.
  */
 export const APIFY_QUEUE_EXPIRE_SECONDS = 30 * 60
 /** Tempo máximo `active` de `analyze_post` (download + Gemini). */

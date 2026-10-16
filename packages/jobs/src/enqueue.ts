@@ -63,6 +63,17 @@ export function enqueueSync(
   }))
 }
 
+export function enqueueSyncProfile(
+  deps: EnqueueDeps,
+  a: { companyId: string; accountId: string } & JobOrigin,
+): Promise<{ jobId: string }> {
+  return enqueueJob(deps, { ...a, kind: 'sync_profile' }, (jobId): AccountJobData => ({
+    accountId: a.accountId,
+    companyId: a.companyId,
+    jobId,
+  }))
+}
+
 export function enqueueAnalyzeUrl(
   deps: EnqueueDeps,
   a: { companyId: string; url: string } & JobOrigin,
@@ -117,6 +128,7 @@ export function createJobsPort(deps: EnqueueDeps) {
   return {
     enqueueIngest: (a: Parameters<typeof enqueueIngest>[1]) => enqueueIngest(deps, a),
     enqueueSync: (a: Parameters<typeof enqueueSync>[1]) => enqueueSync(deps, a),
+    enqueueSyncProfile: (a: Parameters<typeof enqueueSyncProfile>[1]) => enqueueSyncProfile(deps, a),
     enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
     enqueueRedditSync: (a: Parameters<typeof enqueueRedditSync>[1]) => enqueueRedditSync(deps, a),
     enqueueReanalyze: (a: Parameters<typeof enqueueReanalyze>[1]) => enqueueReanalyze(deps, a),

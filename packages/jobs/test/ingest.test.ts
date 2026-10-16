@@ -42,13 +42,13 @@ describe('ingestAccount', () => {
       followers: profile.followers,
       following: profile.following,
       postCount: profile.postCount,
+      bio: profile.bio,
     })
 
     const account = await getAccount(s.accountId)
     expect(account).toMatchObject({
       externalId: profile.externalId,
       displayName: profile.displayName,
-      avatarUrl: profile.avatarUrl,
       lastSyncedAt: FIXED_NOW,
       status: 'active',
     })

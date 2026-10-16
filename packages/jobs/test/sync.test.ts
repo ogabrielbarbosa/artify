@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { INGEST_POST_LIMIT, SYNC_WINDOW_DAYS } from '../src/config.js'
-import { dailySync } from '../src/handlers/daily.js'
+import { dailyProfiles, dailySync } from '../src/handlers/daily.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
 import { syncAccount } from '../src/handlers/sync-account.js'
 import { endTestSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts } from './fakes.js'
@@ -70,22 +70,25 @@ describe('syncAccount', () => {
     ])
     expect(await getJob(syncJob)).toMatchObject({ status: 'running', total: 1 })
 
+    // Sync só de posts: sem perfil, sem snapshot novo, sem mexer em lastSyncedAt.
+    expect(deps.instagram.calls.fetchProfile).toEqual([])
     const snaps = await db()
       .select()
       .from(schema.accountSnapshot)
       .where(eq(schema.accountSnapshot.accountId, accountId))
-    expect(snaps).toHaveLength(2)
-    expect((await getAccount(accountId)).lastSyncedAt).toEqual(now)
+    expect(snaps).toHaveLength(1)
+    expect((await getAccount(accountId)).lastSyncedAt).toEqual(FIXED_NOW)
   })
 
-  it('sync de perfil que sumiu → account not_found, job failed, não lança', async () => {
+  it('sync de conta removida → job failed account_deleted, sem buscar posts', async () => {
     const u = await newCompany()
-    const accountId = await insertAccount(u, { kind: 'rival', handle: 'rival_sumiu' })
+    const accountId = await insertAccount(u, { kind: 'rival', handle: 'rival_removido' })
     const jobId = await newJob(u, accountId, 'sync_account')
-    const deps = fakeDeps({ instagram: fakeInstagram({ profile: null }) })
+    await db().delete(schema.account).where(eq(schema.account.id, accountId))
+    const deps = fakeDeps()
     await expect(syncAccount(deps, { accountId, companyId: u.companyId, jobId })).resolves.toBeUndefined()
-    expect((await getAccount(accountId)).status).toBe('not_found')
-    expect(await getJob(jobId)).toMatchObject({ status: 'failed', error: 'not_found' })
+    expect(await getJob(jobId)).toMatchObject({ status: 'failed', error: 'account_deleted' })
+    expect(deps.instagram.calls.fetchPosts).toEqual([])
   })
 })
 
@@ -121,5 +124,33 @@ describe('dailySync', () => {
         data: { accountId: j.accountId, companyId: u.companyId, jobId: j.id },
       })
     }
+  })
+})
+
+describe('dailyProfiles', () => {
+  it('enfileira sync_profile de toda conta active (own/rival/reference), não das pausadas', async () => {
+    const u = await newCompany()
+    const own = await insertAccount(u, { kind: 'own', handle: 'dp_dono' })
+    const rival = await insertAccount(u, { kind: 'rival', handle: 'dp_rival' })
+    const ref = await insertAccount(u, { kind: 'reference', handle: 'dp_ref' })
+    await insertAccount(u, { kind: 'rival', handle: 'dp_pausado', status: 'paused' })
+
+    const deps = fakeDeps()
+    await dailyProfiles(deps)
+
+    const jobs = await db().select().from(schema.job).where(eq(schema.job.companyId, u.companyId))
+    expect(jobs.map((j) => j.accountId).sort()).toEqual([own, rival, ref].sort())
+    for (const j of jobs) {
+      expect(j).toMatchObject({
+        kind: 'sync_profile',
+        status: 'queued',
+        origin: 'automation',
+        originDetail: 'daily_profiles',
+        createdBy: null,
+      })
+    }
+    const mine = deps.enqueued.filter((c) => c.data.companyId === u.companyId)
+    expect(mine).toHaveLength(3)
+    for (const c of mine) expect(c.queue).toBe('sync_profile')
   })
 })
