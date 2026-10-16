@@ -28,6 +28,9 @@ const details = (h: string) =>
 mkdirSync(out, { recursive: true })
 save('ig-profile-public', await details(PUBLIC_HANDLE))
 save('ig-profile-private', await details(PRIVATE_HANDLE))
+const scraper = (h: string) => runActor(token, 'apify/instagram-profile-scraper', { usernames: [h] })
+save('ig-profile-scraper-public', await scraper(PUBLIC_HANDLE))
+save('ig-profile-scraper-private', await scraper(PRIVATE_HANDLE))
 save('ig-profile-notfound', await details(MISSING_HANDLE))
 
 const posts = await runActor<Record<string, any>>(token, ACTOR, {

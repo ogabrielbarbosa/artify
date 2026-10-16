@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { createInstagramSource, normalizeIgPost, normalizeIgProfile } from '../src/apify/instagram.js'
+import { avatarSourceId, createInstagramSource, normalizeIgPost, normalizeIgProfile } from '../src/apify/instagram.js'
 
 const fx = (name: string): any[] =>
   JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -82,11 +82,45 @@ describe('normalizeIgProfile', () => {
       externalId: '5512345678',
       displayName: 'Gabriel Barbosa',
       avatarUrl: expect.stringContaining('https://'),
+      avatarSourceId: 'synthetic_ogabarbosa',
+      bio: 'Conteúdo e IA para criadores.',
+      externalUrl: null,
+      isVerified: false,
+      isBusiness: true,
+      category: 'Creator',
       followers: 48210,
       following: 312,
       postCount: 387,
       isPrivate: false,
     })
+  })
+
+  it('retorno do profile-scraper traz bio, link, verificado e foto', () => {
+    expect(normalizeIgProfile(fx('ig-profile-scraper-public')[0])).toEqual({
+      handle: 'ogabarbosa',
+      externalId: '5512345678',
+      displayName: 'Gabriel Barbosa',
+      avatarUrl: expect.stringContaining('835657978_18644270869045178_2584919403442794194_n.jpg'),
+      avatarSourceId: '835657978_18644270869045178_2584919403442794194_n',
+      bio: 'SJC - SP\n@liderhub.ai',
+      externalUrl: 'https://liderhub.ai',
+      isVerified: true,
+      isBusiness: false,
+      category: null,
+      followers: 7965,
+      following: 302,
+      postCount: 9,
+      isPrivate: false,
+    })
+  })
+
+  it('biography vazia vira bio null', () => {
+    expect(normalizeIgProfile({ ...fx('ig-profile-scraper-public')[0], biography: '' })?.bio).toBeNull()
+  })
+
+  it('externalUrl presente vence externalUrls[0].url', () => {
+    const raw = { ...fx('ig-profile-scraper-public')[0], externalUrl: 'https://outro.com' }
+    expect(normalizeIgProfile(raw)?.externalUrl).toBe('https://outro.com')
   })
 
   it('perfil privado volta com isPrivate true', () => {
@@ -98,24 +132,33 @@ describe('normalizeIgProfile', () => {
   })
 })
 
+describe('avatarSourceId', () => {
+  it('pega o arquivo da URL sem extensão', () => {
+    expect(avatarSourceId('https://x.fbcdn.net/v/t51/abc_n.jpg?stp=1')).toBe('abc_n')
+  })
+  it('null ou URL inválida → null', () => {
+    expect(avatarSourceId(null)).toBeNull()
+    expect(avatarSourceId('not a url')).toBeNull()
+  })
+})
+
 describe('createInstagramSource', () => {
   const make = (items: unknown[]) => {
     const runActor = vi.fn(async (_t: string, _a: string, _i: object) => items)
     return { runActor, source: createInstagramSource('tok', { runActor }) }
   }
 
-  it('fetchProfile envia o input de details e devolve o perfil', async () => {
-    const { runActor, source } = make(fx('ig-profile-public'))
+  it('fetchProfile chama o instagram-profile-scraper e devolve o perfil', async () => {
+    const { runActor, source } = make(fx('ig-profile-scraper-public'))
     const p = await source.fetchProfile('ogabarbosa')
-    expect(p?.followers).toBe(48210)
-    expect(runActor).toHaveBeenCalledWith('tok', 'apify/instagram-scraper', {
-      directUrls: ['https://www.instagram.com/ogabarbosa/'],
-      resultsType: 'details',
-      resultsLimit: 1,
+    expect(p?.followers).toBe(7965)
+    expect(runActor).toHaveBeenCalledWith('tok', 'apify/instagram-profile-scraper', {
+      usernames: ['ogabarbosa'],
     })
   })
 
   it('perfil privado ou com erro → fetchProfile null', async () => {
+    expect(await make(fx('ig-profile-scraper-private')).source.fetchProfile('x')).toBeNull()
     expect(await make(fx('ig-profile-private')).source.fetchProfile('x')).toBeNull()
     expect(await make(fx('ig-profile-notfound')).source.fetchProfile('x')).toBeNull()
     expect(await make([]).source.fetchProfile('x')).toBeNull()

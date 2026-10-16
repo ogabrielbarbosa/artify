@@ -6,6 +6,13 @@ export type IgProfile = {
   externalId: string
   displayName: string | null
   avatarUrl: string | null
+  /** Nome do arquivo na URL do Instagram, sem extensão; null se não der para extrair. */
+  avatarSourceId: string | null
+  bio: string | null
+  externalUrl: string | null
+  isVerified: boolean
+  isBusiness: boolean
+  category: string | null
   followers: number | null
   following: number | null
   postCount: number | null
@@ -38,6 +45,7 @@ export interface InstagramSource {
 }
 
 const ACTOR_ID = 'apify/instagram-scraper'
+const PROFILE_ACTOR_ID = 'apify/instagram-profile-scraper'
 
 const num = z.number().nullish()
 const str = z.string().nullish()
@@ -75,6 +83,12 @@ const rawProfileSchema = z
     followsCount: num,
     postsCount: num,
     private: z.boolean().nullish(),
+    biography: str,
+    externalUrl: str,
+    externalUrls: z.array(z.object({ url: str }).passthrough()).nullish(),
+    verified: z.boolean().nullish(),
+    isBusinessAccount: z.boolean().nullish(),
+    businessCategoryName: str,
   })
   .passthrough()
 
@@ -121,17 +135,38 @@ export function normalizeIgPost(raw: unknown): IgPost {
   }
 }
 
+/** Último segmento do pathname da URL da foto, sem extensão; null se inválida. */
+export function avatarSourceId(url: string | null): string | null {
+  if (!url) return null
+  try {
+    const last = new URL(url).pathname.split('/').filter(Boolean).pop()
+    if (!last) return null
+    const dot = last.lastIndexOf('.')
+    const id = dot > 0 ? last.slice(0, dot) : last
+    return id || null
+  } catch {
+    return null
+  }
+}
+
 /** Item de erro do actor (`error`/`errorDescription`) ou sem `username` → null. */
 export function normalizeIgProfile(raw: unknown): IgProfile | null {
   if (raw == null || typeof raw !== 'object' || (raw as { error?: unknown }).error != null) return null
   const parsed = rawProfileSchema.safeParse(raw)
   if (!parsed.success) return null
   const r = parsed.data
+  const avatarUrl = r.profilePicUrlHD ?? r.profilePicUrl ?? null
   return {
     handle: r.username.toLowerCase(),
     externalId: r.id,
     displayName: r.fullName || null,
-    avatarUrl: r.profilePicUrlHD ?? r.profilePicUrl ?? null,
+    avatarUrl,
+    avatarSourceId: avatarSourceId(avatarUrl),
+    bio: r.biography || null,
+    externalUrl: r.externalUrl || r.externalUrls?.[0]?.url || null,
+    isVerified: r.verified ?? false,
+    isBusiness: r.isBusinessAccount ?? false,
+    category: r.businessCategoryName || null,
     followers: metric(r.followersCount),
     following: metric(r.followsCount),
     postCount: metric(r.postsCount),
@@ -153,11 +188,7 @@ export function createInstagramSource(
 
   return {
     async fetchProfile(handle) {
-      const items = await run(token, ACTOR_ID, {
-        directUrls: [profileUrl(handle)],
-        resultsType: 'details',
-        resultsLimit: 1,
-      })
+      const items = await run(token, PROFILE_ACTOR_ID, { usernames: [handle] })
       const profile = normalizeIgProfile(items[0])
       return profile && !profile.isPrivate ? profile : null
     },

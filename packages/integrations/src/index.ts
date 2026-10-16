@@ -1,6 +1,7 @@
 export { APIFY_ACTOR_TIMEOUT_SECS, ApifyRunError, runActor } from './apify/client.js'
 export type { RunActor } from './apify/client.js'
 export {
+  avatarSourceId,
   createInstagramSource,
   normalizeIgPost,
   normalizeIgProfile,
