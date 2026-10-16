@@ -273,7 +273,7 @@ Use as skills do plugin Superpowers via `Skill`, nesta ordem:
 
 1. `superpowers:brainstorming` — antes de qualquer feature ou mudança de comportamento.
 2. `superpowers:writing-plans` — transforma o design aprovado em plano.
-3. `superpowers:using-git-worktrees` — isola a feature antes de executar o plano.
+3. Trabalhe num branch da feature **direto na raiz do repo** (sem `.worktrees/`): o Gabriel roda e olha o projeto pela raiz.
 4. `superpowers:subagent-driven-development` (ou `executing-plans`) para executar,
    com `superpowers:test-driven-development` em cada task.
 5. `superpowers:verification-before-completion` — nada é "pronto" sem saída de
