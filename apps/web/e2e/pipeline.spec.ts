@@ -37,3 +37,31 @@ test('pipeline: arrasta card para Roteiro e o estado persiste após recarregar',
   await expect(cardIn(column(page, 'Roteiro'), f.cards.dragMe)).toBeVisible()
   await expect(cardIn(column(page, 'Ideia'), f.cards.dragMe)).toHaveCount(0)
 })
+
+test('pipeline: card do LinkedIn adaptado para o Instagram vira irmão com chip nos dois', async ({ page }) => {
+  const title = `Post de LinkedIn ${Date.now()}`
+  await page.goto('/pipeline?rede=linkedin&card=novo')
+  // O nome do painel passa a ser o título assim que ele é digitado.
+  const editor = page.getByRole('dialog').first()
+  await expect(editor.getByRole('radiogroup', { name: 'Formato' }).getByRole('radio')).toHaveText(['Texto', 'Imagem', 'Documento', 'Vídeo'])
+  await editor.getByLabel('Título').fill(title)
+  await expect(editor.getByText('Salvo', { exact: true })).toBeVisible()
+
+  await editor.getByRole('button', { name: 'Mais ações' }).click()
+  await page.getByRole('menuitem', { name: 'Adaptar para outra rede' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Adaptar para outra rede' })
+  await dialog.getByRole('radio', { name: 'Carrossel' }).click()
+  await dialog.getByRole('button', { name: 'Adaptar' }).click()
+
+  // O irmão abre no lugar; o editor dele mostra o chip de volta para o LinkedIn.
+  const sibling = page.getByRole('dialog', { name: title })
+  await expect(sibling.getByRole('button', { name: 'LinkedIn · Ideia' })).toBeVisible()
+  await sibling.getByRole('button', { name: 'Fechar' }).click()
+
+  await page.goto('/pipeline')
+  const cards = cardIn(column(page, 'Ideia'), title)
+  await expect(cards).toHaveCount(2)
+  const chips = cards.getByRole('button', { name: /^também no / })
+  await expect(chips).toHaveCount(2)
+  expect((await chips.allTextContents()).sort()).toEqual(['também no Instagram · Ideia', 'também no LinkedIn · Ideia'])
+})

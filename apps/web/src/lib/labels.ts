@@ -83,6 +83,15 @@ export const LABELS = {
   jobKind: Record<JobKind, string>
 }
 
+/**
+ * Formatos de card por rede (o `core` tem o mesmo `CARD_FORMATS` e o banco, o mesmo check). Cópia
+ * aqui porque o web não importa a raiz do `core` (traz o banco junto); o teste confere a igualdade.
+ */
+export const CARD_FORMATS: Record<PlatformName, readonly CardFormat[]> = {
+  instagram: ['reel', 'carousel'],
+  linkedin: ['text', 'image', 'document', 'video'],
+}
+
 /** Quem criou: web → 'Você'; mcp → nome do cliente ('ChatGPT', 'Claude'); automation → 'Automático'; api → 'API'. */
 export function originLabel(origin: Origin, originDetail: string | null): string {
   switch (origin) {

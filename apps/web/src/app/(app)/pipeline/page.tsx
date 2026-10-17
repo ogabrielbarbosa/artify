@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState } from 'react'
 import { Board } from '@/components/pipeline/Board'
 import { CardEditor, type EditorTarget } from '@/components/pipeline/CardEditor'
-import { PipelineFilters } from '@/components/pipeline/PipelineFilters'
+import { PipelineFilters, formatsFor } from '@/components/pipeline/PipelineFilters'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { Button, EmptyState, Skeleton } from '@/components/ui'
 import type { CardStatus } from '@/lib/labels'
@@ -36,12 +36,14 @@ function Pipeline() {
   const platform = readPlatform(params)
   const { companyId } = useWorkspace()
   const [filters, setFilters] = useState<Filters>({})
-  const board = usePipeline(companyId, filters)
+  // O formato escolhido em outra rede deixa de valer ao trocar de rede.
+  const format = filters.format && formatsFor(platform).includes(filters.format) ? filters.format : undefined
+  const board = usePipeline(companyId, { ...filters, format, platform })
 
   const targetFor = (card: string | null, extra: Partial<EditorTarget> = {}): EditorTarget | null => {
     if (!card) return null
     sessionSeq += 1
-    return { session: sessionSeq, cardId: card === NEW ? null : card, ...extra }
+    return { session: sessionSeq, cardId: card === NEW ? null : card, ...(card === NEW && platform ? { platform } : {}), ...extra }
   }
   const [editor, setEditor] = useState<EditorTarget | null>(() => targetFor(urlCard))
 
@@ -66,7 +68,7 @@ function Pipeline() {
 
   const columns = board.data
   const total = columns ? CARD_STATUSES.reduce((n, s) => n + columns[s].length, 0) : null
-  const filtered = Boolean(filters.format || filters.sourceType || filters.origin)
+  const filtered = Boolean(format || filters.sourceType || filters.origin)
 
   return (
     <>
@@ -100,7 +102,7 @@ function Pipeline() {
           />
         ) : (
           <>
-            <PipelineFilters value={filters} total={total} onChange={setFilters} />
+            <PipelineFilters value={{ ...filters, format }} platform={platform} total={total} onChange={setFilters} />
             {board.isError ? (
               <p className="text-body text-text-secondary">
                 Não conseguimos carregar a pipeline.{' '}
@@ -114,6 +116,7 @@ function Pipeline() {
                 onOpen={(id) => open(id)}
                 onNew={(status: CardStatus) => open(NEW, { status })}
                 onNeedsPublishedPost={(id) => open(id, { openPicker: true })}
+                showPlatform={!platform}
               />
             ) : (
               <BoardSkeleton />
@@ -126,6 +129,7 @@ function Pipeline() {
           key={editor.session}
           target={editor}
           onClose={close}
+          onOpenCard={(id) => open(id)}
           onCreated={(id) => {
             // Mesmo editor (mesma sessão), agora com o id na URL.
             setEditor((e) => (e ? { ...e, cardId: id } : e))

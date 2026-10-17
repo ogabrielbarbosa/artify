@@ -84,7 +84,7 @@ describe('invalidação entre telas', () => {
     const { result } = renderHook(() => useCreateCardFromSource(), { wrapper })
     let card: unknown
     await act(async () => {
-      card = await result.current.mutateAsync({ sourcePostId: 'p-1', title: 't', format: 'reel' })
+      card = await result.current.mutateAsync({ sourcePostId: 'p-1', title: 't', format: 'reel', platform: 'instagram' })
     })
     expect(card).toMatchObject({ id: 'k-1' })
     expect(api.fetch).toHaveBeenCalledWith('/v1/pipeline', {

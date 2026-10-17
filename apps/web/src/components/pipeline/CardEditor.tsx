@@ -11,6 +11,8 @@ import {
   LoaderCircle,
   Lightbulb,
   Link2,
+  Globe,
+  Repeat2,
   RotateCw,
   Shapes,
   Sparkles,
@@ -35,6 +37,7 @@ import {
   FORMAT_ICONS,
   OriginBadge,
   OutlierBadge,
+  PlatformIcon,
   Segmented,
   Skeleton,
   SourceBadge,
@@ -42,7 +45,8 @@ import {
 } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
-import { LABELS, originLabel, type CardFormat, type CardStatus } from '@/lib/labels'
+import { CARD_FORMATS, LABELS, originLabel, type CardFormat, type CardStatus, type PlatformName } from '@/lib/labels'
+import { PLATFORMS } from '@/lib/platform'
 import {
   CARD_STATUSES,
   emptyContent,
@@ -54,19 +58,32 @@ import {
   type ApiCard,
   type CardContent,
   type CarouselContent,
+  type DocumentContent,
+  type ImageContent,
   type PipelineCardFull,
   type PublishablePost,
   type ReelContent,
+  type TextContent,
 } from '@/lib/queries/pipeline'
 import { useWorkspace } from '@/lib/workspace'
-import { CarouselFields } from './CarouselFields'
+import { AdaptDialog } from './AdaptDialog'
+import { CarouselFields, DocumentFields } from './CarouselFields'
+import { ImageFields } from './ImageFields'
+import { TextFields } from './TextFields'
 import { useCardSaver, type Draft, type SaveState } from './useCardSaver'
 import { STATUS_DOT } from './Column'
 import { PublishedPostPicker, type LinkedPost } from './PublishedPostPicker'
 import { ReelFields } from './ReelFields'
 
 /** O que abrir: um card existente (`cardId`) ou um novo (`null`, com a coluna de destino). */
-export type EditorTarget = { session: number; cardId: string | null; status?: CardStatus; openPicker?: boolean }
+export type EditorTarget = {
+  session: number
+  cardId: string | null
+  status?: CardStatus
+  /** Rede de um card novo (a do filtro global). */
+  platform?: PlatformName
+  openPicker?: boolean
+}
 
 /** Texto que "Abrir no seu assistente" copia. */
 export const assistantPrompt = (cardId: string) => `Escreva o roteiro do card ${cardId} no autor.ai`
@@ -76,9 +93,12 @@ export function CardEditor({
   target,
   onClose,
   onCreated,
+  onOpenCard,
 }: {
   target: EditorTarget
   onClose: () => void
+  /** Abre outro card (um irmão) no lugar deste. */
+  onOpenCard: (id: string) => void
   /** Card novo salvo pela primeira vez: a página leva o id para a URL. */
   onCreated: (id: string) => void
 }) {
@@ -110,6 +130,8 @@ export function CardEditor({
         key={version}
         card={card.data ?? null}
         initialStatus={target.status}
+        initialPlatform={target.platform}
+        onOpenCard={onOpenCard}
         openPicker={target.openPicker}
         onClose={onClose}
         setCloseHandler={(fn) => {
@@ -200,6 +222,8 @@ function linkedOf(card: PipelineCardFull | null): LinkedPost | null {
 function EditorBody({
   card,
   initialStatus,
+  initialPlatform,
+  onOpenCard,
   openPicker,
   onClose,
   setCloseHandler,
@@ -210,6 +234,8 @@ function EditorBody({
   /** O card como está no banco; `null` para um card novo ainda não carregado. */
   card: PipelineCardFull | null
   initialStatus?: CardStatus
+  initialPlatform?: PlatformName
+  onOpenCard: (id: string) => void
   openPicker?: boolean
   onClose: () => void
   /** Registra quem decide o fechamento (Esc, X, clique fora). */
@@ -226,26 +252,29 @@ function EditorBody({
 
   const [savedId, setSavedId] = useState(card?.id ?? null)
   const [title, setTitle] = useState(card?.title ?? '')
-  const [format, setFormat] = useState<CardFormat>(card?.format ?? 'reel')
+  // A rede só se escolhe antes de salvar (depois, o card é dela).
+  const [platform, setPlatform] = useState<PlatformName>(card?.platform ?? initialPlatform ?? 'instagram')
+  const [format, setFormat] = useState<CardFormat>(card?.format ?? CARD_FORMATS[platform][0]!)
   const [status, setStatus] = useState<CardStatus>(card?.status ?? initialStatus ?? 'idea')
-  const [content, setContent] = useState<CardContent>(card?.content ?? emptyContent('reel'))
+  const [content, setContent] = useState<CardContent>(card?.content ?? emptyContent(format))
   const [linked, setLinked] = useState<LinkedPost | null>(() => linkedOf(card))
   const [pickerOpen, setPickerOpen] = useState(Boolean(openPicker))
   const [confirmFormat, setConfirmFormat] = useState<CardFormat | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [adaptOpen, setAdaptOpen] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   // A versão do card que mudou por fora (para o aviso de conflito).
   const [conflict, setConflict] = useState<PipelineCardFull | null>(null)
   const [reloading, setReloading] = useState(false)
   // Rascunho atual para o saver (os handlers mudam antes do re-render).
-  const draft = useRef<Draft>({ title, format, status, content })
+  const draft = useRef<Draft>({ platform, title, format, status, content })
   // Status e post antes de ligar um post (volta se a api recusar).
   const beforeLink = useRef<{ status: CardStatus; linked: LinkedPost | null } | null>(null)
 
   const saver = useCardSaver(
     { id: card?.id ?? null, updatedAt: card?.updated_at ?? null },
     {
-      create: (d) => create.mutateAsync({ title: d.title, format: d.format, status: d.status, content: d.content }),
+      create: (d) => create.mutateAsync({ platform: d.platform, title: d.title, format: d.format, status: d.status, content: d.content }),
       update: (v) => update.mutateAsync(v),
       getDraft: () => draft.current,
       onCreated: (c) => {
@@ -280,7 +309,7 @@ function EditorBody({
     if (value.trim()) saver.queue({ title: value.trim() })
   }
 
-  function changeContent(patch: Partial<ReelContent> | Partial<CarouselContent>) {
+  function changeContent(patch: Partial<CardContent>) {
     const next = { ...draft.current.content, ...patch } as CardContent
     draft.current.content = next
     setContent(next)
@@ -294,6 +323,19 @@ function EditorBody({
     setFormat(next)
     setContent(empty)
     saver.queue({ format: next }, true)
+  }
+
+  // Card novo: trocar a rede troca os formatos; o conteúdo recomeça no primeiro formato dela.
+  function changePlatform(next: PlatformName) {
+    if (next === draft.current.platform || savedId) return
+    const nextFormat = CARD_FORMATS[next][0]!
+    const empty = emptyContent(nextFormat)
+    draft.current.platform = next
+    draft.current.format = nextFormat
+    draft.current.content = empty
+    setPlatform(next)
+    setFormat(nextFormat)
+    setContent(empty)
   }
 
   function changeFormat(next: CardFormat) {
@@ -389,6 +431,9 @@ function EditorBody({
               <DropdownMenuItem icon={Copy} onSelect={() => void copyPrompt()}>
                 Abrir no seu assistente
               </DropdownMenuItem>
+              <DropdownMenuItem icon={Repeat2} onSelect={() => setAdaptOpen(true)}>
+                Adaptar para outra rede
+              </DropdownMenuItem>
               <DropdownMenuItem icon={Sparkles} onSelect={() => router.push('/conectar')}>
                 Conectar assistente
               </DropdownMenuItem>
@@ -447,16 +492,30 @@ function EditorBody({
         </div>
 
         <dl className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 md:grid-cols-[140px_minmax(0,1fr)]">
+          <PropLabel icon={Globe}>Rede</PropLabel>
+          <dd className="min-w-0">
+            {savedId ? (
+              <span className="inline-flex items-center gap-2 text-body font-medium text-text-primary">
+                <PlatformIcon platform={platform} className="size-4 text-text-secondary" />
+                {LABELS.platform[platform]}
+              </span>
+            ) : (
+              <Segmented
+                label="Rede"
+                value={platform}
+                onValueChange={changePlatform}
+                options={PLATFORMS.map((p) => ({ value: p, label: LABELS.platform[p] }))}
+              />
+            )}
+          </dd>
+
           <PropLabel icon={Shapes}>Formato</PropLabel>
           <dd className="min-w-0">
             <Segmented
               label="Formato"
               value={format}
               onValueChange={changeFormat}
-              options={[
-                { value: 'reel', label: LABELS.cardFormat.reel, icon: FORMAT_ICONS.reel },
-                { value: 'carousel', label: LABELS.cardFormat.carousel, icon: FORMAT_ICONS.carousel },
-              ]}
+              options={CARD_FORMATS[platform].map((f) => ({ value: f, label: LABELS.cardFormat[f], icon: FORMAT_ICONS[f] }))}
             />
           </dd>
 
@@ -480,6 +539,25 @@ function EditorBody({
             </span>
           </dd>
 
+          {card && card.siblings.length > 0 && (
+            <>
+              <PropLabel icon={Repeat2}>Também em</PropLabel>
+              <dd className="flex min-w-0 flex-wrap items-center gap-2">
+                {card.siblings.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => onOpenCard(s.id)}
+                    className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-pill border border-border px-2.5 py-1 text-sm text-text-primary outline-none hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <PlatformIcon platform={s.platform} className="size-3.5 shrink-0 text-text-secondary" />
+                    <span className="truncate">{`${LABELS.platform[s.platform]} · ${LABELS.cardStatus[s.status]}`}</span>
+                  </button>
+                ))}
+              </dd>
+            </>
+          )}
+
           <PropLabel icon={Link2}>Post publicado</PropLabel>
           <dd className="flex min-w-0 flex-col items-start gap-1">
             <PublishedPostPicker
@@ -498,11 +576,12 @@ function EditorBody({
 
         <hr className="border-border" />
 
-        {format === 'reel' ? (
-          <ReelFields content={content as ReelContent} onChange={changeContent} />
-        ) : (
-          <CarouselFields content={content as CarouselContent} onChange={changeContent} />
-        )}
+        {format === 'reel' && <ReelFields content={content as ReelContent} onChange={changeContent} />}
+        {format === 'video' && <ReelFields content={content as ReelContent} onChange={changeContent} title="Conteúdo do Vídeo" />}
+        {format === 'carousel' && <CarouselFields content={content as CarouselContent} onChange={changeContent} />}
+        {format === 'document' && <DocumentFields content={content as DocumentContent} onChange={changeContent} />}
+        {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
+        {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}
       </div>
 
       <footer className="flex h-16 shrink-0 items-center gap-3 border-t border-border bg-surface px-4 md:px-6">
@@ -521,6 +600,18 @@ function EditorBody({
         </Button>
       </footer>
 
+      {savedId && (
+        <AdaptDialog
+          key={savedId}
+          card={{ id: savedId, platform }}
+          open={adaptOpen}
+          onOpenChange={setAdaptOpen}
+          onAdapted={(created) => {
+            toast({ title: `Card criado no ${LABELS.platform[created.platform]}`, tone: 'success' })
+            onOpenCard(created.id)
+          }}
+        />
+      )}
       <ConfirmDialog
         open={confirmFormat !== null}
         onOpenChange={(open) => !open && setConfirmFormat(null)}

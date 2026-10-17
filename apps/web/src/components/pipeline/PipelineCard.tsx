@@ -4,10 +4,11 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Eye } from 'lucide-react'
 import { useId, type KeyboardEvent } from 'react'
-import { FORMAT_ICONS, Metric, OriginBadge, SourceBadge } from '@/components/ui'
+import { FORMAT_ICONS, Metric, OriginBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
-import type { PipelineCardItem } from '@/lib/queries/pipeline'
+import { LABELS } from '@/lib/labels'
+import type { PipelineCardItem, Sibling } from '@/lib/queries/pipeline'
 
 /** "criado há 2 h" (nunca editado) · "atualizado há 20 min" · "publicado há 2 d" (com post ligado). */
 export function cardDateText(card: PipelineCardItem): string {
@@ -18,8 +19,46 @@ export function cardDateText(card: PipelineCardItem): string {
   return edited ? `atualizado ${formatRelative(card.updated_at)}` : `criado ${formatRelative(card.created_at)}`
 }
 
-/** Conteúdo visual do card (também usado no card que flutua durante o arraste). */
-export function PipelineCardBody({ card, titleId }: { card: PipelineCardItem; titleId?: string }) {
+/** "também no LinkedIn · Roteiro": o card irmão em outra rede; clicar abre o irmão. */
+function SiblingChips({ siblings, onOpen }: { siblings: Sibling[]; onOpen: (id: string) => void }) {
+  return (
+    <div className="flex w-full flex-wrap gap-1.5">
+      {siblings.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpen(s.id)
+          }}
+          // Enter/Espaço no chip não abrem nem pegam o card que o contém.
+          onKeyDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-pill border border-border px-2 py-0.5 text-caption text-text-secondary outline-none hover:border-border-strong hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <PlatformIcon platform={s.platform} className="size-3 shrink-0" />
+          <span className="truncate">{`também no ${LABELS.platform[s.platform]} · ${LABELS.cardStatus[s.status]}`}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Conteúdo visual do card (também usado no card que flutua durante o arraste). `showPlatform` põe o
+ * ícone da rede (em "Todas"); `onOpenSibling` liga os chips dos irmãos.
+ */
+export function PipelineCardBody({
+  card,
+  titleId,
+  showPlatform = false,
+  onOpenSibling,
+}: {
+  card: PipelineCardItem
+  titleId?: string
+  showPlatform?: boolean
+  onOpenSibling?: (id: string) => void
+}) {
   const Icon = FORMAT_ICONS[card.format]
   return (
     <>
@@ -30,12 +69,18 @@ export function PipelineCardBody({ card, titleId }: { card: PipelineCardItem; ti
         <h3 id={titleId} className="line-clamp-3 min-w-0 flex-1 pt-0.5 text-body font-medium text-text-primary">
           {card.title}
         </h3>
+        {showPlatform && (
+          <span className="mt-1 shrink-0" title={LABELS.platform[card.platform]}>
+            <PlatformIcon platform={card.platform} className="size-3.5 text-text-secondary" />
+          </span>
+        )}
       </div>
       {/* Uma linha só, como no design: a fonte encurta com reticências, a origem fica inteira. */}
       <div className="flex w-full min-w-0 items-center gap-1.5">
         <SourceBadge sourceType={card.source_type} label={card.sourceLabel} />
         <OriginBadge origin={card.origin} originDetail={card.origin_detail} />
       </div>
+      {onOpenSibling && card.siblings.length > 0 && <SiblingChips siblings={card.siblings} onOpen={onOpenSibling} />}
       <div className="flex w-full items-center justify-between gap-2 text-caption text-text-tertiary">
         <span>{cardDateText(card)}</span>
         {card.status === 'published' && card.publishedPost && (
@@ -53,7 +98,15 @@ export const cardBoxClass =
   'flex w-full flex-col gap-3 rounded-md border border-border bg-surface p-3.5 text-left outline-none'
 
 /** Card arrastável do quadro: clique ou Enter abre o editor; Espaço pega para arrastar (teclado). */
-export function PipelineCard({ card, onOpen }: { card: PipelineCardItem; onOpen: (id: string) => void }) {
+export function PipelineCard({
+  card,
+  onOpen,
+  showPlatform,
+}: {
+  card: PipelineCardItem
+  onOpen: (id: string) => void
+  showPlatform?: boolean
+}) {
   const titleId = useId()
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: card.id })
   // O papel "button" do dnd-kit esconderia o título (heading) dos leitores de tela: fica o <li>.
@@ -79,7 +132,7 @@ export function PipelineCard({ card, onOpen }: { card: PipelineCardItem; onOpen:
         isDragging && 'opacity-40',
       )}
     >
-      <PipelineCardBody card={card} titleId={titleId} />
+      <PipelineCardBody card={card} titleId={titleId} showPlatform={showPlatform} onOpenSibling={onOpen} />
     </li>
   )
 }

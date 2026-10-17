@@ -24,11 +24,14 @@ export function Column({
   cards,
   onOpen,
   onNew,
+  showPlatform,
 }: {
   status: CardStatus
   cards: PipelineCardItem[]
   onOpen: (id: string) => void
   onNew: (status: CardStatus) => void
+  /** Ícone da rede em cada card (visão "Todas"). */
+  showPlatform?: boolean
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: columnId(status) })
   const label = LABELS.cardStatus[status]
@@ -60,7 +63,7 @@ export function Column({
       <SortableContext id={columnId(status)} items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex min-h-16 flex-col gap-2.5">
           {cards.map((card) => (
-            <PipelineCard key={card.id} card={card} onOpen={onOpen} />
+            <PipelineCard key={card.id} card={card} onOpen={onOpen} showPlatform={showPlatform} />
           ))}
         </ul>
       </SortableContext>

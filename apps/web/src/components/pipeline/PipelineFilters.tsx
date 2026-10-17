@@ -11,10 +11,12 @@ import {
   FilterChip,
 } from '@/components/ui'
 import { formatCompact } from '@/lib/format'
-import { LABELS, originLabel, type CardFormat, type CardSource, type Origin } from '@/lib/labels'
+import { CARD_FORMATS, LABELS, originLabel, type CardFormat, type CardSource, type Origin, type PlatformName } from '@/lib/labels'
 import type { PipelineFilters as Filters } from '@/lib/queries/pipeline'
 
-const FORMATS: CardFormat[] = ['reel', 'carousel']
+/** Formatos da rede; em "Todas", os de todas as redes (sem repetir). */
+export const formatsFor = (platform: PlatformName | null): CardFormat[] =>
+  platform ? [...CARD_FORMATS[platform]] : [...new Set(Object.values(CARD_FORMATS).flat())]
 const SOURCES: CardSource[] = ['own', 'rival', 'reference', 'reddit', 'free']
 const ORIGINS: Origin[] = ['web', 'mcp', 'automation', 'api']
 
@@ -58,13 +60,16 @@ function OneOf<T extends string>({
   )
 }
 
-/** Filtros do topo da Pipeline (mapa §5): formato, fonte da ideia e criado por; total de cards à direita. */
+/** Filtros do topo da Pipeline (mapa §5): formato (os da rede), fonte da ideia e criado por; total de cards à direita. */
 export function PipelineFilters({
   value,
+  platform = null,
   total,
   onChange,
 }: {
   value: Filters
+  /** Rede do filtro global (`?rede=`): decide os formatos oferecidos. */
+  platform?: PlatformName | null
   total: number | null
   onChange: (f: Filters) => void
 }) {
@@ -73,7 +78,7 @@ export function PipelineFilters({
       <OneOf
         label="Formato"
         icon={Shapes}
-        options={FORMATS}
+        options={formatsFor(platform)}
         value={value.format}
         optionLabel={(f) => LABELS.cardFormat[f]}
         allLabel="Todos"

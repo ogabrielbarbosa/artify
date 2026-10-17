@@ -96,6 +96,8 @@ function card(n: number, over: Row = {}): Row {
     id: id(n),
     company_id: 'c-1',
     title: `Card ${n}`,
+    platform: 'instagram',
+    sibling_group_id: null,
     format: 'reel',
     status: 'idea',
     position: n,
@@ -132,7 +134,24 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     })
   }
   if (method === 'POST' && url.pathname === '/v1/pipeline') {
-    const row = card(99, { title: body.title, format: body.format, status: body.status ?? 'idea', content: body.content ?? {} })
+    const row = card(99, {
+      title: body.title,
+      platform: body.platform,
+      format: body.format,
+      status: body.status ?? 'idea',
+      content: body.content ?? {},
+    })
+    db.tables.pipeline_card!.push(row)
+    return json(201, { card: { ...row, updatedAt: row.updated_at } })
+  }
+  const adapt = url.pathname.match(/^\/v1\/pipeline\/([^/]+)\/adapt$/)
+  if (method === 'POST' && adapt) {
+    const from = db.tables.pipeline_card!.find((r) => r.id === adapt[1])
+    if (!from) return json(404, { error: 'not_found' })
+    if (body.platform === from.platform) return json(400, { error: 'invalid_format', detail: 'a adaptação precisa ser para outra rede' })
+    const group = (from.sibling_group_id as string | null) ?? 'g-1'
+    from.sibling_group_id = group
+    const row = card(98, { title: from.title, platform: body.platform, format: body.format, sibling_group_id: group, content: {} })
     db.tables.pipeline_card!.push(row)
     return json(201, { card: { ...row, updatedAt: row.updated_at } })
   }
@@ -465,5 +484,149 @@ describe('Pipeline — editor', () => {
     expect(nav.replace).not.toHaveBeenCalledWith(`/pipeline?card=${id(99)}`, expect.anything())
     // O quadro recarrega e mostra o card.
     expect(await within(await findColumn('Ideia')).findByText('Ideia rápida')).toBeInTheDocument()
+  })
+})
+
+describe('Pipeline — por rede', () => {
+  it('novo card com rede=linkedin só oferece os quatro formatos do LinkedIn e cria com a rede', async () => {
+    const user = await renderPage('rede=linkedin&card=novo')
+    const editor = await screen.findByRole('dialog', { name: 'Novo card' })
+    const formats = within(editor).getByRole('radiogroup', { name: 'Formato' })
+    expect(within(formats).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Texto', 'Imagem', 'Documento', 'Vídeo'])
+    expect(within(editor).getByRole('radio', { name: 'LinkedIn' })).toBeChecked()
+
+    await user.type(within(editor).getByLabelText('Título'), 'Post sobre contratação')
+    await waitFor(() => expect(callsTo('POST', '/v1/pipeline')).toHaveLength(1), { timeout: 3000 })
+    expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toMatchObject({ platform: 'linkedin', format: 'text' })
+  })
+
+  it('sem rede na URL o novo card pergunta a rede e troca os formatos junto', async () => {
+    const user = await renderPage('card=novo')
+    const editor = await screen.findByRole('dialog', { name: 'Novo card' })
+    const formats = () => within(within(editor).getByRole('radiogroup', { name: 'Formato' })).getAllByRole('radio').map((r) => r.textContent)
+    expect(formats()).toEqual(['Reel', 'Carrossel'])
+    await user.click(within(editor).getByRole('radio', { name: 'LinkedIn' }))
+    expect(formats()).toEqual(['Texto', 'Imagem', 'Documento', 'Vídeo'])
+  })
+
+  it('o quadro filtra pela rede da URL e mostra o ícone da rede em Todas', async () => {
+    db.tables.pipeline_card!.push(
+      card(1, { title: 'Reel do Insta' }),
+      card(2, { title: 'Post do Linkedin', platform: 'linkedin', format: 'text' }),
+    )
+    await renderPage()
+    const idea = await findColumn('Ideia')
+    expect(await within(idea).findByText('Post do Linkedin')).toBeInTheDocument()
+    expect(within(idea).getByText('Reel do Insta')).toBeInTheDocument()
+    expect(idea.querySelector('[data-platform="linkedin"]')).not.toBeNull()
+    expect(idea.querySelector('[data-platform="instagram"]')).not.toBeNull()
+  })
+
+  it('com rede=linkedin o quadro lê só cards do LinkedIn, sem ícone de rede e com os formatos dela no filtro', async () => {
+    db.tables.pipeline_card!.push(
+      card(1, { title: 'Reel do Insta' }),
+      card(2, { title: 'Post do Linkedin', platform: 'linkedin', format: 'text' }),
+    )
+    const user = await renderPage('rede=linkedin')
+    const idea = await findColumn('Ideia')
+    expect(await within(idea).findByText('Post do Linkedin')).toBeInTheDocument()
+    expect(within(idea).queryByText('Reel do Insta')).not.toBeInTheDocument()
+    expect(db.filters).toContainEqual(['pipeline_card', 'platform', 'linkedin'])
+    expect(idea.querySelector('[data-platform]')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /Formato/ }))
+    const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent)
+    expect(options).toEqual(['Todos', 'Texto', 'Imagem', 'Documento', 'Vídeo'])
+  })
+
+  it('card com irmão mostra o chip e o clique abre o irmão', async () => {
+    db.tables.pipeline_card!.push(
+      card(1, { title: 'Reel sobre dor', sibling_group_id: 'g-1' }),
+      card(2, { title: 'Texto sobre dor', platform: 'linkedin', format: 'text', status: 'script', sibling_group_id: 'g-1' }),
+    )
+    const user = await renderPage()
+    const idea = await findColumn('Ideia')
+    const chip = await within(idea).findByRole('button', { name: 'também no LinkedIn · Roteiro' })
+    await user.click(chip)
+    expect(nav.replace).toHaveBeenCalledWith(`/pipeline?card=${id(2)}`, { scroll: false })
+  })
+})
+
+describe('Pipeline — adaptar para outra rede', () => {
+  it('num card do Instagram oferece só LinkedIn e chama a api com a rede e o formato', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?' }))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento dói?' })
+
+    await user.click(within(editor).getByRole('button', { name: 'Mais ações' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Adaptar para outra rede' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adaptar para outra rede' })
+    expect(within(dialog).getByText('LinkedIn')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio', { name: 'Instagram' })).not.toBeInTheDocument()
+    expect(within(within(dialog).getByRole('radiogroup', { name: 'Formato' })).getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      'Texto',
+      'Imagem',
+      'Documento',
+      'Vídeo',
+    ])
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Documento' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Adaptar' }))
+    await waitFor(() => expect(callsTo('POST', `/v1/pipeline/${id(1)}/adapt`)).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', `/v1/pipeline/${id(1)}/adapt`)[0]!)).toEqual({ platform: 'linkedin', format: 'document' })
+    // Abre o irmão criado.
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(`/pipeline?card=${id(98)}`, { scroll: false }))
+  })
+
+  it('erro da api aparece no diálogo e ele continua aberto', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?' }))
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith('/adapt') ? json(400, { error: 'invalid_format', detail: 'Rede inválida' }) : api(input, init),
+    )
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento dói?' })
+    await user.click(within(editor).getByRole('button', { name: 'Mais ações' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Adaptar para outra rede' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adaptar para outra rede' })
+    await user.click(within(dialog).getByRole('button', { name: 'Adaptar' }))
+    expect(await within(dialog).findByText('Rede inválida')).toBeInTheDocument()
+  })
+})
+
+describe('Pipeline — campos por formato', () => {
+  const linkedin = (format: string, content: Row = {}) => card(1, { title: 'Post', platform: 'linkedin', format, content })
+
+  it('documento reaproveita slides e tem legenda; vídeo reaproveita o roteiro', async () => {
+    db.tables.pipeline_card!.push(linkedin('document'))
+    await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Post' })
+    expect(await within(editor).findByRole('button', { name: 'Adicionar slide' })).toBeInTheDocument()
+    expect(within(editor).getByLabelText('Legenda')).toBeInTheDocument()
+  })
+
+  it('vídeo mostra os campos do roteiro', async () => {
+    db.tables.pipeline_card!.push(linkedin('video'))
+    await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Post' })
+    expect(await within(editor).findByLabelText('Hook falado')).toBeInTheDocument()
+  })
+
+  it('imagem tem os campos de texto e a descrição da imagem; salva image_brief', async () => {
+    db.tables.pipeline_card!.push(linkedin('image'))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Post' })
+    await user.type(await within(editor).findByLabelText('Descrição da imagem'), 'Foto da equipe')
+    expect(within(editor).getByLabelText('Texto do post')).toBeInTheDocument()
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1), { timeout: 3000 })
+    expect(bodyOf(callsTo('PATCH', `/v1/pipeline/${id(1)}`)[0]!).content).toMatchObject({ image_brief: 'Foto da equipe' })
+  })
+
+  it('texto salva hashtags como lista', async () => {
+    db.tables.pipeline_card!.push(linkedin('text'))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Post' })
+    await user.type(await within(editor).findByLabelText('Hashtags'), '#vendas #b2b')
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1), { timeout: 3000 })
+    expect(bodyOf(callsTo('PATCH', `/v1/pipeline/${id(1)}`)[0]!).content).toMatchObject({ hashtags: ['#vendas', '#b2b'] })
   })
 })

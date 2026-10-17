@@ -12,14 +12,22 @@ export const listRowButtonClass =
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** Conteúdo do Reel (mapa §5.2): hooks, batidas reordenáveis, CTA e instruções de gravação. */
-export function ReelFields({ content, onChange }: { content: ReelContent; onChange: (patch: Partial<ReelContent>) => void }) {
+/** Conteúdo do Reel (mapa §5.2): hooks, batidas reordenáveis, CTA e instruções de gravação. Também é o do Vídeo do LinkedIn. */
+export function ReelFields({
+  content,
+  onChange,
+  title = 'Conteúdo do Reel',
+}: {
+  content: ReelContent
+  onChange: (patch: Partial<ReelContent>) => void
+  title?: string
+}) {
   const keys = useItemKeys('beat', content.beats.length)
   const beats = content.beats
 
   return (
-    <section aria-label="Conteúdo do Reel" className="flex flex-col gap-5">
-      <h2 className={contentHeadingClass}>Conteúdo do Reel</h2>
+    <section aria-label={title} className="flex flex-col gap-5">
+      <h2 className={contentHeadingClass}>{title}</h2>
       <Textarea
         label="Hook falado"
         placeholder="A primeira frase do vídeo"

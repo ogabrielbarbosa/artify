@@ -22,6 +22,7 @@ import { formatCompact, formatRelative } from '@/lib/format'
 import type { LibraryState } from '@/lib/library-url'
 import { useSubreddits, useSyncReddit, type SubredditListItem } from '@/lib/queries/connections'
 import { useCreateCardFromSource, useRedditPosts, type RedditPostItem } from '@/lib/queries/posts'
+import { usePlatformFilter } from '@/lib/platform'
 import { useWorkspace } from '@/lib/workspace'
 
 const EXCERPT_MAX = 280
@@ -208,6 +209,8 @@ export function RedditList({ state, onChange }: { state: LibraryState; onChange:
   const posts = useRedditPosts(companyId, filters)
   const sync = useSyncReddit()
   const createFromSource = useCreateCardFromSource()
+  // Reddit não tem rede: o card nasce na rede escolhida no seletor (Instagram em "Todas").
+  const cardPlatform = usePlatformFilter() ?? 'instagram'
   const [creatingId, setCreatingId] = useState<string | null>(null)
   const subreddits = subs.data ?? []
   const items = posts.data?.pages.flatMap((p) => p.items) ?? []
@@ -217,7 +220,10 @@ export function RedditList({ state, onChange }: { state: LibraryState; onChange:
   async function createCard(post: RedditPostItem) {
     setCreatingId(post.id)
     try {
-      const card = await createFromSource.mutateAsync({ sourceRedditPostId: post.id, title: post.title, format: 'reel' })
+      const card = await createFromSource.mutateAsync({ sourceRedditPostId: post.id, title: post.title,
+        format: cardPlatform === 'linkedin' ? 'text' : 'reel',
+        platform: cardPlatform,
+      })
       router.push(`/pipeline?card=${encodeURIComponent(card.id)}`)
     } catch {
       toast({ title: 'Não deu para criar o card', description: 'Tente de novo em instantes.', tone: 'error' })

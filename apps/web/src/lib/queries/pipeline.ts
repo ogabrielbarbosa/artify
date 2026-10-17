@@ -9,7 +9,15 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '../api'
-import { LABELS, type CardFormat, type CardSource, type CardStatus, type Origin, type OutlierTier } from '../labels'
+import {
+  LABELS,
+  type CardFormat,
+  type CardSource,
+  type CardStatus,
+  type Origin,
+  type OutlierTier,
+  type PlatformName,
+} from '../labels'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 
@@ -25,15 +33,24 @@ export type ReelContent = {
 }
 export type CarouselSlide = { title: string; body: string }
 export type CarouselContent = { slides: CarouselSlide[]; cta: string | null }
-export type CardContent = ReelContent | CarouselContent
+/** `text` do LinkedIn: o gancho abre o post, o corpo continua. */
+export type TextContent = { hook: string | null; body: string | null; cta: string | null; hashtags: string[] }
+export type ImageContent = TextContent & { image_brief: string | null }
+export type DocumentContent = CarouselContent & { caption: string | null }
+export type CardContent = ReelContent | CarouselContent | TextContent | ImageContent | DocumentContent
 
-export type PipelineFilters = { format?: CardFormat; sourceType?: CardSource; origin?: Origin }
+/** `platform` vem da URL (`?rede=`); `null`/ausente = todas. */
+export type PipelineFilters = { format?: CardFormat; sourceType?: CardSource; origin?: Origin; platform?: PlatformName | null }
+
+/** Card irmão (mesmo `sibling_group_id`, outra rede): o que o chip mostra. */
+export type Sibling = { id: string; title: string; platform: PlatformName; status: CardStatus }
 
 /** Card do quadro: a linha de `pipeline_card` com a fonte resolvida e o post publicado ligado. */
 export type PipelineCardItem = {
   id: string
   title: string
   format: CardFormat
+  platform: PlatformName
   status: CardStatus
   position: number
   source_type: CardSource
@@ -44,6 +61,9 @@ export type PipelineCardItem = {
   source_post_id: string | null
   source_reddit_post_id: string | null
   published_post_id: string | null
+  sibling_group_id: string | null
+  /** Os outros cards do mesmo grupo (adaptações em outras redes). */
+  siblings: Sibling[]
   /** "Rival · @fulano", "Reddit · r/x", "Livre". */
   sourceLabel: string
   sourcePost: {
@@ -72,6 +92,7 @@ export type ApiCard = {
   id: string
   title: string
   format: CardFormat
+  platform: PlatformName
   status: CardStatus
   content: unknown
   publishedPostId: string | null
@@ -83,7 +104,7 @@ export const pipelineKey = (companyId: string) => ['pipeline', companyId] as con
 const boardKey = (companyId: string) => [...pipelineKey(companyId), 'board'] as const
 
 const CARD_COLUMNS =
-  'id, title, format, status, position, source_type, origin, origin_detail, created_at, updated_at, ' +
+  'id, title, format, platform, sibling_group_id, status, position, source_type, origin, origin_detail, created_at, updated_at, ' +
   'source_post_id, source_reddit_post_id, published_post_id, ' +
   'source_post:post_with_score!pipeline_card_company_id_source_post_id_fkey(id, thumbnail_url, outlier_tier, outlier_score, ' +
   'account:account!post_company_id_account_id_fkey(handle)), ' +
@@ -91,7 +112,7 @@ const CARD_COLUMNS =
   'subreddit:subreddit!reddit_post_company_id_subreddit_id_fkey(name)), ' +
   'published_post:post_with_score!pipeline_card_company_id_published_post_id_fkey(id, views, posted_at, caption, thumbnail_url)'
 
-type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceReddit' | 'publishedPost' | 'position'> & {
+type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceReddit' | 'publishedPost' | 'position' | 'siblings'> & {
   position: number | string
   content?: unknown
   source_post: {
@@ -113,7 +134,7 @@ export function sourceLabelOf(type: CardSource, handle: string | null, subreddit
   return base
 }
 
-function toItem(row: CardRow): PipelineCardItem {
+function toItem(row: CardRow, siblings: Sibling[] = []): PipelineCardItem {
   const { source_post, source_reddit, published_post, position, ...rest } = row
   delete rest.content
   const handle = source_post?.account?.handle ?? null
@@ -121,6 +142,7 @@ function toItem(row: CardRow): PipelineCardItem {
   return {
     ...rest,
     position: Number(position),
+    siblings,
     sourceLabel: sourceLabelOf(row.source_type, handle, subreddit),
     sourcePost: source_post
       ? {
@@ -139,23 +161,30 @@ function toItem(row: CardRow): PipelineCardItem {
 
 const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+function slidesOf(c: Record<string, unknown>): CarouselSlide[] {
+  const slides = Array.isArray(c.slides) ? c.slides : []
+  return slides.map((s) => {
+    const o = s && typeof s === 'object' ? (s as Record<string, unknown>) : {}
+    return { title: text(o.title) ?? '', body: text(o.body) ?? '' }
+  })
+}
+
 /** `content` do banco no formato do card, com os defaults do core para chave ausente. */
 export function normalizeContent(format: CardFormat, raw: unknown): CardContent {
   const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
-  if (format === 'carousel') {
-    const slides = Array.isArray(c.slides) ? c.slides : []
-    return {
-      slides: slides.map((s) => {
-        const o = s && typeof s === 'object' ? (s as Record<string, unknown>) : {}
-        return { title: text(o.title) ?? '', body: text(o.body) ?? '' }
-      }),
-      cta: text(c.cta),
-    }
+  if (format === 'carousel') return { slides: slidesOf(c), cta: text(c.cta) }
+  if (format === 'document') return { slides: slidesOf(c), cta: text(c.cta), caption: text(c.caption) }
+  if (format === 'text' || format === 'image') {
+    const base = { hook: text(c.hook), body: text(c.body), cta: text(c.cta), hashtags: strings(c.hashtags) }
+    return format === 'image' ? { ...base, image_brief: text(c.image_brief) } : base
   }
+  // reel e video
   return {
     spoken_hook: text(c.spoken_hook),
     on_screen_hook: text(c.on_screen_hook),
-    beats: Array.isArray(c.beats) ? c.beats.filter((b): b is string => typeof b === 'string') : [],
+    beats: strings(c.beats),
     cta: text(c.cta),
     recording_notes: text(c.recording_notes),
   }
@@ -165,18 +194,34 @@ export function emptyContent(format: CardFormat): CardContent {
   return normalizeContent(format, {})
 }
 
+const filled = (v: unknown): boolean => {
+  if (typeof v === 'string') return v.trim() !== ''
+  if (Array.isArray(v)) return v.some(filled)
+  if (v && typeof v === 'object') return Object.values(v).some(filled)
+  return false
+}
+
 /** Há algo escrito no conteúdo (trocar o formato descartaria). */
 export function hasContent(content: CardContent): boolean {
-  if ('slides' in content) return content.slides.some((s) => s.title.trim() || s.body.trim()) || Boolean(content.cta?.trim())
-  return (
-    content.beats.some((b) => b.trim()) ||
-    [content.spoken_hook, content.on_screen_hook, content.cta, content.recording_notes].some((v) => Boolean(v?.trim()))
-  )
+  return filled(content)
 }
 
 function emptyColumns(): PipelineColumns {
   return { idea: [], script: [], ready: [], published: [] }
 }
+
+type SiblingRow = Sibling & { sibling_group_id: string }
+
+function groupSiblings(rows: SiblingRow[]): Map<string, SiblingRow[]> {
+  const byGroup = new Map<string, SiblingRow[]>()
+  for (const r of rows) byGroup.set(r.sibling_group_id, [...(byGroup.get(r.sibling_group_id) ?? []), r])
+  return byGroup
+}
+
+const siblingsOf = (byGroup: Map<string, SiblingRow[]>, row: { id: string; sibling_group_id: string | null }): Sibling[] =>
+  (row.sibling_group_id ? (byGroup.get(row.sibling_group_id) ?? []) : [])
+    .filter((r) => r.id !== row.id)
+    .map(({ id, title, platform, status }) => ({ id, title, platform, status }))
 
 async function fetchBoard(companyId: string, f: PipelineFilters): Promise<PipelineColumns> {
   let q = getSupabaseBrowser()
@@ -187,11 +232,22 @@ async function fetchBoard(companyId: string, f: PipelineFilters): Promise<Pipeli
   if (f.format) q = q.eq('format', f.format)
   if (f.sourceType) q = q.eq('source_type', f.sourceType)
   if (f.origin) q = q.eq('origin', f.origin)
-  const { data, error } = await q.order('position', { ascending: true }).order('created_at', { ascending: false })
-  if (error) throw error
+  if (f.platform) q = q.eq('platform', f.platform)
+  const [cards, groups] = await Promise.all([
+    q.order('position', { ascending: true }).order('created_at', { ascending: false }),
+    // Irmãos de qualquer rede (o filtro de rede esconde o card, não o chip).
+    getSupabaseBrowser()
+      .from('pipeline_card')
+      .select('id, title, platform, status, sibling_group_id')
+      .eq('company_id', companyId)
+      .not('sibling_group_id', 'is', null),
+  ])
+  if (cards.error) throw cards.error
+  if (groups.error) throw groups.error
+  const byGroup = groupSiblings((groups.data ?? []) as unknown as SiblingRow[])
   const columns = emptyColumns()
-  for (const row of (data ?? []) as unknown as CardRow[]) {
-    const item = toItem(row)
+  for (const row of (cards.data ?? []) as unknown as CardRow[]) {
+    const item = toItem(row, siblingsOf(byGroup, row))
     columns[item.status].push(item)
   }
   return columns
@@ -222,7 +278,17 @@ async function fetchCard(companyId: string, id: string): Promise<PipelineCardFul
   if (error) throw error
   const row = ((data ?? []) as unknown as CardRow[])[0]
   if (!row) return null
-  return { ...toItem(row), content: normalizeContent(row.format, row.content) }
+  let siblings: Sibling[] = []
+  if (row.sibling_group_id) {
+    const group = await getSupabaseBrowser()
+      .from('pipeline_card')
+      .select('id, title, platform, status, sibling_group_id')
+      .eq('company_id', companyId)
+      .eq('sibling_group_id', row.sibling_group_id)
+    if (group.error) throw group.error
+    siblings = siblingsOf(groupSiblings((group.data ?? []) as unknown as SiblingRow[]), row)
+  }
+  return { ...toItem(row, siblings), content: normalizeContent(row.format, row.content) }
 }
 
 /** Um card com o conteúdo; `null` quando não existe (ou é de outra company). */
@@ -296,6 +362,7 @@ function invalidateBoard(qc: QueryClient, companyId: string) {
 }
 
 export type CreateCardInput = {
+  platform: PlatformName
   title: string
   format: CardFormat
   status?: CardStatus
@@ -310,7 +377,7 @@ export function useCreateCard(): UseMutationResult<ApiCard, ApiError, CreateCard
   const qc = useQueryClient()
   return useMutation<ApiCard, ApiError, CreateCardInput>({
     mutationFn: async (input) =>
-      (await apiFetch<{ card: ApiCard }>('/v1/pipeline', { method: 'POST', json: { platform: 'instagram', ...input }, companyId })).card,
+      (await apiFetch<{ card: ApiCard }>('/v1/pipeline', { method: 'POST', json: input, companyId })).card,
     onSettled: () => invalidateBoard(qc, companyId),
   })
 }
@@ -420,5 +487,22 @@ export function useDeleteCard(): UseMutationResult<void, ApiError, { id: string 
       qc.removeQueries({ queryKey: [...pipelineKey(companyId), 'card', id] })
       await invalidateBoard(qc, companyId)
     },
+  })
+}
+
+/** `POST /v1/pipeline/:id/adapt` → o card irmão criado (em `idea`, com o título e as notas do original). */
+export function useAdaptCard(): UseMutationResult<ApiCard, ApiError, { id: string; platform: PlatformName; format: CardFormat }> {
+  const { companyId } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation<ApiCard, ApiError, { id: string; platform: PlatformName; format: CardFormat }>({
+    mutationFn: async ({ id, platform, format }) =>
+      (
+        await apiFetch<{ card: ApiCard }>(`/v1/pipeline/${encodeURIComponent(id)}/adapt`, {
+          method: 'POST',
+          json: { platform, format },
+          companyId,
+        })
+      ).card,
+    onSettled: () => invalidateBoard(qc, companyId),
   })
 }

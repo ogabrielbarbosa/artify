@@ -2,8 +2,9 @@
 
 import { arrayMove } from '@dnd-kit/sortable'
 import { Copy, Plus, Trash2 } from 'lucide-react'
-import { Input } from '@/components/ui'
-import type { CarouselContent, CarouselSlide } from '@/lib/queries/pipeline'
+import type { ReactNode } from 'react'
+import { Input, Textarea } from '@/components/ui'
+import type { CarouselContent, CarouselSlide, DocumentContent } from '@/lib/queries/pipeline'
 import { contentHeadingClass, listRowButtonClass } from './ReelFields'
 import { SortableItem, SortableList, useItemKeys } from './SortableList'
 
@@ -11,9 +12,14 @@ import { SortableItem, SortableList, useItemKeys } from './SortableList'
 export function CarouselFields({
   content,
   onChange,
+  title = 'Conteúdo do Carrossel',
+  children,
 }: {
   content: CarouselContent
   onChange: (patch: Partial<CarouselContent>) => void
+  title?: string
+  /** Campos próprios do formato, depois do CTA (ex.: legenda do documento). */
+  children?: ReactNode
 }) {
   const keys = useItemKeys('slide', content.slides.length)
   const slides = content.slides
@@ -21,8 +27,8 @@ export function CarouselFields({
     onChange({ slides: slides.map((s, j) => (j === i ? { ...s, ...patch } : s)) })
 
   return (
-    <section aria-label="Conteúdo do Carrossel" className="flex flex-col gap-5">
-      <h2 className={contentHeadingClass}>Conteúdo do Carrossel</h2>
+    <section aria-label={title} className="flex flex-col gap-5">
+      <h2 className={contentHeadingClass}>{title}</h2>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-body font-medium text-text-primary">Slides</span>
@@ -118,6 +124,28 @@ export function CarouselFields({
         value={content.cta ?? ''}
         onChange={(e) => onChange({ cta: e.target.value })}
       />
+      {children}
     </section>
+  )
+}
+
+/** Documento (PDF em páginas) do LinkedIn: os slides do carrossel mais a legenda do post. */
+export function DocumentFields({
+  content,
+  onChange,
+}: {
+  content: DocumentContent
+  onChange: (patch: Partial<DocumentContent>) => void
+}) {
+  return (
+    <CarouselFields content={content} onChange={onChange} title="Conteúdo do Documento">
+      <Textarea
+        label="Legenda"
+        placeholder="O texto do post que acompanha o documento"
+        value={content.caption ?? ''}
+        onChange={(e) => onChange({ caption: e.target.value })}
+        rows={4}
+      />
+    </CarouselFields>
   )
 }

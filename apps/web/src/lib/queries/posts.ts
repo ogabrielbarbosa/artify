@@ -483,17 +483,17 @@ export function useReanalyzePosts(): UseMutationResult<{ jobIds: string[] }, Api
 export type ApiPipelineCard = { id: string; title: string; format: CardFormat; status: string }
 
 export type CardSourceInput =
-  | { sourcePostId: string; sourceRedditPostId?: never; title: string; format: CardFormat; platform?: Platform }
-  | { sourceRedditPostId: string; sourcePostId?: never; title: string; format: CardFormat; platform?: Platform }
+  | { sourcePostId: string; sourceRedditPostId?: never; title: string; format: CardFormat; platform: Platform }
+  | { sourceRedditPostId: string; sourcePostId?: never; title: string; format: CardFormat; platform: Platform }
 
 /**
- * Cria um card da pipeline a partir de um post (Instagram, LinkedIn ou Reddit; sem `platform`, Instagram): `POST /v1/pipeline`.
+ * Cria um card da pipeline a partir de um post (Instagram, LinkedIn ou Reddit; `platform` é a rede do card): `POST /v1/pipeline`.
  * O core resolve o `source_type` pela fonte. `companyId` omitido = a company atuante.
  */
 export async function createCardFromSource(input: CardSourceInput, companyId?: string): Promise<ApiPipelineCard> {
   const { card } = await apiFetch<{ card: ApiPipelineCard }>('/v1/pipeline', {
     method: 'POST',
-    json: { platform: 'instagram', ...input },
+    json: input,
     ...(companyId === undefined ? {} : { companyId }),
   })
   return card

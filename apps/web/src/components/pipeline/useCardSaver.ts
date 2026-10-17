@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api'
-import type { CardFormat, CardStatus } from '@/lib/labels'
+import type { CardFormat, CardStatus, PlatformName } from '@/lib/labels'
 import type { ApiCard, CardContent, CardPatch } from '@/lib/queries/pipeline'
 
 export const SAVE_DEBOUNCE_MS = 800
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
 export type Patch = Omit<CardPatch, 'expectedUpdatedAt'>
-export type Draft = { title: string; format: CardFormat; status: CardStatus; content: CardContent }
+export type Draft = { platform: PlatformName; title: string; format: CardFormat; status: CardStatus; content: CardContent }
 
 const isEmpty = (p: Patch) => Object.keys(p).length === 0
 

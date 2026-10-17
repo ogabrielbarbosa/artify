@@ -57,11 +57,14 @@ export function Board({
   onOpen,
   onNew,
   onNeedsPublishedPost,
+  showPlatform,
 }: {
   columns: PipelineColumns
   onOpen: (id: string) => void
   onNew: (status: CardStatus) => void
   onNeedsPublishedPost: (id: string) => void
+  /** Ícone da rede em cada card (visão "Todas"). */
+  showPlatform?: boolean
 }) {
   const move = useMoveCard()
   const { toast } = useToast()
@@ -185,13 +188,13 @@ export function Board({
       {/* O quadro rola na horizontal dentro dele; a página nunca. */}
       <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8">
         {CARD_STATUSES.map((s) => (
-          <Column key={s} status={s} cards={view[s]} onOpen={onOpen} onNew={onNew} />
+          <Column key={s} status={s} cards={view[s]} onOpen={onOpen} onNew={onNew} showPlatform={showPlatform} />
         ))}
       </div>
       <DragOverlay>
         {active ? (
           <div className={`${cardBoxClass} w-64.5 rotate-2 cursor-grabbing border-border-strong shadow-overlay`}>
-            <PipelineCardBody card={active as PipelineCardItem} />
+            <PipelineCardBody card={active as PipelineCardItem} showPlatform={showPlatform} />
           </div>
         ) : null}
       </DragOverlay>
