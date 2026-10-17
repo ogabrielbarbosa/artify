@@ -138,6 +138,21 @@ describe('reanalyzePost (handler)', () => {
     expect(await getPost(s.postId)).toMatchObject({ analysisStatus: 'done', analysisError: null })
   })
 
+  it('post diferente devolvido no lugar → not_found, sem sobrescrever', async () => {
+    const s = await scenario()
+    await db().update(schema.post).set({ analysisStatus: 'pending' }).where(eq(schema.post.id, s.postId))
+    const jobId = await newJob(s, s.accountId, 'reanalyze_post')
+    const other = { ...s.fixture, externalId: 'OUTRO123', views: 9999 }
+    const deps = fakeDeps({ instagram: fakeInstagram({ post: other }) })
+
+    await reanalyzePost(deps, { companyId: s.companyId, jobId, postId: s.postId })
+
+    expect(await getJob(jobId)).toMatchObject({ status: 'failed', error: 'not_found' })
+    expect(deps.enqueued).toEqual([])
+    expect(await getPost(s.postId)).toMatchObject({ views: 10, externalId: s.fixture.externalId, analysisStatus: 'done' })
+    expect(await db().select().from(schema.post).where(eq(schema.post.companyId, s.companyId))).toHaveLength(1)
+  })
+
   it('sem análise anterior, o post apagado no Instagram fica failed not_found', async () => {
     const s = await scenario({ withAnalysis: false })
     await db().update(schema.post).set({ analysisStatus: 'pending' }).where(eq(schema.post.id, s.postId))

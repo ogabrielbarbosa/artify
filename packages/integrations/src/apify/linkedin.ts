@@ -9,43 +9,48 @@ const MAX_DOCUMENT_PAGES = 20
 
 const num = z.number().nullish()
 const str = z.string().nullish()
-const dateText = z.object({ text: str }).passthrough().nullish()
+// Campos aninhados do perfil são tolerantes: forma estranha vira null/[] em vez de derrubar o perfil.
+const lstr = z.string().nullish().catch(null)
+const lnum = z.number().nullish().catch(null)
+const dateText = z.object({ text: lstr }).passthrough().nullish().catch(null)
 
 const rawProfileSchema = z
   .object({
     id: z.string(),
     publicIdentifier: z.string(),
-    firstName: str,
-    lastName: str,
-    headline: str,
-    about: str,
-    verified: z.boolean().nullish(),
-    creator: z.boolean().nullish(),
-    influencer: z.boolean().nullish(),
-    followerCount: num,
-    connectionsCount: num,
-    photo: str,
-    profilePicture: z.object({ url: str }).passthrough().nullish(),
-    location: z.object({ linkedinText: str }).passthrough().nullish(),
+    firstName: lstr,
+    lastName: lstr,
+    headline: lstr,
+    about: lstr,
+    verified: z.boolean().nullish().catch(null),
+    creator: z.boolean().nullish().catch(null),
+    influencer: z.boolean().nullish().catch(null),
+    followerCount: lnum,
+    connectionsCount: lnum,
+    photo: lstr,
+    profilePicture: z.object({ url: lstr }).passthrough().nullish().catch(null),
+    location: z.object({ linkedinText: lstr }).passthrough().nullish().catch(null),
     experience: z
       .array(
         z
           .object({
-            position: str,
-            companyName: str,
-            duration: str,
+            position: lstr,
+            companyName: lstr,
+            duration: lstr,
             startDate: dateText,
             endDate: dateText,
-            description: str,
+            description: lstr,
           })
-          .passthrough(),
+          .passthrough()
+          .catch({}),
       )
-      .nullish(),
-    education: z.array(z.unknown()).nullish(),
-    skills: z.array(z.object({ name: str }).passthrough()).nullish(),
-    topSkills: z.array(z.string()).nullish(),
+      .nullish()
+      .catch([]),
+    education: z.array(z.unknown()).nullish().catch([]),
+    skills: z.array(z.object({ name: lstr }).passthrough().catch({})).nullish().catch([]),
+    topSkills: z.array(z.string().catch('')).nullish().catch([]),
     featured: z.unknown().nullish(),
-    companyWebsites: z.array(z.object({ url: str }).passthrough()).nullish(),
+    companyWebsites: z.array(z.object({ url: lstr }).passthrough().catch({})).nullish().catch([]),
   })
   .passthrough()
 
@@ -58,6 +63,7 @@ const rawPostSchema = z
     id: str,
     entityId: str,
     shareUrn: str,
+    linkedinUrl: str,
     type: str,
     content: str,
     author: z.object({ publicIdentifier: z.string() }).passthrough(),
@@ -121,7 +127,7 @@ export function normalizeLiProfile(raw: unknown): Profile | null {
     avatarUrl,
     avatarSourceId: liAvatarSourceId(avatarUrl),
     bio: r.about || null,
-    externalUrl: r.companyWebsites?.[0]?.url || null,
+    externalUrl: r.companyWebsites?.find((w) => w.url)?.url || null,
     isVerified: r.verified ?? false,
     isBusiness: false,
     category: r.headline || null,
@@ -139,8 +145,8 @@ export function normalizeLiProfile(raw: unknown): Profile | null {
         description: e.description ?? null,
       })),
       education: r.education ?? [],
-      topSkills: r.topSkills ?? [],
-      skills: (r.skills ?? []).map((s) => s.name).filter(Boolean),
+      topSkills: (r.topSkills ?? []).filter(Boolean),
+      skills: (r.skills ?? []).map((s) => s.name).filter((n): n is string => Boolean(n)),
       featured: r.featured ?? null,
       connectionsCount: r.connectionsCount ?? null,
       location: r.location?.linkedinText ?? null,
@@ -151,12 +157,27 @@ export function normalizeLiProfile(raw: unknown): Profile | null {
 }
 
 /** Mesma regra do `detectPost` do core (integrations não importa o core). */
-const canonicalUrl = (digits: string) => `https://www.linkedin.com/feed/update/urn:li:activity:${digits}/`
+const canonicalUrl = (digits: string, type = 'activity') =>
+  `https://www.linkedin.com/feed/update/urn:li:${type}:${digits}/`
 
-const activityDigits = (...ids: (string | null | undefined)[]): string | null => {
+type LiId = { digits: string; type: string }
+
+/**
+ * Id do post: um `activity:<n>` explícito (shareUrn/entityId/id/linkedinUrl) tem prioridade;
+ * só depois vale o `share`/`ugcPost` ou o número solto no fim do id, guardando o tipo real.
+ */
+const resolveLiId = (...ids: (string | null | undefined)[]): LiId | null => {
   for (const id of ids) {
-    const m = id?.match(/(\d{6,})\s*$/) ?? id?.match(/activity:(\d+)/)
-    if (m) return m[1]!
+    const m = id?.match(/activity[:-](\d+)/)
+    if (m) return { digits: m[1]!, type: 'activity' }
+  }
+  for (const id of ids) {
+    const m = id?.match(/urn:li:(share|ugcPost):(\d+)/i)
+    if (m) return { digits: m[2]!, type: m[1]!.toLowerCase() === 'share' ? 'share' : 'ugcPost' }
+  }
+  for (const id of ids) {
+    const m = id?.match(/(\d{6,})\s*$/)
+    if (m) return { digits: m[1]!, type: 'activity' }
   }
   return null
 }
@@ -194,14 +215,17 @@ export function normalizeLiPost(raw: unknown, pages?: string[]): Post | null {
     if (o.repostId != null || o.repostedBy != null || o.repost != null) return null
   }
   const parsed = rawPostSchema.safeParse(raw)
-  const digits = parsed.success ? activityDigits(parsed.data.shareUrn, parsed.data.entityId, parsed.data.id) : null
-  if (!parsed.success || !digits) {
+  const resolved = parsed.success
+    ? resolveLiId(parsed.data.shareUrn, parsed.data.entityId, parsed.data.id, parsed.data.linkedinUrl)
+    : null
+  if (!parsed.success || !resolved) {
     const id = (raw as { id?: unknown } | null)?.id
     throw new Error(
       `Post do LinkedIn malformado (id=${String(id)}): ${parsed.success ? 'sem id de atividade' : parsed.error.message}`,
     )
   }
   const r = parsed.data
+  const digits = resolved.digits
   const images = (r.postImages ?? []).map((i) => i.url)
   const cover = r.document?.coverPages?.[0]?.imageUrls?.[0] ?? null
   const videoObject = r.postVideo ?? r.video ?? null
@@ -214,7 +238,7 @@ export function normalizeLiPost(raw: unknown, pages?: string[]): Post | null {
     externalId: digits,
     ownerHandle: r.author.publicIdentifier.toLowerCase(),
     format,
-    url: canonicalUrl(digits),
+    url: canonicalUrl(digits, resolved.type),
     thumbnailUrl: images[0] ?? cover ?? null,
     caption: r.content ?? null,
     postedAt: new Date(r.postedAt.timestamp),
@@ -286,16 +310,39 @@ export function createLinkedInSource(
         ...(newerThan ? { postedLimitDate: newerThan.toISOString() } : {}),
       })
       const out: Post[] = []
+      let failures = 0
+      let lastError: unknown
       for (const item of items) {
-        const p = await toPost(item)
-        if (p) out.push(p)
+        try {
+          const p = await toPost(item)
+          if (p) out.push(p)
+        } catch (err) {
+          failures++
+          lastError = err
+          console.warn(`[linkedin] post ignorado em ${handle}: ${err instanceof Error ? err.message : String(err)}`)
+        }
       }
+      if (items.length > 0 && failures === items.length) throw lastError
       return out
     },
 
     async fetchPost(url) {
       const items = await run(token, POSTS_ACTOR_ID, { targetUrls: [url], maxPosts: 1 })
-      return toPost(items[0])
+      // O actor devolve posts do perfil: só vale o item cujo id é o do link pedido.
+      const wanted = new Set(url.match(/\d{6,}/g) ?? [])
+      if (wanted.size === 0) return null
+      for (const item of items) {
+        const o = item as { shareUrn?: unknown; entityId?: unknown; id?: unknown } | null
+        const rawIds = [o?.shareUrn, o?.entityId, o?.id].flatMap((v) => (typeof v === 'string' ? (v.match(/\d{6,}/g) ?? []) : []))
+        let post: Post | null
+        try {
+          post = await toPost(item)
+        } catch {
+          continue
+        }
+        if (post && (wanted.has(post.externalId) || rawIds.some((d) => wanted.has(d)))) return post
+      }
+      return null
     },
   }
 }

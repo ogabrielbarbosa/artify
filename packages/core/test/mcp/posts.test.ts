@@ -271,6 +271,18 @@ describe('get_post', () => {
     expect(res.structuredContent).toMatchObject({ id: P.viral })
   })
 
+  it('get_post por url share do LinkedIn acha o post guardado com o id de atividade', async () => {
+    const [acc] = await adminSql<{ id: string }[]>`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin)
+      values (${a.companyId}, ${await creatorFor(a.companyId, 'reference')}, 'linkedin', 'reference', 'li-share', 'web') returning id`
+    const [row] = await adminSql<{ id: string }[]>`
+      insert into public.post (company_id, account_id, platform, external_id, format, url, posted_at, analysis_status)
+      values (${a.companyId}, ${acc!.id}, 'linkedin', '730000000000000008', 'text',
+        'https://www.linkedin.com/feed/update/urn:li:share:7322222222222228/', now(), 'done') returning id`
+    const res = await call('get_post', { url: 'https://www.linkedin.com/feed/update/urn:li:share:7322222222222228/' }, a)
+    expect(res.structuredContent).toMatchObject({ id: row!.id })
+  })
+
   it('get_post por url de post inexistente → not_found sugerindo analyze_post_url', async () => {
     const res = await call('get_post', { url: 'https://www.instagram.com/reel/NAOEXISTE/' }, a)
     expect(res.isError).toBe(true)

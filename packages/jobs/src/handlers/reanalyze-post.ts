@@ -27,19 +27,20 @@ export async function reanalyzePost(deps: JobDeps, data: ReanalyzePostData): Pro
   }
 
   const fresh = post.url ? await deps.platforms[post.platform].fetchPost(post.url) : null
-  if (!fresh) {
+  // Outro post devolvido no lugar deste (ex.: o actor do LinkedIn lista o perfil) não pode sobrescrevê-lo.
+  if (!fresh || fresh.externalId !== post.externalId) {
     await markAnalysisFailed(deps, { postId: data.postId, companyId: data.companyId, jobId: null }, 'not_found')
     await failJob(deps.sql, data.jobId, 'not_found')
     return
   }
 
-  // O shortCode é o do post reanalisado: o upsert atualiza esta linha, nunca cria outra.
+  // O externalId já foi conferido acima: o upsert atualiza esta linha, nunca cria outra.
   await upsertPosts(deps.sql, {
     companyId: data.companyId,
     accountId: post.accountId,
     platform: post.platform,
     jobId: data.jobId,
-    posts: [{ ...fresh, externalId: post.externalId }],
+    posts: [fresh],
     capturedAt: deps.now(),
   })
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import { MAX_BATCH, type JobsPort } from '../../src/index.js'
 import { TOOLS } from '../../src/mcp/index.js'
 import { account, makeCaller, type U } from './helpers.js'
@@ -190,6 +190,24 @@ describe('posts', () => {
     expect(res.structuredContent).toMatchObject({ job_id: null, post_id: id, already_analyzed: true })
     expect((res.structuredContent.analysis as Record<string, unknown>).topic).toBe('Tema pronto')
     expect(res.content[0].text).toMatch(/já/i)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('analyze_post_url de post LinkedIn share já analisado acha pela url', async () => {
+    const creator = await creatorFor(a.companyId, 'reference')
+    const [acc] = await adminSql<{ id: string }[]>`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin)
+      values (${a.companyId}, ${creator}, 'linkedin', 'reference', ${'li-' + randomUUID().slice(0, 8)}, 'web') returning id`
+    // Guardado com o id de atividade, mas a url mantém o tipo real (share).
+    const [p] = await adminSql<{ id: string }[]>`
+      insert into public.post (company_id, account_id, platform, external_id, format, url, posted_at, analysis_status)
+      values (${a.companyId}, ${acc!.id}, 'linkedin', '730000000000000009', 'text',
+        'https://www.linkedin.com/feed/update/urn:li:share:7311111111111119/', now(), 'done') returning id`
+    await adminSql`
+      insert into public.post_analysis (company_id, post_id, model, topic, text_hook)
+      values (${a.companyId}, ${p!.id}, 'gemini-x', 'Tema li', 'Hook li')`
+    const res = await call('analyze_post_url', { url: 'https://www.linkedin.com/feed/update/urn:li:share:7311111111111119/' }, a)
+    expect(res.structuredContent).toMatchObject({ already_analyzed: true, post_id: p!.id })
     expect(calls).toHaveLength(0)
   })
 

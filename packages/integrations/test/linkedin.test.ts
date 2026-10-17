@@ -56,6 +56,27 @@ describe('normalizeLiProfile', () => {
     expect(normalizeLiProfile(undefined)).toBeNull()
   })
 
+  it('formas estranhas nos campos aninhados não derrubam o perfil', () => {
+    const p = normalizeLiProfile({
+      ...profile,
+      experience: [{ ...profile.experience[0], startDate: '2023-01', endDate: 5 }, 'lixo'],
+      skills: [{ name: 42 }, { name: 'Growth' }, 'x'],
+      topSkills: ['A', 7],
+      location: 'São Paulo',
+      profilePicture: 'http://x',
+      education: 'nada',
+      companyWebsites: [{ url: 9 }],
+    })!
+    expect(p.handle).toBe('maria-silva')
+    const pd = p.platformData as any
+    expect(pd.experience[0]).toMatchObject({ position: 'Head de Growth', startDate: null, endDate: null })
+    expect(pd.skills).toEqual(['Growth'])
+    expect(pd.topSkills).toEqual(['A'])
+    expect(pd.location).toBeNull()
+    expect(pd.education).toEqual([])
+    expect(p.externalUrl).toBeNull()
+  })
+
   it('avatarSourceId só tem caracteres seguros ou é null', () => {
     const mk = (photo: string | null) => normalizeLiProfile({ ...profile, profilePicture: null, photo })!
     expect(mk('https://x.com/a/b%20c.d/foo.bar!.jpg').avatarSourceId).toMatch(/^[A-Za-z0-9_-]+$/)
@@ -108,6 +129,21 @@ describe('normalizeLiPost', () => {
     expect(normalizeLiPost({ ...posts[0], type: 'post' })!.format).toBe('text')
   })
 
+  it('prefere activity explícito ao número solto de outro campo', () => {
+    const p = normalizeLiPost({ ...posts[0], id: '999999999999', entityId: 'urn:li:activity:730000000000000001', shareUrn: 'urn:li:share:888888888888' })!
+    expect(p.externalId).toBe('730000000000000001')
+    expect(p.url).toBe('https://www.linkedin.com/feed/update/urn:li:activity:730000000000000001/')
+  })
+
+  it('sem activity, a URL mantém o tipo real do urn', () => {
+    const base = { ...posts[0], id: undefined, entityId: undefined, linkedinUrl: undefined }
+    const share = normalizeLiPost({ ...base, shareUrn: 'urn:li:share:7311111111111111' })!
+    expect(share.externalId).toBe('7311111111111111')
+    expect(share.url).toBe('https://www.linkedin.com/feed/update/urn:li:share:7311111111111111/')
+    const ugc = normalizeLiPost({ ...base, shareUrn: undefined, entityId: 'urn:li:ugcPost:7322222222222222' })!
+    expect(ugc.url).toBe('https://www.linkedin.com/feed/update/urn:li:ugcPost:7322222222222222/')
+  })
+
   it('malformado lança', () => {
     expect(() => normalizeLiPost({ content: 'x' })).toThrow()
   })
@@ -135,6 +171,23 @@ describe('createLinkedInSource', () => {
     expect(posts).toHaveLength(5)
     const { src } = make(posts, fakeFetch(manifest))
     expect(await src.fetchPosts('maria-silva', { limit: 10 })).toHaveLength(4)
+  })
+
+  it('fetchPosts ignora o post malformado e devolve os outros', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { src } = make([posts[0], { content: 'sem id nem autor' }, posts[1]], fakeFetch(manifest))
+    const out = await src.fetchPosts('maria-silva', { limit: 10 })
+    expect(out.map((p) => p.format)).toEqual(['text', 'image'])
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
+  it('fetchPosts lança só se todos os itens falharam', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { src } = make([{ content: 'a' }, { content: 'b' }])
+    await expect(src.fetchPosts('maria-silva', { limit: 10 })).rejects.toThrow(/malformado/)
+    expect(await make([]).src.fetchPosts('maria-silva', { limit: 10 })).toEqual([])
+    warn.mockRestore()
   })
 
   it('fetchPosts envia includeReposts=false e postedLimitDate', async () => {
@@ -177,6 +230,14 @@ describe('createLinkedInSource', () => {
     expect(runActor).toHaveBeenCalledWith('tok', 'harvestapi/linkedin-profile-posts', { targetUrls: [url], maxPosts: 1 })
     expect(await make([]).src.fetchPost(url)).toBeNull()
     expect(await make([posts[4]]).src.fetchPost(url)).toBeNull()
+  })
+
+  it('fetchPost só aceita o item com o id do link, mesmo que não seja o primeiro', async () => {
+    const url = 'https://www.linkedin.com/feed/update/urn:li:activity:730000000000000001/'
+    const other = { ...posts[1] }
+    expect(other.entityId ?? other.id).not.toContain('730000000000000001')
+    expect(await make([other]).src.fetchPost(url)).toBeNull()
+    expect((await make([other, posts[0]]).src.fetchPost(url))?.externalId).toBe('730000000000000001')
   })
 
   it('createPlatforms liga o LinkedIn', () => {

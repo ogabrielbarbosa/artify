@@ -392,7 +392,8 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
     } else {
       const detected = detectPost(args.url!)
       if (!detected) throw new ActionError('invalid_url')
-      by = dsql`p.platform = ${detected.platform}::public.platform and p.external_id = ${detected.externalId}`
+      // Pela url também: um post `share`/`ugcPost` guarda o id do urn e a url com o tipo real.
+      by = dsql`p.platform = ${detected.platform}::public.platform and (p.external_id = ${detected.externalId} or p.url = ${detected.url})`
     }
 
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
@@ -714,7 +715,7 @@ export const analyzePostUrlTool: ToolDef<typeof AnalyzeUrlInput, typeof AnalyzeU
       const [row] = await tx.execute<{ id: string }>(dsql`
         select p.id from public.post p
         where p.company_id = ${ctx.companyId}::uuid and p.platform = ${detected.platform}::public.platform
-          and p.external_id = ${detected.externalId} and p.analysis_status = 'done'
+          and (p.external_id = ${detected.externalId} or p.url = ${detected.url}) and p.analysis_status = 'done'
         limit 1`)
       if (!row) return null
       const analysis = await readLatestAnalysis(tx, ctx.companyId, row.id)
