@@ -45,16 +45,27 @@ export function normalizeSubreddit(input: string): string | null {
   return SUBREDDIT.test(s) ? s : null
 }
 
-const LI_HOST = String.raw`(?:https?:\/\/)?(?:(?:[a-z]{2,3}|www)\.)?linkedin\.com\/`
-const LI_PROFILE = new RegExp(`^${LI_HOST}in\\/([^/?#]+)${TAIL}`, 'i')
-const LI_POST_SLUG = new RegExp(`^${LI_HOST}posts\\/[^/?#]*-activity-(\\d+)(?:-[^/?#]*)?${TAIL}`, 'i')
-const LI_POST_URN = new RegExp(`^${LI_HOST}feed\\/update\\/urn:li:activity:(\\d+)${TAIL}`, 'i')
+const LI_HOST = String.raw`(?:https?:\/\/)?(?:(?:[a-z]{1,3}|www)\.)?linkedin\.com\/`
+const LI_PROFILE = new RegExp(`^${LI_HOST}in\\/([^/?#]+)(?:\\/[^?#]*)?(?:[?#].*)?$`, 'i')
+const LI_TYPE = String.raw`(activity|share|ugcPost)`
+const LI_COLON = String.raw`(?::|%3A)`
+const LI_POST_SLUG = new RegExp(`^${LI_HOST}posts\\/[^/?#]*-${LI_TYPE}-(\\d+)(?:-[^/?#]*)?${TAIL}`, 'i')
+const LI_POST_URN = new RegExp(
+  `^(?:${LI_HOST}feed\\/update\\/)?urn${LI_COLON}li${LI_COLON}${LI_TYPE}${LI_COLON}(\\d+)${TAIL}`,
+  'i',
+)
+const LI_URN_TYPES: Record<string, string> = { activity: 'activity', share: 'share', ugcpost: 'ugcPost' }
 const LI_ID = /^[a-z0-9-]{3,100}$/
 const LI_ANY = new RegExp(`^${LI_HOST}`, 'i')
 
 /** `true` se o texto é uma URL do LinkedIn (de perfil ou não). */
 export function isLinkedInUrl(input: string): boolean {
   return LI_ANY.test(input.trim())
+}
+
+/** `true` se o texto é uma URL de perfil pessoal (`/in/…`) do LinkedIn. */
+export function isLinkedInProfileUrl(input: string): boolean {
+  return LI_PROFILE.test(input.trim())
 }
 
 /** `@fulano`, `fulano`, URL do Instagram ou `linkedin.com/in/<id>` → rede + handle; null se nada casar. */
@@ -80,8 +91,9 @@ export function detectPost(input: string): { platform: Platform; url: string; ex
   const s = input.trim()
   const li = LI_POST_SLUG.exec(s) ?? LI_POST_URN.exec(s)
   if (li) {
-    const id = li[1]!
-    return { platform: 'linkedin', externalId: id, url: `https://www.linkedin.com/feed/update/urn:li:activity:${id}/` }
+    const type = LI_URN_TYPES[li[1]!.toLowerCase()]!
+    const id = li[2]!
+    return { platform: 'linkedin', externalId: id, url: `https://www.linkedin.com/feed/update/urn:li:${type}:${id}/` }
   }
   const ig = POST_URL.exec(s)
   if (ig) return { platform: 'instagram', externalId: ig[1]!, url: `https://www.instagram.com/p/${ig[1]}/` }

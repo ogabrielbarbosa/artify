@@ -216,6 +216,15 @@ describe('addAccount por rede', () => {
     )
   })
 
+  it('addAccount com /in/ de id inválido → invalid_handle', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    await expectActionError(
+      addAccount(deps, ctxOf(u), { input: 'https://www.linkedin.com/in/a/', kind: 'rival' }),
+      'invalid_handle',
+    )
+  })
+
   it('own LinkedIn ao lado de own Instagram reaproveita a mesma pessoa own', async () => {
     const u = await user()
     const { deps } = fakeDeps()

@@ -1,7 +1,7 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
-import { detectPost, detectProfile, isLinkedInUrl } from '../normalize.js'
+import { detectPost, detectProfile, isLinkedInProfileUrl, isLinkedInUrl } from '../normalize.js'
 import { dropRivalIfEmpty, findCreator, getOrCreateOwnCreator, type CreatorRow } from './creators.js'
 import { ActionError, isUniqueViolation, isUuid, originOf, uniqueConstraintName, type ActionDeps } from './deps.js'
 
@@ -27,7 +27,7 @@ export async function addAccount(
   a: { input: string; kind: 'own' | 'rival'; creatorId?: string; displayName?: string },
 ): Promise<{ account: AccountRow; creator: CreatorRow; jobId: string }> {
   const detected = detectProfile(a.input)
-  if (!detected) throw new ActionError(isLinkedInUrl(a.input) ? 'unsupported_platform' : 'invalid_handle')
+  if (!detected) throw new ActionError(isLinkedInUrl(a.input) && !isLinkedInProfileUrl(a.input) ? 'unsupported_platform' : 'invalid_handle')
   const { platform, handle } = detected
   const origin = originOf(ctx)
 

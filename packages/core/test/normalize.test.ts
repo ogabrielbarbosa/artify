@@ -75,6 +75,12 @@ describe('detectProfile', () => {
     expect(detectProfile('@ogabarbosa')).toEqual(ig)
     expect(detectProfile('https://instagram.com/ogabarbosa/')).toEqual(ig)
   })
+  it('LinkedIn: sub-caminho e m.linkedin.com resolvem para o handle', () => {
+    const li = { platform: 'linkedin', handle: 'fulano-1a2' }
+    expect(detectProfile('https://www.linkedin.com/in/fulano-1a2/details/experience/')).toEqual(li)
+    expect(detectProfile('https://www.linkedin.com/in/fulano-1a2/recent-activity/all/?x=1')).toEqual(li)
+    expect(detectProfile('https://m.linkedin.com/in/fulano-1a2')).toEqual(li)
+  })
   it('/company/ e lixo → null', () => {
     expect(detectProfile('https://www.linkedin.com/company/acme/')).toBeNull()
     expect(detectProfile('ful ano')).toBeNull()
@@ -90,6 +96,22 @@ describe('detectPost', () => {
   it('LinkedIn: /posts/ e /feed/update/ dão o mesmo resultado', () => {
     expect(detectPost('https://www.linkedin.com/posts/fulano_slug-activity-7251234567890123456-AbCd?utm=1')).toEqual(li)
     expect(detectPost('https://www.linkedin.com/feed/update/urn:li:activity:7251234567890123456/')).toEqual(li)
+  })
+  it('LinkedIn: share e ugcPost mantêm o tipo na URL canônica', () => {
+    const share = {
+      platform: 'linkedin',
+      externalId: '7251234567890123456',
+      url: 'https://www.linkedin.com/feed/update/urn:li:share:7251234567890123456/',
+    }
+    const ugc = { ...share, url: 'https://www.linkedin.com/feed/update/urn:li:ugcPost:7251234567890123456/' }
+    expect(detectPost('https://www.linkedin.com/posts/fulano_slug-share-7251234567890123456-AbCd')).toEqual(share)
+    expect(detectPost('https://www.linkedin.com/posts/fulano_slug-ugcPost-7251234567890123456-AbCd?utm=1')).toEqual(ugc)
+    expect(detectPost('urn:li:share:7251234567890123456')).toEqual(share)
+    expect(detectPost('urn:li:ugcPost:7251234567890123456')).toEqual(ugc)
+    expect(detectPost('https://www.linkedin.com/feed/update/urn:li:ugcPost:7251234567890123456/')).toEqual(ugc)
+  })
+  it('LinkedIn: urn percent-encoded', () => {
+    expect(detectPost('https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A7251234567890123456/')).toEqual(li)
   })
   it('Instagram: reel vira /p/', () => {
     expect(detectPost('https://www.instagram.com/reel/ABC123/?igsh=x')).toEqual({
