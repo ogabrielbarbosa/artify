@@ -1,48 +1,14 @@
 import { z } from 'zod'
 import { runActor as defaultRunActor, type RunActor } from './client.js'
 
-export type IgProfile = {
-  handle: string
-  externalId: string
-  displayName: string | null
-  avatarUrl: string | null
-  /** Nome do arquivo na URL do Instagram, sem extensão; null se não der para extrair. */
-  avatarSourceId: string | null
-  bio: string | null
-  externalUrl: string | null
-  isVerified: boolean
-  isBusiness: boolean
-  category: string | null
-  followers: number | null
-  following: number | null
-  postCount: number | null
-  isPrivate: boolean
-}
+import type { Post, PlatformSource, Profile } from '../platform.js'
 
-export type IgPost = {
-  externalId: string
-  ownerHandle: string
-  format: 'reel' | 'carousel' | 'image'
-  url: string
-  thumbnailUrl: string | null
-  caption: string | null
-  postedAt: Date
-  durationSeconds: number | null
-  isPinned: boolean
-  views: number | null
-  likes: number | null
-  comments: number | null
-  shares: number | null
-  media: { videoUrl: string | null; slideUrls: string[] } // transitório
-}
-
-export interface InstagramSource {
-  /** null = inexistente ou privado */
-  fetchProfile(handle: string): Promise<IgProfile | null>
-  fetchPosts(handle: string, opts: { limit: number; newerThan?: Date }): Promise<IgPost[]>
-  /** null = apagado, privado ou inválido */
-  fetchPost(url: string): Promise<IgPost | null>
-}
+/** @deprecated alias de `Profile`; removido na Task 4 do plano multiplataforma. */
+export type IgProfile = Profile
+/** @deprecated alias de `Post`; removido na Task 4 do plano multiplataforma. */
+export type IgPost = Post
+/** @deprecated alias de `PlatformSource`; removido na Task 4 do plano multiplataforma. */
+export type InstagramSource = PlatformSource
 
 const ACTOR_ID = 'apify/instagram-scraper'
 const PROFILE_ACTOR_ID = 'apify/instagram-profile-scraper'
@@ -98,7 +64,7 @@ const metric = (v: number | null | undefined): number | null =>
 
 const FORMATS = { Video: 'reel', Sidecar: 'carousel', Image: 'image' } as const
 
-export function normalizeIgPost(raw: unknown): IgPost {
+export function normalizeIgPost(raw: unknown): Post {
   const parsed = rawPostSchema.safeParse(raw)
   if (!parsed.success) {
     const code = (raw as { shortCode?: unknown } | null)?.shortCode
@@ -131,6 +97,7 @@ export function normalizeIgPost(raw: unknown): IgPost {
     likes: metric(r.likesCount),
     comments: metric(r.commentsCount),
     shares: null,
+    platformData: {},
     media: { videoUrl: r.videoUrl ?? null, slideUrls },
   }
 }
@@ -150,7 +117,7 @@ export function avatarSourceId(url: string | null): string | null {
 }
 
 /** Item de erro do actor (`error`/`errorDescription`) ou sem `username` → null. */
-export function normalizeIgProfile(raw: unknown): IgProfile | null {
+export function normalizeIgProfile(raw: unknown): Profile | null {
   if (raw == null || typeof raw !== 'object' || (raw as { error?: unknown }).error != null) return null
   const parsed = rawProfileSchema.safeParse(raw)
   if (!parsed.success) return null
@@ -171,6 +138,7 @@ export function normalizeIgProfile(raw: unknown): IgProfile | null {
     following: metric(r.followsCount),
     postCount: metric(r.postsCount),
     isPrivate: r.private ?? false,
+    platformData: {},
   }
 }
 
@@ -182,11 +150,12 @@ const isErrorItem = (raw: unknown) => raw != null && typeof raw === 'object' && 
 export function createInstagramSource(
   token: string,
   opts: { runActor?: RunActor } = {},
-): InstagramSource {
+): PlatformSource {
   const run = opts.runActor ?? defaultRunActor
   const profileUrl = (handle: string) => `https://www.instagram.com/${handle}/`
 
   return {
+    platform: 'instagram',
     async fetchProfile(handle) {
       const items = await run(token, PROFILE_ACTOR_ID, { usernames: [handle] })
       const profile = normalizeIgProfile(items[0])

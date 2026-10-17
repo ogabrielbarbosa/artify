@@ -51,6 +51,7 @@ export function fakeInstagram(
 ): FakeInstagram {
   const calls: FakeInstagram['calls'] = { fetchProfile: [], fetchPosts: [] }
   return {
+    platform: 'instagram',
     calls,
     async fetchProfile(handle) {
       calls.fetchProfile.push(handle)

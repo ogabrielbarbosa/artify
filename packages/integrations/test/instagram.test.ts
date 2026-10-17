@@ -9,6 +9,13 @@ const posts = fx('ig-posts')
 const byType = (t: string) => posts.find((p) => p.type === t)
 
 describe('normalizeIgPost', () => {
+  it('normaliza com platformData vazio e platform instagram', () => {
+    const make = (items: unknown[]) => createInstagramSource('tok', { runActor: vi.fn(async () => items) })
+    expect(make([]).platform).toBe('instagram')
+    expect(normalizeIgPost(byType('Image')).platformData).toEqual({})
+    expect(normalizeIgProfile(fx('ig-profile-scraper-public')[0])?.platformData).toEqual({})
+  })
+
   it('Video vira reel com views de videoPlayCount e videoUrl', () => {
     const raw = byType('Video')
     const p = normalizeIgPost(raw)
@@ -92,6 +99,7 @@ describe('normalizeIgProfile', () => {
       following: 312,
       postCount: 387,
       isPrivate: false,
+      platformData: {},
     })
   })
 
@@ -111,6 +119,7 @@ describe('normalizeIgProfile', () => {
       following: 302,
       postCount: 9,
       isPrivate: false,
+      platformData: {},
     })
   })
 
