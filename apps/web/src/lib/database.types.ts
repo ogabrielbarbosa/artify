@@ -479,7 +479,7 @@ isOneToOne: false
                            },
 "dashboard_summary":
 { Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
-              "comments": number,"followers_now": number,"followers_start": number,"likes": number,"posts": number,"prev_comments": number,"prev_likes": number,"prev_views": number,"views": number
+              "comments": number,"followers_now": number,"followers_start": number,"likes": number,"posts": number,"prev_comments": number,"prev_likes": number,"prev_shares": number,"prev_views": number,"shares": number,"views": number
             }[]
                            },
 "followers_series":

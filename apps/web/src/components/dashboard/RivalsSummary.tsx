@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Avatar, formatDelta, Metric, Skeleton, TBody, TCell, TH, TRow } from '@/components/ui'
+import { Avatar, PlatformIcon, formatDelta, Metric, Skeleton, TBody, TCell, TH, TRow } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { cn } from '@/lib/cn'
 import { variation, type RivalSummary } from '@/lib/queries/dashboard'
@@ -19,12 +19,15 @@ export function RivalsSummary({
   loading,
   selectedId,
   onSelect,
+  showPlatform,
   className,
 }: {
   rivals: RivalSummary[] | undefined
   loading: boolean
   selectedId: string | null
   onSelect: (accountId: string) => void
+  /** Ícone da rede em cada linha (rede global em "Todas"). */
+  showPlatform?: boolean
   className?: string
 }) {
   const list = rivals ?? []
@@ -72,6 +75,7 @@ export function RivalsSummary({
                         <span aria-hidden>
                           <Avatar name={r.display_name ?? r.handle} src={avatarUrl(r.avatar_path)} size={28} />
                         </span>
+                        {showPlatform && <PlatformIcon platform={r.platform} className="size-3.5 text-text-secondary" />}
                         {handle}
                       </button>
                     </TCell>

@@ -66,13 +66,15 @@ export function MetricsRow({ summary, loading, collecting, comparison, followerP
   }
 
   const engagement = platform === 'linkedin'
-  const sumOrNull = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0))
+  // Mesma métrica do score do LinkedIn: curtidas + 2 comentários + 3 compartilhamentos.
+  const weighted = (l: number | null, c: number | null, sh: number | null) =>
+    l === null && c === null && sh === null ? null : (l ?? 0) + 2 * (c ?? 0) + 3 * (sh ?? 0)
   const sums = [
     engagement
       ? {
           label: 'Engajamento no período',
-          value: sumOrNull(s?.likes ?? null, s?.comments ?? null),
-          prev: sumOrNull(s?.prev_likes ?? null, s?.prev_comments ?? null),
+          value: weighted(s?.likes ?? null, s?.comments ?? null, s?.shares ?? null),
+          prev: weighted(s?.prev_likes ?? null, s?.prev_comments ?? null, s?.prev_shares ?? null),
           icon: Sparkles,
           metric: 'engagement',
         }

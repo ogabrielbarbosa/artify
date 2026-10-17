@@ -182,6 +182,22 @@ describe('filtro por rede', () => {
     expect(only).toMatchObject({ followers_now: 300 })
   })
 
+  it('dashboard_summary soma shares do período e do anterior (engajamento do LinkedIn)', async () => {
+    const li = await newAccount(c, 'rival', uniq('rival_li_sh'), 'linkedin')
+    for (const [day, shares] of [['2026-09-02', 4], ['2026-09-03', null], ['2026-08-28', 7]] as const) {
+      await adminSql`
+        insert into post (company_id, account_id, platform, external_id, format, posted_at, likes, comments, shares, analysis_status)
+        values (${c.companyId}, ${li}, 'linkedin', ${uniq('sh')}, 'text', ${`${day}T12:00:00Z`}, 1, 1, ${shares}, 'pending')`
+    }
+    const [r] = await withUser(sql, c.userId, (tx) =>
+      tx.execute<{ shares: string | null; prev_shares: string | null }>(
+        dsql`select * from dashboard_summary(${li}, ${FROM}::timestamptz, ${TO}::timestamptz, 'linkedin')`,
+      ),
+    )
+    expect(Number(r!.shares)).toBe(4)
+    expect(Number(r!.prev_shares)).toBe(7)
+  })
+
   it('followers_series devolve uma série por rede', async () => {
     const rows = await withUser(sql, c.userId, (tx) =>
       tx.execute<{ platform: string; followers: number }>(

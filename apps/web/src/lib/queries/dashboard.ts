@@ -37,9 +37,11 @@ export type DashboardSummary = {
   views: number | null
   likes: number | null
   comments: number | null
+  shares: number | null
   prev_views: number | null
   prev_likes: number | null
   prev_comments: number | null
+  prev_shares: number | null
   posts: number
 }
 
@@ -103,9 +105,11 @@ async function fetchSummary(
     views: num(row.views),
     likes: num(row.likes),
     comments: num(row.comments),
+    shares: num(row.shares),
     prev_views: num(row.prev_views),
     prev_likes: num(row.prev_likes),
     prev_comments: num(row.prev_comments),
+    prev_shares: num(row.prev_shares),
     posts: num(row.posts) ?? 0,
   }
 }
@@ -220,7 +224,7 @@ export function usePostsPerformance(
   })
 }
 
-/** Os 5 posts do período com mais views (no LinkedIn, que não tem views, com mais curtidas). */
+/** Os 5 posts do período com mais views (no LinkedIn, que não tem views, com maior score de engajamento). */
 export function useTopPosts(
   companyId: string,
   accountIds: string[],
@@ -236,7 +240,8 @@ export function useTopPosts(
       const { data, error } = await query
         .gte('posted_at', range.from.toISOString())
         .lt('posted_at', range.to.toISOString())
-        .order(platform === 'linkedin' ? 'likes' : 'views', { ascending: false, nullsFirst: false })
+        // LinkedIn não tem views: o ranking é o do score (engajamento relativo à própria base).
+        .order(platform === 'linkedin' ? 'outlier_score' : 'views', { ascending: false, nullsFirst: false })
         .order('posted_at', { ascending: false, nullsFirst: false })
         .limit(TOP_LIMIT)
       if (error) throw error

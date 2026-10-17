@@ -38,6 +38,8 @@ export type PostFilters = {
 export type PostListItem = {
   id: string
   account_id: string
+  /** Rede do post (ausente em dados antigos: Instagram). */
+  platform?: 'instagram' | 'linkedin'
   format: PostFormat
   posted_at: string | null
   views: number | null
@@ -75,7 +77,7 @@ export const postsKey = (companyId: string) => ['posts', companyId] as const
 export const redditPostsKey = (companyId: string) => ['reddit-posts', companyId] as const
 
 const POST_SELECT =
-  'id, account_id, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
+  'id, account_id, platform, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
   'analysis_status, outlier_tier, outlier_score, ' +
   'account:account!post_company_id_account_id_fkey!inner(handle, avatar_path, kind), ' +
   'analysis:post_analysis!post_analysis_company_id_post_id_fkey(topic, created_at)'

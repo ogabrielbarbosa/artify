@@ -14,5 +14,5 @@ export const PLATFORM_ICON: Record<Platform, LucideIcon> = { instagram: Instagra
 /** Ícone da rede (Instagram ou LinkedIn). */
 export function PlatformIcon({ platform, className }: { platform: Platform; className?: string }) {
   const Icon = PLATFORM_ICON[platform]
-  return <Icon aria-hidden className={className} />
+  return <Icon aria-hidden data-platform={platform} className={className} />
 }

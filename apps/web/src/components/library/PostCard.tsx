@@ -3,7 +3,7 @@
 import { Eye, Heart, ImageOff, Link2, LoaderCircle, MessageCircle, RotateCw, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, Button, Checkbox, FormatBadge, Metric, OutlierBadge, Progress, Skeleton, type BadgeTone } from '@/components/ui'
+import { Badge, Button, Checkbox, FormatBadge, Metric, OutlierBadge, PlatformIcon, Progress, Skeleton, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatDuration, formatRelative, type Metric as MetricKind } from '@/lib/format'
 import { jobErrorLabel, LABELS, type AnalysisStatus } from '@/lib/labels'
@@ -74,6 +74,8 @@ export type PostCardProps = {
   retrying?: boolean
   /** @ em destaque (lime): Outliers recentes do Dashboard, onde se misturam meus posts e dos rivais. */
   highlightHandle?: boolean
+  /** Em "Todas" (rede global sem filtro) o card leva o ícone da rede do post. */
+  showPlatform?: boolean
   className?: string
 }
 
@@ -86,6 +88,7 @@ export function PostCard({
   onRetry,
   retrying,
   highlightHandle,
+  showPlatform,
   className,
 }: PostCardProps) {
   const handle = `@${post.account.handle}`
@@ -141,6 +144,9 @@ export function PostCard({
               highlightHandle ? 'text-brand' : 'text-text-primary',
             )}
           >
+            {showPlatform && (
+              <PlatformIcon platform={post.platform ?? 'instagram'} className="mr-1.5 inline size-3.5 align-[-2px] text-text-secondary" />
+            )}
             {handle}
           </Link>
           {date && <span className="shrink-0 text-caption text-text-tertiary">{date}</span>}

@@ -8,19 +8,24 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  PlatformIcon,
 } from '@/components/ui'
+import type { Platform } from '@/lib/platform'
 
-export type AccountOption = { id: string; handle: string; avatarUrl: string | null; own: boolean }
+export type AccountOption = { id: string; handle: string; avatarUrl: string | null; own: boolean; platform?: Platform }
 
 /** Seletor de conta do Dashboard: Minha conta (padrão) ou um rival. */
 export function AccountSelect({
   options,
   value,
   onChange,
+  showPlatform,
 }: {
   options: AccountOption[]
   value: string
   onChange: (id: string) => void
+  /** Ícone da rede em cada conta (rede global em "Todas"). */
+  showPlatform?: boolean
 }) {
   const current = options.find((o) => o.id === value) ?? options[0]
   return (
@@ -42,7 +47,10 @@ export function AccountSelect({
         <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
           {options.map((o) => (
             <DropdownMenuRadioItem key={o.id} value={o.id}>
-              {o.own ? `Minha conta · @${o.handle}` : `@${o.handle}`}
+              <span className="inline-flex items-center gap-2">
+                {showPlatform && o.platform && <PlatformIcon platform={o.platform} className="size-3.5 text-text-secondary" />}
+                {o.own ? `Minha conta · @${o.handle}` : `@${o.handle}`}
+              </span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

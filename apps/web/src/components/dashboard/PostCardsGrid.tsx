@@ -12,11 +12,14 @@ export function PostCardsGrid({
   loading,
   empty,
   highlight,
+  showPlatform,
 }: {
   posts: PostListItem[] | undefined
   loading: boolean
   empty: string
   highlight?: (post: PostListItem) => boolean
+  /** Ícone da rede em cada card (rede global em "Todas"). */
+  showPlatform?: boolean
 }) {
   if (!loading && (posts ?? []).length === 0) {
     return <p className="rounded-lg border border-border bg-surface px-6 py-10 text-center text-sm text-text-secondary">{empty}</p>
@@ -26,7 +29,7 @@ export function PostCardsGrid({
     // No celular só os 2 primeiros (frame Mobile · Dashboard); "Ver todos" leva ao resto.
     <div className="grid grid-cols-2 gap-3 max-md:[&>*:nth-child(n+3)]:hidden md:grid-cols-3 md:gap-4 xl:grid-cols-5">
       {list.map((p) => (
-        <PostCard key={p.id} post={p} highlightHandle={highlight?.(p)} />
+        <PostCard key={p.id} post={p} highlightHandle={highlight?.(p)} showPlatform={showPlatform} />
       ))}
       {loading &&
         Array.from({ length: SLOTS - list.length }, (_, i) => (

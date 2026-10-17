@@ -313,7 +313,7 @@ describe('Dashboard', () => {
     it('rede=linkedin chama as funções com p_platform e mostra Engajamento no lugar de Views', async () => {
       nav.search = 'rede=linkedin'
       db.tables.account = linkedinAccounts()
-      db.rpc.dashboard_summary = () => [summary({ views: null, prev_views: null, likes: 300, comments: 50, prev_likes: 200, prev_comments: 50 })]
+      db.rpc.dashboard_summary = () => [summary({ views: null, prev_views: null, likes: 300, comments: 50, shares: 10, prev_likes: 200, prev_comments: 50, prev_shares: 0 })]
       await renderPage()
       await waitFor(() => {
         for (const fn of ['dashboard_summary', 'followers_series', 'posting_heatmap', 'rivals_summary']) {
@@ -321,9 +321,42 @@ describe('Dashboard', () => {
         }
       })
       const eng = await kpi('Engajamento no período')
-      await waitFor(() => expect(eng).toHaveTextContent('350'))
+      await waitFor(() => expect(eng).toHaveTextContent('430'))
       expect(screen.queryByRole('group', { name: 'Views no período' })).not.toBeInTheDocument()
       expect(screen.getAllByRole('group', { name: /^Seguidores/ })).toHaveLength(1)
+      // curtidas + 2 comentários + 3 compartilhamentos: 300 + 100 + 30
+      expect(eng).toHaveTextContent('+43,3%')
+    })
+
+    it('rede escolhida sem conta própria nela mostra o convite para conectar, sem usar a conta de outra rede', async () => {
+      nav.search = 'rede=linkedin'
+      await renderPage()
+      expect(await screen.findByRole('heading', { name: 'Conecte seu LinkedIn' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Conectar LinkedIn' })).toHaveAttribute('href', '/conexoes')
+      expect(screen.queryByRole('group', { name: 'Seguidores' })).not.toBeInTheDocument()
+      expect(db.rpcCalls.filter(([fn]) => fn === 'dashboard_summary')).toHaveLength(0)
+    })
+
+    it('rede=instagram sem Instagram próprio mostra "Adicione seu Instagram"', async () => {
+      nav.search = 'rede=instagram'
+      db.tables.account = [account('a-own-li', 'clinica-sorriso', 'own', { platform: 'linkedin' })]
+      await renderPage()
+      expect(await screen.findByRole('heading', { name: 'Adicione seu Instagram' })).toBeInTheDocument()
+      expect(db.rpcCalls.filter(([fn]) => fn === 'dashboard_summary')).toHaveLength(0)
+    })
+
+    it('em Todas, contas e rivais levam o ícone da rede; com rede escolhida não', async () => {
+      db.tables.account = [...linkedinAccounts(), account('a-rival-li', 'marina-li', 'rival', { platform: 'linkedin' })]
+      db.rpc.rivals_summary = () => [
+        { account_id: 'a-rival', handle: 'dra.marina', followers: 1, followers_growth: 0, posts: 1, platform: 'instagram', score_metric: 'views', median_score_metric: 5 },
+        { account_id: 'a-rival-li', handle: 'marina-li', followers: 1, followers_growth: 0, posts: 1, platform: 'linkedin', score_metric: 'engagement', median_score_metric: 7 },
+      ]
+      await renderPage()
+      const table = await screen.findByRole('table', { name: 'Rivais em resumo' })
+      const li = await within(table).findByRole('button', { name: '@marina-li' })
+      expect(li.querySelector('[data-platform="linkedin"]')).not.toBeNull()
+      expect(within(table).getByRole('button', { name: '@dra.marina' }).querySelector('[data-platform="instagram"]')).not.toBeNull()
+      expect(within(table).getByRole('columnheader', { name: 'Mediana de views ou engajamento' })).toBeInTheDocument()
     })
 
     it('Todas com duas redes mostra um cartão de audiência por rede e o total', async () => {

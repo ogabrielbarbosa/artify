@@ -16,12 +16,12 @@ import { RivalsSummary } from '@/components/dashboard/RivalsSummary'
 import { TopPosts } from '@/components/dashboard/TopPosts'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { PeriodSelect } from '@/components/shell/PeriodSelect'
-import { Alert, Button, EmptyState, InstagramIcon } from '@/components/ui'
+import { Alert, Button, EmptyState, PLATFORM_ICON } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { formatRelative } from '@/lib/format'
 import { libraryQueryString, type LibraryState } from '@/lib/library-url'
 import { DEFAULT_PERIOD, periodRange, type PeriodValue } from '@/lib/period'
-import { usePlatformFilter, usePlatforms, withPlatform, type Platform, type PlatformFilter } from '@/lib/platform'
+import { PLATFORM_LABEL, usePlatformFilter, usePlatforms, withPlatform, type Platform, type PlatformFilter } from '@/lib/platform'
 import { useAccounts } from '@/lib/queries/connections'
 import {
   useAudienceByPlatform,
@@ -56,24 +56,41 @@ function DashboardRoute() {
   const ws = useWorkspace()
   const platform = usePlatformFilter()
   const [period, setPeriod] = useState<PeriodValue>(DEFAULT_PERIOD)
+  const accounts = useAccounts(ws.companyId)
   const own = ws.ownAccount
 
-  if (own) {
-    return <Dashboard ownId={own.id} ownHandle={own.handle} period={period} onPeriodChange={setPeriod} platform={platform} />
+  // Com uma rede escolhida a conta própria é estritamente a daquela rede.
+  let ownId = own?.id ?? null
+  let ownHandle = own?.handle ?? ''
+  if (own && platform) {
+    if (!accounts.data) return null
+    const row = accounts.data.find((a) => a.kind === 'own' && a.platform === platform)
+    ownId = row?.id ?? null
+    ownHandle = row?.handle ?? ''
   }
-  // Sem conta própria (superadmin numa company que não terminou o onboarding).
+
+  if (ownId) {
+    return <Dashboard ownId={ownId} ownHandle={ownHandle} period={period} onPeriodChange={setPeriod} platform={platform} />
+  }
+  // Sem conta própria (na rede escolhida ou, para o superadmin, numa company que não terminou o onboarding).
+  const linkedin = platform === 'linkedin'
+  const label = PLATFORM_LABEL[platform ?? 'instagram']
   return (
     <>
       <PageHeader title="Dashboard" actions={<PeriodSelect value={period} onChange={setPeriod} />} />
       <div className="grid place-items-center px-4 py-16 md:px-8 md:py-40">
         <EmptyState
           className="max-w-160"
-          icon={InstagramIcon}
-          title="Adicione seu Instagram"
-          description="Informe o @ da sua conta para ver seguidores, desempenho dos posts, outliers e o melhor horário para postar."
+          icon={PLATFORM_ICON[platform ?? 'instagram']}
+          title={linkedin ? `Conecte seu ${label}` : `Adicione seu ${label}`}
+          description={
+            linkedin
+              ? 'Informe o link do seu perfil para ver seguidores, desempenho dos posts, outliers e o melhor horário para postar.'
+              : 'Informe o @ da sua conta para ver seguidores, desempenho dos posts, outliers e o melhor horário para postar.'
+          }
           action={
             <Button asChild icon={Plus}>
-              <Link href="/conexoes">Adicionar Instagram</Link>
+              <Link href="/conexoes">{linkedin ? `Conectar ${label}` : `Adicionar ${label}`}</Link>
             </Button>
           }
         />
@@ -104,12 +121,12 @@ function Dashboard({
 
   const accounts = useAccounts(companyId)
   const all = accounts.data ?? []
-  // Na rede escolhida, a conta própria é a daquela rede (ou a do cadastro, em "Todas").
-  const ownRow = (platform ? all.find((a) => a.kind === 'own' && a.platform === platform) : undefined) ?? all.find((a) => a.id === ownId)
+  // `ownId` já é a conta própria da rede escolhida (ou a do cadastro, em "Todas").
+  const ownRow = all.find((a) => a.id === ownId)
   const rivals = all.filter((a) => a.kind === 'rival' && (!platform || a.platform === platform))
   const options: AccountOption[] = [
-    { id: ownId, handle: ownRow?.handle ?? ownHandle, avatarUrl: avatarUrl(ownRow?.avatar_path ?? null), own: true },
-    ...rivals.map((r) => ({ id: r.id, handle: r.handle, avatarUrl: avatarUrl(r.avatar_path), own: false })),
+    { id: ownId, handle: ownRow?.handle ?? ownHandle, avatarUrl: avatarUrl(ownRow?.avatar_path ?? null), own: true, platform: ownRow?.platform },
+    ...rivals.map((r) => ({ id: r.id, handle: r.handle, avatarUrl: avatarUrl(r.avatar_path), own: false, platform: r.platform })),
   ]
   const current = options.find((o) => o.id === selected) ?? options[0]!
   const accountId = current.id
@@ -143,13 +160,17 @@ function Dashboard({
   const reddit = useRedditToday(companyId)
   const followerDays = new Set((followers.data ?? []).map((p) => p.day)).size
 
+  // LinkedIn não tem views: o ranking é o do score de engajamento (mesmo critério da Biblioteca "outlier").
+  const topSort = platform === 'linkedin' ? 'outlier' : 'views'
+  const topMetric = platform === 'linkedin' ? 'engajamento' : 'views'
   const topHref = withPlatform(
-    libraryHref(isOwn ? { tab: 'meus', period, sort: 'views' } : { tab: 'rivais', accountId, period, sort: 'views' }),
+    libraryHref(isOwn ? { tab: 'meus', period, sort: topSort } : { tab: 'rivais', accountId, period, sort: topSort }),
     platform,
   )
   const topDescription = isOwn
-    ? `Seus 5 posts com mais views ${texts.inSpan}`
-    : `Os 5 posts de @${current.handle} com mais views ${texts.inSpan}`
+    ? `Seus 5 posts com mais ${topMetric} ${texts.inSpan}`
+    : `Os 5 posts de @${current.handle} com mais ${topMetric} ${texts.inSpan}`
+  const showPlatform = platform === null && (companyPlatforms?.length ?? 0) > 1
 
   const selectRival = (id: string) => {
     setSelected(id)
@@ -162,7 +183,7 @@ function Dashboard({
         title="Dashboard"
         actions={
           <>
-            <AccountSelect options={options} value={accountId} onChange={setSelected} />
+            <AccountSelect options={options} value={accountId} onChange={setSelected} showPlatform={showPlatform} />
             <PeriodSelect value={period} onChange={onPeriodChange} />
           </>
         }
@@ -206,8 +227,8 @@ function Dashboard({
 
         <PostsPerformanceChart posts={performance.data} loading={performance.isPending} />
 
-        <TopPosts posts={top.data} loading={top.isPending || collecting} description={topDescription} href={topHref} />
-        <RecentOutliers posts={outliers.data} loading={outliers.isPending} href={withPlatform(OUTLIERS_HREF, platform)} />
+        <TopPosts posts={top.data} loading={top.isPending || collecting} description={topDescription} href={topHref} showPlatform={showPlatform} />
+        <RecentOutliers posts={outliers.data} loading={outliers.isPending} href={withPlatform(OUTLIERS_HREF, platform)} showPlatform={showPlatform} />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_440px]">
           <RivalsSummary
@@ -215,6 +236,7 @@ function Dashboard({
             loading={rivalsSummary.isPending}
             selectedId={isOwn ? null : accountId}
             onSelect={selectRival}
+            showPlatform={showPlatform}
           />
           <RedditToday posts={reddit.data} loading={reddit.isPending} />
         </div>
