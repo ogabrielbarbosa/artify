@@ -34,8 +34,8 @@ export type StepOwnAccountProps = {
 export function StepOwnAccount({ formId, onDone, onPendingChange }: StepOwnAccountProps) {
   const ws = useWorkspace()
   const saved = useAccounts(ws.companyId, 'own')
-  const [handle, setHandle] = useState('')
-  const [linkedin, setLinkedin] = useState('')
+  const [typedHandle, setHandle] = useState('')
+  const [typedLinkedin, setLinkedin] = useState('')
   const [touched, setTouched] = useState({ instagram: false, linkedin: false })
   const [niche, setNiche] = useState(ws.niche ?? '')
   const [handleError, setHandleError] = useState<string | null>(null)
@@ -52,10 +52,8 @@ export function StepOwnAccount({ formId, onDone, onPendingChange }: StepOwnAccou
   const savedInstagram = ownBy('instagram')
   const savedLinkedin = ownBy('linkedin')
   // As contas salvas preenchem os campos que a pessoa ainda não mexeu (ex.: voltou ao passo 1).
-  useEffect(() => {
-    if (savedInstagram && !touched.instagram) setHandle(`@${savedInstagram.handle}`)
-    if (savedLinkedin && !touched.linkedin) setLinkedin(`linkedin.com/in/${savedLinkedin.handle}`)
-  }, [savedInstagram?.handle, savedLinkedin?.handle, touched.instagram, touched.linkedin]) // eslint-disable-line react-hooks/exhaustive-deps
+  const handle = !touched.instagram && savedInstagram ? `@${savedInstagram.handle}` : typedHandle
+  const linkedin = !touched.linkedin && savedLinkedin ? `linkedin.com/in/${savedLinkedin.handle}` : typedLinkedin
 
   async function submit(e: FormEvent) {
     e.preventDefault()

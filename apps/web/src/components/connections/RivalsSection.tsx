@@ -14,7 +14,6 @@ import {
 } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
 import { useWorkspace } from '@/lib/workspace'
-import { postsText } from './AccountRow'
 import { AddCreatorForm } from './AddCreatorForm'
 import { CreatorCard } from './CreatorCard'
 import { SectionHeader } from './Section'
