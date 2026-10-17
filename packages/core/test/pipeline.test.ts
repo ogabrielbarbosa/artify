@@ -4,6 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import {
   ActionError,
+  adaptPipelineCard,
   createPipelineCard,
   deletePipelineCard,
   parseContent,
@@ -116,7 +117,7 @@ describe('parseContent', () => {
 describe('createPipelineCard', () => {
   it('cria card free no topo da coluna idea com origin do ctx', async () => {
     const u = await user()
-    const first = await createPipelineCard(deps, ctxOf(u), { title: 'Primeira', format: 'reel' })
+    const first = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'Primeira', format: 'reel' })
     expect(first).toMatchObject({
       companyId: u.companyId,
       status: 'idea',
@@ -128,22 +129,23 @@ describe('createPipelineCard', () => {
       createdBy: u.userId,
       content: { spoken_hook: null, on_screen_hook: null, beats: [], cta: null, recording_notes: null },
     })
-    const second = await createPipelineCard(deps, ctxOf(u, 'mcp', 'ChatGPT'), { title: 'Segunda', format: 'carousel' })
+    const second = await createPipelineCard(deps, ctxOf(u, 'mcp', 'ChatGPT'), { platform: 'instagram', title: 'Segunda', format: 'carousel' })
     expect(second.position).toBeLessThan(first.position)
     expect(second).toMatchObject({ origin: 'mcp', originDetail: 'ChatGPT', content: { slides: [], cta: null } })
 
     // Outra coluna começa do zero.
-    const script = await createPipelineCard(deps, ctxOf(u), { title: 'Roteiro', format: 'reel', status: 'script' })
+    const script = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'Roteiro', format: 'reel', status: 'script' })
     expect(script.position).toBe(0)
   })
 
   it('card a partir de post de rival grava source_type rival e source_post_id', async () => {
     const u = await user()
     const postId = await insertPost(u, 'rival')
-    const card = await createPipelineCard(deps, ctxOf(u), { title: 'Da rival', format: 'reel', sourcePostId: postId })
+    const card = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'Da rival', format: 'reel', sourcePostId: postId })
     expect(card).toMatchObject({ sourceType: 'rival', sourcePostId: postId, sourceRedditPostId: null })
 
     const own = await createPipelineCard(deps, ctxOf(u), {
+      platform: 'instagram',
       title: 'Do meu',
       format: 'reel',
       sourcePostId: await insertPost(u, 'own'),
@@ -152,6 +154,7 @@ describe('createPipelineCard', () => {
 
     const redditId = await insertRedditPost(u)
     const reddit = await createPipelineCard(deps, ctxOf(u), {
+      platform: 'instagram',
       title: 'Do Reddit',
       format: 'carousel',
       sourceRedditPostId: redditId,
@@ -164,19 +167,20 @@ describe('createPipelineCard', () => {
     const b = await user()
     const theirs = await insertPost(b, 'rival')
     await expectActionError(
-      createPipelineCard(deps, ctxOf(a), { title: 'X', format: 'reel', sourcePostId: theirs }),
+      createPipelineCard(deps, ctxOf(a), { platform: 'instagram', title: 'X', format: 'reel', sourcePostId: theirs }),
       'not_found',
     )
     await expectActionError(
-      createPipelineCard(deps, ctxOf(a), { title: 'X', format: 'reel', sourceRedditPostId: await insertRedditPost(b) }),
+      createPipelineCard(deps, ctxOf(a), { platform: 'instagram', title: 'X', format: 'reel', sourceRedditPostId: await insertRedditPost(b) }),
       'not_found',
     )
     await expectActionError(
-      createPipelineCard(deps, ctxOf(a), { title: 'X', format: 'reel', sourcePostId: 'nao-e-uuid' }),
+      createPipelineCard(deps, ctxOf(a), { platform: 'instagram', title: 'X', format: 'reel', sourcePostId: 'nao-e-uuid' }),
       'not_found',
     )
     await expectActionError(
       createPipelineCard(deps, ctxOf(a), {
+        platform: 'instagram',
         title: 'X',
         format: 'reel',
         sourcePostId: await insertPost(a, 'rival'),
@@ -189,7 +193,7 @@ describe('createPipelineCard', () => {
   it('content inválido para o formato → invalid_content', async () => {
     const u = await user()
     await expectActionError(
-      createPipelineCard(deps, ctxOf(u), { title: 'X', format: 'reel', content: { slides: [] } }),
+      createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'X', format: 'reel', content: { slides: [] } }),
       'invalid_content',
     )
     const rows = await adminSql`select id from public.pipeline_card where company_id = ${u.companyId}`
@@ -201,6 +205,7 @@ describe('updatePipelineCard', () => {
   it('update faz merge raso do content', async () => {
     const u = await user()
     const card = await createPipelineCard(deps, ctxOf(u), {
+      platform: 'instagram',
       title: 'Reel',
       format: 'reel',
       content: { spoken_hook: 'Você está errando isso', beats: ['um'] },
@@ -222,6 +227,7 @@ describe('updatePipelineCard', () => {
   it('trocar format sem content usa o default do novo formato', async () => {
     const u = await user()
     const card = await createPipelineCard(deps, ctxOf(u), {
+      platform: 'instagram',
       title: 'Reel',
       format: 'reel',
       content: { spoken_hook: 'gancho' },
@@ -241,7 +247,7 @@ describe('updatePipelineCard', () => {
 
   it('expectedUpdatedAt velho → conflict', async () => {
     const u = await user()
-    const card = await createPipelineCard(deps, ctxOf(u), { title: 'Card', format: 'reel' })
+    const card = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'Card', format: 'reel' })
     const first = await updatePipelineCard(deps, ctxOf(u), card.id, {
       title: 'Editado',
       expectedUpdatedAt: card.updatedAt.toISOString(),
@@ -266,7 +272,7 @@ describe('updatePipelineCard', () => {
 
   it('ligar published_post_id de post own move para published; null desliga', async () => {
     const u = await user()
-    const card = await createPipelineCard(deps, ctxOf(u), { title: 'Pronto', format: 'reel', status: 'ready' })
+    const card = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'Pronto', format: 'reel', status: 'ready' })
     const postId = await insertPost(u, 'own')
     const linked = await updatePipelineCard(deps, ctxOf(u), card.id, { publishedPostId: postId })
     expect(linked).toMatchObject({ publishedPostId: postId, status: 'published' })
@@ -277,15 +283,15 @@ describe('updatePipelineCard', () => {
 
   it('PATCH que muda a coluna põe o card no topo dela; mesma coluna mantém a posição', async () => {
     const u = await user()
-    const s1 = await createPipelineCard(deps, ctxOf(u), { title: 's1', format: 'reel', status: 'script' })
-    const s2 = await createPipelineCard(deps, ctxOf(u), { title: 's2', format: 'reel', status: 'script' })
-    const idea = await createPipelineCard(deps, ctxOf(u), { title: 'i', format: 'reel' })
-    await createPipelineCard(deps, ctxOf(u), { title: 'i2', format: 'reel' })
+    const s1 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 's1', format: 'reel', status: 'script' })
+    const s2 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 's2', format: 'reel', status: 'script' })
+    const idea = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'i', format: 'reel' })
+    await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'i2', format: 'reel' })
 
     const toScript = await updatePipelineCard(deps, ctxOf(u), idea.id, { status: 'script' })
     expect(toScript).toMatchObject({ status: 'script', position: Math.min(s1.position, s2.position) - 1 })
 
-    const p1 = await createPipelineCard(deps, ctxOf(u), { title: 'p1', format: 'reel', status: 'published' })
+    const p1 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'p1', format: 'reel', status: 'published' })
     const linked = await updatePipelineCard(deps, ctxOf(u), s1.id, { publishedPostId: await insertPost(u, 'own') })
     expect(linked).toMatchObject({ status: 'published', position: p1.position - 1 })
 
@@ -296,7 +302,7 @@ describe('updatePipelineCard', () => {
   it('ligar post de rival ou de outra company → invalid_post', async () => {
     const a = await user()
     const b = await user()
-    const card = await createPipelineCard(deps, ctxOf(a), { title: 'Card', format: 'reel' })
+    const card = await createPipelineCard(deps, ctxOf(a), { platform: 'instagram', title: 'Card', format: 'reel' })
     await expectActionError(
       updatePipelineCard(deps, ctxOf(a), card.id, { publishedPostId: await insertPost(a, 'rival') }),
       'invalid_post',
@@ -316,9 +322,9 @@ describe('reorderPipelineCard', () => {
   it('reorder entre dois cards fica entre as posições', async () => {
     const u = await user()
     // Criados em ordem: o último fica no topo (c3, c2, c1).
-    const c1 = await createPipelineCard(deps, ctxOf(u), { title: '1', format: 'reel' })
-    const c2 = await createPipelineCard(deps, ctxOf(u), { title: '2', format: 'reel' })
-    const c3 = await createPipelineCard(deps, ctxOf(u), { title: '3', format: 'reel' })
+    const c1 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: '1', format: 'reel' })
+    const c2 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: '2', format: 'reel' })
+    const c3 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: '3', format: 'reel' })
 
     // c1 vai para entre c3 (acima) e c2 (abaixo).
     const moved = await reorderPipelineCard(deps, ctxOf(u), c1.id, {
@@ -334,7 +340,7 @@ describe('reorderPipelineCard', () => {
     expect(top.position).toBe(c3.position - 1)
 
     // Outra coluna, com vizinho de cima só.
-    const s1 = await createPipelineCard(deps, ctxOf(u), { title: 's1', format: 'reel', status: 'script' })
+    const s1 = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 's1', format: 'reel', status: 'script' })
     const toScript = await reorderPipelineCard(deps, ctxOf(u), c3.id, { status: 'script', beforeCardId: s1.id })
     expect(toScript).toMatchObject({ status: 'script', position: s1.position + 1 })
 
@@ -345,8 +351,8 @@ describe('reorderPipelineCard', () => {
 
   it('vizinho de outra coluna → not_found', async () => {
     const u = await user()
-    const idea = await createPipelineCard(deps, ctxOf(u), { title: 'i', format: 'reel' })
-    const script = await createPipelineCard(deps, ctxOf(u), { title: 's', format: 'reel', status: 'script' })
+    const idea = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'i', format: 'reel' })
+    const script = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 's', format: 'reel', status: 'script' })
     await expectActionError(
       reorderPipelineCard(deps, ctxOf(u), idea.id, { status: 'ready', beforeCardId: script.id }),
       'not_found',
@@ -358,8 +364,8 @@ describe('outra company', () => {
   it('card de outra company → not_found em update/move/delete', async () => {
     const a = await user()
     const b = await user()
-    const theirs = await createPipelineCard(deps, ctxOf(b), { title: 'Delas', format: 'reel' })
-    const mine = await createPipelineCard(deps, ctxOf(a), { title: 'Meu', format: 'reel' })
+    const theirs = await createPipelineCard(deps, ctxOf(b), { platform: 'instagram', title: 'Delas', format: 'reel' })
+    const mine = await createPipelineCard(deps, ctxOf(a), { platform: 'instagram', title: 'Meu', format: 'reel' })
 
     await expectActionError(updatePipelineCard(deps, ctxOf(a), theirs.id, { title: 'x' }), 'not_found')
     await expectActionError(reorderPipelineCard(deps, ctxOf(a), theirs.id, { status: 'script' }), 'not_found')
@@ -372,5 +378,99 @@ describe('outra company', () => {
 
     await deletePipelineCard(deps, ctxOf(b), theirs.id)
     expect(await adminSql`select id from public.pipeline_card where id = ${theirs.id}`).toHaveLength(0)
+  })
+})
+
+describe('cards por rede e irmãos', () => {
+  it('cria card do LinkedIn em text com defaults', async () => {
+    const u = await user()
+    const c = await createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'Post', format: 'text' })
+    expect(c).toMatchObject({
+      platform: 'linkedin',
+      format: 'text',
+      siblingGroupId: null,
+      content: { hook: null, body: null, cta: null, hashtags: [] },
+    })
+    const img = await createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'Img', format: 'image' })
+    expect(img.content).toEqual({ hook: null, body: null, cta: null, hashtags: [], image_brief: null })
+    const doc = await createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'Doc', format: 'document' })
+    expect(doc.content).toEqual({ slides: [], cta: null, caption: null })
+    const vid = await createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'Vid', format: 'video' })
+    expect(vid.content).toMatchObject({ spoken_hook: null, beats: [] })
+  })
+
+  it('formato fora da rede → invalid_format', async () => {
+    const u = await user()
+    await expectActionError(
+      createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'X', format: 'reel' }),
+      'invalid_format',
+    )
+    await expectActionError(
+      createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'X', format: 'text' }),
+      'invalid_format',
+    )
+  })
+
+  it('adapta para outra rede e liga os irmãos', async () => {
+    const u = await user()
+    const orig = await createPipelineCard(deps, ctxOf(u), {
+      platform: 'instagram',
+      title: 'Ideia',
+      format: 'reel',
+      status: 'script',
+      content: { spoken_hook: 'oi' },
+    })
+    const sib = await adaptPipelineCard(deps, ctxOf(u, 'mcp', 'x'), { cardId: orig.id, platform: 'linkedin', format: 'text' })
+    expect(sib).toMatchObject({
+      platform: 'linkedin',
+      format: 'text',
+      title: 'Ideia',
+      status: 'idea',
+      origin: 'mcp',
+      content: { hook: null, body: null, cta: null, hashtags: [] },
+    })
+    expect(sib.siblingGroupId).not.toBeNull()
+    const [again] = await adminSql<{ sibling_group_id: string }[]>`select sibling_group_id from public.pipeline_card where id = ${orig.id}`
+    expect(again!.sibling_group_id).toBe(sib.siblingGroupId)
+
+    // Terceiro irmão reaproveita o grupo.
+    const third = await adaptPipelineCard(deps, ctxOf(u), { cardId: sib.id, platform: 'instagram', format: 'carousel' })
+    expect(third.siblingGroupId).toBe(sib.siblingGroupId)
+  })
+
+  it('adaptar para a mesma rede → invalid_format; formato errado também', async () => {
+    const u = await user()
+    const orig = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'I', format: 'reel' })
+    await expectActionError(
+      adaptPipelineCard(deps, ctxOf(u), { cardId: orig.id, platform: 'instagram', format: 'carousel' }),
+      'invalid_format',
+    )
+    await expectActionError(
+      adaptPipelineCard(deps, ctxOf(u), { cardId: orig.id, platform: 'linkedin', format: 'reel' }),
+      'invalid_format',
+    )
+    await expectActionError(
+      adaptPipelineCard(deps, ctxOf(u), { cardId: randomUUID(), platform: 'linkedin', format: 'text' }),
+      'not_found',
+    )
+  })
+
+  it('apagar um irmão mantém o outro com o grupo', async () => {
+    const u = await user()
+    const orig = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'I', format: 'reel' })
+    const sib = await adaptPipelineCard(deps, ctxOf(u), { cardId: orig.id, platform: 'linkedin', format: 'text' })
+    await deletePipelineCard(deps, ctxOf(u), orig.id)
+    const [left] = await adminSql<{ sibling_group_id: string }[]>`select sibling_group_id from public.pipeline_card where id = ${sib.id}`
+    expect(left!.sibling_group_id).toBe(sib.siblingGroupId)
+  })
+
+  it('update de format inválido para a rede → invalid_format; platform não muda', async () => {
+    const u = await user()
+    const c = await createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'L', format: 'text' })
+    await expectActionError(updatePipelineCard(deps, ctxOf(u), c.id, { format: 'reel' }), 'invalid_format')
+    const img = await updatePipelineCard(deps, ctxOf(u), c.id, { format: 'image' })
+    expect(img).toMatchObject({ platform: 'linkedin', format: 'image' })
+    const merged = await updatePipelineCard(deps, ctxOf(u), c.id, { content: { hook: 'h', hashtags: ['a'] } })
+    expect(merged.content).toMatchObject({ hook: 'h', hashtags: ['a'], image_brief: null })
   })
 })

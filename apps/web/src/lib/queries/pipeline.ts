@@ -310,7 +310,7 @@ export function useCreateCard(): UseMutationResult<ApiCard, ApiError, CreateCard
   const qc = useQueryClient()
   return useMutation<ApiCard, ApiError, CreateCardInput>({
     mutationFn: async (input) =>
-      (await apiFetch<{ card: ApiCard }>('/v1/pipeline', { method: 'POST', json: input, companyId })).card,
+      (await apiFetch<{ card: ApiCard }>('/v1/pipeline', { method: 'POST', json: { platform: 'instagram', ...input }, companyId })).card,
     onSettled: () => invalidateBoard(qc, companyId),
   })
 }

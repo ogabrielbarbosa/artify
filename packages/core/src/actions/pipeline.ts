@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { and, eq, min, ne } from 'drizzle-orm'
-import { schema, withUser, type Tx } from '@repo/db'
+import { schema, withUser, type Platform, type Tx } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, originOf, type ActionDeps } from './deps.js'
-import { parseContent, type CardFormat } from './pipeline-content.js'
+import { assertFormat, parseContent, type CardFormat } from './pipeline-content.js'
 
 export type PipelineCardRow = typeof schema.pipelineCard.$inferSelect
 export type CardStatus = (typeof schema.cardStatus.enumValues)[number]
@@ -65,6 +66,7 @@ async function lockCard(tx: Tx, ctx: RequestContext, cardId: string): Promise<Pi
 
 export type NewPipelineCard = {
   title: string
+  platform: Platform
   format: CardFormat
   status?: CardStatus
   sourcePostId?: string
@@ -77,14 +79,15 @@ function prepareCard(a: NewPipelineCard) {
   if (a.sourcePostId !== undefined && a.sourceRedditPostId !== undefined) {
     throw new ActionError('invalid_body', 'use só uma origem: sourcePostId ou sourceRedditPostId')
   }
+  assertFormat(a.platform, a.format)
   return { ...a, title: cleanTitle(a.title), content: parseContent(a.format, a.content ?? {}), status: a.status ?? 'idea' }
 }
 
-/** Grava o card; sem `position`, entra no topo da coluna. */
+/** Grava o card; `siblingGroupId` liga a um grupo de irmãos; sem `position`, entra no topo da coluna. */
 async function insertCard(
   tx: Tx,
   ctx: RequestContext,
-  a: ReturnType<typeof prepareCard>,
+  a: ReturnType<typeof prepareCard> & { siblingGroupId?: string },
   position?: number,
 ): Promise<PipelineCardRow> {
   let sourceType: CardSource = 'free'
@@ -99,6 +102,8 @@ async function insertCard(
     .values({
       companyId: ctx.companyId,
       title: a.title,
+      platform: a.platform,
+      siblingGroupId: a.siblingGroupId ?? null,
       format: a.format,
       status: a.status,
       sourceType,
@@ -219,13 +224,13 @@ export async function updatePipelineCard(
     const patch: CardPatch = {}
     if (a.title !== undefined) patch.title = cleanTitle(a.title)
 
+    if (a.format !== undefined) assertFormat(current.platform, a.format)
     if (a.format !== undefined && a.format !== current.format) {
       patch.format = a.format
       patch.content = parseContent(a.format, a.content ?? {})
     } else if (a.content !== undefined) {
       const base = current.content && typeof current.content === 'object' ? current.content : {}
-      // Provisório: o banco já aceita os formatos do LinkedIn, o core ainda só edita reel/carousel.
-      patch.content = parseContent(current.format as CardFormat, { ...base, ...a.content })
+      patch.content = parseContent(current.format, { ...base, ...a.content })
     }
 
     if (a.status !== undefined) patch.status = a.status
@@ -317,5 +322,34 @@ export async function reorderPipelineCard(
       .where(and(eq(card.id, current.id), eq(card.companyId, ctx.companyId)))
       .returning()
     return row!
+  })
+}
+
+/**
+ * Cria, em `idea`, o irmão de um card em outra rede: mesmo `title`, `content`
+ * vazio do formato. Mesma rede do original ou formato fora da rede →
+ * `invalid_format`. Os dois ficam no mesmo `sibling_group_id` (criado aqui se o
+ * original ainda não tinha), na mesma transação.
+ */
+export async function adaptPipelineCard(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  a: { cardId: string; platform: Platform; format: CardFormat },
+): Promise<PipelineCardRow> {
+  assertFormat(a.platform, a.format)
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const original = await lockCard(tx, ctx, a.cardId)
+    if (original.platform === a.platform) {
+      throw new ActionError('invalid_format', 'a adaptação precisa ser para outra rede')
+    }
+    const groupId = original.siblingGroupId ?? randomUUID()
+    if (original.siblingGroupId === null) {
+      await tx
+        .update(card)
+        .set({ siblingGroupId: groupId })
+        .where(and(eq(card.id, original.id), eq(card.companyId, ctx.companyId)))
+    }
+    const prepared = prepareCard({ title: original.title, platform: a.platform, format: a.format })
+    return insertCard(tx, ctx, { ...prepared, siblingGroupId: groupId })
   })
 }

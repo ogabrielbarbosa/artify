@@ -75,6 +75,11 @@ describe('list_pipeline', () => {
 
     const ideas = await call('list_pipeline', { status: 'idea' }, a)
     expect((ideas.structuredContent.cards as { id: string }[]).map((c) => c.id).sort()).toEqual([cards.idea1, cards.idea2].sort())
+    const li = await call('list_pipeline', { platform: 'linkedin' }, a)
+    expect(li.structuredContent.cards).toEqual([])
+    const ig = await call('list_pipeline', { platform: 'instagram' }, a)
+    expect(ig.structuredContent.cards).toHaveLength(4)
+    expect((ig.structuredContent.cards as { platform: string }[]).every((c) => c.platform === 'instagram')).toBe(true)
     const car = await call('list_pipeline', { format: 'carousel' }, a)
     expect((car.structuredContent.cards as { id: string }[]).map((c) => c.id)).toEqual([cards.idea2])
 

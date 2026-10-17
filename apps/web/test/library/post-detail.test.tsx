@@ -271,6 +271,7 @@ describe('Detalhe do post', () => {
     await user.click(screen.getByRole('button', { name: 'Criar card a partir deste post' }))
     await waitFor(() => expect(callsTo('POST', '/v1/pipeline')).toHaveLength(1))
     expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toEqual({
+      platform: 'instagram',
       sourcePostId: POST_ID,
       title: 'Sensibilidade no clareamento',
       format: 'reel',
@@ -284,6 +285,7 @@ describe('Detalhe do post', () => {
     await user.click(screen.getByRole('button', { name: 'Criar card a partir deste post' }))
     await waitFor(() => expect(callsTo('POST', '/v1/pipeline')).toHaveLength(1))
     expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toEqual({
+      platform: 'instagram',
       sourcePostId: POST_ID,
       title: 'a'.repeat(80),
       format: 'carousel',

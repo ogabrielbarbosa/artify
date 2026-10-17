@@ -89,7 +89,7 @@ describe('invalidação entre telas', () => {
     expect(card).toMatchObject({ id: 'k-1' })
     expect(api.fetch).toHaveBeenCalledWith('/v1/pipeline', {
       method: 'POST',
-      json: { sourcePostId: 'p-1', title: 't', format: 'reel' },
+      json: { platform: 'instagram', sourcePostId: 'p-1', title: 't', format: 'reel' },
       companyId: 'c-1',
     })
     expect(invalidated(spy)).toEqual([['pipeline', 'c-1']])

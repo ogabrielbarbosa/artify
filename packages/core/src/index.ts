@@ -12,12 +12,18 @@ export { addAccount, analyzePostUrl, removeAccount, syncAccountNow, syncProfileN
 export { createCreator, getOrCreateOwnCreator, linkAccountToCreator, removeCreator, updateCreator, type CreatorRow } from './actions/creators.js'
 export { addSubreddit, removeSubreddit, syncRedditNow, type SubredditRow } from './actions/reddit.js'
 export {
+  CARD_FORMATS,
   CarouselContent,
+  DocumentContent,
+  ImageContent,
   ReelContent,
+  TextContent,
+  assertFormat,
   parseContent,
   type CardFormat,
 } from './actions/pipeline-content.js'
 export {
+  adaptPipelineCard,
   createPipelineCard,
   createPipelineCards,
   deletePipelineCard,

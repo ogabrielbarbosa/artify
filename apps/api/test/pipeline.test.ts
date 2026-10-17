@@ -84,6 +84,7 @@ describe('pipeline', () => {
   it('POST /v1/pipeline → 201 com origin web', async () => {
     const res = await call(a, 'POST', '/v1/pipeline', {
       title: 'Ideia',
+      platform: 'instagram',
       format: 'reel',
       content: { spoken_hook: 'Gancho' },
     })
@@ -102,19 +103,21 @@ describe('pipeline', () => {
   })
 
   it('content inválido → 400 invalid_content', async () => {
-    const res = await call(a, 'POST', '/v1/pipeline', { title: 'X', format: 'reel', content: { slides: [] } })
+    const res = await call(a, 'POST', '/v1/pipeline', { platform: 'instagram', title: 'X', format: 'reel', content: { slides: [] } })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'invalid_content' })
   })
 
   it('corpo inválido → 400 invalid_body', async () => {
-    const card = await createCard(a, { title: 'Card', format: 'reel' })
+    const card = await createCard(a, { platform: 'instagram', title: 'Card', format: 'reel' })
     const cases: [string, string, unknown][] = [
-      ['POST', '/v1/pipeline', { title: 'X', format: 'image' }],
-      ['POST', '/v1/pipeline', { format: 'reel' }],
-      ['POST', '/v1/pipeline', { title: '  ', format: 'reel' }],
+      ['POST', '/v1/pipeline', { platform: 'instagram', title: 'X', format: 'gif' }],
+      ['POST', '/v1/pipeline', { title: 'X', format: 'reel' }],
+      ['POST', '/v1/pipeline', { platform: 'tiktok', title: 'X', format: 'reel' }],
+      ['POST', '/v1/pipeline', { platform: 'instagram', format: 'reel' }],
+      ['POST', '/v1/pipeline', { platform: 'instagram', title: '  ', format: 'reel' }],
       ['POST', '/v1/pipeline', 'não é json'],
-      ['POST', '/v1/pipeline', { title: 'X', format: 'reel', sourcePostId: randomUUID(), sourceRedditPostId: randomUUID() }],
+      ['POST', '/v1/pipeline', { platform: 'instagram', title: 'X', format: 'reel', sourcePostId: randomUUID(), sourceRedditPostId: randomUUID() }],
       ['PATCH', `/v1/pipeline/${card.id}`, { status: 'arquivado' }],
       ['PATCH', `/v1/pipeline/${card.id}`, { expectedUpdatedAt: 'ontem' }],
       ['PATCH', `/v1/pipeline/${card.id}`, { content: ['lista'] }],
@@ -128,7 +131,7 @@ describe('pipeline', () => {
   })
 
   it('PATCH /v1/pipeline/:id → 200 com merge raso; com conflito → 409 { error: conflict }', async () => {
-    const card = await createCard(a, { title: 'Card', format: 'reel', content: { spoken_hook: 'Gancho' } })
+    const card = await createCard(a, { platform: 'instagram', title: 'Card', format: 'reel', content: { spoken_hook: 'Gancho' } })
     const ok = await call(a, 'PATCH', `/v1/pipeline/${card.id}`, {
       content: { cta: 'Comenta' },
       expectedUpdatedAt: card.updatedAt,
@@ -146,16 +149,16 @@ describe('pipeline', () => {
   })
 
   it('PATCH com post que não é own → 400 invalid_post', async () => {
-    const card = await createCard(a, { title: 'Card', format: 'reel' })
+    const card = await createCard(a, { platform: 'instagram', title: 'Card', format: 'reel' })
     const res = await call(a, 'PATCH', `/v1/pipeline/${card.id}`, { publishedPostId: randomUUID() })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'invalid_post' })
   })
 
   it('POST /v1/pipeline/:id/move → 200 entre os vizinhos', async () => {
-    const low = await createCard(a, { title: 'baixo', format: 'reel', status: 'script' })
-    const high = await createCard(a, { title: 'alto', format: 'reel', status: 'script' })
-    const mover = await createCard(a, { title: 'move', format: 'carousel' })
+    const low = await createCard(a, { platform: 'instagram', title: 'baixo', format: 'reel', status: 'script' })
+    const high = await createCard(a, { platform: 'instagram', title: 'alto', format: 'reel', status: 'script' })
+    const mover = await createCard(a, { platform: 'instagram', title: 'move', format: 'carousel' })
     const res = await call(a, 'POST', `/v1/pipeline/${mover.id}/move`, {
       status: 'script',
       beforeCardId: high.id,
@@ -169,7 +172,7 @@ describe('pipeline', () => {
   })
 
   it('DELETE → 204; card de outra company → 404 em PATCH, move e DELETE', async () => {
-    const card = await createCard(a, { title: 'Apagar', format: 'reel' })
+    const card = await createCard(a, { platform: 'instagram', title: 'Apagar', format: 'reel' })
     for (const [method, path, body] of [
       ['PATCH', `/v1/pipeline/${card.id}`, { title: 'x' }],
       ['POST', `/v1/pipeline/${card.id}/move`, { status: 'ready' }],
@@ -182,5 +185,28 @@ describe('pipeline', () => {
     const res = await call(a, 'DELETE', `/v1/pipeline/${card.id}`)
     expect(res.status).toBe(204)
     expect(await adminSql`select id from public.pipeline_card where id = ${card.id}`).toHaveLength(0)
+  })
+
+  it('POST /v1/pipeline com formato fora da rede → 400 invalid_format', async () => {
+    const res = await call(a, 'POST', '/v1/pipeline', { platform: 'linkedin', title: 'X', format: 'reel' })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'invalid_format' })
+  })
+
+  it('POST /v1/pipeline/:id/adapt → 201 com o irmão; mesma rede → 400', async () => {
+    const card = await createCard(a, { platform: 'instagram', title: 'Base', format: 'reel' })
+    const res = await call(a, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'linkedin', format: 'text' })
+    expect(res.status).toBe(201)
+    const { card: sib } = await res.json()
+    expect(sib).toMatchObject({ platform: 'linkedin', format: 'text', title: 'Base', status: 'idea' })
+    expect(sib.siblingGroupId).toBeTruthy()
+    const same = await call(a, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'instagram', format: 'carousel' })
+    expect(same.status).toBe(400)
+    expect(await same.json()).toEqual({ error: 'invalid_format' })
+    const bad = await call(a, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'linkedin' })
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toEqual({ error: 'invalid_body' })
+    const other = await call(b, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'linkedin', format: 'text' })
+    expect(other.status).toBe(404)
   })
 })

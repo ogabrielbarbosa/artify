@@ -1,4 +1,5 @@
 import {
+  adaptPipelineCard,
   createPipelineCard,
   deletePipelineCard,
   reorderPipelineCard,
@@ -11,18 +12,21 @@ import type { AppEnv } from '../app.js'
 import { invalidBody, readBody } from '../http.js'
 
 const Status = z.enum(['idea', 'script', 'ready', 'published'])
-const Format = z.enum(['reel', 'carousel'])
+const Platform = z.enum(['instagram', 'linkedin'])
+const Format = z.enum(['reel', 'carousel', 'text', 'image', 'document', 'video'])
 const Title = z.string().trim().min(1)
 
 // O `content` é validado no core, pelo schema do formato (erro `invalid_content`).
 const CreateBody = z.object({
   title: Title,
+  platform: Platform,
   format: Format,
   status: Status.optional(),
   sourcePostId: z.string().optional(),
   sourceRedditPostId: z.string().optional(),
   content: z.unknown().optional(),
 })
+const AdaptBody = z.object({ platform: Platform, format: Format })
 const UpdateBody = z.object({
   title: Title.optional(),
   format: Format.optional(),
@@ -49,6 +53,11 @@ export function pipelineRoutes(deps: ActionDeps) {
       const body = await readBody(c, UpdateBody)
       if (!body) return invalidBody(c)
       return c.json({ card: await updatePipelineCard(deps, c.get('ctx'), c.req.param('id'), body) })
+    })
+    .post('/pipeline/:id/adapt', async (c) => {
+      const body = await readBody(c, AdaptBody)
+      if (!body) return invalidBody(c)
+      return c.json({ card: await adaptPipelineCard(deps, c.get('ctx'), { cardId: c.req.param('id'), ...body }) }, 201)
     })
     .post('/pipeline/:id/move', async (c) => {
       const body = await readBody(c, MoveBody)

@@ -16,7 +16,10 @@ import { PostSummary, postLine, selectPostSummaries } from './posts.js'
 import { REDDIT_COLUMNS, RedditPostSummary, redditLine, toRedditSummary, type RedditRow } from './reddit.js'
 
 const CardStatus = z.enum(['idea', 'script', 'ready', 'published'])
-const CardFormat = z.enum(['reel', 'carousel'])
+const CardFormat = z.enum(['reel', 'carousel', 'text', 'image', 'document', 'video'])
+// Entrada de criação: o MCP só cria no Instagram até a Task 14 (que adiciona `platform`).
+const InstagramCardFormat = z.enum(['reel', 'carousel'])
+const CardPlatform = z.enum(['instagram', 'linkedin'])
 const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free'])
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
 const STATUS_PT = { idea: 'ideia', script: 'roteiro', ready: 'pronto', published: 'publicado' } as const
@@ -25,6 +28,7 @@ const CardItem = z.object({
   id: z.string(),
   title: z.string(),
   status: CardStatus,
+  platform: CardPlatform,
   format: CardFormat,
   source_type: CardSource,
   origin: Origin,
@@ -35,6 +39,7 @@ type CardItemRow = {
   id: string
   title: string
   status: z.infer<typeof CardStatus>
+  platform: z.infer<typeof CardPlatform>
   format: z.infer<typeof CardFormat>
   source_type: z.infer<typeof CardSource>
   origin: z.infer<typeof Origin>
@@ -45,7 +50,7 @@ type CardItemRow = {
 const toItem = ({ sort_t: _s, updated_at, ...r }: CardItemRow) => ({ ...r, updated_at: toSaoPauloIso(updated_at)! })
 
 const cardLine = (c: z.infer<typeof CardItem>) =>
-  `- [${STATUS_PT[c.status]}] ${c.title} (${c.format}, fonte ${c.source_type}, id ${c.id})`
+  `- [${STATUS_PT[c.status]}] ${c.title} (${c.platform}/${c.format}, fonte ${c.source_type}, id ${c.id})`
 
 // ---------------------------------------------------------------------------
 // list_pipeline
@@ -53,7 +58,8 @@ const cardLine = (c: z.infer<typeof CardItem>) =>
 
 const ListPipelineInput = z.object({
   status: CardStatus.optional().describe('Só cards neste status: `idea`, `script`, `ready` ou `published`.'),
-  format: CardFormat.optional().describe('Só cards deste formato: `reel` ou `carousel`.'),
+  platform: CardPlatform.optional().describe('Só cards desta rede: `instagram` ou `linkedin`.'),
+  format: CardFormat.optional().describe('Só cards deste formato: `reel`, `carousel`, `text`, `image`, `document` ou `video`.'),
   limit: limitArg,
   cursor: cursorArg,
 })
@@ -85,11 +91,12 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
       const conds: SQL[] = [dsql`c.company_id = ${ctx.companyId}::uuid`]
       if (args.status) conds.push(dsql`c.status = ${args.status}::public.card_status`)
+      if (args.platform) conds.push(dsql`c.platform = ${args.platform}::public.platform`)
       if (args.format) conds.push(dsql`c.format = ${args.format}::public.card_format`)
       if (after) conds.push(dsql`(c.updated_at, c.id) < (${after.t}::timestamptz, ${after.id}::uuid)`)
       const rows = [
         ...(await tx.execute<CardItemRow>(dsql`
-          select c.id, c.title, c.status, c.format, c.source_type, c.origin, c.origin_detail, c.updated_at,
+          select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.updated_at,
             c.updated_at::text as sort_t
           from public.pipeline_card c
           where ${dsql.join(conds, dsql` and `)}
@@ -143,7 +150,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           published_post_id: string | null
         }
       >(dsql`
-        select c.id, c.title, c.status, c.format, c.source_type, c.origin, c.origin_detail, c.updated_at,
+        select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.created_at, c.source_post_id, c.source_reddit_post_id,
           c.published_post_id
         from public.pipeline_card c
@@ -222,7 +229,8 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
   id: r.id,
   title: r.title,
   status: r.status,
-  format: r.format as CardOutput['format'], // provisório até as tools conhecerem os formatos do LinkedIn
+  platform: r.platform,
+  format: r.format,
   source_type: r.sourceType,
   origin: r.origin,
   origin_detail: r.originDetail,
@@ -236,7 +244,7 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
 
 const NewCardInput = z.object({
   title: z.string().min(1).describe('Título curto da ideia.'),
-  format: CardFormat.describe('`reel` ou `carousel`.'),
+  format: InstagramCardFormat.describe('`reel` ou `carousel`.'),
   status: CardStatus.optional().describe('Coluna inicial (padrão `idea`).'),
   source_post_id: z
     .string()
@@ -254,6 +262,7 @@ type NewCardInput = z.infer<typeof NewCardInput>
 
 const toNewCard = (c: NewCardInput) => ({
   title: c.title,
+  platform: 'instagram' as const,
   format: c.format,
   ...(c.status !== undefined ? { status: c.status } : {}),
   ...(c.source_post_id !== undefined ? { sourcePostId: c.source_post_id } : {}),

@@ -255,6 +255,7 @@ describe('Biblioteca', () => {
     expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toEqual({
       sourceRedditPostId: 'r-1',
       title: 'Por que implante dentário é tão caro no Brasil?',
+      platform: 'instagram',
       format: 'reel',
     })
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/pipeline?card=card-1'))

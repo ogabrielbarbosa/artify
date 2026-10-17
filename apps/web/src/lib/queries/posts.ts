@@ -451,7 +451,7 @@ export type CardSourceInput =
 export async function createCardFromSource(input: CardSourceInput, companyId?: string): Promise<ApiPipelineCard> {
   const { card } = await apiFetch<{ card: ApiPipelineCard }>('/v1/pipeline', {
     method: 'POST',
-    json: input,
+    json: { platform: 'instagram', ...input },
     ...(companyId === undefined ? {} : { companyId }),
   })
   return card
