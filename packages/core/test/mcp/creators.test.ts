@@ -95,6 +95,46 @@ describe('filtro por rede', () => {
   })
 })
 
+describe('LinkedIn: nome solto, wording e hook', () => {
+  it('nome solto com platform linkedin resolve o LinkedIn mesmo sendo um @ válido do Instagram; sem platform, o Instagram', async () => {
+    await adminSql`insert into public.account (company_id, creator_id, kind, platform, handle, origin)
+      values (${u.companyId}, null, 'reference', 'linkedin', 'johnsmith', 'web'), (${u.companyId}, null, 'reference', 'instagram', 'johnsmith', 'web')`
+    const li = await call('get_account_overview', { account: 'johnsmith', platform: 'linkedin' }, u)
+    expect(li.structuredContent).toMatchObject({ account: { platform: 'linkedin', handle: 'johnsmith' } })
+    const ig = await call('get_account_overview', { account: 'johnsmith' }, u)
+    expect(ig.structuredContent).toMatchObject({ account: { platform: 'instagram', handle: 'johnsmith' } })
+  })
+
+  it('posting_time_performance filtra por platform e cita as duas redes', async () => {
+    const res = await call('posting_time_performance', { platform: 'linkedin', period_days: 365 }, u)
+    expect(res.isError).toBeUndefined()
+    expect((res.structuredContent as any).account.handle).toBe('meu-li')
+    const def = (await import('../../src/mcp/index.js')).TOOLS.find((t) => t.name === 'posting_time_performance')!
+    expect(def.description).toMatch(/Instagram ou do LinkedIn/)
+    expect(def.description).toMatch(/`platform`/)
+  })
+
+  it('get_post do LinkedIn: hook cai no text_hook, texto fala engajamento e views têm o motivo da rede', async () => {
+    await adminSql`update public.post_analysis set text_hook = 'Primeira linha do post' where post_id = ${liPostId}`
+    const res = await call('get_post', { post_id: liPostId }, u)
+    const d = res.structuredContent as any
+    expect(d.spoken_hook).toBe('Primeira linha do post')
+    expect(d.views_null_reason).toBe('not_exposed_by_platform')
+    expect(res.content[0].text).toMatch(/engajamento/)
+    expect(res.content[0].text).not.toMatch(/ views, /)
+  })
+
+  it('get_account_overview do LinkedIn traz engajamento e não imprime views', async () => {
+    const res = await call('get_account_overview', { account: 'meu-li', platform: 'linkedin', period_days: 365 }, u)
+    const d = res.structuredContent as any
+    expect(d.engagement).toBeGreaterThan(0)
+    expect(d.median_engagement).toBeGreaterThan(0)
+    expect(d.views_null_reason).toBe('not_exposed_by_platform')
+    expect(res.content[0].text).toMatch(/engajamento/)
+    expect(res.content[0].text).not.toMatch(/ views; somas/)
+  })
+})
+
 describe('get_post / analyze_post_url com LinkedIn', () => {
   it('get_post acha um post pela URL do LinkedIn', async () => {
     const res = await call('get_post', { url: 'https://www.linkedin.com/posts/fulano_x-activity-7250000000000000000-AbCd' }, u)

@@ -26,11 +26,12 @@ export async function resolveAccountRef(
   let by
   if (isUuid(key)) by = eq(schema.account.id, key.toLowerCase())
   else {
-    let found = detectProfile(key)
-    if (!found && platform === 'linkedin') {
+    let found: ReturnType<typeof detectProfile>
+    if (platform === 'linkedin' && !/[/:.]/.test(key)) {
+      // Nome solto com `platform: linkedin` é handle do LinkedIn, mesmo que também seja um @ válido do Instagram.
       const bare = key.replace(/^@/, '').toLowerCase()
-      if (LI_BARE.test(bare)) found = { platform: 'linkedin', handle: bare }
-    }
+      found = LI_BARE.test(bare) ? { platform: 'linkedin', handle: bare } : null
+    } else found = detectProfile(key)
     if (!found || (platform && found.platform !== platform)) throw new ActionError('not_found')
     by = and(eq(schema.account.platform, found.platform), eq(schema.account.handle, found.handle))
   }

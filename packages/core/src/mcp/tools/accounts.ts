@@ -10,6 +10,7 @@ import {
   metricFields,
   metricWithReason,
   platformArg,
+  viewsReason,
   toNumber,
   toSaoPauloIso,
 } from '../format.js'
@@ -145,7 +146,7 @@ const OverviewOutput = z.object({
   period_days: z.number().int(),
   period_start: z.string(),
   period_end: z.string(),
-  ...metricFields(['followers_start', 'followers_end', 'followers_change', 'median_views', 'views', 'likes', 'comments'] as const),
+  ...metricFields(['followers_start', 'followers_end', 'followers_change', 'median_views', 'views', 'likes', 'comments', 'engagement', 'median_engagement'] as const),
   posts: z.number().int().describe('Posts publicados no período.'),
   top_posts: z.array(PostSummary).describe('Os 3 melhores posts do período: por views no Instagram, por outlier de engajamento no LinkedIn.'),
 })
@@ -156,7 +157,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
   description:
     'Use para avaliar como uma conta do Instagram ou do LinkedIn (a sua ou de um rival) foi no período: seguidores ' +
     'no início e no fim e a variação, posts publicados, mediana de views, somas de views, curtidas e comentários e ' +
-    'os 3 melhores posts. O LinkedIn não tem views: as métricas de views vêm nulas e vale o engajamento.',
+    'os 3 melhores posts. O LinkedIn não expõe views: as métricas de views vêm nulas (`not_exposed_by_platform`) e valem `engagement` e `median_engagement`.',
   input: OverviewInput,
   output: OverviewOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -185,6 +186,17 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         where p.account_id = ${acc.id}::uuid and p.company_id = ${ctx.companyId}::uuid
           and p.posted_at >= ${from}::timestamptz and p.posted_at < ${to}::timestamptz
       `)
+      const [eng] =
+        acc.platform === 'linkedin'
+          ? await tx.execute<{ engagement: string | null; median_engagement: string | null }>(dsql`
+              with s as (
+                select public.post_score_metric(p.platform, p.views, p.likes, p.comments, p.shares) as v
+                from public.post p
+                where p.account_id = ${acc.id}::uuid and p.company_id = ${ctx.companyId}::uuid
+                  and p.posted_at >= ${from}::timestamptz and p.posted_at < ${to}::timestamptz)
+              select sum(v)::numeric as engagement, (percentile_cont(0.5) within group (order by v))::numeric as median_engagement
+              from s where v is not null`)
+          : [undefined]
       const top = await selectPostSummaries(tx, {
         companyId: ctx.companyId,
         where: [
@@ -217,8 +229,10 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         ...metricWithReason('followers_start', start),
         ...metricWithReason('followers_end', end),
         ...metricWithReason('followers_change', change),
-        ...metricWithReason('median_views', toNumber(m?.median_views)),
-        ...metricWithReason('views', toNumber(s?.views)),
+        ...metricWithReason('median_views', acc.platform === 'linkedin' ? null : toNumber(m?.median_views), viewsReason(acc.platform)),
+        ...metricWithReason('views', acc.platform === 'linkedin' ? null : toNumber(s?.views), viewsReason(acc.platform)),
+        ...metricWithReason('engagement', toNumber(eng?.engagement)),
+        ...metricWithReason('median_engagement', toNumber(eng?.median_engagement)),
         // Sem posts no período não há curtida a esconder: a soma só não existe.
         ...metricWithReason('likes', toNumber(s?.likes), (s?.posts ?? 0) === 0 ? 'not_provided' : 'hidden_by_account'),
         ...metricWithReason('comments', toNumber(s?.comments)),
@@ -229,8 +243,12 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
       const signed = (n: number | null) => (n === null ? 'desconhecida' : `${n > 0 ? '+' : ''}${fmtNumber(n)}`)
       const lines = [
         `@${acc.handle} (${NETWORK_PT[acc.platform]}) nos últimos ${days} dias: seguidores ${fmtNumber(start)} → ${fmtNumber(end)} (variação ${signed(change)}).`,
-        `${data.posts} posts; mediana de ${fmtNumber(data.median_views)} views; somas: ${fmtNumber(data.views)} views, ` +
-          `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`,
+        acc.platform === 'linkedin'
+          ? `${data.posts} posts; mediana de engajamento ${fmtNumber(data.median_engagement)}; soma ${fmtNumber(data.engagement)} ` +
+            `(curtidas + 2×comentários + 3×compartilhamentos; o LinkedIn não expõe views); ` +
+            `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`
+          : `${data.posts} posts; mediana de ${fmtNumber(data.median_views)} views; somas: ${fmtNumber(data.views)} views, ` +
+            `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`,
         data.top_posts.length ? `Top 3 por ${acc.platform === 'linkedin' ? 'outlier de engajamento' : 'views'}:` : 'Nenhum post no período.',
         ...data.top_posts.map(postLine),
       ]

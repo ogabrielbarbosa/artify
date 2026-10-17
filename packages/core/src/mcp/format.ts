@@ -94,8 +94,8 @@ export const fmtNumber = (n: number | null) => (n === null ? 'desconhecido' : nf
 // Métricas nulas
 // ---------------------------------------------------------------------------
 
-/** Por que uma métrica veio nula: curtidas ocultas pela conta ou dado não fornecido. */
-export const NullReason = z.enum(['hidden_by_account', 'not_provided'])
+/** Por que uma métrica veio nula: curtidas ocultas pela conta, dado não fornecido ou rede que não expõe a métrica (views no LinkedIn). */
+export const NullReason = z.enum(['hidden_by_account', 'not_provided', 'not_exposed_by_platform'])
 export type NullReason = z.infer<typeof NullReason>
 
 /**
@@ -126,6 +126,14 @@ export function metricFields<const K extends readonly string[]>(
   }
   return shape as never
 }
+
+/** Views no LinkedIn: a rede não expõe; no Instagram, a regra comum. */
+export const viewsReason = (platform: 'instagram' | 'linkedin'): NullReason =>
+  platform === 'linkedin' ? 'not_exposed_by_platform' : 'not_provided'
+
+/** Engajamento do LinkedIn: curtidas + 2 × comentários + 3 × compartilhamentos (nulo sem curtidas). */
+export const engagementOf = (likes: number | null, comments: number | null, shares: number | null): number | null =>
+  likes === null ? null : likes + 2 * (comments ?? 0) + 3 * (shares ?? 0)
 
 /** numeric/bigint do Postgres chegam como texto: número ou nulo. */
 export const toNumber = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))

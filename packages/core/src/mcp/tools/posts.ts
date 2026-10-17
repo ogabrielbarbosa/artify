@@ -18,7 +18,9 @@ import {
   metricFields,
   metricWithReason,
   NullReason,
+  engagementOf,
   platformArg,
+  viewsReason,
   toNumber,
   toSaoPauloIso,
 } from '../format.js'
@@ -57,7 +59,7 @@ export const PostSummary = z.object({
     .describe('Métrica do post (`score_metric`) ÷ mediana dos 20 posts anteriores da conta. Nulo com menos de 5 anteriores.'),
   outlier_tier: OutlierTier.nullable(),
   topic: z.string().nullable(),
-  spoken_hook: z.string().nullable().describe('Hook falado do reel ou, no carrossel, o texto do slide 1.'),
+  spoken_hook: z.string().nullable().describe('Hook falado do reel, o texto do slide 1 do carrossel ou, no LinkedIn, as primeiras linhas do texto.'),
   analysis_status: AnalysisStatus,
   url: z.string().nullable(),
 })
@@ -97,7 +99,7 @@ function toSummary(r: SummaryRow): PostSummary {
     platform: r.platform,
     format: r.format,
     posted_at: toSaoPauloIso(r.posted_at),
-    ...metricWithReason('views', r.views),
+    ...metricWithReason('views', r.views, viewsReason(r.platform)),
     ...metricWithReason('likes', r.likes),
     ...metricWithReason('comments', r.comments),
     ...metricWithReason('shares', r.shares),
@@ -146,12 +148,12 @@ export async function selectPostSummaries(
     select
       p.id, p.account_id, acc.handle as account_handle, acc.kind as account_kind, p.platform, p.score_metric, p.format, p.posted_at,
       p.views, p.likes, p.comments, p.shares, p.outlier_score, p.outlier_tier, p.analysis_status, p.url,
-      la.topic, coalesce(la.spoken_hook, la.slides -> 0 ->> 'text') as spoken_hook,
+      la.topic, coalesce(la.spoken_hook, la.text_hook, la.slides -> 0 ->> 'text') as spoken_hook,
       ${k}::text as sort_k, ${SORT_TIME}::text as sort_t
     from public.post_with_score p
     join public.account acc on acc.id = p.account_id and acc.company_id = p.company_id
     left join lateral (
-      select pa.topic, pa.spoken_hook, pa.slides
+      select pa.topic, pa.spoken_hook, pa.text_hook, pa.slides
       from public.post_analysis pa
       where pa.post_id = p.id and pa.company_id = p.company_id
       order by pa.created_at desc, pa.id desc
@@ -438,7 +440,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
         ...metricWithReason('baseline_median', round(baseline)),
         snapshots: [...snaps].map((s) => ({
           captured_at: toSaoPauloIso(s.captured_at)!,
-          ...metricWithReason('views', s.views),
+          ...metricWithReason('views', s.views, viewsReason(summary.platform)),
           ...metricWithReason('likes', s.likes),
           ...metricWithReason('comments', s.comments),
           ...metricWithReason('shares', s.shares),
@@ -447,7 +449,10 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
       }
 
       const lines = [
-        `Post de @${data.account_handle} (${data.platform}/${data.format}, ${data.posted_at ?? 'sem data'}): ${fmtNumber(data.views)} views, ` +
+        `Post de @${data.account_handle} (${data.platform}/${data.format}, ${data.posted_at ?? 'sem data'}): ` +
+          (data.platform === 'linkedin'
+            ? `engajamento ${fmtNumber(engagementOf(data.likes, data.comments, data.shares))} (curtidas + 2×comentários + 3×compartilhamentos; o LinkedIn não expõe views), `
+            : `${fmtNumber(data.views)} views, `) +
           `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`,
         data.outlier_score === null
           ? 'Outlier: sem base suficiente (menos de 5 posts anteriores).'
@@ -603,7 +608,9 @@ export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof Times
   name: 'posting_time_performance',
   title: 'Desempenho por horário de postagem',
   description:
-    'Use para descobrir em que dias e horários os posts de uma conta (por padrão, a própria) rendem mais. ' +
+    'Use para descobrir em que dias e horários os posts de uma conta do Instagram ou do LinkedIn (por padrão, a ' +
+    'própria) rendem mais. Passe `platform` (ou `account`) para escolher a rede quando há conta própria nas duas. ' +
+    'O LinkedIn não expõe views: lá `median_views` vem nulo e vale `median_outlier` (engajamento). ' +
     'Devolve a grade dia da semana × faixa de 3 h no horário de São Paulo (posts, mediana de views e de outlier) ' +
     'e as 3 melhores janelas em texto. Só conta janelas com pelo menos 2 posts.',
   input: TimesInput,
@@ -615,8 +622,8 @@ export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof Times
       let acc
       if (args.account) acc = await resolveAccountRef(tx, ctx, args.account, args.platform)
       else {
-        const [own] = await tx.execute<{ id: string; handle: string; kind: z.infer<typeof AccountKind> }>(dsql`
-          select id, handle, kind from public.account
+        const [own] = await tx.execute<{ id: string; platform: z.infer<typeof platformArg>; handle: string; kind: z.infer<typeof AccountKind> }>(dsql`
+          select id, platform, handle, kind from public.account
           where company_id = ${ctx.companyId}::uuid and kind = 'own'
             ${args.platform ? dsql`and platform = ${args.platform}::public.platform` : dsql``}
           order by created_at, handle limit 1`)
@@ -644,7 +651,7 @@ export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof Times
           dow: h.dow,
           bucket: h.bucket,
           posts: h.posts,
-          ...metricWithReason('median_views', viewsOf.get(`${h.dow}:${h.bucket}`) ?? null),
+          ...metricWithReason('median_views', viewsOf.get(`${h.dow}:${h.bucket}`) ?? null, viewsReason(acc.platform)),
           ...metricWithReason('median_outlier', round(toNumber(h.median_score))),
         }))
         .sort((x, y) => x.dow - y.dow || x.bucket - y.bucket)
