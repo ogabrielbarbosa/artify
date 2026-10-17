@@ -4,7 +4,7 @@ import { withUser, type Tx } from '@repo/db'
 import { ActionError, isUuid } from '../../actions/deps.js'
 import { analyzePostUrl } from '../../actions/accounts.js'
 import { deletePosts, reanalyzePosts, searchPosts } from '../../actions/posts.js'
-import { normalizePostUrl } from '../../normalize.js'
+import { detectPost } from '../../normalize.js'
 import type { ToolDef } from '../define.js'
 import {
   CONFIRM_FIRST,
@@ -18,6 +18,7 @@ import {
   metricFields,
   metricWithReason,
   NullReason,
+  platformArg,
   toNumber,
   toSaoPauloIso,
 } from '../format.js'
@@ -32,7 +33,8 @@ import { resolveAccountRef } from '../refs.js'
 export const OUTLIER_TIERS = ['viral', 'hit', 'above_average', 'average', 'below_average'] as const
 export const OutlierTier = z.enum(OUTLIER_TIERS)
 export const AccountKind = z.enum(['own', 'rival', 'reference'])
-export const PostFormat = z.enum(['reel', 'carousel', 'image'])
+export const PostFormat = z.enum(['reel', 'carousel', 'image', 'text', 'document', 'video'])
+const ScoreMetric = z.enum(['views', 'engagement'])
 const AnalysisStatus = z.enum(['pending', 'done', 'failed'])
 
 export const POST_METRICS = ['views', 'likes', 'comments', 'shares'] as const
@@ -42,13 +44,17 @@ export const PostSummary = z.object({
   account_id: z.string(),
   account_handle: z.string(),
   account_kind: AccountKind,
+  platform: platformArg,
   format: PostFormat,
   posted_at: z.string().nullable(),
   ...metricFields(POST_METRICS),
+  score_metric: ScoreMetric.describe(
+    'Métrica do `outlier_score`: `views` no Instagram; `engagement` (curtidas + 2×comentários + 3×compartilhamentos) no LinkedIn, que não tem views.',
+  ),
   outlier_score: z
     .number()
     .nullable()
-    .describe('Views ÷ mediana dos 20 posts anteriores da conta. Nulo com menos de 5 anteriores.'),
+    .describe('Métrica do post (`score_metric`) ÷ mediana dos 20 posts anteriores da conta. Nulo com menos de 5 anteriores.'),
   outlier_tier: OutlierTier.nullable(),
   topic: z.string().nullable(),
   spoken_hook: z.string().nullable().describe('Hook falado do reel ou, no carrossel, o texto do slide 1.'),
@@ -62,6 +68,8 @@ type SummaryRow = {
   account_id: string
   account_handle: string
   account_kind: PostSummary['account_kind']
+  platform: PostSummary['platform']
+  score_metric: PostSummary['score_metric']
   format: PostSummary['format']
   posted_at: string | null
   views: number | null
@@ -86,12 +94,14 @@ function toSummary(r: SummaryRow): PostSummary {
     account_id: r.account_id,
     account_handle: r.account_handle,
     account_kind: r.account_kind,
+    platform: r.platform,
     format: r.format,
     posted_at: toSaoPauloIso(r.posted_at),
     ...metricWithReason('views', r.views),
     ...metricWithReason('likes', r.likes),
     ...metricWithReason('comments', r.comments),
     ...metricWithReason('shares', r.shares),
+    score_metric: r.score_metric,
     outlier_score: round(toNumber(r.outlier_score)),
     outlier_tier: r.outlier_tier,
     topic: r.topic,
@@ -134,7 +144,7 @@ export async function selectPostSummaries(
   }
   const rows = await tx.execute<SummaryRow>(dsql`
     select
-      p.id, p.account_id, acc.handle as account_handle, acc.kind as account_kind, p.format, p.posted_at,
+      p.id, p.account_id, acc.handle as account_handle, acc.kind as account_kind, p.platform, p.score_metric, p.format, p.posted_at,
       p.views, p.likes, p.comments, p.shares, p.outlier_score, p.outlier_tier, p.analysis_status, p.url,
       la.topic, coalesce(la.spoken_hook, la.slides -> 0 ->> 'text') as spoken_hook,
       ${k}::text as sort_k, ${SORT_TIME}::text as sort_t
@@ -168,7 +178,8 @@ export function tierCounts(posts: PostSummary[]): string {
 export function postLine(p: PostSummary): string {
   const date = p.posted_at ? p.posted_at.slice(0, 10) : 'sem data'
   const score = p.outlier_score === null ? '' : ` ${String(p.outlier_score).replace('.', ',')}x ${p.outlier_tier}`
-  return `- @${p.account_handle} ${p.format} ${date}:${score} ${fmtNumber(p.views)} views${p.topic ? ` — ${p.topic}` : ''} (id ${p.id})`
+  const reach = p.platform === 'linkedin' ? `${fmtNumber(p.likes)} curtidas` : `${fmtNumber(p.views)} views`
+  return `- @${p.account_handle} ${p.platform}/${p.format} ${date}:${score} ${reach}${p.topic ? ` — ${p.topic}` : ''} (id ${p.id})`
 }
 
 /** `since`/`until`: data (dia de São Paulo) ou data e hora ISO 8601. */
@@ -183,8 +194,13 @@ export const asTimestamp = (v: string) => (v.length === 10 ? `${v}T00:00:00-03:0
 // list_posts
 // ---------------------------------------------------------------------------
 
+const platformFilter = platformArg
+  .optional()
+  .describe('Só desta rede: `instagram` ou `linkedin`. Omita para ver as duas.')
+
 const ListPostsInput = z.object({
-  account: z.string().min(1).optional().describe('Conta: id ou @ (com ou sem `@`).'),
+  account: z.string().min(1).optional().describe('Conta: id, @ do Instagram ou link `/in/` do LinkedIn.'),
+  platform: platformFilter,
   kind: AccountKind.optional().describe('Tipo de conta: `own` (própria), `rival` ou `reference`.'),
   format: PostFormat.optional(),
   since: dateArg('Posts publicados a partir de'),
@@ -219,8 +235,9 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
   name: 'list_posts',
   title: 'Listar posts',
   description:
-    'Use para navegar pelos posts coletados (próprios, de rivais e referências) com filtros: conta, tipo de conta, ' +
-    'formato, período, tier de outlier. Ordena por `recent`, `views`, `outlier` ou `comments`. Devolve resumos ' +
+    'Use para navegar pelos posts coletados do Instagram e do LinkedIn (próprios, de rivais e referências) com ' +
+    'filtros: rede (`platform`; passe quando o usuário falar de uma rede só), conta, tipo de conta, formato, ' +
+    'período, tier de outlier. Ordena por `recent`, `views`, `outlier` ou `comments`. Devolve resumos ' +
     '(métricas, outlier, tema e hook), sem transcrição; para o post completo use `get_post`. ' +
     'Pagina com `cursor` (`next_cursor` da resposta anterior).',
   input: ListPostsInput,
@@ -234,10 +251,11 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
       const where: SQL[] = []
       let handle: string | null = null
       if (args.account) {
-        const acc = await resolveAccountRef(tx, ctx, args.account)
+        const acc = await resolveAccountRef(tx, ctx, args.account, args.platform)
         handle = acc.handle
         where.push(dsql`p.account_id = ${acc.id}::uuid`)
       }
+      if (args.platform) where.push(dsql`p.platform = ${args.platform}::public.platform`)
       if (args.kind) where.push(dsql`acc.kind = ${args.kind}::public.account_kind`)
       if (args.format) where.push(dsql`p.format = ${args.format}::public.post_format`)
       if (args.since) where.push(dsql`p.posted_at >= ${asTimestamp(args.since)}::timestamptz`)
@@ -274,7 +292,7 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
 
 const GetPostInput = z.object({
   post_id: z.string().min(1).optional().describe('Id do post (de `list_posts`, `top_outliers` etc.).'),
-  url: z.string().min(1).optional().describe('Link do post no Instagram (`/p/`, `/reel/`), se não tiver o id.'),
+  url: z.string().min(1).optional().describe('Link do post no Instagram (`/p/`, `/reel/`) ou no LinkedIn (`/posts/…`, `/feed/update/…`), se não tiver o id.'),
 })
 
 const Snapshot = z.object({ captured_at: z.string(), ...metricFields(POST_METRICS) })
@@ -309,7 +327,7 @@ const GetPostOutput = PostSummary.extend({
   is_pinned: z.boolean(),
   metrics_updated_at: z.string().nullable(),
   analysis_error: z.string().nullable(),
-  baseline_median: z.number().nullable().describe('Mediana de views dos 20 posts anteriores da conta.'),
+  baseline_median: z.number().nullable().describe('Mediana da métrica (`score_metric`) dos 20 posts anteriores da conta.'),
   baseline_median_null_reason: NullReason.nullable(),
   snapshots: z.array(Snapshot).describe('Métricas ao longo do tempo, da mais antiga à mais recente.'),
   analysis: Analysis.nullable().describe('Análise mais recente (transcrição ou slides e todos os campos).'),
@@ -332,9 +350,6 @@ const ANALYSIS_COLUMNS = [
   'content_structure',
   'cta',
 ] as const
-
-/** O código do post no link normalizado (`https://www.instagram.com/p/<code>/`). */
-export const shortcodeOf = (normalized: string) => normalized.split('/').at(-2)!
 
 /** Análise mais recente do post (transcrição ou slides e todos os campos), ou nula. */
 export async function readLatestAnalysis(tx: Tx, companyId: string, postId: string): Promise<Analysis | null> {
@@ -359,8 +374,9 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
   name: 'get_post',
   title: 'Post completo',
   description:
-    'Use quando precisar do post inteiro para estudar ou se inspirar: métricas e histórico (`snapshots`), outlier ' +
-    'com a mediana de base, legenda e a análise completa (transcrição ou slides, hooks, estrutura, CTA). ' +
+    'Use quando precisar do post inteiro (Instagram ou LinkedIn) para estudar ou se inspirar: métricas e histórico ' +
+    '(`snapshots`), outlier com a mediana de base, legenda e a análise completa (transcrição, slides ou texto, ' +
+    'hooks, estrutura, CTA). ' +
     'Passe `post_id` ou `url`. Post que não está na biblioteca → `not_found`; aí use `analyze_post_url`.',
   input: GetPostInput,
   output: GetPostOutput,
@@ -372,9 +388,9 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
       if (!isUuid(args.post_id)) throw new ActionError('not_found')
       by = dsql`p.id = ${args.post_id.toLowerCase()}::uuid`
     } else {
-      const normalized = normalizePostUrl(args.url!)
-      if (!normalized) throw new ActionError('invalid_url')
-      by = dsql`p.platform = 'instagram' and p.external_id = ${shortcodeOf(normalized)}`
+      const detected = detectPost(args.url!)
+      if (!detected) throw new ActionError('invalid_url')
+      by = dsql`p.platform = ${detected.platform}::public.platform and p.external_id = ${detected.externalId}`
     }
 
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
@@ -431,11 +447,11 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
       }
 
       const lines = [
-        `Post de @${data.account_handle} (${data.format}, ${data.posted_at ?? 'sem data'}): ${fmtNumber(data.views)} views, ` +
+        `Post de @${data.account_handle} (${data.platform}/${data.format}, ${data.posted_at ?? 'sem data'}): ${fmtNumber(data.views)} views, ` +
           `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`,
         data.outlier_score === null
           ? 'Outlier: sem base suficiente (menos de 5 posts anteriores).'
-          : `Outlier: ${String(data.outlier_score).replace('.', ',')}x (${data.outlier_tier}) sobre a mediana de ${fmtNumber(data.baseline_median)} views.`,
+          : `Outlier: ${String(data.outlier_score).replace('.', ',')}x (${data.outlier_tier}) sobre a mediana de ${fmtNumber(data.baseline_median)} ${data.score_metric === 'engagement' ? 'de engajamento' : 'views'}.`,
         analysis
           ? `Análise (${analysis.model}): tema "${analysis.topic ?? '—'}"; hook "${data.spoken_hook ?? '—'}".`
           : `Sem análise ainda (status ${data.analysis_status}).`,
@@ -453,6 +469,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
 const SearchPostsInput = z.object({
   query: z.string().trim().min(1).describe('O que procurar, em linguagem natural (ex.: "preço de clareamento").'),
   kind: AccountKind.optional().describe('Só posts de contas deste tipo.'),
+  platform: platformFilter,
   limit: limitArg,
 })
 
@@ -463,8 +480,9 @@ export const searchPostsTool: ToolDef<typeof SearchPostsInput, typeof SearchPost
   name: 'search_posts',
   title: 'Buscar posts por assunto',
   description:
-    'Use para achar posts já analisados sobre um assunto, por significado e não só por palavra (busca semântica ' +
-    'sobre tema e hook). Bom para "o que já foi feito sobre X?". Devolve resumos com `similarity`.',
+    'Use para achar posts já analisados (Instagram e LinkedIn) sobre um assunto, por significado e não só por ' +
+    'palavra (busca semântica sobre tema e hook). Passe `platform` para uma rede só. Bom para "o que já foi ' +
+    'feito sobre X?". Devolve resumos com `similarity`.',
   input: SearchPostsInput,
   output: SearchPostsOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -472,6 +490,7 @@ export const searchPostsTool: ToolDef<typeof SearchPostsInput, typeof SearchPost
     const hits = await searchPosts(tc.deps, ctx, {
       query: args.query,
       ...(args.kind ? { kind: args.kind } : {}),
+      ...(args.platform ? { platform: args.platform } : {}),
       ...(args.limit ? { limit: args.limit } : {}),
     })
     const posts = hits.length
@@ -500,6 +519,7 @@ export const searchPostsTool: ToolDef<typeof SearchPostsInput, typeof SearchPost
 
 const TopOutliersInput = z.object({
   kind: z.enum(['own', 'rival', 'all']).optional().describe('`own` (só os seus), `rival` ou `all` (padrão).'),
+  platform: platformFilter,
   period_days: z.number().int().min(1).max(365).optional().describe('Janela em dias até hoje (padrão 30).'),
   min_tier: OutlierTier.optional().describe(
     'Tier mínimo (padrão `hit`), na ordem viral > hit > above_average > average > below_average.',
@@ -513,8 +533,10 @@ export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutlier
   name: 'top_outliers',
   title: 'Posts que mais performaram',
   description:
-    'Use para achar o que funcionou: os posts com maior outlier (views acima da mediana da própria conta) no ' +
-    'período, seus ou de rivais. É o ponto de partida para gerar ideias. Ordenado por `outlier_score`.',
+    'Use para achar o que funcionou: os posts com maior outlier no período, seus ou de rivais. No Instagram o ' +
+    'outlier é views sobre a mediana da própria conta; no LinkedIn (sem views) é o engajamento ' +
+    '(`score_metric`). Passe `platform` quando o usuário falar de uma rede só (ex.: "meu LinkedIn"). É o ponto ' +
+    'de partida para gerar ideias. Ordenado por `outlier_score`.',
   input: TopOutliersInput,
   output: TopOutliersOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -528,6 +550,7 @@ export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutlier
       dsql`p.posted_at >= now() - make_interval(days => ${days})`,
     ]
     if (kind !== 'all') where.push(dsql`acc.kind = ${kind}::public.account_kind`)
+    if (args.platform) where.push(dsql`p.platform = ${args.platform}::public.platform`)
     const rows = await withUser(tc.deps.sql, ctx.userId, (tx) =>
       selectPostSummaries(tx, { companyId: ctx.companyId, where, sort: 'outlier', limit: args.limit ?? 20 }),
     )
@@ -547,7 +570,8 @@ export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutlier
 // ---------------------------------------------------------------------------
 
 const TimesInput = z.object({
-  account: z.string().min(1).optional().describe('Conta: id ou @. Padrão: a conta própria.'),
+  account: z.string().min(1).optional().describe('Conta: id, @ do Instagram ou link `/in/` do LinkedIn. Padrão: a conta própria.'),
+  platform: platformFilter.describe('Rede da conta própria quando `account` é omitido (padrão: a primeira conta própria).'),
   period_days: z.number().int().min(1).max(365).optional().describe('Janela em dias até agora (padrão 90).'),
 })
 
@@ -589,13 +613,14 @@ export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof Times
     const days = args.period_days ?? 90
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
       let acc
-      if (args.account) acc = await resolveAccountRef(tx, ctx, args.account)
+      if (args.account) acc = await resolveAccountRef(tx, ctx, args.account, args.platform)
       else {
         const [own] = await tx.execute<{ id: string; handle: string; kind: z.infer<typeof AccountKind> }>(dsql`
           select id, handle, kind from public.account
           where company_id = ${ctx.companyId}::uuid and kind = 'own'
+            ${args.platform ? dsql`and platform = ${args.platform}::public.platform` : dsql``}
           order by created_at, handle limit 1`)
-        if (!own) throw new ActionError('not_found', 'a company não tem conta própria; passe `account`')
+        if (!own) throw new ActionError('not_found', 'a company não tem conta própria nessa rede; passe `account`')
         acc = own
       }
       const [range] = await tx.execute<{ from: string; to: string }>(dsql`
@@ -655,7 +680,7 @@ export const postingTimePerformanceTool: ToolDef<typeof TimesInput, typeof Times
 // ---------------------------------------------------------------------------
 
 const AnalyzeUrlInput = z.object({
-  url: z.string().min(1).describe('Link do post no Instagram (`/p/`, `/reel/`, `/tv/`), com ou sem parâmetros.'),
+  url: z.string().min(1).describe('Link do post no Instagram (`/p/`, `/reel/`, `/tv/`) ou do LinkedIn (`/posts/…`, `/feed/update/…`), com ou sem parâmetros.'),
 })
 const AnalyzeUrlOutput = z.object({
   job_id: z.string().nullable().describe('Job da análise; nulo quando o post já estava analisado.'),
@@ -668,21 +693,21 @@ export const analyzePostUrlTool: ToolDef<typeof AnalyzeUrlInput, typeof AnalyzeU
   name: 'analyze_post_url',
   title: 'Analisar post por link',
   description:
-    'Use quando o usuário mandar o link de um post do Instagram para estudar (de qualquer conta). Se o post já ' +
-    'está na biblioteca e analisado, devolve a análise na hora; senão coleta e analisa (transcrição ou slides, ' +
-    'hooks, estrutura) e depois o post aparece em `get_post`.',
+    'Use quando o usuário mandar o link de um post do Instagram ou do LinkedIn para estudar (de qualquer conta). ' +
+    'Se o post já está na biblioteca e analisado, devolve a análise na hora; senão coleta e analisa ' +
+    '(transcrição, slides ou texto, hooks, estrutura) e depois o post aparece em `get_post`.',
   input: AnalyzeUrlInput,
   output: AnalyzeUrlOutput,
   annotations: {},
   collects: true,
   async handler(ctx, args, tc) {
-    const normalized = normalizePostUrl(args.url)
-    if (!normalized) throw new ActionError('invalid_url')
+    const detected = detectPost(args.url)
+    if (!detected) throw new ActionError('invalid_url')
     const done = await withUser(tc.deps.sql, ctx.userId, async (tx) => {
       const [row] = await tx.execute<{ id: string }>(dsql`
         select p.id from public.post p
-        where p.company_id = ${ctx.companyId}::uuid and p.platform = 'instagram'
-          and p.external_id = ${shortcodeOf(normalized)} and p.analysis_status = 'done'
+        where p.company_id = ${ctx.companyId}::uuid and p.platform = ${detected.platform}::public.platform
+          and p.external_id = ${detected.externalId} and p.analysis_status = 'done'
         limit 1`)
       if (!row) return null
       const analysis = await readLatestAnalysis(tx, ctx.companyId, row.id)
@@ -698,9 +723,9 @@ export const analyzePostUrlTool: ToolDef<typeof AnalyzeUrlInput, typeof AnalyzeU
         data: { job_id: null, already_analyzed: true, post_id: postId, analysis },
       }
     }
-    const { jobId } = await analyzePostUrl(tc.deps, ctx, normalized)
+    const { jobId } = await analyzePostUrl(tc.deps, ctx, detected.url)
     return {
-      summary: `Análise de ${normalized} iniciada. ${jobQueuedLine(jobId)}`,
+      summary: `Análise de ${detected.url} iniciada. ${jobQueuedLine(jobId)}`,
       data: { job_id: jobId, already_analyzed: false, post_id: null, analysis: null },
     }
   },

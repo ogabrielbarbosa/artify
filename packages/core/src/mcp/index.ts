@@ -7,8 +7,10 @@ import {
   syncAccountTool,
   syncProfileTool,
 } from './tools/accounts.js'
+import { listCreatorsTool, linkAccountToCreatorTool } from './tools/creators.js'
 import { getJobTool } from './tools/jobs.js'
 import {
+  adaptPipelineCardTool,
   createPipelineCardsTool,
   createPipelineCardTool,
   deletePipelineCardTool,
@@ -31,7 +33,7 @@ import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 
 export * from './define.js'
 export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
-export { resolveAccountRef, resolveSubredditRef } from './refs.js'
+export { resolveAccountRef, resolveCreatorRef, resolveSubredditRef } from './refs.js'
 export { resolveToolCompany, type CompanyOption } from './company.js'
 export {
   CONFIRM_FIRST,
@@ -70,6 +72,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   getWorkspaceTool,
   listCompaniesTool,
   listAccountsTool,
+  listCreatorsTool,
   getAccountOverviewTool,
   listPostsTool,
   getPostTool,
@@ -84,6 +87,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   removeAccountTool,
   syncAccountTool,
   syncProfileTool,
+  linkAccountToCreatorTool,
   analyzePostUrlTool,
   reanalyzePostTool,
   deletePostTool,
@@ -92,6 +96,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   syncRedditTool,
   createPipelineCardTool,
   createPipelineCardsTool,
+  adaptPipelineCardTool,
   updatePipelineCardTool,
   deletePipelineCardTool,
 ]

@@ -95,7 +95,7 @@ describe('anotações e descrições', () => {
 
 describe('contas', () => {
   it('add_account grava origin mcp e originDetail do cliente na conta e no job', async () => {
-    const res = await call('add_account', { handle: '@NovoRival', kind: 'rival' }, a)
+    const res = await call('add_account', { account: '@NovoRival', kind: 'rival' }, a)
     expect(res.isError).toBeUndefined()
     const d = res.structuredContent as Record<string, any>
     expect(d.account).toMatchObject({ handle: 'novorival', kind: 'rival', origin: 'mcp', origin_detail: 'Claude' })
@@ -114,7 +114,7 @@ describe('contas', () => {
 
   it('add_account duplicado → account_exists, sem job', async () => {
     await account(a.companyId, 'rival', 'jaexiste')
-    const res = await call('add_account', { handle: 'jaexiste', kind: 'rival' }, a)
+    const res = await call('add_account', { account: 'jaexiste', kind: 'rival' }, a)
     expect(res._meta?.code).toBe('account_exists')
     expect(calls).toHaveLength(0)
   })
@@ -257,12 +257,12 @@ describe('pipeline', () => {
     const src = await post(a.companyId, acc)
     const res = await call(
       'create_pipeline_card',
-      { title: 'Ideia do rival', format: 'reel', source_post_id: src, content: { spoken_hook: 'gancho' } },
+      { title: 'Ideia do rival', platform: 'instagram', format: 'reel', source_post_id: src, content: { spoken_hook: 'gancho' } },
       a,
     )
     expect(res.isError).toBeUndefined()
     expect(res.structuredContent).toMatchObject({
-      title: 'Ideia do rival', status: 'idea', format: 'reel', source_type: 'rival', source_post_id: src,
+      title: 'Ideia do rival', status: 'idea', platform: 'instagram', format: 'reel', source_type: 'rival', source_post_id: src,
       origin: 'mcp', origin_detail: 'Claude',
     })
     expect((res.structuredContent.content as Record<string, unknown>).spoken_hook).toBe('gancho')
@@ -298,7 +298,7 @@ describe('pipeline', () => {
 
   it('create_pipeline_cards com 11 itens → invalid_body', async () => {
     const before = await cardCount(a.companyId)
-    const cards = Array.from({ length: 11 }, (_, i) => ({ title: `C${i}`, format: 'reel' }))
+    const cards = Array.from({ length: 11 }, (_, i) => ({ title: `C${i}`, platform: 'instagram', format: 'reel' }))
     const res = await call('create_pipeline_cards', { cards }, a)
     expect(res._meta?.code).toBe('invalid_body')
     expect(await cardCount(a.companyId)).toBe(before)
@@ -310,9 +310,9 @@ describe('pipeline', () => {
       'create_pipeline_cards',
       {
         cards: [
-          { title: 'Ok 1', format: 'reel' },
-          { title: 'Ruim', format: 'carousel', content: { slides: 'x' } },
-          { title: 'Ok 3', format: 'reel' },
+          { title: 'Ok 1', platform: 'instagram', format: 'reel' },
+          { title: 'Ruim', platform: 'instagram', format: 'carousel', content: { slides: 'x' } },
+          { title: 'Ok 3', platform: 'instagram', format: 'reel' },
         ],
       },
       a,
@@ -325,7 +325,7 @@ describe('pipeline', () => {
     const foreign = await post(b.companyId, accB)
     const bad = await call(
       'create_pipeline_cards',
-      { cards: [{ title: 'Ok', format: 'reel' }, { title: 'Alheio', format: 'reel', source_post_id: foreign }] },
+      { cards: [{ title: 'Ok', platform: 'instagram', format: 'reel' }, { title: 'Alheio', platform: 'instagram', format: 'reel', source_post_id: foreign }] },
       a,
     )
     expect(bad._meta?.code).toBe('not_found')
@@ -334,29 +334,29 @@ describe('pipeline', () => {
 
     const ok = await call(
       'create_pipeline_cards',
-      { cards: [{ title: 'Lote 1', format: 'reel' }, { title: 'Lote 2', format: 'carousel', status: 'script' }] },
+      { cards: [{ title: 'Lote 1', platform: 'instagram', format: 'reel' }, { title: 'Lote 2', platform: 'instagram', format: 'carousel', status: 'script' }] },
       a,
     )
     expect(ok.isError).toBeUndefined()
     const list = ok.structuredContent.cards as Record<string, any>[]
     expect(list.map((c) => c.title)).toEqual(['Lote 1', 'Lote 2'])
-    expect(list[1]).toMatchObject({ status: 'script', format: 'carousel', origin: 'mcp' })
+    expect(list[1]).toMatchObject({ status: 'script', platform: 'instagram', format: 'carousel', origin: 'mcp' })
     expect(await cardCount(a.companyId)).toBe(before + 2)
   })
 
   it('create_pipeline_cards põe o lote no topo de cada coluna na ordem listada; acima de MAX_BATCH → invalid_body', async () => {
     const c = await createTestUser({ companyName: `Ordem ${randomUUID().slice(0, 6)}` })
     created.push(c.userId)
-    await call('create_pipeline_card', { title: 'Antigo', format: 'reel' }, c)
+    await call('create_pipeline_card', { title: 'Antigo', platform: 'instagram', format: 'reel' }, c)
     const res = await call(
       'create_pipeline_cards',
       {
         cards: [
-          { title: 'Primeiro', format: 'reel' },
-          { title: 'Roteiro A', format: 'reel', status: 'script' },
-          { title: 'Segundo', format: 'reel' },
-          { title: 'Terceiro', format: 'carousel' },
-          { title: 'Roteiro B', format: 'reel', status: 'script' },
+          { title: 'Primeiro', platform: 'instagram', format: 'reel' },
+          { title: 'Roteiro A', platform: 'instagram', format: 'reel', status: 'script' },
+          { title: 'Segundo', platform: 'instagram', format: 'reel' },
+          { title: 'Terceiro', platform: 'instagram', format: 'carousel' },
+          { title: 'Roteiro B', platform: 'instagram', format: 'reel', status: 'script' },
         ],
       },
       c,
@@ -371,7 +371,7 @@ describe('pipeline', () => {
     expect(await column('script')).toEqual(['Roteiro A', 'Roteiro B'])
 
     expect(MAX_BATCH).toBe(10)
-    const tooMany = Array.from({ length: MAX_BATCH + 1 }, (_, i) => ({ title: `C${i}`, format: 'reel' }))
+    const tooMany = Array.from({ length: MAX_BATCH + 1 }, (_, i) => ({ title: `C${i}`, platform: 'instagram', format: 'reel' }))
     expect((await call('create_pipeline_cards', { cards: tooMany }, c))._meta?.code).toBe('invalid_body')
   })
 

@@ -3,6 +3,9 @@
 import { z } from 'zod'
 import { ActionError } from '../actions/deps.js'
 
+/** Rede de uma conta, post ou card (reexportada de `tools/accounts.ts`). */
+export const platformArg = z.enum(['instagram', 'linkedin'])
+
 const TZ = 'America/Sao_Paulo'
 
 const parts = new Intl.DateTimeFormat('en-US', {
@@ -59,12 +62,12 @@ export type ToolErrorCode =
 
 /** O que a mensagem diz ao modelo para fazer (orientações do spec §3). */
 const GUIDANCE: Record<ToolErrorCode, string> = {
-  invalid_handle: 'Esse @ não parece válido. Peça ao usuário o @ correto do Instagram.',
-  invalid_url: 'Esse link não parece um post do Instagram. Peça ao usuário o link correto.',
+  invalid_handle: 'Esse @ não parece válido. Peça ao usuário o @ do Instagram ou o link do perfil (`linkedin.com/in/…`) correto.',
+  invalid_url: 'Esse link não parece um post do Instagram nem do LinkedIn. Peça ao usuário o link correto.',
   invalid_subreddit: 'Esse subreddit não parece válido. Peça ao usuário o nome correto.',
   account_exists: 'Essa conta já está cadastrada. Para atualizar: posts com `sync_account`; foto, nome, bio e seguidores com `sync_profile`.',
   own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra, ou cadastre a nova como `rival`.',
-  unsupported_platform: 'Rede não suportada. Use Instagram ou LinkedIn.',
+  unsupported_platform: 'Rede ou tipo de link não suportado. Só perfis pessoais (`linkedin.com/in/…`) do LinkedIn e contas do Instagram.',
   invalid_format: 'Formato inválido para essa rede. Confira os formatos aceitos.',
   subreddit_exists: 'Esse subreddit já está cadastrado; siga em frente.',
   not_found: 'Não encontrado nesta company. Confira o id ou o @; para um post fora da biblioteca, use `analyze_post_url`.',

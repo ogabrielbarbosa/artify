@@ -188,8 +188,13 @@ describe('get_workspace', () => {
     expect(res.errorCode).toBeNull()
     const data = res.structuredContent as Record<string, any>
     expect(data.company).toEqual({ id: u.companyId, name: 'Workspace Completo', niche: 'marketing para dentistas' })
-    expect(data.own_account).toMatchObject({ handle: 'minhaconta', followers: 1234, followers_null_reason: null, status: 'active' })
-    expect(data.rivals).toEqual([{ id: rival, handle: 'rival1', status: 'not_found' }])
+    expect(data.platforms).toEqual(['instagram'])
+    expect(data.me.profiles).toEqual([
+      expect.objectContaining({ platform: 'instagram', handle: 'minhaconta', followers: 1234, followers_null_reason: null, status: 'active' }),
+    ])
+    expect(data.rivals).toEqual([
+      expect.objectContaining({ accounts: [{ id: rival, platform: 'instagram', handle: 'rival1', status: 'not_found' }] }),
+    ])
     expect(data.references).toHaveLength(1)
     expect(data.subreddits).toEqual([expect.objectContaining({ name: 'dentistry', is_active: true })])
     expect(data.jobs_in_progress).toEqual([
@@ -207,10 +212,11 @@ describe('get_workspace', () => {
   it('sem conta própria e seguidores desconhecidos → null com null_reason', async () => {
     const u = await user('Workspace Vazio')
     let res = await runTool(getWorkspaceDef, {}, tc(u))
-    expect((res.structuredContent as any).own_account).toBeNull()
+    expect((res.structuredContent as any).me).toBeNull()
+    expect((res.structuredContent as any).platforms).toEqual([])
     await addAccount(u.companyId, 'own', 'semsnapshot')
     res = await runTool(getWorkspaceDef, {}, tc(u))
-    expect((res.structuredContent as any).own_account).toMatchObject({
+    expect((res.structuredContent as any).me.profiles[0]).toMatchObject({
       followers: null,
       followers_null_reason: 'not_provided',
     })

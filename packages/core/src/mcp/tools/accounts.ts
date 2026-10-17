@@ -9,14 +9,18 @@ import {
   jobQueuedLine,
   metricFields,
   metricWithReason,
+  platformArg,
   toNumber,
   toSaoPauloIso,
 } from '../format.js'
-import { resolveAccountRef } from '../refs.js'
+import { resolveAccountRef, resolveCreatorRef } from '../refs.js'
 import { AccountKind, postLine, PostSummary, selectPostSummaries } from './posts.js'
+
+export { platformArg }
 
 const AccountStatus = z.enum(['active', 'not_found', 'paused'])
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
+const NETWORK_PT = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
 const KIND_PT = { own: 'própria', rival: 'rival', reference: 'referência' } as const
 
 // ---------------------------------------------------------------------------
@@ -24,6 +28,7 @@ const KIND_PT = { own: 'própria', rival: 'rival', reference: 'referência' } as
 // ---------------------------------------------------------------------------
 
 const ListAccountsInput = z.object({
+  platform: platformArg.optional().describe('Só contas desta rede: `instagram` ou `linkedin`. Omita para ver as duas.'),
   kind: AccountKind.optional().describe('Só contas deste tipo: `own` (própria), `rival` ou `reference`.'),
 })
 
@@ -37,6 +42,7 @@ const ProfileFields = {
 
 const AccountItem = z.object({
   id: z.string(),
+  platform: platformArg,
   handle: z.string(),
   kind: AccountKind,
   status: AccountStatus,
@@ -53,8 +59,9 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
   name: 'list_accounts',
   title: 'Listar contas',
   description:
-    'Use para ver as contas acompanhadas (a própria, rivais e referências) com status, seguidores, quantos posts ' +
-    'foram coletados, última sincronização e por onde foram adicionadas. Bom antes de comparar rivais ou ' +
+    'Use para ver as contas acompanhadas no Instagram e no LinkedIn (a própria, rivais e referências) com rede, ' +
+    'status, seguidores, quantos posts foram coletados, última sincronização e por onde foram adicionadas. Passe ' +
+    '`platform` para ver uma rede só. Bom antes de comparar rivais ou ' +
     'escolher uma conta para `get_account_overview`.',
   input: ListAccountsInput,
   output: ListAccountsOutput,
@@ -63,6 +70,7 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
     const rows = await withUser(tc.deps.sql, ctx.userId, (tx) =>
       tx.execute<{
         id: string
+        platform: z.infer<typeof platformArg>
         handle: string
         kind: z.infer<typeof AccountKind>
         status: z.infer<typeof AccountStatus>
@@ -77,7 +85,7 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
         is_verified: boolean
         category: string | null
       }>(dsql`
-        select a.id, a.handle, a.kind, a.status, a.last_synced_at, a.origin, a.origin_detail,
+        select a.id, a.platform, a.handle, a.kind, a.status, a.last_synced_at, a.origin, a.origin_detail,
           a.display_name, a.bio, a.external_url, a.is_verified, a.category,
           (select s.followers from public.account_snapshot s
            where s.account_id = a.id and s.company_id = a.company_id and s.followers is not null
@@ -86,11 +94,13 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
         from public.account a
         where a.company_id = ${ctx.companyId}::uuid
           ${args.kind ? dsql`and a.kind = ${args.kind}::public.account_kind` : dsql``}
-        order by case a.kind when 'own' then 0 when 'rival' then 1 else 2 end, a.handle
+          ${args.platform ? dsql`and a.platform = ${args.platform}::public.platform` : dsql``}
+        order by case a.kind when 'own' then 0 when 'rival' then 1 else 2 end, a.platform, a.handle
       `),
     )
     const accounts = [...rows].map((r) => ({
       id: r.id,
+      platform: r.platform,
       handle: r.handle,
       kind: r.kind,
       status: r.status,
@@ -109,7 +119,7 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
       `${accounts.length} contas.`,
       ...accounts.map(
         (a) =>
-          `- @${a.handle} (${KIND_PT[a.kind]}, ${a.status}${a.is_verified ? ', verificado' : ''}): ` +
+          `- @${a.handle} (${NETWORK_PT[a.platform]}, ${KIND_PT[a.kind]}, ${a.status}${a.is_verified ? ', verificado' : ''}): ` +
           `${a.followers === null ? 'seguidores desconhecidos' : `${fmtNumber(a.followers)} seguidores`}, ` +
           `${a.posts_collected} posts coletados (id ${a.id})`,
       ),
@@ -123,33 +133,37 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
 // ---------------------------------------------------------------------------
 
 const OverviewInput = z.object({
-  account: z.string().min(1).describe('Conta: id ou @ (com ou sem `@`).'),
+  account: z.string().min(1).describe('Conta: id, @ do Instagram ou link `/in/` do LinkedIn.'),
+  platform: platformArg
+    .optional()
+    .describe('Rede da conta; passe para um nome solto do LinkedIn (sem o link), que o @ do Instagram não cobre.'),
   period_days: z.number().int().min(1).max(365).optional().describe('Janela em dias até agora (padrão 30).'),
 })
 
 const OverviewOutput = z.object({
-  account: z.object({ id: z.string(), handle: z.string(), kind: AccountKind, status: AccountStatus, ...ProfileFields }),
+  account: z.object({ id: z.string(), platform: platformArg, handle: z.string(), kind: AccountKind, status: AccountStatus, ...ProfileFields }),
   period_days: z.number().int(),
   period_start: z.string(),
   period_end: z.string(),
   ...metricFields(['followers_start', 'followers_end', 'followers_change', 'median_views', 'views', 'likes', 'comments'] as const),
   posts: z.number().int().describe('Posts publicados no período.'),
-  top_posts: z.array(PostSummary).describe('Os 3 posts do período com mais views.'),
+  top_posts: z.array(PostSummary).describe('Os 3 melhores posts do período: por views no Instagram, por outlier de engajamento no LinkedIn.'),
 })
 
 export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof OverviewOutput> = {
   name: 'get_account_overview',
   title: 'Resumo de uma conta',
   description:
-    'Use para avaliar como uma conta (a sua ou de um rival) foi no período: seguidores no início e no fim e a ' +
-    'variação, posts publicados, mediana de views, somas de views, curtidas e comentários e os 3 posts com mais views.',
+    'Use para avaliar como uma conta do Instagram ou do LinkedIn (a sua ou de um rival) foi no período: seguidores ' +
+    'no início e no fim e a variação, posts publicados, mediana de views, somas de views, curtidas e comentários e ' +
+    'os 3 melhores posts. O LinkedIn não tem views: as métricas de views vêm nulas e vale o engajamento.',
   input: OverviewInput,
   output: OverviewOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
   async handler(ctx, args, tc) {
     const days = args.period_days ?? 30
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
-      const acc = await resolveAccountRef(tx, ctx, args.account)
+      const acc = await resolveAccountRef(tx, ctx, args.account, args.platform)
       const [range] = await tx.execute<{ from: string; to: string }>(dsql`
         select (now() - make_interval(days => ${days}))::text as from, now()::text as to
       `)
@@ -177,7 +191,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
           dsql`p.account_id = ${acc.id}::uuid`,
           dsql`p.posted_at >= ${from}::timestamptz and p.posted_at < ${to}::timestamptz`,
         ],
-        sort: 'views',
+        sort: acc.platform === 'linkedin' ? 'outlier' : 'views',
         limit: 3,
       })
 
@@ -187,6 +201,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
       const data = {
         account: {
           id: acc.id,
+          platform: acc.platform,
           handle: acc.handle,
           kind: acc.kind,
           status: acc.status,
@@ -213,10 +228,10 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
 
       const signed = (n: number | null) => (n === null ? 'desconhecida' : `${n > 0 ? '+' : ''}${fmtNumber(n)}`)
       const lines = [
-        `@${acc.handle} nos últimos ${days} dias: seguidores ${fmtNumber(start)} → ${fmtNumber(end)} (variação ${signed(change)}).`,
+        `@${acc.handle} (${NETWORK_PT[acc.platform]}) nos últimos ${days} dias: seguidores ${fmtNumber(start)} → ${fmtNumber(end)} (variação ${signed(change)}).`,
         `${data.posts} posts; mediana de ${fmtNumber(data.median_views)} views; somas: ${fmtNumber(data.views)} views, ` +
           `${fmtNumber(data.likes)} curtidas, ${fmtNumber(data.comments)} comentários.`,
-        data.top_posts.length ? 'Top 3 por views:' : 'Nenhum post no período.',
+        data.top_posts.length ? `Top 3 por ${acc.platform === 'linkedin' ? 'outlier de engajamento' : 'views'}:` : 'Nenhum post no período.',
         ...data.top_posts.map(postLine),
       ]
       return { summary: lines.join('\n'), data }
@@ -230,6 +245,8 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
 
 const AccountRef = z.object({
   id: z.string(),
+  platform: platformArg,
+  creator_id: z.string().nullable(),
   handle: z.string(),
   kind: AccountKind,
   status: AccountStatus,
@@ -238,17 +255,30 @@ const AccountRef = z.object({
 })
 const toAccountRef = (r: AccountRow): z.infer<typeof AccountRef> => ({
   id: r.id,
+  platform: r.platform,
+  creator_id: r.creatorId,
   handle: r.handle,
   kind: r.kind,
   status: r.status,
   origin: r.origin,
   origin_detail: r.originDetail,
 })
-const accountArg = z.string().min(1).describe('Conta: id ou @ (com ou sem `@`).')
+const accountArg = z.string().min(1).describe('Conta: id, @ do Instagram ou link `/in/` do LinkedIn.')
 
 const AddAccountInput = z.object({
-  handle: z.string().min(1).describe('@ do Instagram (com ou sem `@`) ou link do perfil.'),
-  kind: z.enum(['own', 'rival']).describe('`own` para a conta do próprio criador (só uma por company), `rival` para concorrente.'),
+  account: z
+    .string()
+    .min(1)
+    .describe('@ do Instagram (com ou sem `@`), link do perfil do Instagram ou link `linkedin.com/in/…` do LinkedIn.'),
+  kind: z.enum(['own', 'rival']).describe('`own` para a conta do próprio criador (só uma por rede), `rival` para concorrente.'),
+  creator: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Pessoa dona da conta (id ou nome, de `list_creators`), do mesmo `kind`. Omita: `own` usa a sua pessoa e `rival` ganha uma pessoa nova. ' +
+        'Para a mesma pessoa em outra rede (ex.: o LinkedIn de um rival que já está no Instagram), passe a pessoa.',
+    ),
 })
 const AddAccountOutput = z.object({ account: AccountRef, job_id: z.string() })
 
@@ -256,17 +286,26 @@ export const addAccountTool: ToolDef<typeof AddAccountInput, typeof AddAccountOu
   name: 'add_account',
   title: 'Adicionar conta',
   description:
-    'Use quando o usuário pedir para acompanhar uma conta do Instagram: a própria (`own`) ou de um rival (`rival`). ' +
-    'Cadastra e dispara a coleta completa dos posts (demora alguns minutos). Conta já cadastrada → ' +
-    '`account_exists`; para atualizar, use `sync_account` (posts) ou `sync_profile` (foto, nome, bio e seguidores).',
+    'Use quando o usuário pedir para acompanhar uma conta do Instagram (@ ou link) ou do LinkedIn (link ' +
+    '`linkedin.com/in/…`): a própria (`own`, uma por rede) ou de um rival (`rival`). A rede vem do que for passado. ' +
+    'Para ligar a conta a uma pessoa que já existe, passe `creator`. Cadastra e dispara a coleta completa dos ' +
+    'posts (demora alguns minutos). Conta já cadastrada → `account_exists`; segunda conta própria na rede → ' +
+    '`own_exists`; para atualizar, use `sync_account` (posts) ou `sync_profile` (foto, nome, bio e seguidores).',
   input: AddAccountInput,
   output: AddAccountOutput,
   annotations: {},
   collects: true,
   async handler(ctx, args, tc) {
-    const { account, jobId } = await addAccount(tc.deps, ctx, { input: args.handle, kind: args.kind })
+    const creatorId = args.creator
+      ? (await withUser(tc.deps.sql, ctx.userId, (tx) => resolveCreatorRef(tx, ctx, args.creator!))).id
+      : undefined
+    const { account, jobId } = await addAccount(tc.deps, ctx, {
+      input: args.account,
+      kind: args.kind,
+      ...(creatorId ? { creatorId } : {}),
+    })
     return {
-      summary: `Conta @${account.handle} (${KIND_PT[account.kind]}) cadastrada e coleta iniciada (id ${account.id}). ${jobQueuedLine(jobId)}`,
+      summary: `Conta @${account.handle} (${NETWORK_PT[account.platform]}, ${KIND_PT[account.kind]}) cadastrada e coleta iniciada (id ${account.id}). ${jobQueuedLine(jobId)}`,
       data: { account: toAccountRef(account), job_id: jobId },
     }
   },

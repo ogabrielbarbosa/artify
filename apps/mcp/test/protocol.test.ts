@@ -474,6 +474,7 @@ describe('apps/mcp — concessão revogada', () => {
 const READ_TOOLS = [
   'get_workspace',
   'list_accounts',
+  'list_creators',
   'get_account_overview',
   'list_posts',
   'get_post',
@@ -491,6 +492,7 @@ const WRITE_TOOLS = [
   'remove_account',
   'sync_account',
   'sync_profile',
+  'link_account_to_creator',
   'analyze_post_url',
   'reanalyze_post',
   'delete_post',
@@ -499,6 +501,7 @@ const WRITE_TOOLS = [
   'sync_reddit',
   'create_pipeline_card',
   'create_pipeline_cards',
+  'adapt_pipeline_card',
   'update_pipeline_card',
   'delete_pipeline_card',
 ]
@@ -524,13 +527,13 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 26 tools (27 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 29 tools (30 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(26)
+    expect(tools).toHaveLength(29)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -543,7 +546,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(27)
+    expect(adminTools).toHaveLength(30)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

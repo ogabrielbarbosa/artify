@@ -2,12 +2,15 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { schema, withUser, type Sql } from '@repo/db'
 import { ActionError } from '../actions/deps.js'
 import { ContextError, resolveRequestContext, type RequestContext } from '../context.js'
-import { normalizeHandle } from '../normalize.js'
+import { detectProfile } from '../normalize.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Uma opção de company para o modelo escolher (`company_required`). */
 export type CompanyOption = { id: string; name: string; own_handle: string | null }
+
+/** Opção + todas as contas próprias (uma por rede), para casar pelo @ ou URL de qualquer rede. */
+type CompanyCandidate = CompanyOption & { own: { platform: string; handle: string }[] }
 
 /** Nome comparável: sem acento, sem espaços nas pontas, minúsculo. */
 const fold = (s: string) =>
@@ -21,7 +24,7 @@ const fold = (s: string) =>
  * Companies que o usuário pode escolher, com o @ da conta própria. Roda como o
  * usuário (RLS): membro vê as suas; superadmin, com `all`, vê todas.
  */
-async function companyOptions(sql: Sql, userId: string, all: boolean): Promise<CompanyOption[]> {
+async function companyOptions(sql: Sql, userId: string, all: boolean): Promise<CompanyCandidate[]> {
   return withUser(sql, userId, async (tx) => {
     const memberIds = all
       ? null
@@ -34,22 +37,40 @@ async function companyOptions(sql: Sql, userId: string, all: boolean): Promise<C
     if (memberIds && memberIds.length === 0) return []
 
     const rows = await tx
-      .select({ id: schema.company.id, name: schema.company.name, ownHandle: schema.account.handle })
+      .select({
+        id: schema.company.id,
+        name: schema.company.name,
+        ownHandle: schema.account.handle,
+        ownPlatform: schema.account.platform,
+      })
       .from(schema.company)
       .leftJoin(schema.account, and(eq(schema.account.companyId, schema.company.id), eq(schema.account.kind, 'own')))
       .where(memberIds ? inArray(schema.company.id, memberIds) : undefined)
-      .orderBy(schema.company.name)
-    return rows.map((r) => ({ id: r.id, name: r.name, own_handle: r.ownHandle }))
+      .orderBy(schema.company.name, schema.account.platform)
+    // Uma linha por conta própria (Instagram e LinkedIn): agrupa por company; `own_handle` é a primeira.
+    const byId = new Map<string, CompanyCandidate>()
+    for (const r of rows) {
+      const c = byId.get(r.id) ?? { id: r.id, name: r.name, own_handle: null, own: [] }
+      if (r.ownHandle && r.ownPlatform) {
+        c.own_handle ??= r.ownHandle
+        c.own.push({ platform: r.ownPlatform, handle: r.ownHandle })
+      }
+      byId.set(r.id, c)
+    }
+    return [...byId.values()]
   })
 }
 
-function companyRequired(options: CompanyOption[], detail: string): ActionError {
-  return new ActionError('company_required', detail, { options })
+function companyRequired(options: CompanyCandidate[], detail: string): ActionError {
+  return new ActionError('company_required', detail, {
+    options: options.map(({ id, name, own_handle }): CompanyOption => ({ id, name, own_handle })),
+  })
 }
 
 /**
  * Resolve o `company?` de uma tool e monta o `RequestContext` (origem `mcp`).
- * `company` aceita id, nome (sem acento, qualquer caixa) ou @ da conta própria.
+ * `company` aceita id, nome (sem acento, qualquer caixa), @ da conta própria
+ * do Instagram ou URL `/in/` da conta própria do LinkedIn.
  * Sem `company`: a única company do usuário. Membro só alcança as suas; o
  * superadmin alcança qualquer uma, e o acesso a company alheia fica em
  * `admin_access_log` (pelo `resolveRequestContext`, com `action`).
@@ -82,8 +103,8 @@ export async function resolveToolCompany(
 
   const candidates = await companyOptions(sql, a.userId, a.isPlatformAdmin)
   const name = fold(wanted)
-  const handle = normalizeHandle(wanted)
-  const matches = candidates.filter((c) => fold(c.name) === name || (handle !== null && c.own_handle === handle))
+  const found = detectProfile(wanted)
+  const matches = candidates.filter((c) => fold(c.name) === name || (found !== null && c.own.some((o) => o.platform === found.platform && o.handle === found.handle)))
 
   if (matches.length === 1) return resolve(matches[0]!.id)
   if (matches.length > 1) throw companyRequired(matches, `mais de uma company bate com "${wanted}"`)

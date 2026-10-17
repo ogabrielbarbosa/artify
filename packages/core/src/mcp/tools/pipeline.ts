@@ -6,20 +6,28 @@ import {
   createPipelineCard,
   createPipelineCards,
   deletePipelineCard,
+  adaptPipelineCard,
   MAX_BATCH,
   updatePipelineCard,
   type PipelineCardRow,
 } from '../../actions/pipeline.js'
 import type { ToolDef } from '../define.js'
-import { CONFIRM_FIRST, CURSOR_TIME, cursorArg, decodeCursor, encodeCursor, limitArg, toSaoPauloIso } from '../format.js'
+import {
+  CONFIRM_FIRST,
+  CURSOR_TIME,
+  cursorArg,
+  decodeCursor,
+  encodeCursor,
+  limitArg,
+  platformArg,
+  toSaoPauloIso,
+} from '../format.js'
 import { PostSummary, postLine, selectPostSummaries } from './posts.js'
 import { REDDIT_COLUMNS, RedditPostSummary, redditLine, toRedditSummary, type RedditRow } from './reddit.js'
 
 const CardStatus = z.enum(['idea', 'script', 'ready', 'published'])
 const CardFormat = z.enum(['reel', 'carousel', 'text', 'image', 'document', 'video'])
-// Entrada de criação: o MCP só cria no Instagram até a Task 14 (que adiciona `platform`).
-const InstagramCardFormat = z.enum(['reel', 'carousel'])
-const CardPlatform = z.enum(['instagram', 'linkedin'])
+const CardPlatform = platformArg
 const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free'])
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
 const STATUS_PT = { idea: 'ideia', script: 'roteiro', ready: 'pronto', published: 'publicado' } as const
@@ -72,9 +80,9 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
   name: 'list_pipeline',
   title: 'Listar a pipeline',
   description:
-    'Use para ver os cards da pipeline de conteúdo (ideia → roteiro → pronto → publicado): título, status, formato, ' +
+    'Use para ver os cards da pipeline de conteúdo (ideia → roteiro → pronto → publicado): título, status, rede, formato, ' +
     'fonte e origem, do atualizado mais recentemente ao mais antigo. Não traz o `content`; para ele use ' +
-    '`get_pipeline_card`. Pagina com `cursor`.',
+    '`get_pipeline_card`. Passe `platform` para ver só os cards do Instagram ou do LinkedIn. Pagina com `cursor`.',
   input: ListPipelineInput,
   output: ListPipelineOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -120,7 +128,7 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
 
 const GetCardInput = z.object({ card_id: z.string().min(1).describe('Id do card (de `list_pipeline`).') })
 const GetCardOutput = CardItem.extend({
-  content: z.record(z.string(), z.unknown()).describe('Roteiro do card: reel ou carrossel, conforme o `format`.'),
+  content: z.record(z.string(), z.unknown()).describe('Roteiro do card, conforme a rede e o `format`.'),
   created_at: z.string(),
   source_post_id: z.string().nullable(),
   source_reddit_post_id: z.string().nullable(),
@@ -211,8 +219,11 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
 // ---------------------------------------------------------------------------
 
 const CONTENT_SHAPES =
-  'Reel: `{ spoken_hook, on_screen_hook, beats: string[], cta, recording_notes }`; ' +
-  'carrossel: `{ slides: [{ title, body }], cta }`. Chaves de outro formato são recusadas (`invalid_content`).'
+  'Instagram. Reel: `{ spoken_hook, on_screen_hook, beats: string[], cta, recording_notes }`; ' +
+  'carrossel: `{ slides: [{ title, body }], cta }`. LinkedIn. Texto: `{ hook, body, cta, hashtags: string[] }`; ' +
+  'imagem: o mesmo do texto mais `image_brief`; documento (carrossel de PDF, até 20 slides): ' +
+  '`{ slides: [{ title, body }], cta, caption }`; vídeo: o mesmo do reel. ' +
+  'Chaves de outro formato são recusadas (`invalid_content`).'
 
 const contentArg = z.record(z.string(), z.unknown()).describe(`Roteiro do card. ${CONTENT_SHAPES}`)
 
@@ -244,13 +255,16 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
 
 const NewCardInput = z.object({
   title: z.string().min(1).describe('Título curto da ideia.'),
-  format: InstagramCardFormat.describe('`reel` ou `carousel`.'),
+  platform: CardPlatform.describe('Rede do conteúdo: `instagram` ou `linkedin`. Obrigatório.'),
+  format: CardFormat.describe(
+    'Formato, que tem de existir na rede: Instagram `reel` ou `carousel`; LinkedIn `text`, `image`, `document` ou `video`. Outro → `invalid_format`.',
+  ),
   status: CardStatus.optional().describe('Coluna inicial (padrão `idea`).'),
   source_post_id: z
     .string()
     .min(1)
     .optional()
-    .describe('Post do Instagram que inspirou o card; a fonte (`own`/`rival`/`reference`) é deduzida dele.'),
+    .describe('Post (Instagram ou LinkedIn) que inspirou o card; a fonte (`own`/`rival`/`reference`) é deduzida dele.'),
   source_reddit_post_id: z
     .string()
     .min(1)
@@ -262,7 +276,7 @@ type NewCardInput = z.infer<typeof NewCardInput>
 
 const toNewCard = (c: NewCardInput) => ({
   title: c.title,
-  platform: 'instagram' as const,
+  platform: c.platform,
   format: c.format,
   ...(c.status !== undefined ? { status: c.status } : {}),
   ...(c.source_post_id !== undefined ? { sourcePostId: c.source_post_id } : {}),
@@ -274,7 +288,8 @@ export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOut
   name: 'create_pipeline_card',
   title: 'Criar card na pipeline',
   description:
-    'Use para guardar uma ideia ou roteiro aprovado pelo usuário na pipeline (entra no topo da coluna). Ligue ao ' +
+    'Use para guardar uma ideia ou roteiro aprovado pelo usuário na pipeline (entra no topo da coluna). Passe ' +
+    '`platform` (a rede do conteúdo, sempre obrigatório) e um `format` dessa rede. Ligue ao ' +
     'post (`source_post_id`) ou ao post do Reddit (`source_reddit_post_id`) que inspirou; sem nenhum, a fonte é ' +
     `livre. ${CONTENT_SHAPES} Para várias ideias de uma vez use \`create_pipeline_cards\`.`,
   input: NewCardInput,
@@ -347,6 +362,29 @@ export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof Card
     })
     const c = toCard(row)
     return { summary: `Card atualizado: ${cardLine(c).slice(2)}`, data: c }
+  },
+}
+
+const AdaptInput = z.object({
+  card_id: z.string().min(1).describe('Id do card de origem (de `list_pipeline`).'),
+  platform: CardPlatform.describe('Rede do novo card; tem de ser diferente da do card de origem.'),
+  format: CardFormat.describe('Formato do novo card, dentro da rede escolhida.'),
+})
+
+export const adaptPipelineCardTool: ToolDef<typeof AdaptInput, typeof CardOutput> = {
+  name: 'adapt_pipeline_card',
+  title: 'Adaptar card para outra rede',
+  description:
+    'Use quando o usuário quiser levar uma ideia de uma rede para a outra (ex.: do Instagram para o LinkedIn): ' +
+    'cria na coluna de ideias um card irmão com o mesmo título e conteúdo vazio no formato pedido. Depois ' +
+    'escreva o conteúdo com `update_pipeline_card`. Mesma rede ou formato fora da rede → `invalid_format`.',
+  input: AdaptInput,
+  output: CardOutput,
+  annotations: {},
+  async handler(ctx, args, tc) {
+    const row = await adaptPipelineCard(tc.deps, ctx, { cardId: args.card_id, platform: args.platform, format: args.format })
+    const c = toCard(row)
+    return { summary: `Card adaptado: ${cardLine(c).slice(2)}`, data: c }
   },
 }
 

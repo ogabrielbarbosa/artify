@@ -6,24 +6,43 @@ import type { RequestContext } from '../../context.js'
 import { clientLabel, type ToolContext, type ToolDef } from '../define.js'
 import { resolveToolCompany, type CompanyOption } from '../company.js'
 import { WORKSPACE_URI } from '../resources.js'
-import { fmtNumber, toSaoPauloIso } from '../format.js'
+import { fmtNumber, platformArg, toSaoPauloIso } from '../format.js'
 
 const accountStatus = z.enum(['active', 'not_found', 'paused'])
-const accountRef = z.object({ id: z.string(), handle: z.string(), status: accountStatus })
+const accountRef = z.object({ id: z.string(), platform: platformArg, handle: z.string(), status: accountStatus })
+
+const Experience = z.object({
+  position: z.string().nullable(),
+  company_name: z.string().nullable(),
+  duration: z.string().nullable(),
+  start_date: z.string().nullable(),
+  end_date: z.string().nullable(),
+  description: z.string().nullable(),
+})
+
+const Profile = z.object({
+  id: z.string(),
+  platform: platformArg,
+  handle: z.string(),
+  display_name: z.string().nullable(),
+  bio: z.string().nullable(),
+  category: z.string().nullable().describe('No LinkedIn, o headline do perfil.'),
+  followers: z.number().int().nullable(),
+  followers_null_reason: z.literal('not_provided').nullable(),
+  status: accountStatus,
+  last_synced_at: z.string().nullable(),
+  experience: z.array(Experience).optional().describe('Só no LinkedIn: experiências do perfil, da mais recente à mais antiga.'),
+})
+
+const Person = z.object({ creator_id: z.string(), display_name: z.string() })
 
 export const WorkspaceOutput = z.object({
   company: z.object({ id: z.string(), name: z.string(), niche: z.string().nullable() }),
-  own_account: z
-    .object({
-      id: z.string(),
-      handle: z.string(),
-      followers: z.number().int().nullable(),
-      followers_null_reason: z.literal('not_provided').nullable(),
-      status: accountStatus,
-      last_synced_at: z.string().nullable(),
-    })
-    .nullable(),
-  rivals: z.array(accountRef),
+  platforms: z.array(platformArg).describe('Redes com pelo menos uma conta cadastrada.'),
+  me: Person.extend({ profiles: z.array(Profile) })
+    .nullable()
+    .describe('Você: a pessoa própria e o perfil de cada rede (no LinkedIn, com as experiências). Nulo sem conta própria.'),
+  rivals: z.array(Person.extend({ accounts: z.array(accountRef) })).describe('Rivais agrupados por pessoa.'),
   references: z.array(accountRef),
   subreddits: z.array(z.object({ id: z.string(), name: z.string(), is_active: z.boolean() })),
   jobs_in_progress: z.array(
@@ -46,6 +65,21 @@ export const WorkspaceOutput = z.object({
 })
 export type Workspace = z.infer<typeof WorkspaceOutput>
 
+/** Experiências do `platform_data` do perfil do LinkedIn (chaves camelCase da coleta) em snake_case. */
+function readExperience(platformData: unknown): z.infer<typeof Experience>[] {
+  const raw = (platformData as { experience?: unknown } | null)?.experience
+  if (!Array.isArray(raw)) return []
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
+  return raw.map((e: Record<string, unknown>) => ({
+    position: str(e.position),
+    company_name: str(e.companyName),
+    duration: str(e.duration),
+    start_date: str(e.startDate),
+    end_date: str(e.endDate),
+    description: str(e.description),
+  }))
+}
+
 /** Contexto da company do `ctx`: o que o modelo precisa saber no começo da conversa. */
 export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promise<Workspace> {
   return withUser(deps.sql, ctx.userId, async (tx) => {
@@ -59,25 +93,37 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     const accounts = await tx
       .select({
         id: schema.account.id,
+        creatorId: schema.account.creatorId,
         kind: schema.account.kind,
+        platform: schema.account.platform,
         handle: schema.account.handle,
+        displayName: schema.account.displayName,
+        bio: schema.account.bio,
+        category: schema.account.category,
+        platformData: schema.account.platformData,
         status: schema.account.status,
         lastSyncedAt: schema.account.lastSyncedAt,
       })
       .from(schema.account)
       .where(eq(schema.account.companyId, cid))
-      .orderBy(schema.account.handle)
+      .orderBy(schema.account.platform, schema.account.handle)
 
-    const own = accounts.find((a) => a.kind === 'own')
-    let followers: number | null = null
-    if (own) {
+    const creators = await tx
+      .select({ id: schema.creator.id, kind: schema.creator.kind, displayName: schema.creator.displayName })
+      .from(schema.creator)
+      .where(eq(schema.creator.companyId, cid))
+      .orderBy(schema.creator.displayName)
+
+    const ownAccounts = accounts.filter((a) => a.kind === 'own')
+    const followersOf = new Map<string, number | null>()
+    for (const own of ownAccounts) {
       const [snap] = await tx
         .select({ followers: schema.accountSnapshot.followers })
         .from(schema.accountSnapshot)
         .where(and(eq(schema.accountSnapshot.companyId, cid), eq(schema.accountSnapshot.accountId, own.id)))
         .orderBy(desc(schema.accountSnapshot.capturedAt))
         .limit(1)
-      followers = snap?.followers ?? null
+      followersOf.set(own.id, snap?.followers ?? null)
     }
 
     const subreddits = await tx
@@ -109,23 +155,48 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     const pipeline = { idea: 0, script: 0, ready: 0, published: 0 }
     for (const c of counts) pipeline[c.status] = c.n
 
-    const ref = (kind: 'rival' | 'reference') =>
-      accounts.filter((a) => a.kind === kind).map((a) => ({ id: a.id, handle: a.handle, status: a.status }))
+    const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
+    const ownPerson = creators.find((c) => c.kind === 'own')
+    const me = ownPerson
+      ? {
+          creator_id: ownPerson.id,
+          display_name: ownPerson.displayName,
+          profiles: ownAccounts
+            .filter((a) => a.creatorId === ownPerson.id)
+            .map((a) => {
+              const followers = followersOf.get(a.id) ?? null
+              const experience = a.platform === 'linkedin' ? readExperience(a.platformData) : undefined
+              return {
+                id: a.id,
+                platform: a.platform,
+                handle: a.handle,
+                display_name: a.displayName,
+                bio: a.bio,
+                category: a.category,
+                followers,
+                followers_null_reason: followers === null ? ('not_provided' as const) : null,
+                status: a.status,
+                last_synced_at: toSaoPauloIso(a.lastSyncedAt),
+                ...(experience ? { experience } : {}),
+              }
+            }),
+        }
+      : null
+
+    const platforms = platformArg.options.filter((p) => accounts.some((a) => a.platform === p))
 
     return {
       company,
-      own_account: own
-        ? {
-            id: own.id,
-            handle: own.handle,
-            followers,
-            followers_null_reason: followers === null ? ('not_provided' as const) : null,
-            status: own.status,
-            last_synced_at: toSaoPauloIso(own.lastSyncedAt),
-          }
-        : null,
-      rivals: ref('rival'),
-      references: ref('reference'),
+      platforms,
+      me,
+      rivals: creators
+        .filter((c) => c.kind === 'rival')
+        .map((c) => ({
+          creator_id: c.id,
+          display_name: c.displayName,
+          accounts: accounts.filter((a) => a.kind === 'rival' && a.creatorId === c.id).map(accountRefOf),
+        })),
+      references: accounts.filter((a) => a.kind === 'reference').map(accountRefOf),
       subreddits: subreddits.map((s) => ({ id: s.id, name: s.name, is_active: s.isActive })),
       jobs_in_progress: jobs.map((j) => ({
         id: j.id,
@@ -143,16 +214,27 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
 
 const STATUS_PT = { active: 'ativa', not_found: 'não encontrada', paused: 'pausada' } as const
 
+const NETWORK_PT = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
+
 /** Resumo em texto do workspace: é o que o modelo lê primeiro. */
 export function summarizeWorkspace(w: Workspace): string {
   const lines = [`Company: ${w.company.name}${w.company.niche ? ` (nicho: ${w.company.niche})` : ' (nicho não informado)'}.`]
-  lines.push(
-    w.own_account
-      ? `Conta própria: @${w.own_account.handle}, ${fmtNumber(w.own_account.followers)} seguidores (${STATUS_PT[w.own_account.status]}).`
-      : 'Conta própria: nenhuma cadastrada (use `add_account` com kind `own`).',
-  )
-  const handles = (list: Workspace['rivals']) => list.map((a) => `@${a.handle}`).join(', ')
-  lines.push(`Rivais (${w.rivals.length}): ${w.rivals.length ? handles(w.rivals) : 'nenhum'}.`)
+  lines.push(`Redes: ${w.platforms.length ? w.platforms.map((p) => NETWORK_PT[p]).join(', ') : 'nenhuma conta cadastrada'}.`)
+  if (!w.me || w.me.profiles.length === 0) {
+    lines.push('Conta própria: nenhuma cadastrada (use `add_account` com kind `own`).')
+  } else {
+    lines.push(`Você: ${w.me.display_name}.`)
+    for (const p of w.me.profiles) {
+      lines.push(
+        `- ${NETWORK_PT[p.platform]} @${p.handle}: ${fmtNumber(p.followers)} seguidores (${STATUS_PT[p.status]})` +
+          `${p.category ? `; ${p.category}` : ''}${p.experience?.length ? `; ${p.experience.length} experiências no perfil` : ''}.`,
+      )
+    }
+  }
+  const people = (r: Workspace['rivals'][number]) =>
+    `${r.display_name} (${r.accounts.map((a) => `${NETWORK_PT[a.platform]} @${a.handle}`).join(', ') || 'sem contas'})`
+  lines.push(`Rivais (${w.rivals.length}): ${w.rivals.length ? w.rivals.map(people).join('; ') : 'nenhum'}.`)
+  const handles = (list: Workspace['references']) => list.map((a) => `@${a.handle} (${NETWORK_PT[a.platform]})`).join(', ')
   lines.push(`Referências (${w.references.length}): ${w.references.length ? handles(w.references) : 'nenhuma'}.`)
   lines.push(
     `Subreddits (${w.subreddits.length}): ${w.subreddits.length ? w.subreddits.map((s) => `r/${s.name}`).join(', ') : 'nenhum'}.`,
@@ -167,9 +249,11 @@ export const getWorkspaceTool: ToolDef<z.ZodObject<{}>, typeof WorkspaceOutput> 
   name: 'get_workspace',
   title: 'Contexto do workspace',
   description:
-    'Chame no início da conversa: devolve a company (nome e nicho), a conta própria (@, seguidores, status), ' +
-    'rivais e referências, subreddits, jobs em andamento e a contagem da pipeline por status. ' +
-    'Use também para conferir o estado antes de criar algo.',
+    'Chame no início da conversa: devolve a company (nome e nicho), as redes em uso (`platforms`: Instagram e/ou ' +
+    'LinkedIn), você (`me`: o perfil de cada rede com @, bio, seguidores e, no LinkedIn, as experiências), os ' +
+    'rivais agrupados por pessoa, as referências, subreddits, jobs em andamento e a contagem da pipeline por ' +
+    'status. Quando o usuário falar de uma rede ("quero produzir conteúdo do meu LinkedIn"), use o perfil dela ' +
+    'daqui e passe `platform` nas outras tools. Use também para conferir o estado antes de criar algo.',
   input: z.object({}),
   output: WorkspaceOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
