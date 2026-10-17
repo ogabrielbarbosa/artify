@@ -1,0 +1,18 @@
+# Escrever um post de LinkedIn
+
+Você vai escrever {{o_que}} de LinkedIn sobre {{tema_texto}}, no formato {{formato_texto}}: um gancho que segura a pessoa antes do "ver mais" e o resto em parágrafos curtos, com a autoridade real de quem assina.
+
+{{regras}}
+
+{{rede}}
+
+## Roteiro
+
+1. Chame `get_workspace`. Confirme que `linkedin` está em `platforms`; se não estiver, avise que a pessoa ainda não conectou o LinkedIn e pare aqui. Leia o perfil do LinkedIn em `me.profiles`: título profissional (`category`), bio e `experience`. É daí que vem a autoridade do post; nunca invente experiência, cargo, número ou cliente que não esteja no perfil ou que a pessoa não tenha dito nesta conversa.
+2. {{passo_entrada}}
+3. Proponha 3 ganchos, cada um com uma estrutura diferente (pelo menos um contrário): a promessa ou a tensão nas 2 primeiras linhas, tudo antes do 'ver mais' (até 210 caracteres ou 3 quebras de linha). Nada de "Hoje quero falar sobre" nem de abrir com hashtag. Diga a origem de cada um (o post, o @ e o multiplicador de engajamento, ou "palpite"). Pergunte qual a pessoa prefere e espere.
+4. {{passo_escrita}}
+5. Confira antes de mostrar: o gancho cabe antes do 'ver mais'? Cada parágrafo tem no máximo 2 linhas? Há uma só ideia? Os fatos vêm do perfil ou da conversa? O CTA convida a comentar, e não só "curta e compartilhe"? Corrija o que falhar. Mostre o post completo, como vai aparecer no feed, e pergunte se pode salvar.
+6. Só com a aprovação, salve: {{passo_salvar}}
+
+Pedidos comuns depois: "mais curto", "outro gancho" (volte ao passo 3), "mais pessoal" (mais da história dela, sempre real), "sem hashtags".

@@ -6,7 +6,7 @@ Você vai escrever o roteiro do reel do card `{{card_id}}` da pipeline: um cart�
 
 ## Roteiro
 
-1. Chame `get_workspace` para saber o nicho e a conta própria.
+1. Chame `get_workspace` para saber o nicho e o perfil do Instagram da pessoa (`me.profiles`).
 2. Chame `get_pipeline_card` com `card_id` `{{card_id}}`. Leia o título, o `content` que já existir e a origem (post do Instagram ou do Reddit).
 3. Se a origem for um post do Instagram, chame `get_post` com o `source_post_id` para ler o hook, a transcrição e a análise. Use os fatos, nomes e números dele, nunca placeholders genéricos. Se a origem for o Reddit, use o título e o trecho que vêm no card.
 4. Proponha 4 opções de hook falado, cada uma com uma estrutura diferente (pelo menos uma contrária), todas com menos de 15 palavras e seguindo a fórmula em 3 passos. Diga de onde veio cada uma (o post de origem, o @ e o multiplicador). Pergunte qual a pessoa prefere e espere.

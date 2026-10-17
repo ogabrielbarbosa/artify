@@ -123,11 +123,11 @@ describe('Conectar seu assistente', () => {
     expect(await screen.findByRole('button', { name: 'Copiar a URL do MCP' })).toHaveTextContent('Copiado')
   })
 
-  it('lista os 7 prompts e copia o texto de um', async () => {
+  it('lista os 8 prompts e copia o texto de um', async () => {
     const user = userEvent.setup()
     renderPage()
     const list = screen.getByRole('list', { name: 'Prompts prontos' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(8)
     for (const p of PROMPTS) expect(within(list).getByText(p.name)).toBeInTheDocument()
     await user.click(within(list).getByRole('button', { name: 'Copiar o prompt escrever_roteiro_reel' }))
     const text = await navigator.clipboard.readText()

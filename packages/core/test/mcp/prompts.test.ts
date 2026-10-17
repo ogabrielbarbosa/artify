@@ -12,13 +12,21 @@ import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.j
  * para avisar o `not_found` em `descobrir_rivais`).
  */
 const ROTEIROS: Record<string, string[]> = {
-  gerar_ideias: ['get_workspace', 'top_outliers', 'list_reddit_posts', 'get_post', 'create_pipeline_cards'],
+  gerar_ideias: ['get_workspace', 'top_outliers', 'list_reddit_posts', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
   escrever_roteiro_reel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
   escrever_carrossel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
+  escrever_post_linkedin: [
+    'get_workspace',
+    'get_pipeline_card',
+    'get_post',
+    'adapt_pipeline_card',
+    'create_pipeline_card',
+    'update_pipeline_card',
+  ],
   analisar_meu_conteudo: ['get_workspace', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
   analisar_rivais: ['get_workspace', 'list_accounts', 'top_outliers', 'get_post'],
   pesquisa_do_dia: ['get_workspace', 'list_reddit_posts', 'create_pipeline_cards'],
-  descobrir_rivais: ['get_workspace', 'add_account', 'get_job', 'list_accounts'],
+  descobrir_rivais: ['get_workspace', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
 }
 
 const TOOL_NAMES = TOOLS.map((t) => t.name)
@@ -32,7 +40,7 @@ const toolsInOrder = (text: string) => {
 }
 
 describe('prompts do MCP', () => {
-  it('prompts/list traz os 7 prompts com argumentos declarados', () => {
+  it('prompts/list traz os 8 prompts com argumentos declarados', () => {
     expect(PROMPTS.map((p) => p.name)).toEqual(Object.keys(ROTEIROS))
     const args = Object.fromEntries(PROMPTS.map((p) => [p.name, p.arguments.map((a) => [a.name, a.required])]))
     expect(args).toEqual({
@@ -40,19 +48,32 @@ describe('prompts do MCP', () => {
         ['fonte', false],
         ['quantidade', false],
         ['formato', false],
+        ['plataforma', false],
       ],
       escrever_roteiro_reel: [['card_id', true]],
       escrever_carrossel: [
         ['card_id', true],
         ['slides', false],
       ],
-      analisar_meu_conteudo: [['periodo_dias', false]],
+      escrever_post_linkedin: [
+        ['tema', false],
+        ['card_id', false],
+        ['formato', false],
+      ],
+      analisar_meu_conteudo: [
+        ['periodo_dias', false],
+        ['plataforma', false],
+      ],
       analisar_rivais: [
         ['rival', false],
         ['periodo_dias', false],
+        ['plataforma', false],
       ],
       pesquisa_do_dia: [],
-      descobrir_rivais: [['quantidade', false]],
+      descobrir_rivais: [
+        ['quantidade', false],
+        ['plataforma', false],
+      ],
     })
     for (const p of PROMPTS) {
       expect(p.title.length).toBeGreaterThan(0)
@@ -125,6 +146,59 @@ describe('prompts do MCP', () => {
     expect(() => getPrompt('gerar_ideias')!.render({ fonte: 'tiktok' })).toThrow(/fonte/)
     expect(() => getPrompt('escrever_carrossel')!.render({ card_id: 'x', slides: '40' })).toThrow(/slides/)
     expect(getPrompt('nao_existe')).toBeUndefined()
+  })
+})
+
+describe('prompts por rede', () => {
+  const PLATAFORMAS = ['gerar_ideias', 'analisar_meu_conteudo', 'analisar_rivais', 'descobrir_rivais']
+
+  it('plataforma: linkedin traz a seção da rede, a regra do ver mais e manda passar platform', () => {
+    for (const name of PLATAFORMAS) {
+      const text = getPrompt(name)!.render({ plataforma: 'linkedin' })
+      expect(text, name).toContain('platform: "linkedin"')
+      expect(text, name).toContain("antes do 'ver mais'")
+      expect(text, name).toMatch(/210 caracteres/)
+      expect(text, name).not.toContain('platform: "instagram"')
+      expect(text, name).not.toMatch(/Rede: Instagram/)
+    }
+    const insta = getPrompt('gerar_ideias')!.render({ plataforma: 'instagram' })
+    expect(insta).toContain('platform: "instagram"')
+    expect(insta).not.toContain("antes do 'ver mais'")
+  })
+
+  it('sem plataforma, manda ler platforms no get_workspace e perguntar quando há duas redes', () => {
+    for (const name of PLATAFORMAS) {
+      const text = getPrompt(name)!.render({})
+      expect(text, name).toMatch(/`platforms`/)
+      expect(text, name).toMatch(/duas redes[\s\S]*pergunte/)
+      expect(text, name).toMatch(/Instagram ou LinkedIn\?/)
+    }
+  })
+
+  it('plataforma fora do formato → PromptArgumentError; formato incompatível com a rede também', () => {
+    expect(() => getPrompt('gerar_ideias')!.render({ plataforma: 'tiktok' })).toThrow(/plataforma/)
+    expect(() => getPrompt('gerar_ideias')!.render({ plataforma: 'instagram', formato: 'document' })).toThrow(PromptArgumentError)
+    expect(getPrompt('gerar_ideias')!.render({ plataforma: 'linkedin', formato: 'document' })).toMatch(/só documentos/)
+  })
+
+  it('nenhum prompt cita own_account nem o argumento handle', () => {
+    for (const p of PROMPTS) expect(p.render({}), p.name).not.toMatch(/own_account|`handle`/)
+  })
+
+  it('escrever_post_linkedin: gancho antes do ver mais, perfil como autoridade e salvamento com platform linkedin', () => {
+    const p = getPrompt('escrever_post_linkedin')!
+    const text = p.render({ tema: 'delegar sem perder qualidade' })
+    expect(text).toContain('delegar sem perder qualidade')
+    expect(text).toContain("antes do 'ver mais'")
+    expect(text).toContain('me.profiles')
+    expect(text).toContain('platform: "linkedin"')
+    for (const key of ['hook', 'body', 'cta', 'hashtags']) expect(text).toContain(key)
+    expect(text).not.toContain('{{')
+    const doc = p.render({ card_id: 'card-7', formato: 'document' })
+    expect(doc).toContain('`card-7`')
+    for (const key of ['slides', 'caption', 'title']) expect(doc).toContain(key)
+    expect(doc).toMatch(/20 slides/)
+    expect(() => p.render({ formato: 'video' })).toThrow(PromptArgumentError)
   })
 })
 

@@ -47,7 +47,7 @@ function PromptItem({ prompt }: { prompt: PromptDef }) {
   )
 }
 
-/** "Prompts prontos": os 7 prompts do MCP (`@repo/core/mcp-prompts`), cada um com o texto para copiar. */
+/** "Prompts prontos": os 8 prompts do MCP (`@repo/core/mcp-prompts`), cada um com o texto para copiar. */
 export function PromptList() {
   return (
     <section aria-labelledby="prompts-prontos" className="flex min-w-0 flex-col gap-5">

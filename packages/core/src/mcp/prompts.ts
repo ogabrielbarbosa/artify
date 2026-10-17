@@ -48,6 +48,55 @@ const oneOf =
     return v
   }
 
+type Plataforma = 'instagram' | 'linkedin'
+const REDE_NOME: Record<Plataforma, string> = { instagram: 'Instagram', linkedin: 'LinkedIn' }
+
+const plataformaArg: ArgSpec = {
+  name: 'plataforma',
+  description:
+    'Rede do conteúdo: `instagram` ou `linkedin`. Sem ela vale a única rede conectada; com duas, o assistente pergunta qual.',
+  required: false,
+  parse: oneOf('instagram', 'linkedin'),
+}
+
+/** Seções "## Rede: X" de `_redes.md`, na ordem do arquivo. */
+function secoesRede(only?: Plataforma): string {
+  const secoes = readMarkdown('prompts', '_redes').split(/^(?=## Rede: )/m)
+  return secoes.filter((s) => !only || s.startsWith(`## Rede: ${REDE_NOME[only]}`)).map((s) => s.trim()).join('\n\n')
+}
+
+/**
+ * O prompt não lê o workspace ao renderizar (é texto puro, copiado também na tela /conectar): com a rede
+ * dada, manda passar `platform`; sem ela, manda ler `platforms` no `get_workspace` e perguntar se houver duas.
+ */
+function blocoRede(p?: Plataforma): string {
+  if (p) {
+    return (
+      `## Rede\n\nRede escolhida: ${REDE_NOME[p]}. Em todas as tools que aceitam, passe \`platform: "${p}"\` ` +
+      '(listas de contas e posts, outliers, horários, resumo da conta e pipeline). Confira em `platforms`, no `get_workspace`, ' +
+      'que a rede está conectada; se não estiver, avise e pare.\n\n' +
+      secoesRede(p)
+    )
+  }
+  return (
+    '## Rede\n\nA pessoa não escolheu a rede. Veja `platforms` no `get_workspace`: com uma rede só, trabalhe nela. ' +
+    'Com duas redes, pergunte "Instagram ou LinkedIn?" antes de continuar e espere a resposta (só trabalhe nas duas ' +
+    'juntas se a pessoa pedir). Com a rede definida, passe `platform` (`instagram` ou `linkedin`) em todas as tools ' +
+    'que aceitam.\n\n' +
+    secoesRede()
+  )
+}
+
+const porRede = <T>(p: Plataforma | undefined, v: { instagram: T; linkedin: T; ambas: T }): T => (p ? v[p] : v.ambas)
+
+function redeVars(a: Parsed) {
+  const p = a.plataforma as Plataforma | undefined
+  return {
+    rede: blocoRede(p),
+    rede_curta: p ? REDE_NOME[p] : 'Instagram ou LinkedIn, conforme a rede escolhida',
+  }
+}
+
 function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{\{([a-z_]+)(?::([a-z_]+))?\}\}/g, (match, key: string, sub?: string) => {
     if (key === 'framework' && sub && (FRAMEWORK_NAMES as readonly string[]).includes(sub)) {
@@ -98,6 +147,33 @@ const periodoDias: ArgSpec = {
   parse: int(1, 365),
 }
 
+const FORMATOS = ['reel', 'carousel', 'text', 'image', 'document', 'video'] as const
+const FORMATOS_DA_REDE: Record<Plataforma, readonly string[]> = {
+  instagram: ['reel', 'carousel'],
+  linkedin: ['text', 'image', 'document', 'video'],
+}
+const FORMATO_SO: Record<string, string> = {
+  reel: 'só reels',
+  carousel: 'só carrosséis',
+  text: 'só posts de texto',
+  image: 'só posts de imagem',
+  document: 'só documentos (carrossel em PDF)',
+  video: 'só vídeos',
+}
+
+/** Formato tem de existir na rede; sem `plataforma`, o formato decide a rede. */
+function checarFormato(plataforma: Plataforma | undefined, formato: string | undefined): Plataforma | undefined {
+  if (!formato) return plataforma
+  const dona: Plataforma = FORMATOS_DA_REDE.instagram.includes(formato) ? 'instagram' : 'linkedin'
+  if (plataforma && plataforma !== dona) {
+    throw new PromptArgumentError(
+      'formato',
+      `\`${formato}\` não existe no ${REDE_NOME[plataforma]}; use ${FORMATOS_DA_REDE[plataforma].map((f) => `\`${f}\``).join(', ')}`,
+    )
+  }
+  return dona
+}
+
 const FONTE = {
   meus: 'os posts da conta própria',
   rivais: 'os posts dos rivais',
@@ -105,14 +181,14 @@ const FONTE = {
   todas: 'os posts da conta própria, dos rivais e do Reddit',
 } as const
 
-/** Os 7 prompts, na ordem do `prompts/list` (spec §4). */
+/** Os 8 prompts, na ordem do `prompts/list` (spec §4 e §7.3). */
 export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'gerar_ideias',
     title: 'Gerar ideias',
     description:
       'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de rivais) e do Reddit em alta, ' +
-      'com ângulo, hook sugerido, formato e origem; cria na pipeline só as que você aprovar.',
+      'com ângulo, hook sugerido, formato e origem, no Instagram ou no LinkedIn; cria na pipeline só as que você aprovar.',
     arguments: [
       {
         name: 'fonte',
@@ -121,15 +197,48 @@ export const PROMPTS: PromptDef[] = [
         parse: oneOf('meus', 'rivais', 'reddit', 'todas'),
       },
       { name: 'quantidade', description: 'Quantas ideias propor, de 1 a 10 (padrão 5).', required: false, parse: int(1, 10) },
-      { name: 'formato', description: '`reel` ou `carousel`; sem ele, o que combinar com cada ideia.', required: false, parse: oneOf('reel', 'carousel') },
+      {
+        name: 'formato',
+        description:
+          'Instagram: `reel` ou `carousel`. LinkedIn: `text`, `image`, `document` ou `video`. Sem ele, o que combinar com cada ideia.',
+        required: false,
+        parse: oneOf(...FORMATOS),
+      },
+      plataformaArg,
     ],
     vars(a) {
+      const formato = a.formato as string | undefined
+      const plataforma = checarFormato(a.plataforma as Plataforma | undefined, formato)
       const fonte = (a.fonte as keyof typeof FONTE | undefined) ?? 'todas'
       const kind = fonte === 'meus' ? 'own' : fonte === 'rivais' ? 'rival' : 'all'
       return {
         quantidade: a.quantidade ?? 5,
         fonte_texto: FONTE[fonte],
-        formato_texto: a.formato === 'reel' ? 'só reels' : a.formato === 'carousel' ? 'só carrosséis' : 'reel ou carrossel, o que combinar com cada ideia',
+        ...redeVars({ ...a, plataforma }),
+        formato_texto: formato
+          ? FORMATO_SO[formato]!
+          : porRede(plataforma, {
+              instagram: 'reel ou carrossel, o que combinar com cada ideia',
+              linkedin: 'texto, imagem, documento ou vídeo, o que combinar com cada ideia',
+              ambas: 'o que combinar com a rede e com cada ideia',
+            }),
+        formato_opcoes: porRede(plataforma, {
+          instagram: '`reel` ou `carousel`',
+          linkedin: '`text`, `image`, `document` ou `video`',
+          ambas: '`reel` ou `carousel` (Instagram); `text`, `image`, `document` ou `video` (LinkedIn)',
+        }),
+        hook_regra: porRede(plataforma, {
+          instagram: 'menos de 15 palavras, seguindo a fórmula abaixo;',
+          linkedin:
+            "as 2 primeiras linhas do post, inteiras antes do 'ver mais' (até 210 caracteres ou 3 quebras de linha), seguindo a fórmula abaixo adaptada ao texto;",
+          ambas:
+            "menos de 15 palavras no Instagram; no LinkedIn, as 2 primeiras linhas inteiras antes do 'ver mais' (até 210 caracteres ou 3 quebras de linha). Siga a fórmula abaixo;",
+        }),
+        proximo_prompt: porRede(plataforma, {
+          instagram: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel`',
+          linkedin: 'o prompt `escrever_post_linkedin`',
+          ambas: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel` (Instagram) ou `escrever_post_linkedin` (LinkedIn)',
+        }),
         passo_outliers:
           fonte === 'reddit'
             ? 'A fonte é só o Reddit: pule `top_outliers`.'
@@ -162,14 +271,48 @@ export const PROMPTS: PromptDef[] = [
     vars: (a) => ({ card_id: a.card_id!, slides: a.slides ?? 7 }),
   }),
   definePrompt({
+    name: 'escrever_post_linkedin',
+    title: 'Escrever post de LinkedIn',
+    description:
+      'Escreve um post de LinkedIn (texto ou documento) com o gancho inteiro antes do "ver mais", parágrafos curtos e CTA, ' +
+      'usando o seu perfil como autoridade; salva na pipeline (status `script`) depois da sua aprovação.',
+    arguments: [
+      { name: 'tema', description: 'Assunto do post; sem ele e sem card, o assistente pergunta.', required: false },
+      { name: 'card_id', description: 'Id de um card da pipeline (de `list_pipeline`) para escrever ou revisar.', required: false },
+      { name: 'formato', description: '`text` (padrão) ou `document` (carrossel em PDF).', required: false, parse: oneOf('text', 'document') },
+    ],
+    vars(a) {
+      const document = a.formato === 'document'
+      const tema = a.tema as string | undefined
+      const card = a.card_id as string | undefined
+      return {
+        rede: secoesRede('linkedin'),
+        o_que: document ? 'um documento (carrossel em PDF)' : 'um post',
+        tema_texto: tema ? `"${tema}"` : 'o assunto que o card ou a pessoa indicar',
+        formato_texto: document ? '`document` (slides em PDF)' : '`text`',
+        passo_entrada:
+          `Entrada: ${card ? `o card \`${card}\`` : 'nenhum card informado'}. Com card, chame \`get_pipeline_card\` com o \`card_id\`: leia o título, ` +
+          'o `content` que já existir e a origem. Se a origem for um post, chame `get_post` com o `source_post_id` para ler o texto e a análise ' +
+          'e use os fatos dele, nunca placeholders. Se o card for de outra rede (ex.: um reel), ofereça `adapt_pipeline_card` com `platform` ' +
+          '`linkedin` e o formato pedido, e espere a aprovação antes de seguir. Sem card, parta do tema; sem tema, pergunte sobre o que é o post.',
+        passo_escrita: document
+          ? 'Escreva o documento: no máximo 20 slides (padrão 8 a 12), o primeiro é a capa com o gancho e o último fecha com o CTA. Cada slide tem `title` (curto, lido em 1 segundo) e `body` (no máximo 2 a 3 frases). Escreva também a `caption`, a legenda do post, com o gancho escolhido nas primeiras linhas, antes do \'ver mais\'.'
+          : 'Escreva o post: o gancho escolhido nas primeiras linhas, depois parágrafos de 1 a 2 linhas separados por linha em branco, uma ideia só, frases concretas com a experiência real do perfil, entre 900 e 1.500 caracteres, terminando em um CTA que convida a comentar e 3 a 5 hashtags no fim.',
+        passo_salvar: document
+          ? `sem card, \`create_pipeline_card\` com \`platform: "linkedin"\`, \`title\`, \`format\` \`document\`, \`status\` \`script\` e \`content\` com \`slides\` (lista de \`{ title, body }\`, na ordem), \`cta\` e \`caption\`; com card, \`update_pipeline_card\` com o \`card_id\`, \`status\` \`script\` e esse mesmo \`content\` (mesclado: só as chaves enviadas mudam).`
+          : 'sem card, `create_pipeline_card` com `platform: "linkedin"`, `title`, `format` `text`, `status` `script` e `content` com `hook` (as primeiras linhas), `body`, `cta` e `hashtags` (lista); com card, `update_pipeline_card` com o `card_id`, `status` `script` e esse mesmo `content` (mesclado: só as chaves enviadas mudam).',
+      }
+    },
+  }),
+  definePrompt({
     name: 'analisar_meu_conteudo',
     title: 'Analisar meu conteúdo',
     description:
-      'Diagnóstico da conta própria no período: visão geral, o que funciona e o que não, melhores horários e 3 recomendações com evidência.',
-    arguments: [periodoDias],
+      'Diagnóstico da conta própria (Instagram ou LinkedIn) no período: visão geral, o que funciona e o que não, melhores horários e 3 recomendações com evidência.',
+    arguments: [periodoDias, plataformaArg],
     vars(a) {
       const dias = (a.periodo_dias as number | undefined) ?? 30
-      return { periodo_dias: dias, periodo_horarios: Math.max(dias, 90) }
+      return { periodo_dias: dias, periodo_horarios: Math.max(dias, 90), ...redeVars(a) }
     },
   }),
   definePrompt({
@@ -178,13 +321,15 @@ export const PROMPTS: PromptDef[] = [
     description:
       'Mostra o que funciona para os rivais, compara com a conta própria e aponta as lacunas e os hooks para adaptar.',
     arguments: [
-      { name: 'rival', description: 'Um rival só (@ ou id); sem ele, todos os rivais cadastrados.', required: false },
+      { name: 'rival', description: 'Um rival só (@, link `/in/` ou id); sem ele, todos os rivais cadastrados.', required: false },
       periodoDias,
+      plataformaArg,
     ],
     vars(a) {
       const rival = a.rival as string | undefined
-      const at = rival && !rival.startsWith('@') && !/^[0-9a-f-]{36}$/i.test(rival) ? `@${rival}` : rival
+      const at = rival && !/^(@|https?:\/\/|www\.|linkedin\.com)/i.test(rival) && !/^[0-9a-f-]{36}$/i.test(rival) ? `@${rival}` : rival
       return {
+        ...redeVars(a),
         periodo_dias: (a.periodo_dias as number | undefined) ?? 30,
         rival_texto: at ? `o rival ${at}` : 'os rivais cadastrados',
         passo_rival: at ? ` Confira que ${at} está entre eles; se não estiver, ofereça cadastrá-lo e pare.` : '',
@@ -206,11 +351,30 @@ export const PROMPTS: PromptDef[] = [
     name: 'descobrir_rivais',
     title: 'Descobrir rivais',
     description:
-      'Sugere perfis do Instagram do mesmo nicho para acompanhar como rivais e cadastra os que você aprovar.',
+      'Sugere perfis do Instagram ou do LinkedIn do mesmo nicho para acompanhar como rivais e cadastra os que você aprovar.',
     arguments: [
       { name: 'quantidade', description: 'Quantos perfis sugerir, de 1 a 20 (padrão 5).', required: false, parse: int(1, 20) },
+      plataformaArg,
     ],
-    vars: (a) => ({ quantidade: a.quantidade ?? 5 }),
+    vars(a) {
+      const p = a.plataforma as Plataforma | undefined
+      return {
+        quantidade: a.quantidade ?? 5,
+        ...redeVars(a),
+        rede_de: porRede(p, { instagram: 'do Instagram', linkedin: 'do LinkedIn', ambas: 'da rede escolhida' }),
+        conteudo_frequente: porRede(p, {
+          instagram: 'reels ou carrosséis',
+          linkedin: 'posts de texto, documentos ou vídeos',
+          ambas: 'conteúdo na rede',
+        }),
+        identificador: porRede(p, {
+          instagram: 'o @',
+          linkedin: 'o nome, o título profissional e o link `linkedin.com/in/…`',
+          ambas: 'o @ (Instagram) ou o nome e o link `linkedin.com/in/…` (LinkedIn)',
+        }),
+        identificador_arg: porRede(p, { instagram: 'o @', linkedin: 'o link `/in/`', ambas: 'o @ ou o link `/in/`' }),
+      }
+    },
   }),
 ]
 
