@@ -15,6 +15,8 @@ import {
   type ActionDeps,
   type JobsPort,
   type RequestContext,
+  linkAccountToCreator,
+  removeCreator,
 } from '../src/index.js'
 
 type U = { userId: string; companyId: string }
@@ -93,7 +95,7 @@ describe('addAccount', () => {
     const u = await user()
     const { deps, calls } = fakeDeps()
 
-    const { account, jobId } = await addAccount(deps, ctxOf(u, 'mcp', 'ChatGPT'), { handle: '@Fulano', kind: 'rival' })
+    const { account, jobId } = await addAccount(deps, ctxOf(u, 'mcp', 'ChatGPT'), { input: '@Fulano', kind: 'rival' })
 
     expect(account).toMatchObject({
       companyId: u.companyId,
@@ -123,7 +125,7 @@ describe('addAccount', () => {
         seen = await accountById(c.args.accountId as string)
       },
     })
-    await addAccount(deps, ctxOf(u), { handle: 'commitado', kind: 'own' })
+    await addAccount(deps, ctxOf(u), { input: 'commitado', kind: 'own' })
     expect(seen).toMatchObject({ handle: 'commitado' })
   })
 
@@ -132,7 +134,7 @@ describe('addAccount', () => {
     const refId = await insertAccount(u, 'referencia', 'reference')
     const { deps, calls } = fakeDeps()
 
-    const { account } = await addAccount(deps, ctxOf(u), { handle: 'https://www.instagram.com/Referencia/', kind: 'rival' })
+    const { account } = await addAccount(deps, ctxOf(u), { input: 'https://www.instagram.com/Referencia/', kind: 'rival' })
 
     expect(account.id).toBe(refId)
     expect(account.kind).toBe('rival')
@@ -145,7 +147,7 @@ describe('addAccount', () => {
     const refId = await insertAccount(u, 'eumesmo', 'reference')
     const { deps, calls } = fakeDeps()
 
-    const { account } = await addAccount(deps, ctxOf(u), { handle: '@EuMesmo', kind: 'own' })
+    const { account } = await addAccount(deps, ctxOf(u), { input: '@EuMesmo', kind: 'own' })
 
     expect(account.id).toBe(refId)
     expect(account.kind).toBe('own')
@@ -159,7 +161,7 @@ describe('addAccount', () => {
     const refId = await insertAccount(u, 'outraref', 'reference')
     const { deps, calls } = fakeDeps()
 
-    await expectActionError(addAccount(deps, ctxOf(u), { handle: 'outraref', kind: 'own' }), 'account_exists')
+    await expectActionError(addAccount(deps, ctxOf(u), { input: 'outraref', kind: 'own' }), 'own_exists')
     expect(await accountById(refId)).toMatchObject({ kind: 'reference' })
     expect(calls).toHaveLength(0)
   })
@@ -168,31 +170,138 @@ describe('addAccount', () => {
     const u = await user()
     await insertAccount(u, 'jaexiste', 'rival')
     const { deps, calls } = fakeDeps()
-    await expectActionError(addAccount(deps, ctxOf(u), { handle: '@JaExiste', kind: 'rival' }), 'account_exists')
+    await expectActionError(addAccount(deps, ctxOf(u), { input: '@JaExiste', kind: 'rival' }), 'account_exists')
     expect(calls).toHaveLength(0)
   })
 
-  it('segunda conta own → account_exists', async () => {
+  it('segunda conta own na mesma rede → own_exists', async () => {
     const u = await user()
     const { deps, calls } = fakeDeps()
-    await addAccount(deps, ctxOf(u), { handle: 'primeira', kind: 'own' })
-    await expectActionError(addAccount(deps, ctxOf(u), { handle: 'segunda', kind: 'own' }), 'account_exists')
+    await addAccount(deps, ctxOf(u), { input: 'primeira', kind: 'own' })
+    await expectActionError(addAccount(deps, ctxOf(u), { input: 'segunda', kind: 'own' }), 'own_exists')
     expect(calls).toHaveLength(1)
   })
 
   it('handle inválido → invalid_handle, nada enfileirado', async () => {
     const u = await user()
     const { deps, calls } = fakeDeps()
-    await expectActionError(addAccount(deps, ctxOf(u), { handle: 'ful ano', kind: 'rival' }), 'invalid_handle')
+    await expectActionError(addAccount(deps, ctxOf(u), { input: 'ful ano', kind: 'rival' }), 'invalid_handle')
     expect(calls).toHaveLength(0)
   })
 
   it('enqueue falhou: a ação lança e a conta fica (o resync recupera)', async () => {
     const u = await user()
     const { deps } = fakeDeps({ fail: true })
-    await expect(addAccount(deps, ctxOf(u), { handle: 'semfila', kind: 'rival' })).rejects.toThrow('fila fora do ar')
+    await expect(addAccount(deps, ctxOf(u), { input: 'semfila', kind: 'rival' })).rejects.toThrow('fila fora do ar')
     const rows = await adminSql`select id from public.account where company_id = ${u.companyId} and handle = 'semfila'`
     expect(rows).toHaveLength(1)
+  })
+})
+
+describe('addAccount e pessoas', () => {
+  it('addAccount own cria o creator own uma vez', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const [co] = await adminSql<{ name: string }[]>`select name from public.company where id = ${u.companyId}`
+    const first = await addAccount(deps, ctxOf(u), { input: 'minhaconta', kind: 'own' })
+    expect(first.creator).toMatchObject({ kind: 'own', displayName: co!.name, companyId: u.companyId })
+    // Segunda rede: simulada direto no banco até a Task 7.
+    await adminSql`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin)
+      values (${u.companyId}, ${first.creator.id}, 'linkedin', 'own', 'minha-conta', 'web')`
+    const rows = await adminSql`select distinct creator_id from public.account where company_id = ${u.companyId} and kind = 'own'`
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.creator_id).toBe(first.creator.id)
+    const creators = await adminSql`select id from public.creator where company_id = ${u.companyId} and kind = 'own'`
+    expect(creators).toHaveLength(1)
+  })
+
+  it('addAccount own repetida na rede → own_exists com detail', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    await addAccount(deps, ctxOf(u), { input: 'primeira', kind: 'own' })
+    const err = await addAccount(deps, ctxOf(u), { input: 'outra', kind: 'own' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ActionError)
+    expect((err as ActionError).code).toBe('own_exists')
+    expect((err as ActionError).detail).toBe('já existe uma conta própria no Instagram; remova-a antes')
+  })
+
+  it('addAccount rival sem creatorId cria pessoa com displayName ?? handle', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const a = await addAccount(deps, ctxOf(u), { input: 'rival1', kind: 'rival' })
+    const b = await addAccount(deps, ctxOf(u), { input: 'rival2', kind: 'rival', displayName: 'Fulana' })
+    expect(a.creator.displayName).toBe('rival1')
+    expect(b.creator.displayName).toBe('Fulana')
+    expect(a.account.creatorId).toBe(a.creator.id)
+  })
+
+  it('addAccount rival com creatorId liga à pessoa existente', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const first = await addAccount(deps, ctxOf(u), { input: 'rivalbase', kind: 'rival' })
+    await adminSql`delete from public.account where id = ${first.account.id}`
+    const { account, creator } = await addAccount(deps, ctxOf(u), { input: 'rivalnovo', kind: 'rival', creatorId: first.creator.id })
+    expect(creator.id).toBe(first.creator.id)
+    expect(account.creatorId).toBe(first.creator.id)
+  })
+
+  it('addAccount com creatorId de outra company → not_found; de kind diferente → invalid_body', async () => {
+    const a = await user()
+    const b = await user()
+    const { deps } = fakeDeps()
+    const other = await addAccount(deps, ctxOf(b), { input: 'deb', kind: 'rival' })
+    await expectActionError(addAccount(deps, ctxOf(a), { input: 'x1', kind: 'rival', creatorId: other.creator.id }), 'not_found')
+    const own = await addAccount(deps, ctxOf(a), { input: 'meu', kind: 'own' })
+    await expectActionError(addAccount(deps, ctxOf(a), { input: 'x2', kind: 'rival', creatorId: own.creator.id }), 'invalid_body')
+  })
+
+  it('removeAccount apaga o rival sem contas e preserva o own', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const r = await addAccount(deps, ctxOf(u), { input: 'rivalsolo', kind: 'rival' })
+    const o = await addAccount(deps, ctxOf(u), { input: 'eu', kind: 'own' })
+    await removeAccount(deps, ctxOf(u), r.account.id)
+    await removeAccount(deps, ctxOf(u), o.account.id)
+    expect(await adminSql`select id from public.creator where id = ${r.creator.id}`).toHaveLength(0)
+    expect(await adminSql`select id from public.creator where id = ${o.creator.id}`).toHaveLength(1)
+  })
+
+  it('removeCreator apaga contas e posts', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const r = await addAccount(deps, ctxOf(u), { input: 'rivalduas', kind: 'rival' })
+    const [li] = await adminSql<{ id: string }[]>`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin)
+      values (${u.companyId}, ${r.creator.id}, 'linkedin', 'rival', 'rival-duas', 'web') returning id`
+    await adminSql`
+      insert into public.post (company_id, account_id, external_id, format)
+      values (${u.companyId}, ${r.account.id}, 'e1', 'reel')`
+    const res = await removeCreator(deps, ctxOf(u), r.creator.id)
+    expect(res).toEqual({ deletedAccounts: 2 })
+    expect(await accountById(li!.id)).toBeUndefined()
+    expect(await adminSql`select id from public.post where account_id = ${r.account.id}`).toHaveLength(0)
+  })
+
+  it('removeCreator de outra company → not_found', async () => {
+    const a = await user()
+    const b = await user()
+    const { deps } = fakeDeps()
+    const r = await addAccount(deps, ctxOf(b), { input: 'deb2', kind: 'rival' })
+    await expectActionError(removeCreator(deps, ctxOf(a), r.creator.id), 'not_found')
+  })
+
+  it('linkAccountToCreator move a conta; destino com a mesma rede → account_exists', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const a = await addAccount(deps, ctxOf(u), { input: 'pa', kind: 'rival' })
+    const b = await addAccount(deps, ctxOf(u), { input: 'pb', kind: 'rival' })
+    await expectActionError(linkAccountToCreator(deps, ctxOf(u), { accountId: a.account.id, creatorId: b.creator.id }), 'account_exists')
+    await adminSql`delete from public.account where id = ${b.account.id}`
+    const moved = await linkAccountToCreator(deps, ctxOf(u), { accountId: a.account.id, creatorId: b.creator.id })
+    expect(moved.creatorId).toBe(b.creator.id)
+    // a pessoa antiga ficou sem contas: sumiu
+    expect(await adminSql`select id from public.creator where id = ${a.creator.id}`).toHaveLength(0)
   })
 })
 

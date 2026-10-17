@@ -4,7 +4,16 @@ import { z } from 'zod'
 import type { AppEnv } from '../app.js'
 import { invalidBody, readBody } from '../http.js'
 
-const AddAccountBody = z.object({ handle: z.string(), kind: z.enum(['own', 'rival']) })
+// `handle` segue como sinônimo de `input` para o web atual (até a Task 11).
+const AddAccountBody = z
+  .object({
+    input: z.string().optional(),
+    handle: z.string().optional(),
+    kind: z.enum(['own', 'rival']),
+    creatorId: z.string().optional(),
+    displayName: z.string().optional(),
+  })
+  .refine((b) => b.input !== undefined || b.handle !== undefined)
 const AnalyzeBody = z.object({ url: z.string() })
 
 /** Contas e posts avulsos do Instagram. Montado em `/v1`. */
@@ -13,7 +22,8 @@ export function accountRoutes(deps: ActionDeps) {
     .post('/accounts', async (c) => {
       const body = await readBody(c, AddAccountBody)
       if (!body) return invalidBody(c)
-      return c.json(await addAccount(deps, c.get('ctx'), body), 201)
+      const { input, handle, ...rest } = body
+      return c.json(await addAccount(deps, c.get('ctx'), { ...rest, input: (input ?? handle)! }), 201)
     })
     .delete('/accounts/:id', async (c) => {
       await removeAccount(deps, c.get('ctx'), c.req.param('id'))

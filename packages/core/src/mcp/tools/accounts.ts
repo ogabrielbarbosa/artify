@@ -264,7 +264,7 @@ export const addAccountTool: ToolDef<typeof AddAccountInput, typeof AddAccountOu
   annotations: {},
   collects: true,
   async handler(ctx, args, tc) {
-    const { account, jobId } = await addAccount(tc.deps, ctx, args)
+    const { account, jobId } = await addAccount(tc.deps, ctx, { input: args.handle, kind: args.kind })
     return {
       summary: `Conta @${account.handle} (${KIND_PT[account.kind]}) cadastrada e coleta iniciada (id ${account.id}). ${jobQueuedLine(jobId)}`,
       data: { account: toAccountRef(account), job_id: jobId },

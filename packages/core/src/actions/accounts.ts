@@ -1,41 +1,22 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
-import { schema, withUser, type Tx } from '@repo/db'
+import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { normalizeHandle, normalizePostUrl } from '../normalize.js'
-import { ActionError, isUniqueViolation, isUuid, originOf, type ActionDeps } from './deps.js'
+import { dropRivalIfEmpty, findCreator, type CreatorRow } from './creators.js'
+import { ActionError, isUniqueViolation, isUuid, originOf, uniqueConstraintName, type ActionDeps } from './deps.js'
 
 export type AccountRow = typeof schema.account.$inferSelect
 
-/**
- * Creator da conta nova (provisório até o addAccount multiplataforma): a conta
- * própria reaproveita o creator próprio da company (cria se faltar); o rival
- * ganha um creator novo. O nome é o handle.
- */
-async function creatorFor(
-  tx: Tx,
-  companyId: string,
-  kind: 'own' | 'rival',
-  handle: string,
-  origin: ReturnType<typeof originOf>,
-): Promise<string> {
-  if (kind === 'own') {
-    const [own] = await tx
-      .select({ id: schema.creator.id })
-      .from(schema.creator)
-      .where(and(eq(schema.creator.companyId, companyId), eq(schema.creator.kind, 'own')))
-    if (own) return own.id
-  }
-  const [row] = await tx
-    .insert(schema.creator)
-    .values({ companyId, kind, displayName: handle, ...origin })
-    .returning({ id: schema.creator.id })
-  return row!.id
-}
+const NETWORK_PT = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
 
 /**
- * Cadastra conta própria ou rival e dispara a ingestão completa. Um handle que
- * já existe como `reference` (veio de um post avulso) é promovido ao `kind`
- * pedido. Mesmo handle já `own`/`rival`, ou uma segunda conta própria, é
+ * Cadastra conta própria ou rival e dispara a ingestão completa. Sem
+ * `creatorId`: `own` usa a pessoa própria da company (criada com o nome da
+ * company se faltar) e `rival` ganha uma pessoa nova (`displayName ?? handle`).
+ * Com `creatorId`: a pessoa tem de ser da company e do mesmo `kind`.
+ * Um handle que já existe como `reference` (veio de um post avulso) é promovido
+ * ao `kind` pedido e ligado à pessoa. Segunda conta própria na rede é
+ * `own_exists`; mesmo handle já `own`/`rival` (ou pessoa que já tem a rede) é
  * `account_exists`.
  * A conta é gravada (commit) antes de enfileirar; se a fila falhar, a ação
  * lança e a conta fica, recuperável com `syncAccountNow`.
@@ -43,49 +24,76 @@ async function creatorFor(
 export async function addAccount(
   deps: ActionDeps,
   ctx: RequestContext,
-  a: { handle: string; kind: 'own' | 'rival' },
-): Promise<{ account: AccountRow; jobId: string }> {
-  const handle = normalizeHandle(a.handle)
+  a: { input: string; kind: 'own' | 'rival'; creatorId?: string; displayName?: string },
+): Promise<{ account: AccountRow; creator: CreatorRow; jobId: string }> {
+  const platform = 'instagram' as const // Task 7: detectProfile decide a rede
+  const handle = normalizeHandle(a.input)
   if (!handle) throw new ActionError('invalid_handle')
   const origin = originOf(ctx)
 
-  const account = await withUser(deps.sql, ctx.userId, async (tx) => {
+  const { account, creator } = await withUser(deps.sql, ctx.userId, async (tx) => {
+    let creator: CreatorRow | undefined
+    if (a.creatorId !== undefined) {
+      creator = await findCreator(tx, ctx.companyId, a.creatorId)
+      if (creator.kind !== a.kind) throw new ActionError('invalid_body', 'a pessoa é de outro tipo (própria ou rival)')
+    }
     const [existing] = await tx
       .select()
       .from(schema.account)
       .where(
         and(
           eq(schema.account.companyId, ctx.companyId),
-          eq(schema.account.platform, 'instagram'),
+          eq(schema.account.platform, platform),
           eq(schema.account.handle, handle),
         ),
       )
     if (existing && existing.kind !== 'reference') throw new ActionError('account_exists')
 
     try {
-      const creatorId = await creatorFor(tx, ctx.companyId, a.kind, handle, origin)
+      if (!creator && a.kind === 'own') {
+        const [own] = await tx
+          .select()
+          .from(schema.creator)
+          .where(and(eq(schema.creator.companyId, ctx.companyId), eq(schema.creator.kind, 'own')))
+        creator = own
+      }
+      if (!creator) {
+        let displayName = a.displayName?.trim() || handle
+        if (a.kind === 'own' && !a.displayName?.trim()) {
+          const [co] = await tx.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, ctx.companyId))
+          displayName = co?.name ?? handle
+        }
+        const [created] = await tx
+          .insert(schema.creator)
+          .values({ companyId: ctx.companyId, kind: a.kind, displayName, ...origin })
+          .returning()
+        creator = created!
+      }
       if (existing) {
         const [promoted] = await tx
           .update(schema.account)
-          .set({ kind: a.kind, creatorId })
+          .set({ kind: a.kind, creatorId: creator.id })
           .where(and(eq(schema.account.id, existing.id), eq(schema.account.companyId, ctx.companyId)))
           .returning()
-        return promoted!
+        return { account: promoted!, creator }
       }
       const [row] = await tx
         .insert(schema.account)
-        .values({ companyId: ctx.companyId, platform: 'instagram', handle, kind: a.kind, creatorId, ...origin })
+        .values({ companyId: ctx.companyId, platform, handle, kind: a.kind, creatorId: creator.id, ...origin })
         .returning()
-      return row!
+      return { account: row!, creator }
     } catch (err) {
-      // Segunda `own` (índice único parcial) ou o mesmo handle gravado em paralelo.
+      // Segunda `own` na rede, ou o mesmo handle / rede da pessoa gravados em paralelo.
+      if (uniqueConstraintName(err) === 'account_one_own_per_platform') {
+        throw new ActionError('own_exists', `já existe uma conta própria no ${NETWORK_PT[platform]}; remova-a antes`)
+      }
       if (isUniqueViolation(err)) throw new ActionError('account_exists')
       throw err
     }
   })
 
   const { jobId } = await deps.jobs.enqueueIngest({ companyId: ctx.companyId, accountId: account.id, ...origin })
-  return { account, jobId }
+  return { account, creator, jobId }
 }
 
 /**
@@ -106,8 +114,10 @@ export async function removeAccount(
     const deleted = await tx
       .delete(schema.account)
       .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId)))
-      .returning({ id: schema.account.id })
+      .returning({ id: schema.account.id, creatorId: schema.account.creatorId })
     if (deleted.length === 0) throw new ActionError('not_found')
+    // Rival sem nenhuma conta sobrando não tem mais o que mostrar.
+    if (deleted[0]!.creatorId) await dropRivalIfEmpty(tx, ctx.companyId, deleted[0]!.creatorId)
     return { deletedPosts: posts?.n ?? 0 }
   })
 }

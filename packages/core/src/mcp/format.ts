@@ -42,6 +42,9 @@ export type ToolErrorCode =
   | 'invalid_url'
   | 'invalid_subreddit'
   | 'account_exists'
+  | 'own_exists'
+  | 'unsupported_platform'
+  | 'invalid_format'
   | 'subreddit_exists'
   | 'not_found'
   | 'invalid_content'
@@ -60,6 +63,9 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   invalid_url: 'Esse link não parece um post do Instagram. Peça ao usuário o link correto.',
   invalid_subreddit: 'Esse subreddit não parece válido. Peça ao usuário o nome correto.',
   account_exists: 'Essa conta já está cadastrada. Para atualizar: posts com `sync_account`; foto, nome, bio e seguidores com `sync_profile`.',
+  own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra, ou cadastre a nova como `rival`.',
+  unsupported_platform: 'Rede não suportada. Use Instagram ou LinkedIn.',
+  invalid_format: 'Formato inválido para essa rede. Confira os formatos aceitos.',
   subreddit_exists: 'Esse subreddit já está cadastrado; siga em frente.',
   not_found: 'Não encontrado nesta company. Confira o id ou o @; para um post fora da biblioteca, use `analyze_post_url`.',
   invalid_content: 'O `content` não segue o schema do formato. Corrija o campo indicado e tente de novo.',

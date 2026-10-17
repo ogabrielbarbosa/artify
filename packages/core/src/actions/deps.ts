@@ -30,6 +30,9 @@ export type ActionErrorCode =
   | 'invalid_url'
   | 'invalid_subreddit'
   | 'account_exists'
+  | 'own_exists'
+  | 'unsupported_platform'
+  | 'invalid_format'
   | 'subreddit_exists'
   | 'not_found'
   | 'invalid_body'
@@ -77,4 +80,16 @@ export function isUniqueViolation(err: unknown): boolean {
     if ((e as { code?: unknown }).code === '23505') return true
   }
   return false
+}
+
+/** Nome da constraint de uma violação de unique (23505), crua ou embrulhada; `undefined` se não for uma. */
+export function uniqueConstraintName(err: unknown): string | undefined {
+  for (let e: unknown = err; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
+    const o = e as { code?: unknown; constraint_name?: unknown; constraint?: unknown }
+    if (o.code === '23505') {
+      const name = o.constraint_name ?? o.constraint
+      return typeof name === 'string' ? name : undefined
+    }
+  }
+  return undefined
 }
