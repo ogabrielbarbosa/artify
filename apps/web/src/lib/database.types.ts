@@ -529,7 +529,7 @@ isOneToOne: false
                            },
 "rivals_summary":
 { Args: { "p_company_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
-              "account_id": string,"avatar_path": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_views": number,"posts": number
+              "account_id": string,"avatar_path": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_score_metric": number,"median_views": number,"platform": Database["public"]['Enums']["platform"],"posts": number,"score_metric": string
             }[]
                            },
 "search_posts":

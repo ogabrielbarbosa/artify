@@ -248,6 +248,31 @@ describe('posting_heatmap', () => {
 })
 
 describe('rivals_summary', () => {
+  it('rivals_summary: LinkedIn tem mediana de engajamento (views nulas) e Instagram a de views', async () => {
+    const c = await createTestUser({ companyName: 'Rivais Redes' })
+    created.push(c.userId)
+    const ig = await newAccount(c, 'rival', uniq('rival_ig'), 'instagram')
+    const li = await newAccount(c, 'rival', uniq('rival_li'), 'linkedin')
+    await newPost(c, ig, { postedAt: '2026-09-02T12:00:00Z', views: 10, likes: 1 })
+    await newPost(c, ig, { postedAt: '2026-09-03T12:00:00Z', views: 30, likes: 1 })
+    for (const [day, likes, comments] of [[2, 10, 0], [3, 10, 5], [4, 20, 10]] as const) {
+      await adminSql`
+        insert into post (company_id, account_id, platform, external_id, format, posted_at, likes, comments, shares, analysis_status)
+        values (${c.companyId}, ${li}, 'linkedin', ${uniq('lp')}, 'text', ${`2026-09-0${day}T12:00:00Z`}, ${likes}, ${comments}, 1, 'pending')`
+    }
+    const rows = await withUser(sql, c.userId, (tx) =>
+      tx.execute<{ account_id: string; median_views: string | null; median_score_metric: string | null; score_metric: string }>(
+        dsql`select * from rivals_summary(${c.companyId}, ${FROM}::timestamptz, ${TO}::timestamptz)`,
+      ),
+    )
+    const byId = Object.fromEntries(rows.map((r) => [r.account_id, r]))
+    expect(byId[ig]).toMatchObject({ score_metric: 'views' })
+    expect(Number(byId[ig]!.median_score_metric)).toBe(20)
+    expect(byId[li]).toMatchObject({ median_views: null, score_metric: 'engagement' })
+    // likes + 2*comments + 3*shares: 13, 23, 43 -> mediana 23
+    expect(Number(byId[li]!.median_score_metric)).toBe(23)
+  })
+
   it('rivals_summary só traz kind rival da company pedida', async () => {
     // Company própria para não misturar com as contas rival dos outros testes.
     const c = await createTestUser({ companyName: 'Rivais C' })
