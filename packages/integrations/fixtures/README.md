@@ -33,3 +33,21 @@ deriva `ig-post-hidden-likes.json` trocando `likesCount` por `-1`.
 × 3 posts, mais um item `community` e um `comment` (que o normalizador descarta). Um post tem
 `upVotes` negativo (legítimo no Reddit). Não foi gravado com token real; o script de gravação
 (`scripts/record-fixtures.ts`) também cobre o Reddit.
+
+## LinkedIn (sintético)
+
+`li-*.json` seguem o output inferido dos actors `harvestapi/linkedin-profile-scraper` e
+`harvestapi/linkedin-profile-posts` (nomes de campo reais; dados e URLs inventados).
+
+| Arquivo | Conteúdo |
+|---|---|
+| `li-profile.json` | perfil com experiência, formação, skills, site da empresa |
+| `li-profile-notfound.json` | item de erro (perfil inexistente) |
+| `li-posts.json` | 5 itens: texto, 2 imagens, documento, vídeo e um repost (descartado pelo normalizador) |
+| `li-post-single.json` | post único por link |
+| `li-document-manifest.json` | manifest do documento, com 25 páginas |
+
+Não confirmados: o campo de vídeo (a fixture usa `postVideo.videoUrl`; o parser também
+aceita `video` e `url`/`streamUrl`) e a forma do manifest (a fixture usa
+`{ perResolutions: [{ width, height, imageUrls }] }`; o parser aceita também `pages[]` e lista
+de `{ imageUrls }`). Regravar: `APIFY_TOKEN=... LI_HANDLE=<handle> pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`.

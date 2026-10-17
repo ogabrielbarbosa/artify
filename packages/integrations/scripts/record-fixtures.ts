@@ -9,6 +9,40 @@ import { runActor } from '../src/apify/client.js'
 const token = process.env.APIFY_TOKEN
 if (!token) throw new Error('APIFY_TOKEN é obrigatório')
 
+// Modo LinkedIn: LI_HANDLE=maria-silva grava li-profile, li-posts, li-post-single e li-document-manifest e termina.
+const LI_HANDLE = process.env.LI_HANDLE
+if (LI_HANDLE) {
+  const liOut = new URL('../fixtures/', import.meta.url)
+  const liSave = (name: string, data: unknown) => {
+    writeFileSync(new URL(`${name}.json`, liOut), JSON.stringify(data, null, 2) + '\n')
+    console.log('gravado', name)
+  }
+  const profileUrl = `https://www.linkedin.com/in/${LI_HANDLE}`
+  liSave(
+    'li-profile',
+    await runActor(token, 'harvestapi/linkedin-profile-scraper', {
+      profileScraperMode: 'Profile details no email ($4 per 1k)',
+      queries: [profileUrl],
+    }),
+  )
+  const liPosts = await runActor<Record<string, any>>(token, 'harvestapi/linkedin-profile-posts', {
+    targetUrls: [profileUrl],
+    maxPosts: 10,
+    includeReposts: false,
+    includeQuotePosts: false,
+  })
+  liSave('li-posts', liPosts)
+  const firstUrl = liPosts[0]?.shareLinkedinUrl ?? liPosts[0]?.linkedinUrl
+  if (firstUrl) {
+    liSave('li-post-single', await runActor(token, 'harvestapi/linkedin-profile-posts', { targetUrls: [firstUrl], maxPosts: 1 }))
+  }
+  const manifestUrl = liPosts.find((p) => p.document?.manifestUrl)?.document.manifestUrl
+  if (manifestUrl) liSave('li-document-manifest', await (await fetch(manifestUrl)).json())
+  else console.warn('AVISO: nenhum post com documento; li-document-manifest não foi regravado')
+  console.warn('Revise as fixtures gravadas: o campo de vídeo e o formato do manifest ainda não foram confirmados.')
+  process.exit(0)
+}
+
 const ACTOR = 'apify/instagram-scraper'
 const PUBLIC_HANDLE = 'ogabarbosa'
 const PRIVATE_HANDLE = process.env.IG_PRIVATE_HANDLE

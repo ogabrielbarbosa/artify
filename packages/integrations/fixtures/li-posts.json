@@ -1,0 +1,297 @@
+[
+  {
+    "id": "730000000000000001",
+    "entityId": "730000000000000001",
+    "shareUrn": "urn:li:activity:730000000000000001",
+    "linkedinUrl": "https://www.linkedin.com/posts/maria-silva_post-activity-730000000000000001-abcd",
+    "shareLinkedinUrl": "https://www.linkedin.com/feed/update/urn:li:activity:730000000000000001",
+    "type": "post",
+    "content": "Primeira linha do gancho.\nSegunda linha.\n\nTerceira.",
+    "author": {
+      "id": "ACoAAA1",
+      "profileId": "ACoAAA1",
+      "publicIdentifier": "maria-silva",
+      "name": "Maria Silva",
+      "info": "Head de Growth",
+      "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+      "urn": "urn:li:member:1",
+      "type": "profile",
+      "avatar": {
+        "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+        "width": 800,
+        "height": 800
+      },
+      "universalName": null
+    },
+    "postedAt": {
+      "timestamp": 1760086400000,
+      "date": "2025-10-09T08:53:20.000Z",
+      "postedAgoShort": "1w",
+      "postedAgoText": "1 week ago"
+    },
+    "engagement": {
+      "likes": 101,
+      "comments": 11,
+      "shares": 4,
+      "reactions": [
+        {
+          "type": "LIKE",
+          "count": 81
+        },
+        {
+          "type": "PRAISE",
+          "count": 20
+        }
+      ],
+      "id": "e1"
+    },
+    "postImages": [],
+    "article": null,
+    "document": null
+  },
+  {
+    "id": "730000000000000002",
+    "entityId": "730000000000000002",
+    "shareUrn": "urn:li:activity:730000000000000002",
+    "linkedinUrl": "https://www.linkedin.com/posts/maria-silva_post-activity-730000000000000002-abcd",
+    "shareLinkedinUrl": "https://www.linkedin.com/feed/update/urn:li:activity:730000000000000002",
+    "type": "post",
+    "content": "Post com duas imagens",
+    "author": {
+      "id": "ACoAAA1",
+      "profileId": "ACoAAA1",
+      "publicIdentifier": "maria-silva",
+      "name": "Maria Silva",
+      "info": "Head de Growth",
+      "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+      "urn": "urn:li:member:1",
+      "type": "profile",
+      "avatar": {
+        "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+        "width": 800,
+        "height": 800
+      },
+      "universalName": null
+    },
+    "postedAt": {
+      "timestamp": 1760172800000,
+      "date": "2025-10-09T08:53:20.000Z",
+      "postedAgoShort": "1w",
+      "postedAgoText": "1 week ago"
+    },
+    "engagement": {
+      "likes": 102,
+      "comments": 12,
+      "shares": 5,
+      "reactions": [
+        {
+          "type": "LIKE",
+          "count": 82
+        },
+        {
+          "type": "PRAISE",
+          "count": 20
+        }
+      ],
+      "id": "e2"
+    },
+    "postImages": [
+      {
+        "url": "https://media.licdn.com/dms/image/v2/D4D22AQimg1/feedshare-shrink_2048/0/1700000001?e=1&v=beta",
+        "width": 1080,
+        "height": 1350
+      },
+      {
+        "url": "https://media.licdn.com/dms/image/v2/D4D22AQimg2/feedshare-shrink_2048/0/1700000002?e=1&v=beta",
+        "width": 1080,
+        "height": 1350
+      }
+    ],
+    "article": null,
+    "document": null
+  },
+  {
+    "id": "730000000000000003",
+    "entityId": "730000000000000003",
+    "shareUrn": "urn:li:activity:730000000000000003",
+    "linkedinUrl": "https://www.linkedin.com/posts/maria-silva_post-activity-730000000000000003-abcd",
+    "shareLinkedinUrl": "https://www.linkedin.com/feed/update/urn:li:activity:730000000000000003",
+    "type": "post",
+    "content": "Carrossel em PDF",
+    "author": {
+      "id": "ACoAAA1",
+      "profileId": "ACoAAA1",
+      "publicIdentifier": "maria-silva",
+      "name": "Maria Silva",
+      "info": "Head de Growth",
+      "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+      "urn": "urn:li:member:1",
+      "type": "profile",
+      "avatar": {
+        "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+        "width": 800,
+        "height": 800
+      },
+      "universalName": null
+    },
+    "postedAt": {
+      "timestamp": 1760259200000,
+      "date": "2025-10-09T08:53:20.000Z",
+      "postedAgoShort": "1w",
+      "postedAgoText": "1 week ago"
+    },
+    "engagement": {
+      "likes": 103,
+      "comments": 13,
+      "shares": 6,
+      "reactions": [
+        {
+          "type": "LIKE",
+          "count": 83
+        },
+        {
+          "type": "PRAISE",
+          "count": 20
+        }
+      ],
+      "id": "e3"
+    },
+    "postImages": [],
+    "article": null,
+    "document": {
+      "title": "Guia de Growth",
+      "totalPageCount": 8,
+      "manifestUrl": "https://dms.licdn.com/playlist/synthetic/document-manifest.json",
+      "coverPages": [
+        {
+          "imageUrls": [
+            "https://media.licdn.com/dms/image/v2/D4D1FAQcover/document-cover-page-0/0/1?e=1&v=beta",
+            "https://media.licdn.com/dms/image/v2/D4D1FAQcover/document-cover-page-0-small/0/1?e=1&v=beta"
+          ],
+          "width": 768,
+          "height": 960
+        }
+      ],
+      "transcribedDocumentUrl": null
+    }
+  },
+  {
+    "id": "730000000000000004",
+    "entityId": "730000000000000004",
+    "shareUrn": "urn:li:activity:730000000000000004",
+    "linkedinUrl": "https://www.linkedin.com/posts/maria-silva_post-activity-730000000000000004-abcd",
+    "shareLinkedinUrl": "https://www.linkedin.com/feed/update/urn:li:activity:730000000000000004",
+    "type": "video",
+    "content": "Post em vídeo",
+    "author": {
+      "id": "ACoAAA1",
+      "profileId": "ACoAAA1",
+      "publicIdentifier": "maria-silva",
+      "name": "Maria Silva",
+      "info": "Head de Growth",
+      "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+      "urn": "urn:li:member:1",
+      "type": "profile",
+      "avatar": {
+        "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+        "width": 800,
+        "height": 800
+      },
+      "universalName": null
+    },
+    "postedAt": {
+      "timestamp": 1760345600000,
+      "date": "2025-10-09T08:53:20.000Z",
+      "postedAgoShort": "1w",
+      "postedAgoText": "1 week ago"
+    },
+    "engagement": {
+      "likes": 104,
+      "comments": 14,
+      "shares": 7,
+      "reactions": [
+        {
+          "type": "LIKE",
+          "count": 84
+        },
+        {
+          "type": "PRAISE",
+          "count": 20
+        }
+      ],
+      "id": "e4"
+    },
+    "postImages": [],
+    "article": null,
+    "document": null,
+    "postVideo": {
+      "videoUrl": "https://dms.licdn.com/playlist/vid/synthetic/video-720p.mp4",
+      "thumbnailUrl": "https://media.licdn.com/dms/image/v2/D4D05AQvidthumb/videocover-high/0/1"
+    }
+  },
+  {
+    "id": "730000000000000005",
+    "entityId": "730000000000000005",
+    "shareUrn": "urn:li:activity:730000000000000005",
+    "linkedinUrl": "https://www.linkedin.com/posts/maria-silva_post-activity-730000000000000005-abcd",
+    "shareLinkedinUrl": "https://www.linkedin.com/feed/update/urn:li:activity:730000000000000005",
+    "type": "post",
+    "content": "Repost de outro autor",
+    "author": {
+      "id": "ACoAAA1",
+      "profileId": "ACoAAA1",
+      "publicIdentifier": "maria-silva",
+      "name": "Maria Silva",
+      "info": "Head de Growth",
+      "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+      "urn": "urn:li:member:1",
+      "type": "profile",
+      "avatar": {
+        "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+        "width": 800,
+        "height": 800
+      },
+      "universalName": null
+    },
+    "postedAt": {
+      "timestamp": 1760432000000,
+      "date": "2025-10-09T08:53:20.000Z",
+      "postedAgoShort": "1w",
+      "postedAgoText": "1 week ago"
+    },
+    "engagement": {
+      "likes": 105,
+      "comments": 15,
+      "shares": 8,
+      "reactions": [
+        {
+          "type": "LIKE",
+          "count": 85
+        },
+        {
+          "type": "PRAISE",
+          "count": 20
+        }
+      ],
+      "id": "e5"
+    },
+    "postImages": [],
+    "article": null,
+    "document": null,
+    "repostId": "7300000000000000099",
+    "repostedBy": {
+      "name": "Maria Silva",
+      "publicIdentifier": "maria-silva"
+    },
+    "repost": {
+      "id": "7300000000000000099",
+      "content": "Original",
+      "author": {
+        "publicIdentifier": "outra-pessoa"
+      }
+    },
+    "repostedAt": {
+      "timestamp": 1760500000000
+    }
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "730000000000000001",
+    "entityId": "730000000000000001",
+    "shareUrn": "urn:li:activity:730000000000000001",
+    "linkedinUrl": "https://www.linkedin.com/posts/maria-silva_post-activity-730000000000000001-abcd",
+    "shareLinkedinUrl": "https://www.linkedin.com/feed/update/urn:li:activity:730000000000000001",
+    "type": "post",
+    "content": "Primeira linha do gancho.\nSegunda linha.\n\nTerceira.",
+    "author": {
+      "id": "ACoAAA1",
+      "profileId": "ACoAAA1",
+      "publicIdentifier": "maria-silva",
+      "name": "Maria Silva",
+      "info": "Head de Growth",
+      "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+      "urn": "urn:li:member:1",
+      "type": "profile",
+      "avatar": {
+        "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+        "width": 800,
+        "height": 800
+      },
+      "universalName": null
+    },
+    "postedAt": {
+      "timestamp": 1760086400000,
+      "date": "2025-10-09T08:53:20.000Z",
+      "postedAgoShort": "1w",
+      "postedAgoText": "1 week ago"
+    },
+    "engagement": {
+      "likes": 101,
+      "comments": 11,
+      "shares": 4,
+      "reactions": [
+        {
+          "type": "LIKE",
+          "count": 81
+        },
+        {
+          "type": "PRAISE",
+          "count": 20
+        }
+      ],
+      "id": "e1"
+    },
+    "postImages": [],
+    "article": null,
+    "document": null
+  }
+]

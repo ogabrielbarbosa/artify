@@ -1,0 +1,8 @@
+[
+  {
+    "error": "Profile not found",
+    "query": {
+      "url": "https://www.linkedin.com/in/nao-existe"
+    }
+  }
+]

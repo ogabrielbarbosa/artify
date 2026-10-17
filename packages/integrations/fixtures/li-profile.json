@@ -1,0 +1,96 @@
+[
+  {
+    "id": "ACoAAA1",
+    "publicIdentifier": "Maria-Silva",
+    "linkedinUrl": "https://www.linkedin.com/in/maria-silva",
+    "firstName": "Maria",
+    "lastName": "Silva",
+    "headline": "Head de Growth na Acme",
+    "about": "Ajudo empresas a crescer.",
+    "verified": true,
+    "premium": true,
+    "creator": true,
+    "influencer": false,
+    "openToWork": false,
+    "hiring": false,
+    "followerCount": 12345,
+    "connectionsCount": 500,
+    "photo": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+    "profilePicture": {
+      "url": "https://media.licdn.com/dms/image/v2/D4D03AQavatar123/profile-displayphoto-shrink_800_800/0/1700000000000?e=1&v=beta",
+      "width": 800,
+      "height": 800
+    },
+    "location": {
+      "linkedinText": "São Paulo, Brasil",
+      "countryCode": "BR",
+      "parsed": {}
+    },
+    "experience": [
+      {
+        "position": "Head de Growth",
+        "companyName": "Acme",
+        "companyLinkedinUrl": "https://www.linkedin.com/company/acme",
+        "duration": "3 anos",
+        "startDate": {
+          "text": "jan 2023",
+          "year": 2023,
+          "month": "Jan"
+        },
+        "endDate": {
+          "text": "Present"
+        },
+        "description": "Lidero aquisição.",
+        "employmentType": "Full-time",
+        "location": "São Paulo",
+        "workplaceType": "Remote"
+      },
+      {
+        "position": "Analista",
+        "companyName": "Beta",
+        "duration": "2 anos",
+        "startDate": {
+          "text": "jan 2021",
+          "year": 2021
+        },
+        "endDate": {
+          "text": "dez 2022"
+        },
+        "description": null
+      }
+    ],
+    "education": [
+      {
+        "schoolName": "USP",
+        "degree": "Bacharelado",
+        "fieldOfStudy": "Administração",
+        "period": "2015 - 2019"
+      }
+    ],
+    "skills": [
+      {
+        "name": "Marketing",
+        "endorsements": 10,
+        "positions": []
+      },
+      {
+        "name": "Growth",
+        "endorsements": 5,
+        "positions": []
+      }
+    ],
+    "topSkills": [
+      "Marketing",
+      "Growth"
+    ],
+    "featured": null,
+    "services": null,
+    "companyWebsites": [
+      {
+        "url": "https://acme.example.com",
+        "domain": "acme.example.com",
+        "validEmailServer": true
+      }
+    ]
+  }
+]

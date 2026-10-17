@@ -1,0 +1,66 @@
+{
+  "perResolutions": [
+    {
+      "width": 360,
+      "height": 450,
+      "imageUrls": [
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-1/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-2/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-3/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-4/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-5/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-6/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-7/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-8/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-9/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-10/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-11/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-12/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-13/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-14/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-15/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-16/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-17/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-18/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-19/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-20/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-21/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-22/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-23/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-24/0/1?e=1&v=beta&s=small",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-25/0/1?e=1&v=beta&s=small"
+      ]
+    },
+    {
+      "width": 768,
+      "height": 960,
+      "imageUrls": [
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-1/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-2/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-3/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-4/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-5/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-6/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-7/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-8/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-9/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-10/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-11/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-12/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-13/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-14/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-15/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-16/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-17/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-18/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-19/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-20/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-21/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-22/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-23/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-24/0/1?e=1&v=beta",
+        "https://media.licdn.com/dms/image/v2/D4D1FAQdoc/document-page-25/0/1?e=1&v=beta"
+      ]
+    }
+  ]
+}
