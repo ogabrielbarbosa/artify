@@ -13,7 +13,7 @@ import {
 import { accountLabel, profileInput } from '@/lib/platform'
 import { useWorkspace } from '@/lib/workspace'
 import { postsText } from './AccountRow'
-import { ProfileHoverCard } from './ProfileHoverCard'
+import { ProfileName, ProfileTrigger } from './ProfileTrigger'
 import { ListCard, SectionHeader } from './Section'
 
 type Pending = { action: 'promote' | 'remove'; account: AccountListItem }
@@ -68,10 +68,10 @@ export function ReferencesSection() {
         <ListCard label="Referências">
           {list.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <ProfileHoverCard account={a} avatarSize={32} className="flex-1 basis-full md:basis-0">
-                <span className="truncate text-body font-medium text-text-primary">{accountLabel(a)}</span>
+              <ProfileTrigger account={a} avatarSize={32} className="flex-1 basis-full md:basis-0">
+                <ProfileName account={a} />
                 <OriginBadge origin={a.origin} originDetail={a.origin_detail} />
-              </ProfileHoverCard>
+              </ProfileTrigger>
               <span className="shrink-0 text-sm text-text-secondary md:w-40">{postsText(a.postCount, 'analisado')}</span>
               <div className="flex shrink-0 items-center gap-1">
                 <Button

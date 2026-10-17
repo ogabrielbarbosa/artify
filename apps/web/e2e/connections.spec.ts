@@ -6,35 +6,43 @@ const f = seedFixture('e2e')
 
 test.use({ storageState: storageStateFor('creator') })
 
-test('Conexões: Minha conta tem um bloco por rede e "Sincronizar perfil" põe o sync_profile na fila', async ({ page }) => {
+test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sincronizar perfil" põe o sync_profile na fila', async ({ page }) => {
   await page.goto('/conexoes')
   await expect(page.getByRole('heading', { name: 'Conexões', level: 1 })).toBeVisible()
 
   const section = page.getByRole('region', { name: 'Minha conta' })
-  const instagram = section.getByRole('group', { name: 'Instagram' })
-  const linkedin = section.getByRole('group', { name: 'LinkedIn' })
-  await expect(instagram.getByText(`@${f.own}`, { exact: true })).toBeVisible()
-  await expect(linkedin.getByText(`in/${f.ownLinkedin}`, { exact: true })).toBeVisible()
-  // O LinkedIn mostra o perfil no próprio bloco; com as duas redes ligadas não oferece "Conectar".
-  await expect(linkedin.getByRole('link', { name: /Abrir no LinkedIn/ })).toBeVisible()
+  const instagram = section.getByRole('list', { name: 'Minha conta no Instagram' })
+  const linkedin = section.getByRole('list', { name: 'Minha conta no LinkedIn' })
+  await expect(instagram.getByRole('button', { name: `@${f.own}`, exact: true })).toBeVisible()
+  await expect(linkedin.getByRole('button', { name: `in/${f.ownLinkedin}`, exact: true })).toBeVisible()
+  // A linha é só o resumo: o perfil do LinkedIn não fica aberto e com as duas redes ligadas não há "Conectar".
+  await expect(section.getByRole('link', { name: /Abrir no LinkedIn/ })).toHaveCount(0)
   await expect(section.getByRole('button', { name: /^Conectar / })).toHaveCount(0)
 
-  // O cartão do perfil do Instagram abre no hover do avatar (a linha é só o resumo).
-  await instagram.getByRole('button', { name: `Ver perfil de @${f.own}` }).hover()
-  await expect(page.getByRole('img', { name: 'Conta verificada' })).toBeVisible()
-  await expect(page.getByText(f.ownProfile.category)).toBeVisible()
+  // Clicar no nome do Instagram abre o drawer com o perfil completo.
+  await instagram.getByRole('button', { name: `@${f.own}`, exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: `@${f.own}` })
+  await expect(drawer.getByRole('img', { name: 'Conta verificada' })).toBeVisible()
+  await expect(drawer.getByText(f.ownProfile.category)).toBeVisible()
   // Último snapshot do seed: 12.000 + 9 × 48 seguidores, 310 seguindo, 129 posts.
-  await expect(page.getByRole('list', { name: 'Números do perfil' })).toHaveText(
+  await expect(drawer.getByRole('list', { name: 'Números do perfil' })).toHaveText(
     /129 posts\s*12,4 mil seguidores\s*310 seguindo/,
   )
   // Bio com as quebras de linha e a menção como link.
-  await expect(page.getByText(/Fotografia e design em SP/)).toBeVisible()
-  await expect(page.getByTestId('profile-bio').getByRole('link', { name: '@studio.norte' })).toHaveAttribute(
+  await expect(drawer.getByText(/Fotografia e design em SP/)).toBeVisible()
+  await expect(drawer.getByTestId('profile-bio').getByRole('link', { name: '@studio.norte' })).toHaveAttribute(
     'href',
     'https://www.instagram.com/studio.norte/',
   )
-  await expect(page.getByRole('link', { name: 'estudiolumen.com.br/links' })).toHaveAttribute('target', '_blank')
-  await page.mouse.move(0, 0)
+  await expect(drawer.getByRole('link', { name: 'estudiolumen.com.br/links' })).toHaveAttribute('target', '_blank')
+  await expect(drawer.getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute('href', /\/biblioteca\?aba=meus&conta=/)
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+
+  // O do LinkedIn também: headline, sobre e o link para a rede.
+  await linkedin.getByRole('button', { name: `in/${f.ownLinkedin}`, exact: true }).click()
+  await expect(page.getByRole('dialog', { name: `in/${f.ownLinkedin}` }).getByRole('link', { name: /Abrir no LinkedIn/ })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await instagram.getByRole('button', { name: 'Sincronizar perfil' }).click()
 
@@ -48,7 +56,7 @@ test('Conexões: Minha conta tem um bloco por rede e "Sincronizar perfil" põe o
 test('Conexões: cada rival é um cartão por pessoa, com "+ LinkedIn" para a rede que falta', async ({ page }) => {
   await page.goto('/conexoes')
   const person = page.getByRole('article', { name: 'Marca Aurora' })
-  await expect(person.getByText(`@${f.rivals[0]}`, { exact: true })).toBeVisible()
+  await expect(person.getByRole('button', { name: `@${f.rivals[0]}`, exact: true })).toBeVisible()
   await expect(person.getByRole('button', { name: '+ LinkedIn' })).toBeVisible()
   await expect(person.getByRole('button', { name: '+ Instagram' })).toHaveCount(0)
 

@@ -1,7 +1,6 @@
 'use client'
 
 import { Check, Ellipsis, Pencil, Plus, RefreshCw, Trash2, UserMinus, X } from 'lucide-react'
-import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import {
   Button,
@@ -28,7 +27,7 @@ import {
 } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
 import { isActiveJob, postsText, rowJob, StatusCell } from './AccountRow'
-import { ProfileHoverCard } from './ProfileHoverCard'
+import { ProfileName, ProfileTrigger } from './ProfileTrigger'
 
 const ADD_FIELD: Record<Platform, { label: string; placeholder: string }> = {
   instagram: { label: '@ ou link do Instagram', placeholder: '@usuario' },
@@ -178,16 +177,11 @@ export function CreatorCard({ creator, accounts, activeJobs, onSyncAccount, onRe
           const label = accountLabel(a)
           return (
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <ProfileHoverCard account={a} avatarSize={32} className="flex-1 basis-full md:basis-0">
+              <ProfileTrigger account={a} avatarSize={32} className="flex-1 basis-full md:basis-0">
                 <PlatformIcon platform={a.platform} className="size-3.5 shrink-0 text-text-tertiary" />
-                <Link
-                  href={`/biblioteca?aba=rivais&conta=${encodeURIComponent(a.id)}`}
-                  className="truncate rounded-xs text-body font-medium text-text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {label}
-                </Link>
+                <ProfileName account={a} />
                 <OriginBadge origin={a.origin} originDetail={a.origin_detail} />
-              </ProfileHoverCard>
+              </ProfileTrigger>
               <div className="flex w-36 shrink-0 flex-col gap-0.5 text-caption text-text-secondary">
                 <span>
                   <Metric value={a.followers} metric="views" nullHint="Aguardando a primeira coleta" className="font-medium text-text-primary" />{' '}

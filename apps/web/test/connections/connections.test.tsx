@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -290,7 +290,7 @@ describe('Conexões', () => {
     expect(within(section).getByRole('button', { name: 'Trocar @' })).toBeInTheDocument()
   })
 
-  it('passar o mouse no @ do rival abre o cartão do perfil', async () => {
+  it('clicar no @ do rival abre o drawer com o perfil completo e o link da Biblioteca', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(
       account('dra.julianasmile', 'rival', {
@@ -301,82 +301,62 @@ describe('Conexões', () => {
     )
     const user = await renderPage()
 
-    const link = await screen.findByRole('link', { name: '@dra.julianasmile' })
-    await user.hover(link)
+    const name = await screen.findByRole('button', { name: '@dra.julianasmile' })
+    expect(screen.queryByText('Ortodontista em SP')).not.toBeInTheDocument()
+    await user.click(name)
 
-    expect(await screen.findByText('Ortodontista em SP', {}, { timeout: 2000 })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Conta verificada' })).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Números do perfil' })).toBeInTheDocument()
-    expect(link).toHaveAttribute('href', expect.stringContaining('/biblioteca'))
+    const drawer = await screen.findByRole('dialog', { name: '@dra.julianasmile' })
+    expect(within(drawer).getByText('Ortodontista em SP')).toBeInTheDocument()
+    expect(within(drawer).getByRole('img', { name: 'Conta verificada' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('list', { name: 'Números do perfil' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('link', { name: /Abrir no Instagram/ })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/dra.julianasmile/',
+    )
+    const rival = db.account.find((a) => a.handle === 'dra.julianasmile')!
+    expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
+      'href',
+      `/biblioteca?aba=rivais&conta=${rival.id}`,
+    )
   })
 
-  it('foco no @ do rival abre o cartão', async () => {
+  it('passar o mouse no @ não abre mais cartão nenhum', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
-    await renderPage()
+    const user = await renderPage()
 
-    const link = await screen.findByRole('link', { name: '@dra.julianasmile' })
-    act(() => link.focus())
-    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+    await user.hover(await screen.findByRole('button', { name: '@dra.julianasmile' }))
+    await new Promise((r) => setTimeout(r, 500))
+    expect(screen.queryByText('Ortodontista em SP')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('as referências também têm o cartão do perfil', async () => {
+  it('as referências também abrem o drawer pelo nome', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('marketingodonto', 'reference', { bio: 'Marketing para dentistas' }))
     const user = await renderPage()
 
-    const handle = await screen.findByText('@marketingodonto')
-    await user.hover(handle)
-    expect(await screen.findByText('Marketing para dentistas')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '@marketingodonto' }))
+    const drawer = await screen.findByRole('dialog', { name: '@marketingodonto' })
+    expect(within(drawer).getByText('Marketing para dentistas')).toBeInTheDocument()
+    const ref = db.account.find((a) => a.handle === 'marketingodonto')!
+    expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
+      'href',
+      `/biblioteca?aba=referencias&conta=${ref.id}`,
+    )
   })
 
-  // Toque real: pointerdown, pointerup, o ponteiro some (pointerleave) e só então o click.
-  const tap = (el: Element) => {
-    fireEvent.pointerDown(el, { pointerType: 'touch' })
-    fireEvent.pointerUp(el, { pointerType: 'touch' })
-    fireEvent.pointerLeave(el, { pointerType: 'touch' })
-    fireEvent.click(el)
-  }
-
-  it('um toque (pointerdown touch + click) no avatar abre e fecha o cartão', async () => {
-    db.account.push(account('clinicasorriso', 'own'))
-    db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
-    await renderPage()
-
-    const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
-    expect(avatar).toHaveAttribute('aria-expanded', 'false')
-    expect(avatar).toHaveAttribute('aria-haspopup', 'true')
-    tap(avatar)
-    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
-    expect(avatar).toHaveAttribute('aria-expanded', 'true')
-    tap(avatar)
-    await waitFor(() => expect(screen.queryByText('Ortodontista em SP')).not.toBeInTheDocument())
-    expect(avatar).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('Enter no avatar já focado (cartão aberto pelo foco) não fecha o cartão', async () => {
+  it('Esc fecha o drawer e o foco volta ao nome', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
     const user = await renderPage()
 
-    const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
-    act(() => avatar.focus())
-    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
-    await user.keyboard('{Enter}')
-    expect(screen.getByText('Ortodontista em SP')).toBeInTheDocument()
-    expect(avatar).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('clique de mouse no avatar não alterna; um pointerdown antigo de mouse não engole o teclado', async () => {
-    db.account.push(account('clinicasorriso', 'own'))
-    db.account.push(account('dra.julianasmile', 'rival', { bio: 'Ortodontista em SP' }))
-    await renderPage()
-
-    const avatar = await screen.findByRole('button', { name: 'Ver perfil de @dra.julianasmile' })
-    fireEvent.pointerDown(avatar, { pointerType: 'mouse' })
-    fireEvent.pointerLeave(avatar, { pointerType: 'mouse' })
-    fireEvent.click(avatar, { detail: 0 })
-    expect(await screen.findByText('Ortodontista em SP')).toBeInTheDocument()
+    const name = await screen.findByRole('button', { name: '@dra.julianasmile' })
+    await user.click(name)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(name).toHaveFocus()
   })
 
   it('Minha conta mostra "N posts coletados" e a barra de progresso do job', async () => {
@@ -747,14 +727,25 @@ describe('Conexões por pessoa', () => {
         platform_data: { experience: [{ position: 'Head de Growth', companyName: 'Acme', duration: '3 anos', startDate: 'jan 2023', endDate: 'Present', description: null }] },
       }),
     )
-    await renderPage()
+
+    const user = await renderPage()
 
     const section = await screen.findByRole('region', { name: 'Minha conta' })
     expect(await within(section).findByText('@clinicasorriso')).toBeInTheDocument()
-    const linkedin = within(section).getByRole('group', { name: 'LinkedIn' })
-    expect(within(linkedin).getByText('Head de Growth na Acme')).toBeInTheDocument()
-    expect(within(linkedin).getByText('Ajudo empresas a crescer.')).toBeInTheDocument()
-    expect(within(linkedin).getByText('Head de Growth · Acme')).toBeInTheDocument()
+    // Sem bloco por rede e sem o perfil aberto: a linha é só o resumo.
+    expect(within(section).queryByRole('group')).not.toBeInTheDocument()
+    expect(within(section).queryByText('Ajudo empresas a crescer.')).not.toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Conectar LinkedIn' })).not.toBeInTheDocument()
+
+    await user.click(within(section).getByRole('button', { name: 'in/ana-silva' }))
+    const drawer = await screen.findByRole('dialog', { name: 'in/ana-silva' })
+    expect(within(drawer).getByText('Head de Growth na Acme')).toBeInTheDocument()
+    expect(within(drawer).getByText('Ajudo empresas a crescer.')).toBeInTheDocument()
+    expect(within(drawer).getByText('Head de Growth · Acme')).toBeInTheDocument()
+    const own = db.account.find((a) => a.handle === 'ana-silva')!
+    expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
+      'href',
+      `/biblioteca?aba=meus&conta=${own.id}`,
+    )
   })
 })

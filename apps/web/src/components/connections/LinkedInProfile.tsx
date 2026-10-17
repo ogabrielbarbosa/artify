@@ -182,18 +182,12 @@ function Experiences({ items }: { items: LinkedInExperience[] }) {
 
 /**
  * Perfil do LinkedIn: foto, nome, headline (`category`), seguidores, "sobre" (`bio`) e as
- * experiências de `platform_data`. `compact` (cartão do hover) deixa as experiências de fora.
+ * experiências de `platform_data`.
  */
-export function LinkedInProfile({
-  account,
-  compact = false,
-}: {
-  account: AccountListItem;
-  compact?: boolean;
-}) {
+export function LinkedInProfile({ account }: { account: AccountListItem }) {
   const name = account.display_name ?? account.handle;
   const location = readLocation(account.platform_data);
-  const experiences = compact ? [] : readExperiences(account.platform_data);
+  const experiences = readExperiences(account.platform_data);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-4">
@@ -251,11 +245,9 @@ export function LinkedInProfile({
       </div>
       {account.bio && (
         <div className="flex flex-col gap-2">
-          {!compact && (
-            <h3 className="text-caption font-medium text-text-tertiary">
-              Sobre
-            </h3>
-          )}
+          <h3 className="text-caption font-medium text-text-tertiary">
+            Sobre
+          </h3>
           <Bio text={account.bio} collapsible mentions={false} />
         </div>
       )}

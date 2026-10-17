@@ -19,7 +19,6 @@ import {
 import type { JobRow } from '@/lib/queries/jobs'
 import { useWorkspace } from '@/lib/workspace'
 import { AccountRow, isActiveJob, postsText, rowJob } from './AccountRow'
-import { LinkedInProfile } from './LinkedInProfile'
 import { SectionHeader } from './Section'
 
 const OWN_FORM_ID = 'conexoes-own-account'
@@ -192,7 +191,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
             const activeJob = activeJobs.find((j) => j.account_id === own.id)
             const collecting = isActiveJob(rowJob(own, activeJob)?.status ?? 'succeeded')
             return (
-              <div key={p} role="group" aria-label={PLATFORM_LABEL[p]} className="flex flex-col gap-3">
+              <div key={p} className="flex flex-col gap-3">
                 {own.status === 'not_found' && (
                   <Alert
                     tone="error"
@@ -231,11 +230,6 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
                     }
                   />
                 </ul>
-                {p === 'linkedin' && (
-                  <div className="rounded-md border border-border bg-surface p-4 md:p-5">
-                    <LinkedInProfile account={own} />
-                  </div>
-                )}
               </div>
             )
           })}

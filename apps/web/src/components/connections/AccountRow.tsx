@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Badge, Metric, OriginBadge, PlatformIcon, Progress, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -9,7 +8,7 @@ import { jobErrorLabel, LABELS, type AccountStatus, type JobKind, type JobStatus
 import { accountLabel } from '@/lib/platform'
 import type { AccountListItem } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
-import { ProfileHoverCard } from './ProfileHoverCard'
+import { ProfileName, ProfileTrigger } from './ProfileTrigger'
 
 /** O que a linha precisa do job: o ativo (Realtime) ou o último da conta. */
 export type RowJob = {
@@ -95,19 +94,16 @@ export type AccountRowProps = {
   activeJob?: JobRow
   /** Linha abaixo do @ (ex.: "Clínica Sorriso · 50 posts coletados"). */
   detail: string
-  /** Clique no @ (ex.: Biblioteca filtrada pela conta). */
-  href?: string
   /** Ações à direita (ex.: menu `…`). */
   actions?: ReactNode
 }
 
 /** Account Row: avatar, @ + origem, seguidores, status, progresso do job e ações. */
-export function AccountRow({ account, activeJob, detail, href, actions }: AccountRowProps) {
+export function AccountRow({ account, activeJob, detail, actions }: AccountRowProps) {
   const job = rowJob(account, activeJob)
-  const handle = accountLabel(account)
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-border bg-surface px-4 py-3.5 md:flex-nowrap">
-      <ProfileHoverCard
+      <ProfileTrigger
         account={account}
         avatarSize={40}
         className="order-1 grow basis-[calc(100%-3rem)] md:w-65 md:grow-0 md:basis-auto"
@@ -115,21 +111,12 @@ export function AccountRow({ account, activeJob, detail, href, actions }: Accoun
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
             <PlatformIcon platform={account.platform} className="size-3.5 shrink-0 text-text-tertiary" />
-            {href ? (
-              <Link
-                href={href}
-                className="truncate rounded-xs text-body font-medium text-text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {handle}
-              </Link>
-            ) : (
-              <span className="truncate text-body font-medium text-text-primary">{handle}</span>
-            )}
+            <ProfileName account={account} />
             <OriginBadge origin={account.origin} originDetail={account.origin_detail} />
           </div>
           <span className="truncate text-caption text-text-secondary">{detail}</span>
         </div>
-      </ProfileHoverCard>
+      </ProfileTrigger>
       {actions && <div className="order-2 shrink-0 md:order-last">{actions}</div>}
       <div className="order-3 flex w-27.5 shrink-0 flex-col gap-0.5">
         <Metric
