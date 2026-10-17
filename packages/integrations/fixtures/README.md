@@ -12,6 +12,7 @@ Nenhum dado é real; URLs e ids são inventados. Podem não refletir esquisitice
 | `ig-profile-private.json` | idem, com `private: true` |
 | `ig-profile-notfound.json` | item de erro (`error`, `errorDescription`) |
 | `ig-posts.json` | 10 posts: Video, Sidecar e Image |
+| `ig-reels.json` | **real**: 2 reels de `resultsType: 'reels'` (aba Reels; reel fora do grid só vem assim) |
 | `ig-post-single.json` | post único por link |
 | `ig-post-hidden-likes.json` | `likesCount: -1` (curtidas ocultas) |
 

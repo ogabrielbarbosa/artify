@@ -199,6 +199,40 @@ describe('createInstagramSource', () => {
     expect(runActor.mock.calls[0]![2]).not.toHaveProperty('onlyPostsNewerThan')
   })
 
+  it('fetchPosts junta o grid e a aba Reels, sem duplicar, do mais novo ao mais antigo', async () => {
+    // Reel fora do grid (não compartilhado no feed) só aparece com resultsType 'reels'.
+    const grid = posts.filter((p) => p.type !== 'Video')
+    const reels = [...fx('ig-reels'), byType('Video')]
+    const runActor = vi.fn(async (_t: string, _a: string, input: { resultsType?: string }) =>
+      input.resultsType === 'reels' ? reels : [...grid, byType('Video')],
+    )
+    const source = createInstagramSource('tok', { runActor })
+    const newerThan = new Date('2024-01-01T00:00:00Z')
+    const out = await source.fetchPosts('ogabarbosa', { limit: 50, newerThan })
+
+    expect(runActor).toHaveBeenCalledWith('tok', 'apify/instagram-scraper', {
+      directUrls: ['https://www.instagram.com/ogabarbosa/'],
+      resultsType: 'reels',
+      resultsLimit: 50,
+      onlyPostsNewerThan: newerThan.toISOString(),
+    })
+    const ids = out.map((p) => p.externalId)
+    expect(ids).toEqual(expect.arrayContaining(fx('ig-reels').map((r) => r.shortCode)))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(out).toHaveLength(grid.length + 3)
+    const times = out.map((p) => p.postedAt.getTime())
+    expect(times).toEqual([...times].sort((a, b) => b - a))
+    expect(out.filter((p) => p.format === 'reel').every((p) => p.media.videoUrl)).toBe(true)
+  })
+
+  it('fetchPosts corta no limit depois de juntar', async () => {
+    const runActor = vi.fn(async (_t: string, _a: string, input: { resultsType?: string }) =>
+      input.resultsType === 'reels' ? fx('ig-reels') : posts,
+    )
+    const out = await createInstagramSource('tok', { runActor }).fetchPosts('x', { limit: 4 })
+    expect(out).toHaveLength(4)
+  })
+
   it('fetchPost devolve o post, ou null se vazio/erro', async () => {
     const url = 'https://www.instagram.com/p/SYNTH04abc/'
     const { runActor, source } = make(fx('ig-post-single'))
