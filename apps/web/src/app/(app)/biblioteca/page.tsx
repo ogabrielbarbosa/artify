@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AnalyzeLinkField } from '@/components/library/AnalyzeLinkField'
 import { LibraryTabs } from '@/components/library/LibraryTabs'
+import { PostFilterControls } from '@/components/library/PostFilters'
 import { PostsView } from '@/components/library/PostsView'
 import { RedditList } from '@/components/library/RedditList'
 import type { PendingLink } from '@/components/library/PostCard'
@@ -18,7 +19,7 @@ import { subredditsKey, useSyncReddit } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { redditPostsKey, useLastRedditSync, usePostsRealtime } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
-import { readPlatform, withPlatform } from '@/lib/platform'
+import { readPlatform, withPlatform, type PlatformFilter } from '@/lib/platform'
 
 /** Biblioteca (mapa §4): abas de posts (grade/tabela, filtros, seleção) e Reddit. Estado na URL. */
 export default function BibliotecaPage() {
@@ -54,9 +55,10 @@ function Biblioteca() {
   // O detalhe do post volta para esta aba com estes filtros.
   useEffect(() => rememberLibraryQuery(withPlatform(`?${libraryQueryString(state)}`, platform).slice(1)), [state, platform])
 
+  // `nextPlatform` ausente mantém a rede; `null` volta para Todas (o popover de filtros troca a rede).
   const update = useCallback(
-    (patch: Partial<LibraryState>) => {
-      router.replace(withPlatform(`/biblioteca?${libraryQueryString({ ...state, ...patch })}`, platform), { scroll: false })
+    (patch: Partial<LibraryState>, nextPlatform: PlatformFilter = platform) => {
+      router.replace(withPlatform(`/biblioteca?${libraryQueryString({ ...state, ...patch })}`, nextPlatform), { scroll: false })
     },
     [router, state, platform],
   )
@@ -90,25 +92,28 @@ function Biblioteca() {
           <RedditList state={state} onChange={update} />
         ) : (
           <>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-              <AnalyzeLinkField
-                className="lg:w-115 lg:shrink-0"
-                onStarted={(link) =>
-                  setPending((list) => [{ ...link, startedAt: new Date().toISOString() }, ...list])
-                }
+            {/*
+              Uma linha só: a busca ocupa o espaço livre (e encolhe quando o campo de link abre);
+              à direita, colar link, conta, filtros e a vista.
+            */}
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <SearchField
+                key={state.q ?? ''}
+                value={state.q}
+                unavailable={searchUnavailable}
+                onSearch={(q) => update({ q })}
               />
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                <SearchField
-                  key={state.q ?? ''}
-                  value={state.q}
-                  unavailable={searchUnavailable}
-                  onSearch={(q) => update({ q })}
+              {/* No celular a busca ocupa a linha e o resto fica junto embaixo, sem quebrar. */}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none sm:flex-nowrap">
+                <AnalyzeLinkField
+                  processing={pending.length}
+                  onStarted={(link) =>
+                    setPending((list) => [{ ...link, startedAt: new Date().toISOString() }, ...list])
+                  }
                 />
-                <ViewToggle
-                  value={state.view}
-                  onValueChange={(view) => update({ view })}
-                  className="shrink-0"
-                />
+                {/* A busca semântica não usa os filtros: enquanto ela vale, eles saem da barra. */}
+                {!state.q && <PostFilterControls state={state} kind={kind} platform={platform} onChange={update} />}
+                <ViewToggle value={state.view} onValueChange={(view) => update({ view })} className="ml-auto shrink-0" />
               </div>
             </div>
             <PostsView
@@ -187,12 +192,12 @@ function SearchField({
     onSearch(draft.trim() || undefined)
   }
   return (
-    <form role="search" onSubmit={submit} className="min-w-0 flex-1">
+    <form role="search" onSubmit={submit} className="w-full min-w-0 sm:w-auto sm:min-w-40 sm:flex-1">
       <Input
         type="search"
         icon={Sparkles}
         aria-label="Busca semântica"
-        placeholder="Busca semântica — ex.: hooks sobre medo de dentista"
+        placeholder="Buscar — ex.: hooks sobre medo de dentista"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         disabled={unavailable}

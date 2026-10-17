@@ -8,6 +8,7 @@ import { Board } from '@/components/pipeline/Board'
 import { CardEditor, type EditorTarget } from '@/components/pipeline/CardEditor'
 import { PipelineFilters, formatsFor } from '@/components/pipeline/PipelineFilters'
 import { PageHeader } from '@/components/shell/PageHeader'
+import { PlatformSelect } from '@/components/shell/PlatformSelect'
 import { Button, EmptyState, Skeleton } from '@/components/ui'
 import type { CardStatus } from '@/lib/labels'
 import { CARD_STATUSES, usePipeline, type PipelineFilters as Filters } from '@/lib/queries/pipeline'
@@ -75,9 +76,12 @@ function Pipeline() {
       <PageHeader
         title="Pipeline"
         actions={
-          <Button icon={Plus} onClick={() => open(NEW)}>
-            Novo card
-          </Button>
+          <>
+            <PlatformSelect />
+            <Button icon={Plus} onClick={() => open(NEW)}>
+              Novo card
+            </Button>
+          </>
         }
       />
       <div className="flex flex-col gap-5 px-4 pt-5 pb-8 md:px-8">

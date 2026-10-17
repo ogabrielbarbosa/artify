@@ -172,15 +172,21 @@ describe('Biblioteca', () => {
 
     // Da URL para a tela: aba, formato e ordenação.
     expect(screen.getByRole('tab', { name: 'Rivais' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('button', { name: /Formato/ })).toHaveTextContent('Reel')
-    expect(screen.getByRole('button', { name: /Ordenar/ })).toHaveTextContent('Mais views')
+    expect(screen.getByRole('button', { name: /Filtros/ })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: /Filtros/ })).toHaveAccessibleName(/Mais views/)
+    const applied = screen.getByRole('list', { name: 'Filtros aplicados' })
+    expect(within(applied).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mais views', 'Reel', 'Limpar'])
     await screen.findByRole('article', { name: /@dra\.marina/ })
     expect(db.filters).toContainEqual(['post_with_score', 'account.kind', 'rival'])
     expect(db.filters).toContainEqual(['post_with_score', 'format', ['reel']])
 
     // Da tela para a URL.
-    await user.click(screen.getByRole('button', { name: /Ordenar/ }))
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Mais comentários' }))
+    // Ordenação fica no popover de filtros.
+    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    const sort = await screen.findByRole('radiogroup', { name: 'Ordenar por' })
+    expect(within(sort).getByRole('radio', { name: 'Mais views' })).toBeChecked()
+    await user.click(within(sort).getByRole('radio', { name: 'Mais comentários' }))
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }))
     expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=rivais&formato=reel&ordem=comentarios', {
       scroll: false,
     })
@@ -189,6 +195,52 @@ describe('Biblioteca', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=referencias&formato=reel&ordem=views', {
       scroll: false,
     })
+  })
+
+  it('popover de filtros: rascunho só vai para a URL no Aplicar; Cancelar descarta', async () => {
+    db.tables.post_with_score!.push(post('clinicasorriso', 'own'))
+    const user = await renderPage('aba=meus')
+    await screen.findByRole('article', { name: /@clinicasorriso/ })
+    expect(screen.queryByRole('list', { name: 'Filtros aplicados' })).not.toBeInTheDocument()
+
+    // Escolher e cancelar não muda nada.
+    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    let panel = await screen.findByRole('dialog', { name: 'Filtros' })
+    await user.click(within(panel).getByRole('button', { name: 'Reel' }))
+    await user.click(within(panel).getByRole('button', { name: 'Cancelar' }))
+    expect(nav.replace).not.toHaveBeenCalled()
+
+    // Reabre do zero; escolhe formato, outlier, análise e período e aplica de uma vez.
+    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    panel = await screen.findByRole('dialog', { name: 'Filtros' })
+    expect(within(panel).getByRole('button', { name: 'Reel' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(within(panel).getByRole('button', { name: 'Reel' }))
+    await user.click(within(panel).getByRole('button', { name: 'Viral' }))
+    await user.click(within(panel).getByRole('button', { name: 'Analisado' }))
+    await user.click(within(panel).getByRole('radio', { name: '30 dias' }))
+    expect(nav.replace).not.toHaveBeenCalled()
+    await user.click(within(panel).getByRole('button', { name: 'Aplicar' }))
+    expect(nav.replace).toHaveBeenCalledTimes(1)
+    const href = String(nav.replace.mock.calls[0]![0])
+    expect(href).toContain('formato=reel')
+    expect(href).toContain('periodo=30d')
+    expect(href).toContain('outlier=viral')
+    expect(href).toContain('analise=done')
+    expect(screen.queryByRole('dialog', { name: 'Filtros' })).not.toBeInTheDocument()
+  })
+
+  it('etiqueta aplicada: × tira só aquele filtro; Limpar tira todos', async () => {
+    db.tables.post_with_score!.push(post('clinicasorriso', 'own', { format: 'reel' }))
+    const user = await renderPage('aba=meus&formato=reel,carousel&periodo=7d')
+    const applied = screen.getByRole('list', { name: 'Filtros aplicados' })
+    expect(within(applied).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['7 dias', 'Reel', 'Carrossel', 'Limpar'])
+    expect(screen.getByRole('button', { name: /Filtros/ })).toHaveTextContent('3')
+
+    await user.click(within(applied).getByRole('button', { name: 'Remover filtro Reel' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=meus&formato=carousel&periodo=7d', { scroll: false })
+
+    await user.click(within(applied).getByRole('button', { name: 'Limpar' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=meus', { scroll: false })
   })
 
   it('seleção múltipla → Apagar pede confirmação e chama deletePosts', async () => {
@@ -219,6 +271,7 @@ describe('Biblioteca', () => {
   it('analisar link inválido mostra a mensagem de link inválido', async () => {
     const user = await renderPage('aba=referencias')
 
+    await user.click(screen.getByRole('button', { name: 'Colar link para analisar' }))
     await user.type(screen.getByLabelText('Analisar link'), 'https://example.com/foo')
     await user.click(screen.getByRole('button', { name: 'Analisar' }))
 

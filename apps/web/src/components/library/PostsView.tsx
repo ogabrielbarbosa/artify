@@ -6,13 +6,13 @@ import { useEffect, useState } from 'react'
 import { Button, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { formatCompact } from '@/lib/format'
 import type { LibraryState, PostKind } from '@/lib/library-url'
-import { usePlatformFilter, usePlatforms } from '@/lib/platform'
+import { usePlatformFilter, usePlatforms, type PlatformFilter } from '@/lib/platform'
 import type { JobRow } from '@/lib/queries/jobs'
 import { isSearchUnavailable, usePosts, usePostSearch, useReanalyzePosts, type PostListItem } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
 import { BulkActions } from './BulkActions'
 import { ProvisionalPostCard, type PendingLink } from './PostCard'
-import { PostFilters } from './PostFilters'
+import { AppliedFiltersRow } from './PostFilters'
 import { PostGrid } from './PostGrid'
 import { PostTable } from './PostTable'
 
@@ -81,7 +81,7 @@ export function PostsView({
 }: {
   state: LibraryState
   kind: PostKind
-  onChange: (patch: Partial<LibraryState>) => void
+  onChange: (patch: Partial<LibraryState>, platform?: PlatformFilter) => void
   pending: PendingLink[]
   activeJobs: JobRow[]
   onFound: (jobId: string) => void
@@ -231,7 +231,7 @@ export function PostsView({
           <span className="text-text-tertiary"> · por semelhança, nos posts analisados</span>
         </p>
       ) : (
-        <PostFilters state={state} kind={kind} platform={platform} total={total} onChange={onChange} />
+        <AppliedFiltersRow state={state} platform={platform} total={total} onChange={onChange} />
       )}
       <BulkActions
         selected={selectedIds}
