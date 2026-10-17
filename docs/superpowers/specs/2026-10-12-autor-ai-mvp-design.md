@@ -47,7 +47,7 @@ estrutura é herdado por padrão.
 
 ### Fora do MVP
 
-Chat dentro do app, LinkedIn, OAuth da Meta (Graph API), publicar no Instagram,
+Chat dentro do app, OAuth da Meta (Graph API), publicar no Instagram,
 gerar vídeo ou imagem, organizações acima de company, convite de membros pela
 UI, cobrança e cotas, API keys para a API pública, feed automático de ideias,
 sugestão de rivais por IA no onboarding.
@@ -192,6 +192,8 @@ type RequestContext = {
 
 ## 5. Modelo de dados
 
+> **Multiplataforma (LinkedIn):** o modelo e os fluxos desta seção foram estendidos por [`2026-10-16-multiplataforma-linkedin-design.md`](2026-10-16-multiplataforma-linkedin-design.md) (`creator`, `platform_data`, `pipeline_card.platform`, score por rede, `PlatformSource` por rede). Em caso de conflito, vale aquela spec.
+
 Toda tabela de domínio tem `company_id NOT NULL`, RLS ligada e policies que usam
 `current_company_ids()`. Essa função `security definer` devolve as companies do
 usuário, ou todas se `profile.is_platform_admin`. O papel `anon` não tem acesso
@@ -275,6 +277,8 @@ A fila é o pg-boss, que vive no seu próprio schema. A tabela `job` existe para
 app acompanhar o progresso pelo Realtime e para o MCP responder `get_job`.
 
 ## 6. Fluxos de coleta
+
+> **Multiplataforma (LinkedIn):** o modelo e os fluxos desta seção foram estendidos por [`2026-10-16-multiplataforma-linkedin-design.md`](2026-10-16-multiplataforma-linkedin-design.md) (`creator`, `platform_data`, `pipeline_card.platform`, score por rede, `PlatformSource` por rede). Em caso de conflito, vale aquela spec.
 
 > Coleta do perfil (bio, foto, verificado) e job `sync_profile`: ver [perfil da conta](2026-10-16-perfil-da-conta-design.md).
 

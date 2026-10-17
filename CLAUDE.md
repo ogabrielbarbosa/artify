@@ -98,6 +98,22 @@ Superpowers, abaixo.
   o port com `createJobsPort` do `@repo/jobs`.
 - **`packages/jobs` é o único escritor privilegiado** (workers e `enqueue*`,
   conexão que ignora a RLS); nada fora dele grava sem `withUser`.
+- **Multiplataforma (Instagram + LinkedIn).** `creator` é a pessoa (`own` ou
+  `rival`; uma `own` por company) e agrupa uma `account` por rede;
+  `account.creator_id` só é nulo em `reference`; uma conta `own` por rede.
+  Dados próprios de cada rede ficam em `platform_data jsonb`
+  (`account`, `account_snapshot`, `post`). `pipeline_card` tem `platform` e
+  `sibling_group_id` (cards irmãos, um por rede). Formatos: Instagram post
+  `reel|carousel|image` e card `reel|carousel`; LinkedIn post/card
+  `text|image|document|video`. `post_media_kind(platform, format)` decide a
+  análise (vídeo, slides ou texto). Score por rede (`score_metric`): views no
+  Instagram; engajamento = likes + 2·comentários + 3·compartilhamentos no
+  LinkedIn.
+- **Uma `PlatformSource` por rede** em `packages/integrations`
+  (`createPlatforms`); os jobs usam `deps.platforms[account.platform]`. Actors
+  do LinkedIn: `harvestapi/linkedin-profile-scraper` e
+  `harvestapi/linkedin-profile-posts`. O `core` normaliza handle/URL com
+  `detectProfile`/`detectPost` e nunca importa `integrations`.
 - Nomes de pacote neutros (`@repo/*`), sem o nome do produto.
 - Apify e Gemini nunca são chamados em teste: use fakes com fixtures gravadas.
 
@@ -140,6 +156,8 @@ em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Pro
 **sintéticas** (nomes de campo reais do actor). Para gravar reais (custa
 centavos no Apify):
 `APIFY_TOKEN=... IG_PRIVATE_HANDLE=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`.
+As do **LinkedIn** também são sintéticas; para gravar reais, o mesmo comando com
+`LI_HANDLE=<handle>`.
 
 ### Web (`apps/web`)
 
@@ -175,7 +193,12 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
 - **E2E:** a stack local tem de estar de pé e os pacotes construídos
   (`pnpm build`). O global-setup refaz o seed `e2e-…@teste.dev` a cada rodada e
   salva as sessões em `apps/web/e2e/.auth/` (gitignored). Sem workers, jobs
-  ficam na fila: o E2E confere o estado "na fila", não a coleta.
+  ficam na fila: o E2E confere o estado "na fila", não a coleta. Só roda na
+  stack local (playwright e seed recusam `DATABASE_URL`/`SUPABASE_URL` fora de
+  `127.0.0.1`/`localhost`); sobe a própria api (8787, ou `E2E_API_PORT`) e o web
+  (3000), que precisam estar livres, e não lê o `.env` da raiz.
+- **Seletor de rede:** global, via `?rede=` (`apps/web/src/lib/platform.ts`);
+  sem o parâmetro = todas.
 - Mudou `[auth]` no `supabase/config.toml` (ex.: redirects)? Reinicie a stack
   do creatorhub: `pnpm exec supabase stop && pnpm exec supabase start`.
 
@@ -192,6 +215,10 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `MCP_PUBLIC_URL`, localhost/127.0.0.1 na porta local e os de
   `MCP_ALLOWED_HOSTS`) e corpo de no máximo 1 MB (acima → 413). Metadata OAuth
   (RFC 9728) em `/.well-known/oauth-protected-resource`; healthcheck em `/health`.
+- **Plataforma no MCP:** as tools aceitam `platform`; `get_workspace` devolve
+  `platforms`, `me.profiles` e os rivais agrupados por pessoa. Tools de pessoa
+  e adaptação: `list_creators`, `link_account_to_creator`, `adapt_pipeline_card`.
+  Os prompts recebem `plataforma`; há o `escrever_post_linkedin`.
 - **Erros de tool** voltam com `isError: true`, texto `[código] orientação` (e
   as opções, no `company_required`) e `_meta: { code, detail?, options? }`,
   **sem** `structuredContent`: o client do SDK valida o `structuredContent`
@@ -278,6 +305,13 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 **Promover superadmin:** no SQL do Supabase (Studio local em
 http://127.0.0.1:55323 ou o da nuvem),
 `update public.profile set is_platform_admin = true where email = '...';`
+
+### Pendente antes de produção (multiplataforma)
+
+- Aplicar na nuvem as migrations `20261017000001..0006` (`supabase db push`).
+- Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
+  formato do manifesto de documento.
+- Conferir no app e via MCP com uma conta real de LinkedIn.
 
 ## Processo de desenvolvimento (Superpowers)
 
