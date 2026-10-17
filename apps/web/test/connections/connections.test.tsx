@@ -18,6 +18,22 @@ const db = vi.hoisted(() => ({
   filters: [] as [string, string, unknown][],
 }))
 
+/** `creator` lido pelo Supabase falso: uma pessoa por `creator_id` das contas own/rival (o nome vem da primeira). */
+function creatorsFromAccounts(): Row[] {
+  const seen = new Map<string, Row>()
+  for (const a of db.account) {
+    if (a.kind === 'reference' || !a.creator_id || seen.has(String(a.creator_id))) continue
+    seen.set(String(a.creator_id), {
+      id: a.creator_id,
+      kind: a.kind,
+      display_name: a.creator_name ?? a.display_name ?? a.handle,
+      notes: null,
+      created_at: a.created_at,
+    })
+  }
+  return [...seen.values()]
+}
+
 vi.mock('../../src/lib/supabase-browser', () => {
   function builder(table: string) {
     const eqs: [string, unknown][] = []
@@ -36,7 +52,8 @@ vi.mock('../../src/lib/supabase-browser', () => {
       order: () => b,
       limit: () => b,
       then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
-        const rows = (db[table as 'account' | 'subreddit' | 'job'] ?? []).filter(
+        const source: Row[] = table === 'creator' ? creatorsFromAccounts() : (db[table as 'account' | 'subreddit' | 'job'] ?? [])
+        const rows = source.filter(
           (r) =>
             eqs.every(([col, v]) => col === 'company_id' || r[col] === v) &&
             ins.every(([col, vs]) => vs.includes(r[col])),
@@ -74,11 +91,15 @@ const json = (status: number, body: unknown) =>
 
 let seq = 0
 let failOwnAdd = false
+let failOwnExists = false
 
 function account(handle: string, kind: string, over: Row = {}): Row {
   seq += 1
   return {
     id: `a-${seq}`,
+    platform: 'instagram',
+    creator_id: kind === 'reference' ? null : `p-${seq}`,
+    platform_data: {},
     handle,
     kind,
     status: 'active',
@@ -151,14 +172,41 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     })
   }
   if (route === 'POST /v1/accounts') {
-    const handle = String(body.handle).trim().replace(/^@/, '').toLowerCase()
+    const raw = String(body.input).trim()
+    const linkedin = /linkedin\.com\/in\/([^/?#]+)/i.exec(raw)
+    const platform = linkedin ? 'linkedin' : 'instagram'
+    const handle = (linkedin ? linkedin[1]! : raw.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '').replace(/^@/, '')).toLowerCase()
     if (body.kind === 'own' && failOwnAdd) return json(400, { error: 'invalid_handle' })
-    const existing = db.account.find((a) => a.handle === handle)
+    if (body.kind === 'own' && failOwnExists) return json(409, { error: 'own_exists', message: 'já existe uma conta própria no LinkedIn; remova-a antes' })
+    const existing = db.account.find((a) => a.handle === handle && a.platform === platform)
     if (existing && existing.kind !== 'reference') return json(409, { error: 'account_exists' })
     if (existing) existing.kind = body.kind
-    const row = existing ?? account(handle, String(body.kind))
+    const creatorId = typeof body.creatorId === 'string' ? body.creatorId : undefined
+    const sibling = creatorId ? db.account.find((a) => a.creator_id === creatorId) : undefined
+    const row =
+      existing ??
+      account(handle, String(body.kind), {
+        platform,
+        ...(creatorId ? { creator_id: creatorId, creator_name: sibling?.creator_name ?? sibling?.display_name } : {}),
+        ...(typeof body.displayName === 'string' ? { creator_name: body.displayName } : {}),
+      })
     if (!existing) db.account.push(row)
-    return json(201, { account: { id: row.id, handle, kind: body.kind, status: 'active', companyId: 'c-1' }, jobId: 'j' })
+    return json(201, {
+      account: { id: row.id, handle, kind: body.kind, status: 'active', companyId: 'c-1' },
+      creator: { id: row.creator_id },
+      jobId: 'j',
+    })
+  }
+  if (method === 'PATCH' && url.pathname.startsWith('/v1/creators/')) {
+    const id = url.pathname.split('/').pop()
+    for (const a of db.account) if (a.creator_id === id) a.creator_name = body.displayName
+    return json(200, { id, displayName: body.displayName })
+  }
+  if (method === 'DELETE' && url.pathname.startsWith('/v1/creators/')) {
+    const id = url.pathname.split('/').pop()
+    const n = db.account.filter((a) => a.creator_id === id).length
+    db.account = db.account.filter((a) => a.creator_id !== id)
+    return json(200, { deletedAccounts: n })
   }
   if (method === 'DELETE' && url.pathname.startsWith('/v1/accounts/')) {
     const id = url.pathname.split('/').pop()
@@ -192,6 +240,7 @@ beforeEach(() => {
   setActingCompany(null)
   seq = 0
   failOwnAdd = false
+  failOwnExists = false
   db.account = []
   db.subreddit = []
   db.job = []
@@ -373,11 +422,11 @@ describe('Conexões', () => {
     const user = await renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'Ações de @dra.julianasmile' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Remover' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Remover conta' }))
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Remover @dra.julianasmile?' })
     expect(within(dialog).getByText(/Os 50 posts coletados de @dra\.julianasmile serão apagados/)).toBeInTheDocument()
-    const confirm = within(dialog).getByRole('button', { name: 'Remover rival' })
+    const confirm = within(dialog).getByRole('button', { name: 'Remover conta' })
     // Só confirma depois de digitar o @ real.
     expect(confirm).toBeDisabled()
     await user.type(within(dialog).getByLabelText('Digite @dra.julianasmile para confirmar'), 'dra.juliana')
@@ -433,7 +482,7 @@ describe('Conexões', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
 
     await waitFor(() => expect(callsTo('DELETE', '/v1/accounts/a-1')).toHaveLength(1))
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ handle: '@clinica.nova', kind: 'own' })
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: '@clinica.nova', kind: 'own', creatorId: 'p-1' })
     // Sem conta: o formulário do onboarding, com o erro, sem ir para o onboarding.
     expect(await screen.findByLabelText('@ do seu Instagram')).toBeInTheDocument()
     expect(screen.getByText(/Não deu para adicionar @clinica\.nova/)).toBeInTheDocument()
@@ -454,7 +503,7 @@ describe('Conexões', () => {
 
     expect(await screen.findByText('@clinica.nova')).toBeInTheDocument()
     expect(callsTo('DELETE', '/v1/accounts/a-1')).toHaveLength(1)
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ handle: '@clinica.nova', kind: 'own' })
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: '@clinica.nova', kind: 'own', creatorId: 'p-1' })
     const order = fetchMock.mock.calls.map(([u, i]) => `${i?.method ?? 'GET'} ${new URL(String(u)).pathname}`)
     const del = order.indexOf('DELETE /v1/accounts/a-1')
     const post = order.indexOf('POST /v1/accounts')
@@ -511,7 +560,7 @@ describe('Conexões', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Promover a rival' }))
 
     await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(1))
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ handle: 'marketingodonto', kind: 'rival' })
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: 'marketingodonto', kind: 'rival' })
   })
 
   it('switch do subreddit chama setSubredditActive', async () => {
@@ -560,5 +609,132 @@ describe('Conexões', () => {
     // Nenhum enum cru na tela.
     expect(table).not.toHaveTextContent('automation')
     expect(db.filters).toContainEqual(['job', 'company_id', 'c-1'])
+  })
+})
+
+describe('Conexões por pessoa', () => {
+  it('um rival só com Instagram mostra "+ LinkedIn" (e não "+ Instagram")', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { display_name: 'Dra. Juliana' }))
+    await renderPage()
+
+    const card = await screen.findByRole('article', { name: 'Dra. Juliana' })
+    expect(within(card).getByRole('button', { name: '+ LinkedIn' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '+ Instagram' })).not.toBeInTheDocument()
+  })
+
+  it('submeter a URL do LinkedIn chama POST /v1/accounts com o creatorId da pessoa', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { display_name: 'Dra. Juliana', creator_id: 'p-rival' }))
+    const user = await renderPage()
+
+    const card = await screen.findByRole('article', { name: 'Dra. Juliana' })
+    await user.click(within(card).getByRole('button', { name: '+ LinkedIn' }))
+    await user.type(within(card).getByLabelText('Link do LinkedIn'), 'https://www.linkedin.com/in/juliana-smile')
+    await user.click(within(card).getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({
+      input: 'https://www.linkedin.com/in/juliana-smile',
+      kind: 'rival',
+      creatorId: 'p-rival',
+    })
+    // A conta nova aparece na mesma pessoa, que agora tem as duas redes.
+    expect(await within(card).findByText('in/juliana-smile')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '+ LinkedIn' })).not.toBeInTheDocument()
+  })
+
+  it('adicionar rival aceita nome e mais de um link: a primeira conta cria a pessoa, as outras entram nela', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    const user = await renderPage()
+
+    await user.type(await screen.findByLabelText('Nome do rival (opcional)'), 'Dra. Juliana')
+    await user.type(screen.getByLabelText('@ ou links do rival'), '@dra.juliana linkedin.com/in/juliana-smile')
+    await user.click(screen.getByRole('button', { name: 'Adicionar rival' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
+    const [first, second] = callsTo('POST', '/v1/accounts').map(bodyOf)
+    expect(first).toEqual({ input: '@dra.juliana', kind: 'rival', displayName: 'Dra. Juliana' })
+    expect(second).toMatchObject({ input: 'linkedin.com/in/juliana-smile', kind: 'rival', creatorId: expect.any(String) })
+    expect(await screen.findByRole('article', { name: 'Dra. Juliana' })).toBeInTheDocument()
+  })
+
+  it('remover a pessoa diz quantas contas e posts saem e chama DELETE /v1/creators/:id', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(
+      account('dra.julianasmile', 'rival', { display_name: 'Dra. Juliana', creator_id: 'p-rival', posts: [{ count: 50 }] }),
+    )
+    db.account.push(
+      account('juliana-smile', 'rival', {
+        platform: 'linkedin',
+        creator_id: 'p-rival',
+        creator_name: 'Dra. Juliana',
+        posts: [{ count: 12 }],
+      }),
+    )
+    const user = await renderPage()
+
+    const card = await screen.findByRole('article', { name: 'Dra. Juliana' })
+    await user.click(within(card).getByRole('button', { name: 'Ações de Dra. Juliana' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Remover pessoa' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remover Dra. Juliana?' })
+    expect(dialog).toHaveTextContent('As 2 contas e os 62 posts coletados serão apagados')
+    await user.click(within(dialog).getByRole('button', { name: 'Remover pessoa' }))
+
+    await waitFor(() => expect(callsTo('DELETE', '/v1/creators/p-rival')).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Dra. Juliana' })).not.toBeInTheDocument())
+  })
+
+  it('renomear a pessoa chama PATCH /v1/creators/:id', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { display_name: 'Dra. Juliana', creator_id: 'p-rival' }))
+    const user = await renderPage()
+
+    const card = await screen.findByRole('article', { name: 'Dra. Juliana' })
+    await user.click(within(card).getByRole('button', { name: 'Renomear Dra. Juliana' }))
+    const input = within(card).getByLabelText('Nome da pessoa')
+    await user.clear(input)
+    await user.type(input, 'Juliana Smile{Enter}')
+
+    await waitFor(() => expect(callsTo('PATCH', '/v1/creators/p-rival')).toHaveLength(1))
+    expect(bodyOf(callsTo('PATCH', '/v1/creators/p-rival')[0]!)).toEqual({ displayName: 'Juliana Smile' })
+    expect(await screen.findByRole('article', { name: 'Juliana Smile' })).toBeInTheDocument()
+  })
+
+  it('Minha conta: sem LinkedIn mostra "Conectar LinkedIn"; own_exists mostra o texto da api', async () => {
+    db.account.push(account('clinicasorriso', 'own', { creator_id: 'p-own' }))
+    const user = await renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Minha conta' })
+    await user.click(await within(section).findByRole('button', { name: 'Conectar LinkedIn' }))
+    failOwnExists = true
+    await user.type(within(section).getByLabelText('Link do seu LinkedIn'), 'linkedin.com/in/ana')
+    await user.click(within(section).getByRole('button', { name: 'Conectar' }))
+
+    expect(await within(section).findByText('já existe uma conta própria no LinkedIn; remova-a antes')).toBeInTheDocument()
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: 'linkedin.com/in/ana', kind: 'own', creatorId: 'p-own' })
+  })
+
+  it('Minha conta: com Instagram e LinkedIn mostra um bloco por rede e o perfil do LinkedIn', async () => {
+    db.account.push(account('clinicasorriso', 'own', { creator_id: 'p-own' }))
+    db.account.push(
+      account('ana-silva', 'own', {
+        platform: 'linkedin',
+        creator_id: 'p-own',
+        display_name: 'Ana Silva',
+        category: 'Head de Growth na Acme',
+        bio: 'Ajudo empresas a crescer.',
+        platform_data: { experience: [{ position: 'Head de Growth', companyName: 'Acme', duration: '3 anos', startDate: 'jan 2023', endDate: 'Present', description: null }] },
+      }),
+    )
+    await renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Minha conta' })
+    expect(await within(section).findByText('@clinicasorriso')).toBeInTheDocument()
+    const linkedin = within(section).getByRole('group', { name: 'LinkedIn' })
+    expect(within(linkedin).getByText('Head de Growth na Acme')).toBeInTheDocument()
+    expect(within(linkedin).getByText('Ajudo empresas a crescer.')).toBeInTheDocument()
+    expect(within(linkedin).getByText('Head de Growth · Acme')).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Conectar LinkedIn' })).not.toBeInTheDocument()
   })
 })

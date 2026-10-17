@@ -14,7 +14,7 @@ test('cadastro → onboarding (own + rival + subreddit) → dashboard mostra col
 
   // Passo 1: conta própria.
   await expect(page).toHaveURL(/\/onboarding/)
-  await expect(page.getByRole('heading', { name: 'Sua conta do Instagram' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Conecte suas redes' })).toBeVisible()
   await page.getByLabel('@ do seu Instagram').fill(`@${handle}`)
   await page.getByRole('button', { name: 'Continuar' }).click()
 

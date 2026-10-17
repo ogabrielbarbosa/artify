@@ -29,6 +29,7 @@ function own(over: Partial<AccountListItem> = {}): AccountListItem {
     igPostCount: 9,
     postCount: 9,
     job: null,
+    platform_data: {},
     ...over,
   }
 }

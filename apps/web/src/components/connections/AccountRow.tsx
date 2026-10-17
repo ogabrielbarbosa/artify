@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Badge, Metric, OriginBadge, Progress, type BadgeTone } from '@/components/ui'
+import { Badge, Metric, OriginBadge, PlatformIcon, Progress, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
 import { jobErrorLabel, LABELS, type AccountStatus, type JobKind, type JobStatus } from '@/lib/labels'
+import { accountLabel } from '@/lib/platform'
 import type { AccountListItem } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
 import { ProfileHoverCard } from './ProfileHoverCard'
@@ -82,7 +83,7 @@ function JobCell({ job, handle }: { job: RowJob | null; handle: string }) {
         // Falhou ou concluiu sem total: a barra cheia mostra só o desfecho.
         value={failed || (job.status === 'succeeded' && job.total === null) ? 1 : job.progress}
         max={failed || (job.status === 'succeeded' && job.total === null) ? 1 : job.total}
-        label={`${label} @${handle}`}
+        label={`${label} ${handle}`}
       />
     </div>
   )
@@ -103,7 +104,7 @@ export type AccountRowProps = {
 /** Account Row: avatar, @ + origem, seguidores, status, progresso do job e ações. */
 export function AccountRow({ account, activeJob, detail, href, actions }: AccountRowProps) {
   const job = rowJob(account, activeJob)
-  const handle = `@${account.handle}`
+  const handle = accountLabel(account)
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-border bg-surface px-4 py-3.5 md:flex-nowrap">
       <ProfileHoverCard
@@ -113,6 +114,7 @@ export function AccountRow({ account, activeJob, detail, href, actions }: Accoun
       >
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
+            <PlatformIcon platform={account.platform} className="size-3.5 shrink-0 text-text-tertiary" />
             {href ? (
               <Link
                 href={href}
@@ -142,7 +144,7 @@ export function AccountRow({ account, activeJob, detail, href, actions }: Accoun
         <StatusCell account={account} job={job} />
       </div>
       <div className="order-5 flex min-w-0 basis-full md:basis-0 md:flex-1">
-        <JobCell job={job} handle={account.handle} />
+        <JobCell job={job} handle={accountLabel(account)} />
       </div>
     </li>
   )

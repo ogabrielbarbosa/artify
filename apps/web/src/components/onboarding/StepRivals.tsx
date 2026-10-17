@@ -6,9 +6,10 @@ import { Avatar } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { formatCompact } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
+import { accountLabel } from '@/lib/platform'
 import {
   connectionErrorMessage,
-  looseHandle,
+  sameProfile,
   useAccounts,
   useAddAccount,
   useRemoveAccount,
@@ -30,8 +31,9 @@ function rivalDetail(a: AccountListItem): string {
 
 /** Passo 2: adicionar (`addAccount rival`) e remover rivais, com a dica do ChatGPT. */
 export function StepRivals() {
-  const { companyId, ownAccount } = useWorkspace()
+  const { companyId } = useWorkspace()
   const rivals = useAccounts(companyId, 'rival')
+  const own = useAccounts(companyId, 'own')
   const add = useAddAccount()
   const remove = useRemoveAccount()
   const [error, setError] = useState<string | null>(null)
@@ -39,12 +41,12 @@ export function StepRivals() {
 
   async function onAdd(handle: string) {
     setError(null)
-    if (ownAccount && looseHandle(handle) === ownAccount.handle) {
+    if (own.data?.some((a) => sameProfile(handle, a))) {
       setError('Essa é a sua conta')
       return false
     }
     try {
-      await add.mutateAsync({ handle, kind: 'rival' })
+      await add.mutateAsync({ input: handle, kind: 'rival' })
       return true
     } catch (err) {
       setError(connectionErrorMessage(err))
@@ -65,8 +67,8 @@ export function StepRivals() {
       <AddForm
         label="Adicionar rival"
         icon={AtSign}
-        placeholder="@ do rival, nome ou link"
-        helper="Aceita @usuario, nome do perfil ou link."
+        placeholder="@ do rival ou link do perfil"
+        helper="Aceita @usuario, link do Instagram ou link do LinkedIn (linkedin.com/in/…)."
         pending={add.isPending}
         error={error}
         onAdd={onAdd}
@@ -88,9 +90,9 @@ export function StepRivals() {
             <AddedRow
               key={a.id}
               leading={<Avatar name={a.display_name ?? a.handle} src={avatarUrl(a.avatar_path)} size={40} className="size-9" />}
-              title={`@${a.handle}`}
+              title={accountLabel(a)}
               detail={rivalDetail(a)}
-              removeLabel={`Remover @${a.handle}`}
+              removeLabel={`Remover ${accountLabel(a)}`}
               removing={remove.isPending && remove.variables?.id === a.id}
               onRemove={() => void onRemove(a.id)}
             />
@@ -105,7 +107,7 @@ export function StepRivals() {
             Dica: depois você pode pedir ao seu ChatGPT para descobrir rivais
           </p>
           <p className="text-sm text-text-secondary">
-            Ex.: “Encontre 5 perfis de dentistas que viralizam no Reels e adicione como rivais.”
+            Ex.: “Encontre 5 perfis de dentistas que viralizam e adicione como rivais.”
           </p>
         </div>
       </div>

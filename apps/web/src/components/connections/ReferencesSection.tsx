@@ -10,6 +10,7 @@ import {
   useRemoveAccount,
   type AccountListItem,
 } from '@/lib/queries/connections'
+import { accountLabel, profileInput } from '@/lib/platform'
 import { useWorkspace } from '@/lib/workspace'
 import { postsText } from './AccountRow'
 import { ProfileHoverCard } from './ProfileHoverCard'
@@ -31,7 +32,7 @@ export function ReferencesSection() {
     if (!pending) return
     setError(null)
     try {
-      if (pending.action === 'promote') await add.mutateAsync({ handle: pending.account.handle, kind: 'rival' })
+      if (pending.action === 'promote') await add.mutateAsync({ input: profileInput(pending.account), kind: 'rival' })
       else await remove.mutateAsync({ id: pending.account.id })
       setPending(null)
     } catch (err) {
@@ -39,7 +40,7 @@ export function ReferencesSection() {
     }
   }
 
-  const handle = pending ? `@${pending.account.handle}` : ''
+  const handle = pending ? `${accountLabel(pending.account)}` : ''
   const analyzed =
     pending?.account.postCount === 1
       ? `O post analisado de ${handle} será apagado`
@@ -68,7 +69,7 @@ export function ReferencesSection() {
           {list.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <ProfileHoverCard account={a} avatarSize={32} className="flex-1 basis-full md:basis-0">
-                <span className="truncate text-body font-medium text-text-primary">@{a.handle}</span>
+                <span className="truncate text-body font-medium text-text-primary">{accountLabel(a)}</span>
                 <OriginBadge origin={a.origin} originDetail={a.origin_detail} />
               </ProfileHoverCard>
               <span className="shrink-0 text-sm text-text-secondary md:w-40">{postsText(a.postCount, 'analisado')}</span>
@@ -77,7 +78,7 @@ export function ReferencesSection() {
                   variant="outline"
                   size="sm"
                   icon={Swords}
-                  aria-label={`Promover @${a.handle} a rival`}
+                  aria-label={`Promover ${accountLabel(a)} a rival`}
                   onClick={() => {
                     setError(null)
                     setPending({ action: 'promote', account: a })
@@ -89,7 +90,7 @@ export function ReferencesSection() {
                   variant="ghost"
                   size="sm"
                   icon={Trash2}
-                  aria-label={`Remover @${a.handle}`}
+                  aria-label={`Remover ${accountLabel(a)}`}
                   onClick={() => {
                     setError(null)
                     setPending({ action: 'remove', account: a })

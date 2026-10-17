@@ -90,6 +90,7 @@ function accountRow(handle: string, kind: string): Row {
   seq += 1
   return {
     id: `a-${seq}`,
+    platform: 'instagram',
     handle,
     kind,
     status: 'active',
@@ -127,10 +128,12 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
   }
   if (route === 'PATCH /v1/company') return json(200, { company: { id: 'c-1', name: 'Clínica Sorriso', niche: body.niche } })
   if (route === 'POST /v1/accounts') {
-    const handle = String(body.handle).trim().replace(/^@/, '').toLowerCase()
-    if (!/^[a-z0-9._]{1,30}$/.test(handle)) return json(400, { error: 'invalid_handle' })
+    const raw = String(body.input).trim()
+    const li = /linkedin\.com\/in\/([^/?#]+)/i.exec(raw)
+    const handle = (li ? li[1]! : raw.replace(/^@/, '')).toLowerCase()
+    if (!/^[a-z0-9._-]{1,100}$/.test(handle)) return json(400, { error: 'invalid_handle' })
     if (db.account.some((a) => a.handle === handle)) return json(409, { error: 'account_exists' })
-    const row = accountRow(handle, String(body.kind))
+    const row: Row = { ...accountRow(handle, String(body.kind)), platform: li ? 'linkedin' : 'instagram' }
     db.account.push(row)
     if (body.kind === 'own') ownAccount = { id: String(row.id), handle, status: 'active' }
     return json(201, { account: { id: row.id, handle, kind: body.kind, status: 'active', companyId: 'c-1' }, jobId: 'j' })
@@ -199,7 +202,7 @@ afterEach(() => {
 async function renderOnboarding() {
   const user = userEvent.setup()
   render(<OnboardingPage />)
-  await screen.findByRole('heading', { name: 'Sua conta do Instagram' })
+  await screen.findByRole('heading', { name: 'Conecte suas redes' })
   return user
 }
 
@@ -210,6 +213,51 @@ async function passStep1(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Onboarding', () => {
+  it('passo 1 avança só com o LinkedIn (sem Instagram)', async () => {
+    const user = await renderOnboarding()
+    await user.type(screen.getByLabelText('Link do seu LinkedIn'), 'https://www.linkedin.com/in/maria-silva')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await screen.findByRole('heading', { name: 'Seus rivais' })
+
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(1)
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({
+      input: 'https://www.linkedin.com/in/maria-silva',
+      kind: 'own',
+    })
+  })
+
+  it('passo 1 com Instagram e LinkedIn adiciona as duas contas próprias', async () => {
+    const user = await renderOnboarding()
+    await user.type(screen.getByLabelText('@ do seu Instagram'), '@clinicasorriso')
+    await user.type(screen.getByLabelText('Link do seu LinkedIn'), 'linkedin.com/in/maria-silva')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await screen.findByRole('heading', { name: 'Seus rivais' })
+    expect(callsTo('POST', '/v1/accounts').map(bodyOf)).toEqual([
+      { input: '@clinicasorriso', kind: 'own' },
+      { input: 'linkedin.com/in/maria-silva', kind: 'own' },
+    ])
+  })
+
+  it('passo 1 sem nenhuma rede pede ao menos uma', async () => {
+    const user = await renderOnboarding()
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByText('Informe ao menos uma rede: Instagram ou LinkedIn')).toBeInTheDocument()
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
+  })
+
+  it('passo 2 aceita o link do LinkedIn de um rival', async () => {
+    const user = await renderOnboarding()
+    await passStep1(user)
+    await user.type(screen.getByLabelText('Adicionar rival'), 'https://www.linkedin.com/in/joao-rival')
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
+    const list = await screen.findByRole('list', { name: 'Rivais adicionados' })
+    expect(await within(list).findByText('in/joao-rival')).toBeInTheDocument()
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[1]!)).toEqual({
+      input: 'https://www.linkedin.com/in/joao-rival',
+      kind: 'rival',
+    })
+  })
+
   it('passo 1 com @ inválido mostra "Esse @ não parece válido"', async () => {
     const user = await renderOnboarding()
     await user.type(screen.getByLabelText('@ do seu Instagram'), 'clinica sorriso!!')
@@ -217,7 +265,7 @@ describe('Onboarding', () => {
 
     expect(await screen.findByText('Esse @ não parece válido')).toBeInTheDocument()
     expect(screen.getByLabelText('@ do seu Instagram')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('heading', { name: 'Sua conta do Instagram' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Conecte suas redes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Conectar com Instagram (em breve)' })).toBeDisabled()
   })
 
@@ -227,7 +275,7 @@ describe('Onboarding', () => {
     await passStep1(user)
 
     const [add] = callsTo('POST', '/v1/accounts')
-    expect(bodyOf(add!)).toEqual({ handle: '@clinicasorriso', kind: 'own' })
+    expect(bodyOf(add!)).toEqual({ input: '@clinicasorriso', kind: 'own' })
     // A company vai explícita, do workspace.
     expect(new Headers(add![1]!.headers).get('x-company-id')).toBe('c-1')
     const [patch] = callsTo('PATCH', '/v1/company')
@@ -247,7 +295,7 @@ describe('Onboarding', () => {
     const list = await screen.findByRole('list', { name: 'Rivais adicionados' })
     expect(await within(list).findByText('@dr.paulo.odonto')).toBeInTheDocument()
     expect(screen.getByText('1 rival adicionado')).toBeInTheDocument()
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[1]!)).toEqual({ handle: '@dr.paulo.odonto', kind: 'rival' })
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[1]!)).toEqual({ input: '@dr.paulo.odonto', kind: 'rival' })
     // A lista lê só os rivais da company do workspace.
     expect(db.filters).toContainEqual(['account', 'company_id', 'c-1'])
     expect(db.filters).toContainEqual(['account', 'kind', 'rival'])
@@ -312,7 +360,7 @@ describe('Onboarding', () => {
     ownAccount = { id: 'a-0', handle: 'clinicasorriso', status: 'active' }
     render(<OnboardingPage />)
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
-    expect(screen.queryByRole('heading', { name: 'Sua conta do Instagram' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Conecte suas redes' })).not.toBeInTheDocument()
   })
 
   it('?passo=2 com conta própria fica no passo 2; Voltar mostra a conta já salva sem duplicar', async () => {
@@ -324,7 +372,7 @@ describe('Onboarding', () => {
     await screen.findByRole('heading', { name: 'Seus rivais' })
 
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
-    await screen.findByRole('heading', { name: 'Sua conta do Instagram' })
+    await screen.findByRole('heading', { name: 'Conecte suas redes' })
     expect(screen.getByLabelText('@ do seu Instagram')).toHaveValue('@clinicasorriso')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seus rivais' })

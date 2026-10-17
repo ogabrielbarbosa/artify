@@ -5,6 +5,7 @@ import { Avatar, Metric } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import type { AccountListItem } from '@/lib/queries/connections'
 import { Bio, BioLink } from './Bio'
+import { LinkedInProfile } from './LinkedInProfile'
 
 const plural = (n: number | null, one: string, many: string) => (n === 1 ? one : many)
 
@@ -29,8 +30,9 @@ function ProfileMetrics({ account }: { account: AccountListItem }) {
   )
 }
 
-/** Cabeçalho no estilo do Instagram: foto, @, nome, números, bio e link. */
+/** Cabeçalho do perfil: no Instagram foto, @, nome, números, bio e link; no LinkedIn, o perfil compacto. */
 export function ProfileHeader({ account }: { account: AccountListItem }) {
+  if (account.platform === 'linkedin') return <LinkedInProfile account={account} compact />
   const name = account.display_name ?? account.handle
   return (
     <div className="flex items-start gap-4">

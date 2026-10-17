@@ -6,6 +6,7 @@ import { Avatar, type AvatarSize } from '@/components/ui'
 import { popoverPanelClass } from '@/components/ui/dropdown-menu'
 import { avatarUrl } from '@/lib/avatar'
 import { cn } from '@/lib/cn'
+import { accountLabel } from '@/lib/platform'
 import type { AccountListItem } from '@/lib/queries/connections'
 import { ProfileHeader } from './ProfileHeader'
 
@@ -33,7 +34,7 @@ export function ProfileHoverCard({ account, avatarSize, children, className }: P
         <div className={cn('flex min-w-0 items-center gap-3', className)}>
           <button
             type="button"
-            aria-label={`Ver perfil de @${account.handle}`}
+            aria-label={`Ver perfil de ${accountLabel(account)}`}
             aria-expanded={open}
             aria-haspopup="true"
             onPointerDown={(e) => {

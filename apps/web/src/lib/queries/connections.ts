@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { ApiError, apiFetch } from '../api'
+import type { Json } from '../database.types'
 import type { AccountKind, AccountStatus, JobKind, JobStatus, Origin } from '../labels'
 import type { Platform } from '../platform'
 import { getSupabaseBrowser } from '../supabase-browser'
@@ -51,7 +52,19 @@ export type AccountListItem = {
   igPostCount: number | null
   postCount: number
   job: AccountJob | null
+  /** Perfil por rede; no LinkedIn: `experience[]`, `education[]`, `location`… (ver `LinkedInProfile`). */
+  platform_data: Json
 }
+
+/** A pessoa (`creator`): reúne uma conta por rede. */
+export type CreatorRow = {
+  id: string
+  kind: 'own' | 'rival'
+  display_name: string
+  notes: string | null
+  created_at: string
+}
+export type CreatorWithAccounts = { creator: CreatorRow; accounts: AccountListItem[] }
 
 export type SubredditListItem = {
   id: string
@@ -74,29 +87,45 @@ export const jobHistoryKey = (companyId: string) => ['jobs', 'history', companyI
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_handle: 'Esse @ não parece válido',
+  unsupported_platform: 'Só aceitamos perfis do Instagram e do LinkedIn (linkedin.com/in/…)',
   account_exists: 'Essa conta já foi adicionada',
+  own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra',
   invalid_subreddit: 'Esse subreddit não parece válido',
   subreddit_exists: 'Esse subreddit já foi adicionado',
 }
 
 /** Texto da tela para um erro das ações de conexões (código da api → mensagem do mapa). */
 export function connectionErrorMessage(err: unknown): string {
+  // `own_exists` traz o texto da api (diz qual rede); o resto usa o mapa.
+  if (err instanceof ApiError && err.code === 'own_exists' && err.message !== err.code) return err.message
   const known = err instanceof ApiError ? ERROR_MESSAGES[err.code] : undefined
   if (known) return known
   return 'Não deu para salvar agora. Tente de novo.'
 }
 
 /**
- * `@Fulano`, `fulano` ou o link do perfil → `fulano`, só para comparar na tela com um @ já salvo
- * (quem valida e normaliza de verdade é o core).
+ * `@Fulano`, `fulano` ou o link do perfil (Instagram ou `linkedin.com/in/…`) → `fulano`, só para
+ * comparar na tela com um @ já salvo (quem valida e normaliza de verdade é o core).
  */
 export function looseHandle(input: string): string {
   return input
     .trim()
+    .replace(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.|www\.|m\.)?linkedin\.com\/in\//i, '')
     .replace(/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\//i, '')
     .replace(/[/?#].*$/, '')
     .replace(/^@/, '')
     .toLowerCase()
+}
+
+/** Rede e identificador de um `@`/link digitado (só para comparar com contas já salvas na tela). */
+export function looseProfile(input: string): { platform: Platform; handle: string } {
+  return { platform: /linkedin\.com\//i.test(input) ? 'linkedin' : 'instagram', handle: looseHandle(input) }
+}
+
+/** O mesmo `@`/link já é uma das contas? */
+export function sameProfile(input: string, account: { platform: Platform; handle: string }): boolean {
+  const p = looseProfile(input)
+  return p.platform === account.platform && p.handle === account.handle
 }
 
 type AccountQueryRow = Omit<AccountListItem, 'followers' | 'following' | 'igPostCount' | 'postCount' | 'job'> & {
@@ -111,7 +140,7 @@ async function fetchAccounts(companyId: string, kind?: AccountKind): Promise<Acc
   let query = getSupabaseBrowser()
     .from('account')
     .select(
-      'id, platform, creator_id, handle, kind, status, display_name, avatar_path, bio, external_url, is_verified, category, ' +
+      'id, platform, creator_id, handle, kind, status, display_name, avatar_path, bio, external_url, is_verified, category, platform_data, ' +
         'origin, origin_detail, created_at, last_synced_at, ' +
         'snapshots:account_snapshot!account_snapshot_company_id_account_id_fkey(followers, following, post_count, captured_at), ' +
         'jobs:job!job_company_id_account_id_fkey(id, kind, status, progress, total, error, created_at, started_at, finished_at), ' +
@@ -143,6 +172,36 @@ export function useAccounts(companyId: string, kind?: AccountKind): UseQueryResu
     queryKey: [...accountsKey(companyId), kind ?? 'all'],
     queryFn: () => fetchAccounts(companyId, kind),
     enabled: Boolean(companyId),
+  })
+}
+
+/**
+ * Pessoas own/rival da company com as contas de cada uma (uma por rede), da mais antiga à mais
+ * nova. Referências não têm pessoa e ficam fora.
+ */
+export async function fetchCreators(companyId: string): Promise<CreatorWithAccounts[]> {
+  const [creators, accounts] = await Promise.all([
+    getSupabaseBrowser()
+      .from('creator')
+      .select('id, kind, display_name, notes, created_at')
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: true }),
+    fetchAccounts(companyId),
+  ])
+  if (creators.error) throw creators.error
+  return ((creators.data ?? []) as unknown as CreatorRow[]).map((creator) => ({
+    creator,
+    accounts: accounts.filter((a) => a.creator_id === creator.id && a.kind !== 'reference'),
+  }))
+}
+
+/** Pessoas da company (opcionalmente só `own` ou `rival`). Sob `accountsKey`: toda mudança de conta recarrega. */
+export function useCreators(companyId: string, kind?: 'own' | 'rival'): UseQueryResult<CreatorWithAccounts[]> {
+  return useQuery({
+    queryKey: [...accountsKey(companyId), 'creators'],
+    queryFn: () => fetchCreators(companyId),
+    enabled: Boolean(companyId),
+    select: (all) => (kind ? all.filter((c) => c.creator.kind === kind) : all),
   })
 }
 
@@ -188,20 +247,54 @@ function useConnectionMutation<TData, TVars>(
   })
 }
 
-export function useAddAccount(): UseMutationResult<
-  { account: ApiAccount; jobId: string },
-  ApiError,
-  { handle: string; kind: 'own' | 'rival' }
-> {
+export type AddAccountVars = {
+  /** `@usuario`, link do Instagram ou `linkedin.com/in/…`. */
+  input: string
+  kind: 'own' | 'rival'
+  /** Liga a conta a uma pessoa existente (mesmo `kind`); sem ele, `own` usa a própria e `rival` cria uma nova. */
+  creatorId?: string
+  displayName?: string
+}
+export type AddAccountResult = { account: ApiAccount; creator: { id: string }; jobId: string }
+
+export function useAddAccount(): UseMutationResult<AddAccountResult, ApiError, AddAccountVars> {
   return useConnectionMutation(
-    (companyId, json: { handle: string; kind: 'own' | 'rival' }) =>
-      apiFetch<{ account: ApiAccount; jobId: string }>('/v1/accounts', { method: 'POST', json, companyId }),
+    (companyId, json: AddAccountVars) =>
+      apiFetch<AddAccountResult>('/v1/accounts', { method: 'POST', json, companyId }),
     // A conta própria vive também no /v1/me (guard do onboarding).
     (companyId, vars) => [
       accountsKey(companyId),
       activeJobsKey(companyId),
       jobHistoryKey(companyId),
       ...(vars.kind === 'own' ? [['me']] : []),
+    ],
+  )
+}
+
+/** Renomeia a pessoa (e/ou troca as notas). */
+export function useUpdateCreator(): UseMutationResult<
+  unknown,
+  ApiError,
+  { id: string; displayName?: string; notes?: string | null }
+> {
+  return useConnectionMutation(
+    (companyId, { id, ...json }: { id: string; displayName?: string; notes?: string | null }) =>
+      apiFetch<unknown>(`/v1/creators/${encodeURIComponent(id)}`, { method: 'PATCH', json, companyId }),
+    (companyId) => [accountsKey(companyId)],
+  )
+}
+
+/** Remove a pessoa com as contas e os posts dela. */
+export function useRemoveCreator(): UseMutationResult<void, ApiError, { id: string }> {
+  return useConnectionMutation(
+    (companyId, { id }: { id: string }) =>
+      apiFetch<void>(`/v1/creators/${encodeURIComponent(id)}`, { method: 'DELETE', companyId }),
+    (companyId) => [
+      accountsKey(companyId),
+      activeJobsKey(companyId),
+      jobHistoryKey(companyId),
+      postsKey(companyId),
+      pipelineKey(companyId),
     ],
   )
 }

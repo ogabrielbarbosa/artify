@@ -60,3 +60,20 @@ export function usePlatforms(): { data: Platform[] | undefined } {
   }, [accounts.data])
   return { data }
 }
+
+/** Como a conta aparece na tela: `@usuario` no Instagram, `in/identificador` no LinkedIn. */
+export function accountLabel(a: { platform: Platform; handle: string }): string {
+  return a.platform === 'linkedin' ? `in/${a.handle}` : `@${a.handle}`
+}
+
+/** Link público do perfil na rede. */
+export function profileUrl(a: { platform: Platform; handle: string }): string {
+  return a.platform === 'linkedin'
+    ? `https://www.linkedin.com/in/${encodeURIComponent(a.handle)}/`
+    : `https://www.instagram.com/${encodeURIComponent(a.handle)}/`
+}
+
+/** O que mandar em `POST /v1/accounts` para (re)cadastrar uma conta já salva. */
+export function profileInput(a: { platform: Platform; handle: string }): string {
+  return a.platform === 'linkedin' ? `linkedin.com/in/${a.handle}` : a.handle
+}

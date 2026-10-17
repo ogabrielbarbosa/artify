@@ -4,7 +4,7 @@ import { Check } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell'
-import { StepOwnAccount, type OwnAccountRef } from '@/components/onboarding/StepOwnAccount'
+import { StepOwnAccount } from '@/components/onboarding/StepOwnAccount'
 import { StepRivals } from '@/components/onboarding/StepRivals'
 import { StepSubreddits } from '@/components/onboarding/StepSubreddits'
 import { AppProviders } from '@/components/shell/AppShell'
@@ -39,11 +39,8 @@ function OnboardingFlow() {
   // Decide na entrada: com `passo` na URL (recarregou no meio) fica; a conta própria criada no
   // passo 1 também não tira a pessoa do onboarding.
   const [alreadyOnboarded] = useState(() => ws.ownAccount !== null && !params.has('passo'))
-  const [own, setOwn] = useState<OwnAccountRef | null>(null)
   const [savingOwn, setSavingOwn] = useState(false)
   const setStep = (n: number) => router.replace(`/onboarding?passo=${n}`)
-  // Depois de recarregar, a conta própria vem do /v1/me: voltar ao passo 1 não duplica.
-  const currentOwn = own ?? (ws.ownAccount ? { id: ws.ownAccount.id, handle: ws.ownAccount.handle } : null)
 
   useEffect(() => {
     if (alreadyOnboarded) router.replace('/')
@@ -57,8 +54,8 @@ function OnboardingFlow() {
     return (
       <OnboardingShell
         step={1}
-        title="Sua conta do Instagram"
-        subtitle="Diga qual perfil é o seu. Vamos usar seus posts como base para medir o que performa acima da sua média."
+        title="Conecte suas redes"
+        subtitle="Informe seu Instagram e/ou seu LinkedIn (ao menos um). Vamos usar seus posts como base para medir o que performa acima da sua média."
         primary={
           <Button type="submit" form={OWN_FORM_ID} loading={savingOwn}>
             Continuar
@@ -67,12 +64,8 @@ function OnboardingFlow() {
       >
         <StepOwnAccount
           formId={OWN_FORM_ID}
-          current={currentOwn}
           onPendingChange={setSavingOwn}
-          onDone={(account) => {
-            setOwn(account)
-            setStep(2)
-          }}
+          onDone={() => setStep(2)}
         />
       </OnboardingShell>
     )
