@@ -2,12 +2,13 @@
 
 import { ArrowDown } from 'lucide-react'
 import Link from 'next/link'
-import { Checkbox, FORMAT_ICONS, Metric, OutlierBadge, Skeleton, Table, TBody, TCell, TH, THead, TRow } from '@/components/ui'
+import { Checkbox, FORMAT_ICONS, Metric, OutlierBadge, PlatformIcon, Skeleton, Table, TBody, TCell, TH, THead, TRow } from '@/components/ui'
 import { formatDay } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
 import type { PostSort } from '@/lib/library-url'
 import type { PostListItem } from '@/lib/queries/posts'
-import { AnalysisBadge, postHref, PostThumb } from './PostCard'
+import { accountLabel, platformOf } from '@/lib/platform'
+import { AnalysisBadge, PostThumb, usePostHref } from './PostCard'
 
 const SORTED_COLUMN: Record<PostSort, string> = {
   recent: 'Data',
@@ -26,13 +27,17 @@ export function PostTable({
   selected,
   onToggle,
   onToggleAll,
+  showPlatform,
 }: {
   posts: PostListItem[]
   sort: PostSort
   selected: Set<string>
   onToggle: (id: string, selected: boolean) => void
   onToggleAll: (selected: boolean) => void
+  /** Em Todas, com mais de uma rede, o @ leva o ícone da rede. */
+  showPlatform?: boolean
 }) {
+  const hrefOf = usePostHref()
   const all = posts.length > 0 && posts.every((p) => selected.has(p.id))
   const some = !all && posts.some((p) => selected.has(p.id))
   const head = (label: string, className: string, numeric = false) => (
@@ -76,6 +81,8 @@ export function PostTable({
       <TBody>
         {posts.map((p) => {
           const Icon = FORMAT_ICONS[p.format]
+          const platform = platformOf(p)
+          const handle = accountLabel({ platform, handle: p.account.handle })
           const isSelected = selected.has(p.id)
           return (
             <TRow key={p.id} selected={isSelected} className="h-15">
@@ -83,7 +90,7 @@ export function PostTable({
                 <Checkbox
                   checked={isSelected}
                   onCheckedChange={(v) => onToggle(p.id, v === true)}
-                  aria-label={`Selecionar post de @${p.account.handle}`}
+                  aria-label={`Selecionar post de ${handle}`}
                 />
               </TCell>
               <TCell className="px-2">
@@ -91,10 +98,11 @@ export function PostTable({
               </TCell>
               <TCell className="px-2">
                 <Link
-                  href={postHref(p.id)}
+                  href={hrefOf(p.id)}
                   className="block truncate rounded-xs font-medium outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  @{p.account.handle}
+                  {showPlatform && <PlatformIcon platform={platform} className="mr-1.5 inline size-3.5 align-[-2px] text-text-secondary" />}
+                  {handle}
                 </Link>
               </TCell>
               <TCell className="px-2">
@@ -117,7 +125,7 @@ export function PostTable({
                 <Metric value={p.shares} metric="shares" />
               </TCell>
               <TCell className="pr-2 pl-4">
-                <OutlierBadge tier={p.outlier_tier} score={p.outlier_score} size="sm" />
+                <OutlierBadge tier={p.outlier_tier} score={p.outlier_score} size="sm" metric={p.score_metric ?? undefined} />
               </TCell>
               <TCell className="px-2">
                 <AnalysisBadge status={p.analysis_status} />

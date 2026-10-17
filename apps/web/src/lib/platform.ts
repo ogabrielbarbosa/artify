@@ -61,6 +61,9 @@ export function usePlatforms(): { data: Platform[] | undefined } {
   return { data }
 }
 
+/** Rede de um post/linha (dados antigos sem `platform` são do Instagram). */
+export const platformOf = (row: { platform?: Platform | null }): Platform => row.platform ?? 'instagram'
+
 /** Como a conta aparece na tela: `@usuario` no Instagram, `in/identificador` no LinkedIn. */
 export function accountLabel(a: { platform: Platform; handle: string }): string {
   return a.platform === 'linkedin' ? `in/${a.handle}` : `@${a.handle}`

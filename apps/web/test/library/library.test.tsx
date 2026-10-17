@@ -222,7 +222,7 @@ describe('Biblioteca', () => {
     await user.type(screen.getByLabelText('Analisar link'), 'https://example.com/foo')
     await user.click(screen.getByRole('button', { name: 'Analisar' }))
 
-    expect(await screen.findByText('Esse link não parece um post do Instagram')).toBeInTheDocument()
+    expect(await screen.findByText('Esse link não parece um post do Instagram ou do LinkedIn')).toBeInTheDocument()
     expect(callsTo('POST', '/v1/posts/analyze')).toHaveLength(1)
   })
 

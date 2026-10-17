@@ -15,12 +15,12 @@ import {
   FilterChip,
 } from '@/components/ui'
 import { formatCompact } from '@/lib/format'
-import { LABELS, type AnalysisStatus, type OutlierTier, type PostFormat } from '@/lib/labels'
-import type { LibraryState, PostKind, PostSort } from '@/lib/library-url'
+import { LABELS, type AnalysisStatus, type OutlierTier } from '@/lib/labels'
+import { formatsFor, type LibraryState, type PostKind, type PostSort } from '@/lib/library-url'
+import { accountLabel, type PlatformFilter } from '@/lib/platform'
 import { useAccounts } from '@/lib/queries/connections'
 import { useWorkspace } from '@/lib/workspace'
 
-const FORMATS: PostFormat[] = ['reel', 'carousel', 'image']
 const TIERS: (OutlierTier | 'none')[] = ['viral', 'hit', 'above_average', 'average', 'below_average', 'none']
 const ANALYSIS: AnalysisStatus[] = ['done', 'pending', 'failed']
 
@@ -84,11 +84,22 @@ function MultiFilter<T extends string>({
   )
 }
 
-function AccountFilter({ kind, value, onChange }: { kind: PostKind; value?: string; onChange: (id?: string) => void }) {
+function AccountFilter({
+  kind,
+  platform,
+  value,
+  onChange,
+}: {
+  kind: PostKind
+  platform: PlatformFilter
+  value?: string
+  onChange: (id?: string) => void
+}) {
   const { companyId } = useWorkspace()
-  const accounts = useAccounts(companyId, kind).data ?? []
+  const all = useAccounts(companyId, kind).data ?? []
+  const accounts = platform ? all.filter((a) => a.platform === platform) : all
   const current = accounts.find((a) => a.id === value)
-  const text = current ? `@${current.handle}` : value ? 'Uma conta' : `Todas · ${accounts.length}`
+  const text = current ? accountLabel(current) : value ? 'Uma conta' : `Todas · ${accounts.length}`
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -99,7 +110,7 @@ function AccountFilter({ kind, value, onChange }: { kind: PostKind; value?: stri
           <DropdownMenuRadioItem value="">Todas</DropdownMenuRadioItem>
           {accounts.map((a) => (
             <DropdownMenuRadioItem key={a.id} value={a.id}>
-              @{a.handle}
+              {accountLabel(a)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -108,7 +119,17 @@ function AccountFilter({ kind, value, onChange }: { kind: PostKind; value?: stri
   )
 }
 
-export function SortMenu({ value, onChange }: { value: PostSort; onChange: (v: PostSort) => void }) {
+export function SortMenu({
+  value,
+  platform = null,
+  onChange,
+}: {
+  value: PostSort
+  platform?: PlatformFilter
+  onChange: (v: PostSort) => void
+}) {
+  // O LinkedIn não expõe views: lá a ordenação por views não existe.
+  const options = platform === 'linkedin' ? SORT_OPTIONS.filter((o) => o.value !== 'views') : SORT_OPTIONS
   const current = SORT_OPTIONS.find((o) => o.value === value)!
   return (
     <DropdownMenu>
@@ -118,7 +139,7 @@ export function SortMenu({ value, onChange }: { value: PostSort; onChange: (v: P
       <DropdownMenuContent className="w-56">
         <DropdownMenuLabel>Ordenar por</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as PostSort)}>
-          {SORT_OPTIONS.map(({ value: v, label, icon: Icon }) => (
+          {options.map(({ value: v, label, icon: Icon }) => (
             <DropdownMenuRadioItem key={v} value={v}>
               <span className="inline-flex items-center gap-2.5">
                 <Icon aria-hidden className="size-3.5 text-text-secondary" />
@@ -136,21 +157,26 @@ export function SortMenu({ value, onChange }: { value: PostSort; onChange: (v: P
 export function PostFilters({
   state,
   kind,
+  platform,
   total,
   onChange,
 }: {
   state: LibraryState
   kind: PostKind
+  /** Rede do seletor global (`null` = Todas). */
+  platform: PlatformFilter
   /** Total que casa com os filtros; nulo enquanto carrega. */
   total: number | null
   onChange: (patch: Partial<LibraryState>) => void
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {kind !== 'own' && <AccountFilter kind={kind} value={state.accountId} onChange={(accountId) => onChange({ accountId })} />}
+      {kind !== 'own' && (
+        <AccountFilter kind={kind} platform={platform} value={state.accountId} onChange={(accountId) => onChange({ accountId })} />
+      )}
       <MultiFilter
         label="Formato"
-        options={FORMATS}
+        options={formatsFor(platform)}
         value={state.format}
         optionLabel={(f) => LABELS.postFormat[f]}
         plural="formatos"
@@ -179,7 +205,7 @@ export function PostFilters({
             {formatCompact(total)} {total === 1 ? 'post' : 'posts'}
           </span>
         )}
-        <SortMenu value={state.sort} onChange={(sort) => onChange({ sort })} />
+        <SortMenu value={state.sort} platform={platform} onChange={(sort) => onChange({ sort })} />
       </div>
     </div>
   )

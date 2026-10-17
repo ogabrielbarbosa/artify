@@ -4,8 +4,9 @@ import { AudioLines, Check, ChevronDown, Copy, Cpu, RefreshCw, TriangleAlert } f
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Badge, Button, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { formatDateTime, formatRelative } from '@/lib/format'
+import { formatDateTime, formatRelative, mediaKind } from '@/lib/format'
 import { analysisErrorLabel, analysisValueLabel, LABELS } from '@/lib/labels'
+import { platformOf } from '@/lib/platform'
 import type { PostAnalysis, PostDetailData, PostSlide } from '@/lib/queries/posts'
 
 /** Card com cabeçalho que recolhe o conteúdo (o título é o botão). Aberto por padrão. */
@@ -178,6 +179,25 @@ function CarouselHook({ a }: { a: PostAnalysis }) {
   )
 }
 
+/** Post de texto: o gancho é o que aparece antes do "ver mais" (`text_hook`). */
+function TextHook({ a }: { a: PostAnalysis }) {
+  return (
+    <Section title="Gancho (antes do ver mais)">
+      {a.text_hook && (
+        <Field label="Primeiras linhas">
+          <blockquote className="border-l-2 border-brand pl-3 text-body-lg whitespace-pre-line">{a.text_hook}</blockquote>
+        </Field>
+      )}
+      <Fields
+        items={[
+          { label: 'Framework', value: a.hook_framework },
+          { label: 'Estrutura', value: label('hookStructure', a.hook_structure) },
+        ]}
+      />
+    </Section>
+  )
+}
+
 function VisualHook({ a }: { a: PostAnalysis }) {
   return (
     <Section title="Hook visual" description="Primeiros 3 segundos">
@@ -268,9 +288,10 @@ export type AnalysisSectionsProps = {
   reanalyzing: boolean
 }
 
-/** Análise (mapa §4.2): seções recolhíveis conforme Reel ou Carrossel/Imagem, e o rodapé com o modelo. */
+/** Análise (mapa §4.2): seções recolhíveis conforme o tipo de mídia (vídeo, slides ou texto), e o rodapé com o modelo. */
 export function AnalysisSections({ post, onReanalyze, reanalyzing }: AnalysisSectionsProps) {
   const a = post.analysis
+  const kind = mediaKind(platformOf(post), post.format)
   const titleId = useId()
   let body: ReactNode
   if (post.analysis_status === 'pending') {
@@ -295,7 +316,14 @@ export function AnalysisSections({ post, onReanalyze, reanalyzing }: AnalysisSec
     )
   } else if (!a) {
     body = <p className="text-sm text-text-tertiary">Análise indisponível. Clique em Reanalisar.</p>
-  } else if (post.format === 'reel') {
+  } else if (kind === 'text') {
+    body = (
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <TextHook a={a} />
+        <ContentSection a={a} />
+      </div>
+    )
+  } else if (kind === 'video') {
     body = (
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-5">

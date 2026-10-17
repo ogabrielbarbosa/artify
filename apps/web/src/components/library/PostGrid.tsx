@@ -12,6 +12,7 @@ export function PostGrid({
   onRetry,
   retryingIds,
   leading,
+  showPlatform,
 }: {
   posts: PostListItem[]
   selected: Set<string>
@@ -20,6 +21,8 @@ export function PostGrid({
   retryingIds: Set<string>
   /** Cards provisórios dos links em análise, antes dos posts. */
   leading?: ReactNode
+  /** Em Todas, com mais de uma rede, o card leva o ícone da rede. */
+  showPlatform?: boolean
 }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
@@ -33,6 +36,7 @@ export function PostGrid({
           onSelectedChange={(v) => onToggle(p.id, v)}
           onRetry={() => onRetry(p.id)}
           retrying={retryingIds.has(p.id)}
+          showPlatform={showPlatform}
         />
       ))}
     </div>

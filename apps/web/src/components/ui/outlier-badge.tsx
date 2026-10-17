@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import { ArrowDownRight, ArrowUpRight, Flame, Info, Minus, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { formatMultiplier } from '@/lib/format'
-import { LABELS, type OutlierTier } from '@/lib/labels'
+import { LABELS, type OutlierTier, type ScoreMetricName } from '@/lib/labels'
 import { focusRing } from './button'
 import { Tooltip } from './tooltip'
 
@@ -31,11 +31,15 @@ export type OutlierBadgeProps = {
   score: number | null
   /** sm H22 (tabela) · md H24 · lg H44 (detalhe do post, "… a mediana"). */
   size?: 'sm' | 'md' | 'lg'
+  /** O que o score mede (`post_with_score.score_metric`); com ele o selo ganha a dica "por views" / "por engajamento". */
+  metric?: ScoreMetricName
   className?: string
 }
 
+const METRIC_HINT: Record<ScoreMetricName, string> = { views: 'por views', engagement: 'por engajamento' }
+
 /** Faixa de desempenho do post contra a mediana da conta: "Viral · 5,2×". */
-export function OutlierBadge({ tier, score, size = 'md', className }: OutlierBadgeProps) {
+export function OutlierBadge({ tier, score, size = 'md', metric, className }: OutlierBadgeProps) {
   const key = tier ?? 'none'
   const { box, icon: Icon } = styles[key]
   const classes = cn(
@@ -55,11 +59,12 @@ export function OutlierBadge({ tier, score, size = 'md', className }: OutlierBad
     )
   }
   const multiplier = score === null ? '' : ` · ${formatMultiplier(score)}${size === 'lg' ? ' a mediana' : ''}`
-  return (
-    <span className={classes}>
+  const badge = (
+    <span tabIndex={metric ? 0 : undefined} className={metric ? cn(classes, focusRing) : classes}>
       <Icon aria-hidden />
       {LABELS.outlierTier[key]}
       {multiplier}
     </span>
   )
+  return metric ? <Tooltip content={METRIC_HINT[metric]}>{badge}</Tooltip> : badge
 }

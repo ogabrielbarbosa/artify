@@ -22,4 +22,16 @@ describe('OutlierBadge', () => {
     render(<OutlierBadge tier="hit" score={2.8} size="lg" />)
     expect(screen.getByText('Hit · 2,8× a mediana')).toBeInTheDocument()
   })
+
+  it('com a métrica do score, a dica diz "por views" ou "por engajamento"', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<OutlierBadge tier="hit" score={2.8} metric="engagement" />)
+    await user.tab()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('por engajamento')
+    unmount()
+
+    render(<OutlierBadge tier="hit" score={2.8} metric="views" />)
+    await user.tab()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('por views')
+  })
 })

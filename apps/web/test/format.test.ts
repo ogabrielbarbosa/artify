@@ -8,6 +8,7 @@ import {
   formatElapsed,
   formatMultiplier,
   formatRelative,
+  mediaKind,
   nullMetricHint,
 } from '../src/lib/format'
 
@@ -116,5 +117,17 @@ describe('formatElapsed', () => {
   })
   it('nulo vira travessão', () => {
     expect(formatElapsed(null)).toBe('—')
+  })
+})
+
+describe('mediaKind', () => {
+  it('mesma tabela do SQL (post_media_kind)', () => {
+    expect(mediaKind('instagram', 'reel')).toBe('video')
+    expect(mediaKind('instagram', 'carousel')).toBe('slides')
+    expect(mediaKind('instagram', 'image')).toBe('slides')
+    expect(mediaKind('linkedin', 'video')).toBe('video')
+    expect(mediaKind('linkedin', 'document')).toBe('slides')
+    expect(mediaKind('linkedin', 'image')).toBe('slides')
+    expect(mediaKind('linkedin', 'text')).toBe('text')
   })
 })

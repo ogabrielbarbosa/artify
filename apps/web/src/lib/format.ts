@@ -1,5 +1,8 @@
 /** Formatação de números e datas da interface: pt-BR, fuso sempre America/Sao_Paulo. */
 
+import type { PostFormat } from './labels'
+import type { Platform } from './platform'
+
 export const TIME_ZONE = 'America/Sao_Paulo'
 const NULL_TEXT = '—'
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const
@@ -81,6 +84,14 @@ export function formatDuration(seconds: number | null): string {
   const m = Math.floor((total % 3600) / 60)
   const s = String(total % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+/** Que tipo de mídia o post tem: decide os blocos da análise. Mesma tabela do SQL (`post_media_kind`). */
+export type MediaKind = 'video' | 'slides' | 'text'
+export function mediaKind(_platform: Platform, format: PostFormat): MediaKind {
+  if (format === 'reel' || format === 'video') return 'video'
+  if (format === 'carousel' || format === 'image' || format === 'document') return 'slides'
+  return 'text'
 }
 
 export type Metric = 'views' | 'likes' | 'comments' | 'shares'

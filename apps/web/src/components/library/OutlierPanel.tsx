@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { NO_BASELINE_HINT, OutlierBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatCompact } from '@/lib/format'
+import { platformOf } from '@/lib/platform'
 import type { PostDetailData } from '@/lib/queries/posts'
 
 const BAR_MAX_PX = 80
@@ -10,15 +11,15 @@ function postsText(n: number) {
   return n === 1 ? '1 post anterior' : `${n} posts anteriores`
 }
 
-/** Mini-histograma: as views dos anteriores (cinza) e a deste post (lime), na mesma escala. */
-function Histogram({ prior, current }: { prior: number[]; current: number }) {
+/** Mini-histograma: a métrica do score dos anteriores (cinza) e a deste post (lime), na mesma escala. */
+function Histogram({ prior, current, unit }: { prior: number[]; current: number; unit: string }) {
   const max = Math.max(current, ...prior, 1)
   const height = (v: number) => `${Math.max(2, Math.round((v / max) * BAR_MAX_PX))}px`
   return (
     <div className="flex w-full max-w-80 flex-col gap-2 md:w-75 md:shrink-0">
       <div
         role="img"
-        aria-label={`Views deste post comparadas às dos ${postsText(prior.length)}`}
+        aria-label={`${unit} deste post comparadas às dos ${postsText(prior.length)}`}
         className="flex items-end gap-0.75"
         style={{ height: BAR_MAX_PX }}
       >
@@ -40,7 +41,9 @@ export function OutlierPanel({ post }: { post: PostDetailData }) {
   const titleId = useId()
   const handle = `@${post.account.handle}`
   const hasBase = post.outlier_tier !== null
-  const prior = post.priorViews
+  const prior = post.priorValues
+  const engagement = post.score_metric === 'engagement' || platformOf(post) === 'linkedin'
+  const unit = engagement ? 'Pontos de engajamento' : 'Views'
   return (
     <section
       aria-labelledby={titleId}
@@ -53,19 +56,29 @@ export function OutlierPanel({ post }: { post: PostDetailData }) {
         <h2 id={titleId} className="font-mono text-overline text-text-tertiary uppercase">
           Desempenho
         </h2>
-        <OutlierBadge tier={post.outlier_tier} score={post.outlier_score} size="lg" className="self-start" />
+        <OutlierBadge
+          tier={post.outlier_tier}
+          score={post.outlier_score}
+          size="lg"
+          metric={engagement ? 'engagement' : 'views'}
+          className="self-start"
+        />
         {hasBase ? (
           <p className="text-body text-text-secondary">
             Comparado aos {postsText(prior.length)} de {handle}.
-            {post.baseline_median !== null && <> Mediana da conta: {formatCompact(post.baseline_median)} views.</>}
+            {post.baseline_median !== null && (
+              <> Mediana da conta: {formatCompact(post.baseline_median)} {engagement ? 'pontos de engajamento (curtidas + 2× comentários + 3× compartilhamentos)' : 'views'}.</>
+            )}
           </p>
         ) : (
           <p className="text-body text-text-secondary">
-            {post.views === null ? 'As views deste post não estão disponíveis.' : NO_BASELINE_HINT}
+            {post.scoreValue === null ? `${engagement ? 'O engajamento' : 'As views'} deste post não estão disponíveis.` : NO_BASELINE_HINT}
           </p>
         )}
       </div>
-      {hasBase && post.views !== null && prior.length > 0 && <Histogram prior={prior} current={post.views} />}
+      {hasBase && post.scoreValue !== null && prior.length > 0 && (
+        <Histogram prior={prior} current={post.scoreValue} unit={unit} />
+      )}
     </section>
   )
 }

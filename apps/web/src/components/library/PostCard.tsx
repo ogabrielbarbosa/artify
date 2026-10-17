@@ -1,17 +1,24 @@
 'use client'
 
-import { Eye, Heart, ImageOff, Link2, LoaderCircle, MessageCircle, RotateCw, X } from 'lucide-react'
+import { Eye, Heart, ImageOff, Link2, LoaderCircle, MessageCircle, RotateCw, Send, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge, Button, Checkbox, FormatBadge, Metric, OutlierBadge, PlatformIcon, Progress, Skeleton, type BadgeTone } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { formatDuration, formatRelative, type Metric as MetricKind } from '@/lib/format'
+import { formatDuration, formatRelative, mediaKind, type Metric as MetricKind } from '@/lib/format'
 import { jobErrorLabel, LABELS, type AnalysisStatus } from '@/lib/labels'
 import type { JobRow } from '@/lib/queries/jobs'
+import { accountLabel, platformOf, usePlatformFilter, withPlatform } from '@/lib/platform'
 import { useJob, type PostListItem } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
 
 export const postHref = (id: string) => `/biblioteca/post/${encodeURIComponent(id)}`
+
+/** Link do post mantendo a rede do seletor global (`?rede=`). */
+export function usePostHref(): (id: string) => string {
+  const platform = usePlatformFilter()
+  return (id) => withPlatform(postHref(id), platform)
+}
 
 const analysisTone: Record<AnalysisStatus, BadgeTone> = { done: 'success', pending: 'warning', failed: 'error' }
 
@@ -46,9 +53,10 @@ export function PostThumb({ src, className }: { src: string | null; className?: 
   )
 }
 
-const metricIcons = { views: Eye, likes: Heart, comments: MessageCircle } as const
+const metricIcons = { views: Eye, likes: Heart, comments: MessageCircle, shares: Send } as const
 const metricNames: Record<keyof typeof metricIcons, string> = {
   views: 'Views',
+  shares: 'Compartilhamentos',
   likes: 'Curtidas',
   comments: 'Comentários',
 }
@@ -79,6 +87,15 @@ export type PostCardProps = {
   className?: string
 }
 
+/** Texto do post no lugar da capa (LinkedIn de texto não tem imagem). */
+function TextCover({ text, className }: { text: string | null | undefined; className?: string }) {
+  return (
+    <div className={cn('overflow-hidden bg-accent-surface p-4 pt-12', className)}>
+      <p className="line-clamp-8 text-sm break-words whitespace-pre-line text-text-secondary">{text?.trim() || 'Post sem texto.'}</p>
+    </div>
+  )
+}
+
 /** Card de post (mapa §0): capa, formato, outlier, @, data, métricas e a linha de análise. */
 export function PostCard({
   post,
@@ -91,7 +108,10 @@ export function PostCard({
   showPlatform,
   className,
 }: PostCardProps) {
-  const handle = `@${post.account.handle}`
+  const platform = platformOf(post)
+  const handle = accountLabel({ platform, handle: post.account.handle })
+  const kind = mediaKind(platform, post.format)
+  const href = usePostHref()(post.id)
   const date = post.posted_at ? formatRelative(post.posted_at) : null
   return (
     <article
@@ -103,7 +123,11 @@ export function PostCard({
       )}
     >
       <div className="relative h-70 shrink-0">
-        <PostThumb src={post.thumbnail_url} className="absolute inset-0 size-full" />
+        {kind === 'text' && !post.thumbnail_url ? (
+          <TextCover text={post.caption} className="absolute inset-0 size-full" />
+        ) : (
+          <PostThumb src={post.thumbnail_url} className="absolute inset-0 size-full" />
+        )}
         <div className="absolute inset-0 flex flex-col justify-between p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -124,10 +148,15 @@ export function PostCard({
               <FormatBadge format={post.format} />
             </div>
             <span className="relative z-10">
-              <OutlierBadge tier={post.outlier_tier} score={post.outlier_score} size="sm" />
+              <OutlierBadge
+                tier={post.outlier_tier}
+                score={post.outlier_score}
+                size="sm"
+                metric={post.score_metric ?? undefined}
+              />
             </span>
           </div>
-          {post.format === 'reel' && post.duration_seconds !== null && (
+          {kind === 'video' && post.duration_seconds !== null && (
             <span className="self-end rounded-[4px] bg-scrim px-1.5 py-0.5 font-mono text-micro text-text-primary">
               {formatDuration(post.duration_seconds)}
             </span>
@@ -138,23 +167,24 @@ export function PostCard({
       <div className="flex flex-col gap-2.5 p-3">
         <div className="flex items-center justify-between gap-2">
           <Link
-            href={postHref(post.id)}
+            href={href}
             className={cn(
               'min-w-0 truncate rounded-xs text-sm font-medium outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring',
               highlightHandle ? 'text-brand' : 'text-text-primary',
             )}
           >
             {showPlatform && (
-              <PlatformIcon platform={post.platform ?? 'instagram'} className="mr-1.5 inline size-3.5 align-[-2px] text-text-secondary" />
+              <PlatformIcon platform={platform} className="mr-1.5 inline size-3.5 align-[-2px] text-text-secondary" />
             )}
             {handle}
           </Link>
           {date && <span className="shrink-0 text-caption text-text-tertiary">{date}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <MetricItem metric="views" value={post.views} />
+          {platform === 'instagram' && <MetricItem metric="views" value={post.views} />}
           <MetricItem metric="likes" value={post.likes} />
           <MetricItem metric="comments" value={post.comments} />
+          {platform === 'linkedin' && <MetricItem metric="shares" value={post.shares} />}
         </div>
         <div className="flex min-h-5 items-center justify-between gap-2">
           {post.analysis_status === 'pending' ? (

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Button, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { formatCompact } from '@/lib/format'
 import type { LibraryState, PostKind } from '@/lib/library-url'
+import { usePlatformFilter, usePlatforms } from '@/lib/platform'
 import type { JobRow } from '@/lib/queries/jobs'
 import { isSearchUnavailable, usePosts, usePostSearch, useReanalyzePosts, type PostListItem } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
@@ -89,8 +90,12 @@ export function PostsView({
 }) {
   const { companyId } = useWorkspace()
   const { toast } = useToast()
+  const platform = usePlatformFilter()
+  const companyPlatforms = usePlatforms().data
+  const showPlatform = platform === null && (companyPlatforms?.length ?? 0) > 1
   const filters = {
     kind,
+    platform,
     accountId: state.accountId,
     format: state.format,
     period: state.period,
@@ -100,7 +105,7 @@ export function PostsView({
   }
   const searching = Boolean(state.q)
   const list = usePosts(companyId, filters)
-  const search = usePostSearch(state.q ?? '', kind)
+  const search = usePostSearch(state.q ?? '', kind, platform)
   const reanalyze = useReanalyzePosts()
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
@@ -193,7 +198,14 @@ export function PostsView({
       <div className="flex flex-col gap-4">
         {provisional && <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">{provisional}</div>}
         {posts.length > 0 && (
-          <PostTable posts={posts} sort={state.sort} selected={selectedSet} onToggle={toggle} onToggleAll={selectAll} />
+          <PostTable
+            posts={posts}
+            sort={state.sort}
+            selected={selectedSet}
+            onToggle={toggle}
+            onToggleAll={selectAll}
+            showPlatform={showPlatform}
+          />
         )}
       </div>
     )
@@ -206,6 +218,7 @@ export function PostsView({
         onRetry={retry}
         retryingIds={retrying}
         leading={provisional}
+        showPlatform={showPlatform}
       />
     )
   }
@@ -218,7 +231,7 @@ export function PostsView({
           <span className="text-text-tertiary"> · por semelhança, nos posts analisados</span>
         </p>
       ) : (
-        <PostFilters state={state} kind={kind} total={total} onChange={onChange} />
+        <PostFilters state={state} kind={kind} platform={platform} total={total} onChange={onChange} />
       )}
       <BulkActions
         selected={selectedIds}

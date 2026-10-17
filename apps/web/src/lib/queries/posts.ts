@@ -12,8 +12,18 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useId } from 'react'
 import { ApiError, apiFetch } from '../api'
-import type { AccountKind, AnalysisStatus, CardFormat, JobKind, JobStatus, OutlierTier, PostFormat } from '../labels'
+import type {
+  AccountKind,
+  AnalysisStatus,
+  CardFormat,
+  JobKind,
+  JobStatus,
+  OutlierTier,
+  PostFormat,
+  ScoreMetricName,
+} from '../labels'
 import type { PostKind, PostSort } from '../library-url'
+import type { Platform, PlatformFilter } from '../platform'
 import { periodRange, type PeriodValue } from '../period'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
@@ -26,6 +36,8 @@ const IDS_PER_CALL = 50
 
 export type PostFilters = {
   kind: PostKind
+  /** Rede do seletor global; `null`/ausente = Todas. */
+  platform?: PlatformFilter
   accountId?: string
   format?: PostFormat[]
   period?: PeriodValue
@@ -40,6 +52,10 @@ export type PostListItem = {
   account_id: string
   /** Rede do post (ausente em dados antigos: Instagram). */
   platform?: 'instagram' | 'linkedin'
+  /** O que o score do outlier mede nesta rede (ausente em dados antigos: views). */
+  score_metric?: ScoreMetricName | null
+  /** Texto do post (no LinkedIn de texto, a peça principal do card). */
+  caption?: string | null
   format: PostFormat
   posted_at: string | null
   views: number | null
@@ -78,7 +94,7 @@ export const redditPostsKey = (companyId: string) => ['reddit-posts', companyId]
 
 const POST_SELECT =
   'id, account_id, platform, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
-  'analysis_status, outlier_tier, outlier_score, ' +
+  'caption, analysis_status, outlier_tier, outlier_score, score_metric, ' +
   'account:account!post_company_id_account_id_fkey!inner(handle, avatar_path, kind), ' +
   'analysis:post_analysis!post_analysis_company_id_post_id_fkey(topic, created_at)'
 
@@ -119,6 +135,7 @@ const SORT_COLUMN: Record<PostSort, string> = {
 
 async function fetchPostsPage(companyId: string, f: PostFilters, page: number): Promise<PostPage> {
   let q = postsQuery(companyId).eq('account.kind', f.kind)
+  if (f.platform) q = q.eq('platform', f.platform)
   if (f.accountId) q = q.eq('account_id', f.accountId)
   if (f.format?.length) q = q.in('format', f.format)
   if (f.analysis?.length) q = q.in('analysis_status', f.analysis)
@@ -156,10 +173,14 @@ export function usePosts(companyId: string, f: PostFilters): UseInfiniteQueryRes
 export type PostSearchResult = { items: PostListItem[]; hits: number }
 
 /** Busca semântica (`GET /v1/posts/search`) e as linhas dos ids, na ordem dos hits. `not_configured` vira ApiError 503. */
-export function usePostSearch(q: string, kind: PostKind): UseQueryResult<PostSearchResult, Error> {
+export function usePostSearch(
+  q: string,
+  kind: PostKind,
+  platform: PlatformFilter = null,
+): UseQueryResult<PostSearchResult, Error> {
   const { companyId } = useWorkspace()
   return useQuery({
-    queryKey: [...postsKey(companyId), 'search', q, kind],
+    queryKey: [...postsKey(companyId), 'search', q, kind, platform],
     queryFn: async () => {
       const params = new URLSearchParams({ q, kind, limit: '50' })
       const { hits } = await apiFetch<{ hits: { postId: string; similarity: number }[] }>(
@@ -171,7 +192,9 @@ export function usePostSearch(q: string, kind: PostKind): UseQueryResult<PostSea
       const { data, error } = await postsQuery(companyId).in('id', ids)
       if (error) throw error
       const byId = new Map(((data ?? []) as unknown as PostQueryRow[]).map((r) => [r.id, toItem(r)]))
-      return { items: ids.flatMap((id) => byId.get(id) ?? []), hits: hits.length }
+      // A busca da API não conhece a rede: o seletor global filtra aqui.
+      const items = ids.flatMap((id) => byId.get(id) ?? []).filter((p) => !platform || (p.platform ?? 'instagram') === platform)
+      return { items, hits: hits.length }
     },
     enabled: Boolean(companyId && q),
     // 503 (sem Gemini) e 400 não melhoram tentando de novo.
@@ -257,8 +280,11 @@ export type PostDetailData = Omit<PostListItem, 'topic'> & {
   baseline_median: number | null
   snapshots: PostSnapshotPoint[]
   analysis: PostAnalysis | null
-  /** Views dos posts anteriores da conta que formam a base (até 20, do mais antigo ao mais novo). */
-  priorViews: number[]
+  /** A métrica do score (views ou engajamento) dos posts anteriores da conta que formam a base (até 20, do mais antigo ao mais novo). */
+  priorValues: number[]
+  /** Valor do score deste post: views no Instagram, `likes + 2 * comments + 3 * shares` no LinkedIn. */
+  scoreValue: number | null
+  platform_data?: Record<string, unknown> | null
 }
 
 const ANALYSIS_COLUMNS =
@@ -267,7 +293,7 @@ const ANALYSIS_COLUMNS =
   'audio_hook_specifics, topic, topic_summary, content_structure, cta'
 
 const POST_DETAIL_SELECT =
-  'id, account_id, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
+  'id, account_id, platform, platform_data, score_metric, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
   'caption, is_pinned, metrics_updated_at, analysis_status, analysis_error, outlier_tier, outlier_score, baseline_median, ' +
   'account:account!post_company_id_account_id_fkey!inner(handle, avatar_path, kind), ' +
   'snapshots:post_snapshot!post_snapshot_company_id_post_id_fkey(captured_at, views, likes, comments, shares), ' +
@@ -277,13 +303,22 @@ const POST_DETAIL_SELECT =
 const BASELINE_WINDOW = 20
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-type PostDetailRow = Omit<PostDetailData, 'outlier_score' | 'baseline_median' | 'analysis' | 'priorViews'> & {
+type PostDetailRow = Omit<PostDetailData, 'outlier_score' | 'baseline_median' | 'analysis' | 'priorValues' | 'scoreValue'> & {
   outlier_score: number | string | null
   baseline_median: number | string | null
   analysis: PostAnalysis[] | null
 }
 
 const toNumber = (v: number | string | null) => (v === null ? null : Number(v))
+
+type ScoreInputs = { views: number | null; likes: number | null; comments: number | null; shares: number | null }
+
+/** A métrica do score (mesma conta do SQL): views, ou `likes + 2 * comments + 3 * shares` no LinkedIn. */
+export function scoreOf(p: ScoreInputs, engagement: boolean): number | null {
+  if (!engagement) return p.views
+  if (p.likes === null && p.comments === null && p.shares === null) return null
+  return (p.likes ?? 0) + 2 * (p.comments ?? 0) + 3 * (p.shares ?? 0)
+}
 
 async function fetchPost(companyId: string, id: string): Promise<PostDetailData | null> {
   const supabase = getSupabaseBrowser()
@@ -301,20 +336,23 @@ async function fetchPost(companyId: string, id: string): Promise<PostDetailData 
   const row = ((data ?? []) as unknown as PostDetailRow[])[0]
   if (!row) return null
 
-  let priorViews: number[] = []
+  const engagement = row.score_metric === 'engagement'
+  let priorValues: number[] = []
   if (row.posted_at) {
     const prior = await supabase
       .from('post')
-      .select('views')
+      .select('views, likes, comments, shares')
       .eq('company_id', companyId)
       .eq('account_id', row.account_id)
-      .not('views', 'is', null)
       .lt('posted_at', row.posted_at)
       .order('posted_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(BASELINE_WINDOW)
     if (prior.error) throw prior.error
-    priorViews = ((prior.data ?? []) as { views: number }[]).map((p) => p.views).reverse()
+    priorValues = ((prior.data ?? []) as ScoreInputs[])
+      .map((p) => scoreOf(p, engagement))
+      .filter((v): v is number => v !== null)
+      .reverse()
   }
 
   const { analysis, outlier_score, baseline_median, ...rest } = row
@@ -324,7 +362,8 @@ async function fetchPost(companyId: string, id: string): Promise<PostDetailData 
     outlier_score: toNumber(outlier_score),
     baseline_median: toNumber(baseline_median),
     analysis: analysis?.[0] ?? null,
-    priorViews,
+    priorValues,
+    scoreValue: scoreOf(row, engagement),
   }
 }
 
@@ -443,11 +482,11 @@ export function useReanalyzePosts(): UseMutationResult<{ jobIds: string[] }, Api
 export type ApiPipelineCard = { id: string; title: string; format: CardFormat; status: string }
 
 export type CardSourceInput =
-  | { sourcePostId: string; sourceRedditPostId?: never; title: string; format: CardFormat }
-  | { sourceRedditPostId: string; sourcePostId?: never; title: string; format: CardFormat }
+  | { sourcePostId: string; sourceRedditPostId?: never; title: string; format: CardFormat; platform?: Platform }
+  | { sourceRedditPostId: string; sourcePostId?: never; title: string; format: CardFormat; platform?: Platform }
 
 /**
- * Cria um card da pipeline a partir de um post (Instagram ou Reddit): `POST /v1/pipeline`.
+ * Cria um card da pipeline a partir de um post (Instagram, LinkedIn ou Reddit; sem `platform`, Instagram): `POST /v1/pipeline`.
  * O core resolve o `source_type` pela fonte. `companyId` omitido = a company atuante.
  */
 export async function createCardFromSource(input: CardSourceInput, companyId?: string): Promise<ApiPipelineCard> {

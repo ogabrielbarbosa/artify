@@ -7,8 +7,10 @@ import { useId, useState } from 'react'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { Button, ConfirmDialog, Skeleton, useToast } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { mediaKind } from '@/lib/format'
 import { LABELS, type CardFormat } from '@/lib/labels'
 import { KIND_TAB, libraryReturnHref } from '@/lib/library-url'
+import { accountLabel, PLATFORM_LABEL, platformOf, usePlatformFilter, withPlatform } from '@/lib/platform'
 import {
   useCreateCardFromSource,
   useDeletePosts,
@@ -34,13 +36,32 @@ export function cardTitleFor(post: PostDetailData): string {
   if (topic) return topic
   const caption = post.caption?.replace(/\s+/g, ' ').trim()
   if (caption) return caption.slice(0, TITLE_MAX).trimEnd()
-  return `@${post.account.handle}`
+  return accountLabel({ platform: platformOf(post), handle: post.account.handle })
 }
 
-export const cardFormatFor = (post: PostDetailData): CardFormat => (post.format === 'reel' ? 'reel' : 'carousel')
+export const cardFormatFor = (post: PostDetailData): CardFormat =>
+  platformOf(post) === 'linkedin' ? post.format : post.format === 'reel' ? 'reel' : 'carousel'
 
 function hashtagCount(caption: string): number {
   return caption.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0
+}
+
+/** LinkedIn: o texto inteiro do post é a peça principal; a mídia, quando existe, vem abaixo. */
+function PostText({ text }: { text: string | null }) {
+  const body = text?.trim() ?? ''
+  return (
+    <section aria-label="Texto do post" className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
+      <h2 className="flex flex-wrap items-baseline gap-x-2 text-body font-medium text-text-primary">
+        Texto do post
+        {body && <span className="text-caption font-normal text-text-tertiary">{body.length} caracteres</span>}
+      </h2>
+      {body ? (
+        <p className="text-body-lg break-words whitespace-pre-line text-text-primary">{body}</p>
+      ) : (
+        <p className="text-sm text-text-tertiary">Post sem texto.</p>
+      )}
+    </section>
+  )
 }
 
 function CaptionCard({ caption }: { caption: string | null }) {
@@ -102,19 +123,21 @@ function CaptionCard({ caption }: { caption: string | null }) {
 function Breadcrumb({ post }: { post: PostDetailData }) {
   const kind = post.account.kind
   const tab = KIND_TAB[kind]
+  const platform = usePlatformFilter()
+  const handle = accountLabel({ platform: platformOf(post), handle: post.account.handle })
   return (
     <nav aria-label="Caminho" className="flex min-w-0 items-center gap-2 text-sm text-text-secondary">
       <ArrowLeft aria-hidden className="size-4 shrink-0" />
-      <Link href={libraryReturnHref(kind)} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
+      <Link href={withPlatform(libraryReturnHref(kind), platform)} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
         Biblioteca
       </Link>
       <span aria-hidden>/</span>
-      <Link href={`/biblioteca?aba=${tab}`} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
+      <Link href={withPlatform(`/biblioteca?aba=${tab}`, platform)} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
         {tabLabel(tab)}
       </Link>
       <span aria-hidden>/</span>
       <span aria-current="page" className="min-w-0 truncate font-medium text-text-primary">
-        @{post.account.handle} · {LABELS.postFormat[post.format]}
+        {handle} · {LABELS.postFormat[post.format]}
       </span>
     </nav>
   )
@@ -147,6 +170,7 @@ export function PostDetail({ id }: { id: string }) {
   const [confirming, setConfirming] = useState(false)
   const [creating, setCreating] = useState(false)
   const post = query.data
+  const platform = usePlatformFilter()
 
   // Apagado aqui: o recarregamento já não acha o post, mas a tela está saindo para a Biblioteca.
   const leaving = del.isPending || del.isSuccess
@@ -165,7 +189,7 @@ export function PostDetail({ id }: { id: string }) {
   async function createCard(p: PostDetailData) {
     setCreating(true)
     try {
-      const card = await createFromSource.mutateAsync({ sourcePostId: p.id, title: cardTitleFor(p), format: cardFormatFor(p) })
+      const card = await createFromSource.mutateAsync({ sourcePostId: p.id, title: cardTitleFor(p), format: cardFormatFor(p), platform: platformOf(p) })
       router.push(`/pipeline?card=${encodeURIComponent(card.id)}`)
     } catch {
       toast({ title: 'Não deu para criar o card', description: 'Tente de novo em instantes.', tone: 'error' })
@@ -174,7 +198,7 @@ export function PostDetail({ id }: { id: string }) {
   }
 
   function remove(p: PostDetailData) {
-    const back = libraryReturnHref(p.account.kind)
+    const back = withPlatform(libraryReturnHref(p.account.kind), platform)
     del.mutate(
       { postIds: [p.id] },
       {
@@ -190,13 +214,16 @@ export function PostDetail({ id }: { id: string }) {
     )
   }
 
+  const linkedin = post ? platformOf(post) === 'linkedin' : false
+  // Post de texto do LinkedIn não tem mídia: a coluna da capa some e o texto ocupa o lugar principal.
+  const hasCover = post ? !(linkedin && mediaKind('linkedin', post.format) === 'text') : true
   const actions = post ? (
     <>
       {post.url && (
         <Button variant="outline" asChild>
           <a href={post.url} target="_blank" rel="noopener noreferrer">
             <ExternalLink aria-hidden />
-            Abrir no Instagram
+            Abrir no {PLATFORM_LABEL[platformOf(post)]}
           </a>
         </Button>
       )}
@@ -231,13 +258,16 @@ export function PostDetail({ id }: { id: string }) {
         ) : (
           <>
             <Breadcrumb post={post} />
-            <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
-              <div className="mx-auto flex w-full max-w-80 flex-col gap-4 lg:mx-0">
-                <PostCover post={post} />
-                <CaptionCard caption={post.caption} />
-              </div>
+            <div className={cn('grid items-start gap-8', hasCover && 'lg:grid-cols-[320px_minmax(0,1fr)]')}>
+              {hasCover && (
+                <div className="mx-auto flex w-full max-w-80 flex-col gap-4 lg:mx-0">
+                  <PostCover post={post} />
+                  {!linkedin && <CaptionCard caption={post.caption} />}
+                </div>
+              )}
               <div className="flex min-w-0 flex-col gap-5">
                 <PostIdentity post={post} />
+                {linkedin && <PostText text={post.caption} />}
                 <PostMetrics post={post} />
                 <OutlierPanel post={post} />
                 <SnapshotChart snapshots={post.snapshots} />
@@ -248,7 +278,7 @@ export function PostDetail({ id }: { id: string }) {
               open={confirming}
               onOpenChange={setConfirming}
               title="Apagar 1 post?"
-              description={`O post de @${post.account.handle} será apagado, junto com as análises e métricas. Cards da pipeline que usam este post como fonte perdem o link. Não é possível desfazer.`}
+              description={`O post de ${accountLabel({ platform: platformOf(post), handle: post.account.handle })} será apagado, junto com as análises e métricas. Cards da pipeline que usam este post como fonte perdem o link. Não é possível desfazer.`}
               confirmLabel="Apagar post"
               confirmIcon={Trash2}
               destructive

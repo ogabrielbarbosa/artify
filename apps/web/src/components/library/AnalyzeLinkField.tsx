@@ -8,11 +8,11 @@ import { ApiError } from '@/lib/api'
 import { useAnalyzeLink } from '@/lib/queries/posts'
 
 function errorMessage(err: unknown): string {
-  if (err instanceof ApiError && err.code === 'invalid_url') return 'Esse link não parece um post do Instagram'
+  if (err instanceof ApiError && err.code === 'invalid_url') return 'Esse link não parece um post do Instagram ou do LinkedIn'
   return 'Não deu para analisar agora. Tente de novo.'
 }
 
-/** "Analisar link" (mapa §4.1): cola o link de um Reel ou post → `analyzePostUrl`. */
+/** "Analisar link" (mapa §4.1): cola o link de um Reel ou post (Instagram ou LinkedIn) → `analyzePostUrl`. */
 export function AnalyzeLinkField({
   onStarted,
   className,
@@ -60,7 +60,7 @@ export function AnalyzeLinkField({
             setUrl(e.target.value)
             setError(null)
           }}
-          placeholder="Cole o link de um Reel ou post do Instagram"
+          placeholder="Cole o link de um post do Instagram ou do LinkedIn"
           inputMode="url"
           autoComplete="off"
           spellCheck={false}

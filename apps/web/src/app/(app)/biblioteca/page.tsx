@@ -13,7 +13,7 @@ import type { PendingLink } from '@/components/library/PostCard'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { Button, Input, useToast, ViewToggle } from '@/components/ui'
 import { formatDayTime } from '@/lib/format'
-import { libraryQueryString, parseLibraryState, rememberLibraryQuery, TAB_KIND, type LibraryState, type LibraryTab } from '@/lib/library-url'
+import { formatsFor, libraryQueryString, parseLibraryState, rememberLibraryQuery, TAB_KIND, type LibraryState, type LibraryTab } from '@/lib/library-url'
 import { subredditsKey, useSyncReddit } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { redditPostsKey, useLastRedditSync, usePostsRealtime } from '@/lib/queries/posts'
@@ -35,15 +35,24 @@ function Biblioteca() {
   const params = useSearchParams()
   const { companyId } = useWorkspace()
   const { toast } = useToast()
-  const state = useMemo(() => parseLibraryState(new URLSearchParams(params.toString())), [params])
   const platform = readPlatform(params)
+  const state = useMemo(() => {
+    const parsed = parseLibraryState(new URLSearchParams(params.toString()))
+    // Formatos (e a ordem por views) que a rede do seletor não tem saem do filtro.
+    const allowed = formatsFor(platform)
+    return {
+      ...parsed,
+      format: parsed.format.filter((f) => allowed.includes(f)),
+      sort: platform === 'linkedin' && parsed.sort === 'views' ? 'outlier' : parsed.sort,
+    } satisfies LibraryState
+  }, [params, platform])
   const { jobs } = useActiveJobs(companyId)
   const [pending, setPending] = useState<PendingLink[]>([])
   const [searchUnavailable, setSearchUnavailable] = useState(false)
   usePostsRealtime(companyId)
   useRefreshRedditOnSync(companyId, jobs)
   // O detalhe do post volta para esta aba com estes filtros.
-  useEffect(() => rememberLibraryQuery(libraryQueryString(state)), [state])
+  useEffect(() => rememberLibraryQuery(withPlatform(`?${libraryQueryString(state)}`, platform).slice(1)), [state, platform])
 
   const update = useCallback(
     (patch: Partial<LibraryState>) => {

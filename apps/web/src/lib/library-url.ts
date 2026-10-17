@@ -1,4 +1,5 @@
 import type { AnalysisStatus, OutlierTier, PostFormat } from './labels'
+import type { Platform, PlatformFilter } from './platform'
 import type { PeriodValue } from './period'
 
 /**
@@ -39,7 +40,17 @@ export const KIND_TAB: Record<PostKind, Exclude<LibraryTab, 'reddit'>> = {
 }
 
 const TABS: LibraryTab[] = ['meus', 'rivais', 'referencias', 'reddit']
-const FORMATS: PostFormat[] = ['reel', 'carousel', 'image']
+/** Formatos de cada rede, na ordem dos filtros. */
+export const FORMATS_BY_PLATFORM: Record<Platform, PostFormat[]> = {
+  instagram: ['reel', 'carousel', 'image'],
+  linkedin: ['text', 'image', 'document', 'video'],
+}
+const FORMATS: PostFormat[] = ['reel', 'carousel', 'image', 'text', 'document', 'video']
+
+/** Formatos oferecidos para a rede do seletor global; em Todas, os de todas as redes. */
+export function formatsFor(platform: PlatformFilter): PostFormat[] {
+  return platform ? FORMATS_BY_PLATFORM[platform] : FORMATS
+}
 const TIERS: (OutlierTier | 'none')[] = ['viral', 'hit', 'above_average', 'average', 'below_average', 'none']
 const ANALYSIS: AnalysisStatus[] = ['done', 'pending', 'failed']
 const SORT_PARAM: Record<PostSort, string> = {
