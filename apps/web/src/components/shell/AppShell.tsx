@@ -10,7 +10,6 @@ import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { AppSidebar } from './AppSidebar'
 import { JobIndicator } from './JobIndicator'
 import { MobileTopMenu } from './MobileTopMenu'
-import { PlatformSelect } from './PlatformSelect'
 import { SuperadminBanner } from './SuperadminBanner'
 
 /** Provedores do app logado: React Query, dicas, toasts e o workspace (GET /v1/me). Também usados pelo onboarding. */
@@ -66,7 +65,6 @@ function ShellFrame({ children }: { children: ReactNode }) {
       <div className="flex min-h-0 flex-1">
         <AppSidebar />
         <main className="min-w-0 flex-1 overflow-y-auto pb-28">
-          <PlatformSelect />
           {children}
         </main>
       </div>

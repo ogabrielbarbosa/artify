@@ -16,6 +16,7 @@ import { RivalsSummary } from '@/components/dashboard/RivalsSummary'
 import { TopPosts } from '@/components/dashboard/TopPosts'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { PeriodSelect } from '@/components/shell/PeriodSelect'
+import { PlatformSelect } from '@/components/shell/PlatformSelect'
 import { Alert, Button, EmptyState, PLATFORM_ICON } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { formatRelative } from '@/lib/format'
@@ -77,7 +78,15 @@ function DashboardRoute() {
   const label = PLATFORM_LABEL[platform ?? 'instagram']
   return (
     <>
-      <PageHeader title="Dashboard" actions={<PeriodSelect value={period} onChange={setPeriod} />} />
+      <PageHeader
+        title="Dashboard"
+        actions={
+          <>
+            <PlatformSelect />
+            <PeriodSelect value={period} onChange={setPeriod} />
+          </>
+        }
+      />
       <div className="grid place-items-center px-4 py-16 md:px-8 md:py-40">
         <EmptyState
           className="max-w-160"
@@ -183,6 +192,7 @@ function Dashboard({
         title="Dashboard"
         actions={
           <>
+            <PlatformSelect />
             <AccountSelect options={options} value={accountId} onChange={setSelected} showPlatform={showPlatform} />
             <PeriodSelect value={period} onChange={onPeriodChange} />
           </>

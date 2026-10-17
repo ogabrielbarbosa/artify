@@ -205,9 +205,9 @@ describe('Biblioteca com LinkedIn', () => {
     expect(db.filters).toContainEqual(['post_with_score', 'platform', 'linkedin'])
     expect(screen.getAllByRole('article')).toHaveLength(1)
 
-    await user.click(screen.getByRole('button', { name: /Formato/ }))
-    const items = await screen.findAllByRole('menuitemcheckbox')
-    expect(items.map((i) => i.textContent)).toEqual(['Texto', 'Imagem', 'Documento', 'Vídeo'])
+    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    const formats = within(await screen.findByRole('region', { name: 'Formato' })).getAllByRole('button')
+    expect(formats.map((i) => i.textContent)).toEqual(['Texto', 'Imagem', 'Documento', 'Vídeo'])
   })
 
   it('em Todas (sem rede) os formatos são os de todas as redes e não filtra por plataforma', async () => {
@@ -216,9 +216,27 @@ describe('Biblioteca com LinkedIn', () => {
     await screen.findAllByRole('article')
     expect(db.filters.some(([, col]) => col === 'platform')).toBe(false)
 
-    await user.click(screen.getByRole('button', { name: /Formato/ }))
-    const items = await screen.findAllByRole('menuitemcheckbox')
-    expect(items.map((i) => i.textContent)).toEqual(['Reel', 'Carrossel', 'Imagem', 'Texto', 'Documento', 'Vídeo'])
+    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    const formats = within(await screen.findByRole('region', { name: 'Formato' })).getAllByRole('button')
+    expect(formats.map((i) => i.textContent)).toEqual(['Reel', 'Carrossel', 'Imagem', 'Texto', 'Documento', 'Vídeo'])
+    // Com uma rede só na company, o popover não oferece Rede.
+    expect(screen.queryByRole('radiogroup', { name: 'Rede' })).not.toBeInTheDocument()
+  })
+
+  it('com duas redes a rede é escolhida no popover; trocar tira formatos que a rede não tem', async () => {
+    db.tables.account!.push(
+      { id: 'a-ana', platform: 'linkedin', kind: 'own', handle: 'ana', snapshots: [], jobs: [], posts: [{ count: 1 }] },
+      { id: 'a-ig', platform: 'instagram', kind: 'own', handle: 'ana.ig', snapshots: [], jobs: [], posts: [{ count: 1 }] },
+    )
+    db.tables.post_with_score!.push(post('ana', 'linkedin'))
+    const user = await renderPage('aba=meus&formato=reel,image')
+
+    await user.click(await screen.findByRole('button', { name: /Filtros/ }))
+    const rede = await screen.findByRole('radiogroup', { name: 'Rede' })
+    expect(within(rede).getByRole('radio', { name: 'Todas' })).toBeChecked()
+    await user.click(within(rede).getByRole('radio', { name: 'LinkedIn' }))
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?rede=linkedin&aba=meus&formato=image', { scroll: false })
   })
 
   it('em Todas com duas redes o card mostra o ícone da rede; o link do post leva ?rede=', async () => {
@@ -262,13 +280,20 @@ describe('Biblioteca com LinkedIn', () => {
 
   it('analisar link aceita o LinkedIn e o texto de ajuda cita as duas redes', async () => {
     const user = await renderPage('aba=referencias&rede=linkedin')
+    expect(screen.queryByLabelText('Analisar link')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Colar link para analisar' }))
     const input = screen.getByLabelText('Analisar link')
+    expect(input).toHaveFocus()
     expect(input).toHaveAttribute('placeholder', expect.stringMatching(/Instagram ou do LinkedIn/))
     await user.type(input, 'https://www.linkedin.com/posts/ana_ideia-activity-123')
     await user.click(screen.getByRole('button', { name: 'Analisar' }))
     await waitFor(() => expect(callsTo('POST', '/v1/posts/analyze')).toHaveLength(1))
 
-    await user.type(input, 'https://example.com/foo')
+    // Enviado, o campo volta a ser o botão, girando enquanto o link é analisado.
+    const busy = await screen.findByRole('button', { name: /Analisando 1 link/ })
+    expect(screen.queryByLabelText('Analisar link')).not.toBeInTheDocument()
+    await user.click(busy)
+    await user.type(screen.getByLabelText('Analisar link'), 'https://example.com/foo')
     await user.click(screen.getByRole('button', { name: 'Analisar' }))
     expect(await screen.findByText('Esse link não parece um post do Instagram ou do LinkedIn')).toBeInTheDocument()
   })
