@@ -199,6 +199,43 @@ describe('addAccount', () => {
   })
 })
 
+describe('addAccount por rede', () => {
+  it('addAccount com URL do LinkedIn cria conta linkedin', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const { account } = await addAccount(deps, ctxOf(u), { input: 'https://www.linkedin.com/in/Fulano-Silva-12/', kind: 'rival' })
+    expect(account).toMatchObject({ platform: 'linkedin', handle: 'fulano-silva-12' })
+  })
+
+  it('addAccount com /company/ → unsupported_platform', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    await expectActionError(
+      addAccount(deps, ctxOf(u), { input: 'https://www.linkedin.com/company/acme/', kind: 'rival' }),
+      'unsupported_platform',
+    )
+  })
+
+  it('own LinkedIn ao lado de own Instagram reaproveita a mesma pessoa own', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const ig = await addAccount(deps, ctxOf(u), { input: '@meuig', kind: 'own' })
+    const li = await addAccount(deps, ctxOf(u), { input: 'https://www.linkedin.com/in/meu-li/', kind: 'own' })
+    expect(li.account.platform).toBe('linkedin')
+    expect(li.creator.id).toBe(ig.creator.id)
+  })
+
+  it('analyzePostUrl de post do LinkedIn enfileira com platform linkedin e URL canônica', async () => {
+    const u = await user()
+    const { deps, calls } = fakeDeps()
+    await analyzePostUrl(deps, ctxOf(u), 'https://www.linkedin.com/posts/fulano_slug-activity-7251234567890123456-AbCd?utm=1')
+    expect(calls[0]).toMatchObject({
+      method: 'enqueueAnalyzeUrl',
+      args: { platform: 'linkedin', url: 'https://www.linkedin.com/feed/update/urn:li:activity:7251234567890123456/' },
+    })
+  })
+})
+
 describe('addAccount e pessoas', () => {
   it('addAccount own cria o creator own uma vez', async () => {
     const u = await user()

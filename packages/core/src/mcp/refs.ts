@@ -4,7 +4,7 @@ import { ActionError, isUuid } from '../actions/deps.js'
 import type { SubredditRow } from '../actions/reddit.js'
 import type { AccountRow } from '../actions/accounts.js'
 import type { RequestContext } from '../context.js'
-import { normalizeHandle, normalizeSubreddit } from '../normalize.js'
+import { detectProfile, normalizeSubreddit } from '../normalize.js'
 
 /**
  * Conta por id (uuid) ou por @ (com ou sem `@`, qualquer caixa), sempre dentro
@@ -15,9 +15,9 @@ export async function resolveAccountRef(tx: Tx, ctx: RequestContext, ref: string
   let by
   if (isUuid(key)) by = eq(schema.account.id, key.toLowerCase())
   else {
-    const handle = normalizeHandle(key)
-    if (!handle) throw new ActionError('not_found')
-    by = and(eq(schema.account.platform, 'instagram'), eq(schema.account.handle, handle))
+    const found = detectProfile(key)
+    if (!found) throw new ActionError('not_found')
+    by = and(eq(schema.account.platform, found.platform), eq(schema.account.handle, found.handle))
   }
   const [row] = await tx
     .select()

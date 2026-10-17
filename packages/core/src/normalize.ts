@@ -1,3 +1,5 @@
+import type { Platform } from '@repo/db'
+
 // Normalização do que a pessoa digita (no app ou na conversa com o modelo).
 // As saídas respeitam os CHECKs do banco: minúsculas, sem `@`, sem `r/`.
 
@@ -41,4 +43,47 @@ export function normalizeSubreddit(input: string): string | null {
     .replace(/\/$/, '')
     .toLowerCase()
   return SUBREDDIT.test(s) ? s : null
+}
+
+const LI_HOST = String.raw`(?:https?:\/\/)?(?:(?:[a-z]{2,3}|www)\.)?linkedin\.com\/`
+const LI_PROFILE = new RegExp(`^${LI_HOST}in\\/([^/?#]+)${TAIL}`, 'i')
+const LI_POST_SLUG = new RegExp(`^${LI_HOST}posts\\/[^/?#]*-activity-(\\d+)(?:-[^/?#]*)?${TAIL}`, 'i')
+const LI_POST_URN = new RegExp(`^${LI_HOST}feed\\/update\\/urn:li:activity:(\\d+)${TAIL}`, 'i')
+const LI_ID = /^[a-z0-9-]{3,100}$/
+const LI_ANY = new RegExp(`^${LI_HOST}`, 'i')
+
+/** `true` se o texto é uma URL do LinkedIn (de perfil ou não). */
+export function isLinkedInUrl(input: string): boolean {
+  return LI_ANY.test(input.trim())
+}
+
+/** `@fulano`, `fulano`, URL do Instagram ou `linkedin.com/in/<id>` → rede + handle; null se nada casar. */
+export function detectProfile(input: string): { platform: Platform; handle: string } | null {
+  const s = input.trim()
+  const li = LI_PROFILE.exec(s)
+  if (li) {
+    let id: string
+    try {
+      id = decodeURIComponent(li[1]!).toLowerCase()
+    } catch {
+      return null
+    }
+    return LI_ID.test(id) ? { platform: 'linkedin', handle: id } : null
+  }
+  if (isLinkedInUrl(s)) return null
+  const handle = normalizeHandle(s)
+  return handle ? { platform: 'instagram', handle } : null
+}
+
+/** URL de post do Instagram ou do LinkedIn → rede + URL canônica + id; null se nada casar. */
+export function detectPost(input: string): { platform: Platform; url: string; externalId: string } | null {
+  const s = input.trim()
+  const li = LI_POST_SLUG.exec(s) ?? LI_POST_URN.exec(s)
+  if (li) {
+    const id = li[1]!
+    return { platform: 'linkedin', externalId: id, url: `https://www.linkedin.com/feed/update/urn:li:activity:${id}/` }
+  }
+  const ig = POST_URL.exec(s)
+  if (ig) return { platform: 'instagram', externalId: ig[1]!, url: `https://www.instagram.com/p/${ig[1]}/` }
+  return null
 }

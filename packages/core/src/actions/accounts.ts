@@ -1,7 +1,7 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
-import { normalizeHandle, normalizePostUrl } from '../normalize.js'
+import { detectPost, detectProfile, isLinkedInUrl } from '../normalize.js'
 import { dropRivalIfEmpty, findCreator, getOrCreateOwnCreator, type CreatorRow } from './creators.js'
 import { ActionError, isUniqueViolation, isUuid, originOf, uniqueConstraintName, type ActionDeps } from './deps.js'
 
@@ -26,9 +26,9 @@ export async function addAccount(
   ctx: RequestContext,
   a: { input: string; kind: 'own' | 'rival'; creatorId?: string; displayName?: string },
 ): Promise<{ account: AccountRow; creator: CreatorRow; jobId: string }> {
-  const platform = 'instagram' as const // Task 7: detectProfile decide a rede
-  const handle = normalizeHandle(a.input)
-  if (!handle) throw new ActionError('invalid_handle')
+  const detected = detectProfile(a.input)
+  if (!detected) throw new ActionError(isLinkedInUrl(a.input) ? 'unsupported_platform' : 'invalid_handle')
+  const { platform, handle } = detected
   const origin = originOf(ctx)
 
   const { account, creator } = await withUser(deps.sql, ctx.userId, async (tx) => {
@@ -173,7 +173,7 @@ export async function syncProfileNow(
 
 /** Analisa um post avulso por link; a conta do autor é resolvida pelo worker. */
 export async function analyzePostUrl(deps: ActionDeps, ctx: RequestContext, url: string): Promise<{ jobId: string }> {
-  const normalized = normalizePostUrl(url)
-  if (!normalized) throw new ActionError('invalid_url')
-  return deps.jobs.enqueueAnalyzeUrl({ companyId: ctx.companyId, platform: 'instagram', url: normalized, ...originOf(ctx) })
+  const post = detectPost(url)
+  if (!post) throw new ActionError('invalid_url')
+  return deps.jobs.enqueueAnalyzeUrl({ companyId: ctx.companyId, platform: post.platform, url: post.url, ...originOf(ctx) })
 }

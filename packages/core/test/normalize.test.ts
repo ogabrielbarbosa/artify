@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeHandle, normalizePostUrl, normalizeSubreddit } from '../src/normalize.js'
+import { detectPost, detectProfile, normalizeHandle, normalizePostUrl, normalizeSubreddit } from '../src/normalize.js'
 
 describe('normalizeHandle', () => {
   it('tira @, espaços e caixa', () => {
@@ -60,5 +60,46 @@ describe('normalizeSubreddit', () => {
     expect(normalizeSubreddit('r/')).toBeNull()
     expect(normalizeSubreddit('https://www.reddit.com/')).toBeNull()
     expect(normalizeSubreddit('https://www.reddit.com/r/marketing/comments/abc/titulo/')).toBeNull()
+  })
+})
+
+describe('detectProfile', () => {
+  it('LinkedIn: URL /in/ vira handle minúsculo', () => {
+    expect(detectProfile('https://pt.linkedin.com/in/Gabriel-Barbosa-1a2b/?utm_source=x')).toEqual({
+      platform: 'linkedin',
+      handle: 'gabriel-barbosa-1a2b',
+    })
+  })
+  it('Instagram: @handle, bare e URL', () => {
+    const ig = { platform: 'instagram', handle: 'ogabarbosa' }
+    expect(detectProfile('@ogabarbosa')).toEqual(ig)
+    expect(detectProfile('https://instagram.com/ogabarbosa/')).toEqual(ig)
+  })
+  it('/company/ e lixo → null', () => {
+    expect(detectProfile('https://www.linkedin.com/company/acme/')).toBeNull()
+    expect(detectProfile('ful ano')).toBeNull()
+  })
+})
+
+describe('detectPost', () => {
+  const li = {
+    platform: 'linkedin',
+    externalId: '7251234567890123456',
+    url: 'https://www.linkedin.com/feed/update/urn:li:activity:7251234567890123456/',
+  }
+  it('LinkedIn: /posts/ e /feed/update/ dão o mesmo resultado', () => {
+    expect(detectPost('https://www.linkedin.com/posts/fulano_slug-activity-7251234567890123456-AbCd?utm=1')).toEqual(li)
+    expect(detectPost('https://www.linkedin.com/feed/update/urn:li:activity:7251234567890123456/')).toEqual(li)
+  })
+  it('Instagram: reel vira /p/', () => {
+    expect(detectPost('https://www.instagram.com/reel/ABC123/?igsh=x')).toEqual({
+      platform: 'instagram',
+      externalId: 'ABC123',
+      url: 'https://www.instagram.com/p/ABC123/',
+    })
+  })
+  it('perfil ou lixo → null', () => {
+    expect(detectPost('https://www.instagram.com/fulano/')).toBeNull()
+    expect(detectPost('https://www.linkedin.com/in/fulano/')).toBeNull()
   })
 })
