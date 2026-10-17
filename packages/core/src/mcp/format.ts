@@ -131,9 +131,9 @@ export function metricFields<const K extends readonly string[]>(
 export const viewsReason = (platform: 'instagram' | 'linkedin'): NullReason =>
   platform === 'linkedin' ? 'not_exposed_by_platform' : 'not_provided'
 
-/** Engajamento do LinkedIn: curtidas + 2 × comentários + 3 × compartilhamentos (nulo sem curtidas). */
+/** Engajamento do LinkedIn: curtidas + 2 × comentários + 3 × compartilhamentos (nulo só se os três forem nulos, como `post_score_metric`). */
 export const engagementOf = (likes: number | null, comments: number | null, shares: number | null): number | null =>
-  likes === null ? null : likes + 2 * (comments ?? 0) + 3 * (shares ?? 0)
+  likes === null && comments === null && shares === null ? null : (likes ?? 0) + 2 * (comments ?? 0) + 3 * (shares ?? 0)
 
 /** numeric/bigint do Postgres chegam como texto: número ou nulo. */
 export const toNumber = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))

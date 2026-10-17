@@ -181,6 +181,20 @@ describe('apps/api', () => {
     expect(mine.ownAccount).toBeNull()
   })
 
+  it('GET /v1/me: com contas próprias em duas redes, ownAccount é sempre a mais antiga', async () => {
+    const u = await signUp('Duas redes')
+    const target = u.companyId
+    // O recente entra primeiro (ordem física), o antigo depois: sem ORDER BY a escolha seria a do heap.
+    await adminSql`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin, created_at)
+      values (${target}, ${await creatorFor(target, 'own')}, 'linkedin', 'own', 'li-recente', 'web', now())`
+    await adminSql`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin, created_at)
+      values (${target}, ${await creatorFor(target, 'own')}, 'instagram', 'own', 'ig-antiga', 'web', now() - interval '1 day')`
+    const body = await (await get('/v1/me', bearer(u))).json()
+    expect(body.ownAccount).toMatchObject({ handle: 'ig-antiga' })
+  })
+
   it('x-company-id de outra company → 403', async () => {
     const res = await get('/v1/me', { ...bearer(a), 'x-company-id': b.companyId })
     expect(res.status).toBe(403)

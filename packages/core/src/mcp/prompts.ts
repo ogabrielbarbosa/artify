@@ -174,6 +174,19 @@ function checarFormato(plataforma: Plataforma | undefined, formato: string | und
   return dona
 }
 
+/** Framework de hook do LinkedIn: o `hook.md` é de vídeo (falado, 15 palavras, 2 segundos) e não vale para texto. */
+const HOOK_LINKEDIN = [
+  '## Hook no LinkedIn (texto)',
+  '',
+  "O hook são as primeiras linhas do post. O feed corta depois de 210 caracteres ou 3 quebras de linha, o que vier primeiro: a promessa e a tensão têm de caber inteiras antes do 'ver mais'.",
+  '',
+  '1. **Contexto que puxa** (1 linha). Deixa o tema claro: uma dor, um resultado ou uma situação que a pessoa reconhece.',
+  '2. **Interrupção** (1 linha). Uma palavra de contraste ("mas", "só que", "até que") que quebra o que ela esperava.',
+  '3. **Virada contrária**. A promessa do que vem depois, sem entregar a resposta: quem quer saber clica em ver mais.',
+  '',
+  'Erros a evitar: abrir com "Hoje quero falar sobre"; começar por hashtag ou por apresentação; demorar para chegar ao tema; frase longa ou vaga; falar de si em vez da dor de quem lê.',
+].join('\n')
+
 const FONTE = {
   meus: 'os posts da conta própria',
   rivais: 'os posts dos rivais',
@@ -234,6 +247,23 @@ export const PROMPTS: PromptDef[] = [
           ambas:
             "menos de 15 palavras no Instagram; no LinkedIn, as 2 primeiras linhas inteiras antes do 'ver mais' (até 210 caracteres ou 3 quebras de linha). Siga a fórmula abaixo;",
         }),
+        enquadramentos: porRede(plataforma, {
+          instagram: 'demonstração ("olha o que isso faz"), tutorial ("vou te ensinar a... em 30 segundos")',
+          linkedin: 'caso real ("o que aconteceu quando fiz X"), tutorial ("como fazer X em 3 passos")',
+          ambas:
+            'demonstração ("olha o que isso faz") ou caso real ("o que aconteceu quando fiz X", no LinkedIn), ' +
+            'tutorial ("vou te ensinar a... em 30 segundos" no Instagram; "como fazer X em 3 passos" no LinkedIn)',
+        }),
+        dica_demo: porRede(plataforma, {
+          instagram: 'Mostrar algo na tela rende mais que só opinar.',
+          linkedin: 'Experiência real e número concreto rendem mais que só opinar.',
+          ambas: 'No Instagram, mostrar algo na tela rende mais que só opinar; no LinkedIn, experiência real e número concreto.',
+        }),
+        hook_framework: porRede(plataforma, {
+          instagram: readFramework('hook'),
+          linkedin: HOOK_LINKEDIN,
+          ambas: `### Instagram\n\n${readFramework('hook')}\n\n### LinkedIn\n\n${HOOK_LINKEDIN}`,
+        }),
         proximo_prompt: porRede(plataforma, {
           instagram: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel`',
           linkedin: 'o prompt `escrever_post_linkedin`',
@@ -274,7 +304,7 @@ export const PROMPTS: PromptDef[] = [
     name: 'escrever_post_linkedin',
     title: 'Escrever post de LinkedIn',
     description:
-      'Escreve um post de LinkedIn (texto ou documento) com o gancho inteiro antes do "ver mais", parágrafos curtos e CTA, ' +
+      'Escreve um post de LinkedIn (texto ou documento) com o gancho inteiro antes do \'ver mais\', parágrafos curtos e CTA, ' +
       'usando o seu perfil como autoridade; salva na pipeline (status `script`) depois da sua aprovação.',
     arguments: [
       { name: 'tema', description: 'Assunto do post; sem ele e sem card, o assistente pergunta.', required: false },
@@ -285,22 +315,32 @@ export const PROMPTS: PromptDef[] = [
       const document = a.formato === 'document'
       const tema = a.tema as string | undefined
       const card = a.card_id as string | undefined
+      const chavesDoCard = card
+        ? 'O formato do card manda: leia o `format` dele e escreva o `content` com as chaves exatas desse formato. ' +
+          '`text` → `hook`, `body`, `cta`, `hashtags`; `image` → `hook`, `body`, `cta`, `hashtags`, `image_brief`; ' +
+          '`document` → `slides` (lista de `{ title, body }`), `cta`, `caption`; `video` → este prompt não monta o roteiro: use as chaves do ' +
+          'prompt `escrever_roteiro_reel` (`spoken_hook`, `on_screen_hook`, `beats`, `cta`, `recording_notes`). ' +
+          `Se o \`format\` do card for diferente de ${document ? '`document`' : '`text`'}, siga o do card. `
+        : ''
+      const formatoTexto = document ? '`document` (slides em PDF)' : '`text`'
       return {
         rede: secoesRede('linkedin'),
         o_que: document ? 'um documento (carrossel em PDF)' : 'um post',
         tema_texto: tema ? `"${tema}"` : 'o assunto que o card ou a pessoa indicar',
-        formato_texto: document ? '`document` (slides em PDF)' : '`text`',
+        formato_texto: formatoTexto,
         passo_entrada:
           `Entrada: ${card ? `o card \`${card}\`` : 'nenhum card informado'}. Com card, chame \`get_pipeline_card\` com o \`card_id\`: leia o título, ` +
           'o `content` que já existir e a origem. Se a origem for um post, chame `get_post` com o `source_post_id` para ler o texto e a análise ' +
-          'e use os fatos dele, nunca placeholders. Se o card for de outra rede (ex.: um reel), ofereça `adapt_pipeline_card` com `platform` ' +
+          'e use os fatos dele, nunca placeholders. ' +
+          chavesDoCard +
+          'Se o card for de outra rede (ex.: um reel), ofereça `adapt_pipeline_card` com `platform` ' +
           '`linkedin` e o formato pedido, e espere a aprovação antes de seguir. Sem card, parta do tema; sem tema, pergunte sobre o que é o post.',
         passo_escrita: document
           ? 'Escreva o documento: no máximo 20 slides (padrão 8 a 12), o primeiro é a capa com o gancho e o último fecha com o CTA. Cada slide tem `title` (curto, lido em 1 segundo) e `body` (no máximo 2 a 3 frases). Escreva também a `caption`, a legenda do post, com o gancho escolhido nas primeiras linhas, antes do \'ver mais\'.'
           : 'Escreva o post: o gancho escolhido nas primeiras linhas, depois parágrafos de 1 a 2 linhas separados por linha em branco, uma ideia só, frases concretas com a experiência real do perfil, entre 900 e 1.500 caracteres, terminando em um CTA que convida a comentar e 3 a 5 hashtags no fim.',
         passo_salvar: document
-          ? `sem card, \`create_pipeline_card\` com \`platform: "linkedin"\`, \`title\`, \`format\` \`document\`, \`status\` \`script\` e \`content\` com \`slides\` (lista de \`{ title, body }\`, na ordem), \`cta\` e \`caption\`; com card, \`update_pipeline_card\` com o \`card_id\`, \`status\` \`script\` e esse mesmo \`content\` (mesclado: só as chaves enviadas mudam).`
-          : 'sem card, `create_pipeline_card` com `platform: "linkedin"`, `title`, `format` `text`, `status` `script` e `content` com `hook` (as primeiras linhas), `body`, `cta` e `hashtags` (lista); com card, `update_pipeline_card` com o `card_id`, `status` `script` e esse mesmo `content` (mesclado: só as chaves enviadas mudam).',
+          ? `sem card, \`create_pipeline_card\` com \`platform: "linkedin"\`, \`title\`, \`format\` \`document\`, \`status\` \`script\` e \`content\` com \`slides\` (lista de \`{ title, body }\`, na ordem), \`cta\` e \`caption\`; com card, \`update_pipeline_card\` com o \`card_id\`, \`status\` \`script\` e o \`content\` nas chaves do \`format\` do card (mesclado: só as chaves enviadas mudam).`
+          : 'sem card, `create_pipeline_card` com `platform: "linkedin"`, `title`, `format` `text`, `status` `script` e `content` com `hook` (as primeiras linhas), `body`, `cta` e `hashtags` (lista); com card, `update_pipeline_card` com o `card_id`, `status` `script` e o `content` nas chaves do `format` do card (mesclado: só as chaves enviadas mudam).',
       }
     },
   }),

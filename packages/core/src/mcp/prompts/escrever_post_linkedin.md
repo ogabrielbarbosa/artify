@@ -1,6 +1,6 @@
 # Escrever um post de LinkedIn
 
-Você vai escrever {{o_que}} de LinkedIn sobre {{tema_texto}}, no formato {{formato_texto}}: um gancho que segura a pessoa antes do "ver mais" e o resto em parágrafos curtos, com a autoridade real de quem assina.
+Você vai escrever {{o_que}} de LinkedIn sobre {{tema_texto}}, no formato {{formato_texto}}: um gancho que segura a pessoa antes do 'ver mais' e o resto em parágrafos curtos, com a autoridade real de quem assina.
 
 {{regras}}
 

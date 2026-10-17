@@ -185,6 +185,39 @@ describe('prompts por rede', () => {
     for (const p of PROMPTS) expect(p.render({}), p.name).not.toMatch(/own_account|`handle`/)
   })
 
+  it('gerar_ideias no LinkedIn não embute o framework de hook de vídeo nem os enquadramentos de tela', () => {
+    const li = getPrompt('gerar_ideias')!.render({ plataforma: 'linkedin' })
+    expect(li).not.toMatch(/15 palavras/)
+    expect(li).not.toMatch(/2 primeiros segundos/)
+    expect(li).not.toMatch(/em 30 segundos/)
+    expect(li).not.toMatch(/na tela/)
+    expect(li).toMatch(/Hook no LinkedIn/)
+    expect(li).toMatch(/210 caracteres ou 3 quebras de linha/)
+    const insta = getPrompt('gerar_ideias')!.render({ plataforma: 'instagram' })
+    expect(insta).toMatch(/15 palavras/)
+    expect(insta).toMatch(/em 30 segundos/)
+    expect(insta).toMatch(/na tela/)
+    expect(insta).not.toMatch(/Hook no LinkedIn/)
+    const ambas = getPrompt('gerar_ideias')!.render({})
+    expect(ambas).toMatch(/15 palavras/)
+    expect(ambas).toMatch(/Hook no LinkedIn/)
+    for (const t of [li, insta, ambas]) expect(t).not.toContain('{{')
+  })
+
+  it("a regra do 'ver mais' usa sempre aspas simples", () => {
+    for (const p of PROMPTS) expect(p.render({ plataforma: 'linkedin' }), p.name).not.toContain('"ver mais"')
+    expect(getPrompt('escrever_post_linkedin')!.description).not.toContain('"ver mais"')
+  })
+
+  it('escrever_post_linkedin com card_id manda usar as chaves do formato do card', () => {
+    const text = getPrompt('escrever_post_linkedin')!.render({ card_id: 'card-9' })
+    expect(text).toMatch(/leia o `format` dele/)
+    expect(text).toContain('`image` → `hook`, `body`, `cta`, `hashtags`, `image_brief`')
+    expect(text).toContain('`document` → `slides` (lista de `{ title, body }`), `cta`, `caption`')
+    for (const k of ['spoken_hook', 'on_screen_hook', 'beats', 'recording_notes', 'escrever_roteiro_reel']) expect(text).toContain(k)
+    expect(getPrompt('escrever_post_linkedin')!.render({ tema: 'x' })).not.toContain('image_brief')
+  })
+
   it('escrever_post_linkedin: gancho antes do ver mais, perfil como autoridade e salvamento com platform linkedin', () => {
     const p = getPrompt('escrever_post_linkedin')!
     const text = p.render({ tema: 'delegar sem perder qualidade' })

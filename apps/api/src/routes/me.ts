@@ -35,6 +35,8 @@ export function meRoutes(sql: Sql) {
         .select({ id: schema.account.id, handle: schema.account.handle, status: schema.account.status })
         .from(schema.account)
         .where(and(eq(schema.account.companyId, ctx.companyId), eq(schema.account.kind, 'own')))
+        .orderBy(asc(schema.account.createdAt), asc(schema.account.id))
+        .limit(1)
 
       return { user, company, actingAsAdmin: ctx.actingAsAdmin, companies, ownAccount: ownAccount ?? null }
     })
