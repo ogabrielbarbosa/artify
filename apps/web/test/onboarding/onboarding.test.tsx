@@ -258,12 +258,12 @@ describe('Onboarding', () => {
     })
   })
 
-  it('passo 1 com @ inválido mostra "Esse @ não parece válido"', async () => {
+  it('passo 1 com @ inválido mostra "Esse @ ou link não parece válido"', async () => {
     const user = await renderOnboarding()
     await user.type(screen.getByLabelText('@ do seu Instagram'), 'clinica sorriso!!')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
 
-    expect(await screen.findByText('Esse @ não parece válido')).toBeInTheDocument()
+    expect(await screen.findByText('Esse @ ou link não parece válido')).toBeInTheDocument()
     expect(screen.getByLabelText('@ do seu Instagram')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('heading', { name: 'Conecte suas redes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Conectar com Instagram (em breve)' })).toBeDisabled()
@@ -409,7 +409,7 @@ describe('Onboarding', () => {
     const user = await renderOnboarding()
     await user.type(screen.getByLabelText('@ do seu Instagram'), 'clinica sorriso!!')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByText('Esse @ não parece válido')
+    await screen.findByText('Esse @ ou link não parece válido')
     expect(screen.getAllByText('Aceita @usuario, nome do perfil ou link (instagram.com/usuario).')).toHaveLength(1)
   })
 })

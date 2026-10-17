@@ -85,7 +85,7 @@ describe('PATCH /v1/company', () => {
     for (const body of [{ name: '  ' }, { name: 3 }, '{', {}]) {
       const res = await call(a, 'PATCH', '/v1/company', body)
       expect(res.status).toBe(400)
-      expect(await res.json()).toEqual({ error: 'invalid_body' })
+      expect(await res.json()).toMatchObject({ error: 'invalid_body' })
     }
   })
 })

@@ -105,7 +105,7 @@ describe('pipeline', () => {
   it('content inválido → 400 invalid_content', async () => {
     const res = await call(a, 'POST', '/v1/pipeline', { platform: 'instagram', title: 'X', format: 'reel', content: { slides: [] } })
     expect(res.status).toBe(400)
-    expect(await res.json()).toEqual({ error: 'invalid_content' })
+    expect(await res.json()).toMatchObject({ error: 'invalid_content' })
   })
 
   it('corpo inválido → 400 invalid_body', async () => {
@@ -126,7 +126,7 @@ describe('pipeline', () => {
     for (const [method, path, body] of cases) {
       const res = await call(a, method, path, body)
       expect(res.status, `${method} ${path} ${JSON.stringify(body)}`).toBe(400)
-      expect(await res.json()).toEqual({ error: 'invalid_body' })
+      expect(await res.json()).toMatchObject({ error: 'invalid_body' })
     }
   })
 
@@ -190,7 +190,7 @@ describe('pipeline', () => {
   it('POST /v1/pipeline com formato fora da rede → 400 invalid_format', async () => {
     const res = await call(a, 'POST', '/v1/pipeline', { platform: 'linkedin', title: 'X', format: 'reel' })
     expect(res.status).toBe(400)
-    expect(await res.json()).toEqual({ error: 'invalid_format' })
+    expect(await res.json()).toMatchObject({ error: 'invalid_format' })
   })
 
   it('POST /v1/pipeline/:id/adapt → 201 com o irmão; mesma rede → 400', async () => {
@@ -202,10 +202,10 @@ describe('pipeline', () => {
     expect(sib.siblingGroupId).toBeTruthy()
     const same = await call(a, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'instagram', format: 'carousel' })
     expect(same.status).toBe(400)
-    expect(await same.json()).toEqual({ error: 'invalid_format' })
+    expect(await same.json()).toMatchObject({ error: 'invalid_format' })
     const bad = await call(a, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'linkedin' })
     expect(bad.status).toBe(400)
-    expect(await bad.json()).toEqual({ error: 'invalid_body' })
+    expect(await bad.json()).toMatchObject({ error: 'invalid_body' })
     const other = await call(b, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'linkedin', format: 'text' })
     expect(other.status).toBe(404)
   })

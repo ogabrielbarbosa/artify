@@ -23,9 +23,9 @@ const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   rate_limited: 429,
 }
 
-/** `ActionError` vira `{ error: code }` com o status do código; o resto segue para o `onError`. */
+/** `ActionError` vira `{ error: code, detail? }` com o status do código (`detail` é o texto para a pessoa, quando há); o resto segue para o `onError`. */
 export function actionErrorResponse(c: Context, err: unknown): Response | null {
-  if (err instanceof ActionError) return c.json({ error: err.code }, STATUS[err.code])
+  if (err instanceof ActionError) return c.json(err.detail ? { error: err.code, detail: err.detail } : { error: err.code }, STATUS[err.code])
   return null
 }
 

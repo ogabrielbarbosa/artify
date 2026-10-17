@@ -8,8 +8,8 @@ const exp = (n: number) => ({
   position: `Cargo ${n}`,
   companyName: `Empresa ${n}`,
   duration: `${n} anos`,
-  startDate: `jan 20${10 + n}`,
-  endDate: n === 1 ? 'Present' : `dez 20${10 + n}`,
+  startDate: `jan 20${30 - n}`,
+  endDate: n === 1 ? 'Present' : `dez 20${30 - n}`,
   description: n === 2 ? 'Cuidei da equipe.' : null,
 })
 
@@ -41,7 +41,51 @@ function linkedin(over: Partial<AccountListItem> = {}): AccountListItem {
   }
 }
 
+// Forma guardada por normalizeLiProfile (packages/integrations): datas viram o `.text` do actor.
+const NORMALIZED_FIXTURE_EXPERIENCE = [
+  { position: 'Head de Growth', companyName: 'Acme', duration: '3 anos', startDate: 'jan 2023', endDate: 'Present', description: 'Lidero aquisição.' },
+  { position: 'Analista', companyName: 'Beta', duration: '2 anos', startDate: 'jan 2021', endDate: 'dez 2022', description: null },
+]
+
 describe('LinkedInProfile', () => {
+  it('lê as experiências como o normalizador guarda (datas em texto) e mostra o período', () => {
+    render(<LinkedInProfile account={linkedin({ platform_data: { experience: NORMALIZED_FIXTURE_EXPERIENCE } })} />)
+    expect(screen.getByText('Head de Growth · Acme')).toBeInTheDocument()
+    expect(screen.getByText('jan 2023 – Present · 3 anos')).toBeInTheDocument()
+    expect(screen.getByText('jan 2021 – dez 2022 · 2 anos')).toBeInTheDocument()
+  })
+
+  it('aceita também a data como objeto { text } do actor', () => {
+    const experience = [{ position: 'Dev', companyName: 'X', startDate: { text: 'mar 2020', year: 2020 }, endDate: { text: 'Present' } }]
+    render(<LinkedInProfile account={linkedin({ platform_data: { experience } })} />)
+    expect(screen.getByText('mar 2020 – Present')).toBeInTheDocument()
+  })
+
+  it('ordena: cargo atual primeiro, depois início mais novo; sem datas, a ordem guardada', () => {
+    const e = (position: string, startDate: string | null, endDate: string | null) => ({
+      position, companyName: 'Emp', duration: null, startDate, endDate, description: null,
+    })
+    const experience = [
+      e('Antigo', 'jan 2010', 'dez 2012'),
+      e('Meio', 'mar 2018', 'dez 2020'),
+      e('Atual', 'jun 2015', 'Present'),
+      e('Recente', 'out 2021', 'dez 2022'),
+      e('SemData A', null, 'dez 2001'),
+      e('SemData B', null, 'dez 2001'),
+    ]
+    render(<LinkedInProfile account={linkedin({ platform_data: { experience } })} />)
+    const names = within(screen.getByRole('list', { name: 'Experiência' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent?.split(' · ')[0])
+    expect(names).toEqual(['Atual', 'Recente', 'Meio'])
+    return Promise.resolve(userEvent.setup().click(screen.getByRole('button', { name: 'ver mais 3' }))).then(() => {
+      const all = within(screen.getByRole('list', { name: 'Experiência' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent?.split(' · ')[0])
+      expect(all).toEqual(['Atual', 'Recente', 'Meio', 'Antigo', 'SemData A', 'SemData B'])
+    })
+  })
+
   it('mostra nome, headline, seguidores e o sobre', () => {
     render(<LinkedInProfile account={linkedin()} />)
     expect(screen.getByText('Maria Silva')).toBeInTheDocument()

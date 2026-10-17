@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import type { TxSql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
 import { metrics, ownSpecs, postedHoursOffset, rivalSpecs, seedFixture, type PostSpec, type SeedFixture } from './fixture'
-import { assertLocalDatabase } from './local-db'
+import { assertLocalDatabase, assertLocalSupabase } from './local-db'
 
 export { seedFixture, type SeedFixture }
 
@@ -336,6 +336,7 @@ async function insertOtherCompanyData(tx: Tx, f: SeedFixture, u: SeedUser) {
  */
 export async function seed(o: SeedOptions): Promise<SeedResult> {
   assertLocalDatabase(databaseUrl)
+  assertLocalSupabase(o.supabaseUrl)
   const fixture = seedFixture(o.prefix)
   await purgeSeed(o.prefix, o.purgeAll)
   const creator = await signUp(o, fixture.creator, generatePassword())

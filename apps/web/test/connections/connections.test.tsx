@@ -177,7 +177,7 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     const platform = linkedin ? 'linkedin' : 'instagram'
     const handle = (linkedin ? linkedin[1]! : raw.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '').replace(/^@/, '')).toLowerCase()
     if (body.kind === 'own' && failOwnAdd) return json(400, { error: 'invalid_handle' })
-    if (body.kind === 'own' && failOwnExists) return json(409, { error: 'own_exists', message: 'já existe uma conta própria no LinkedIn; remova-a antes' })
+    if (body.kind === 'own' && failOwnExists) return json(409, { error: 'own_exists', detail: 'já existe uma conta própria no LinkedIn; remova-a antes' })
     const existing = db.account.find((a) => a.handle === handle && a.platform === platform)
     if (existing && existing.kind !== 'reference') return json(409, { error: 'account_exists' })
     if (existing) existing.kind = body.kind

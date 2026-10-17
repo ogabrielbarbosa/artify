@@ -19,6 +19,7 @@ import {
 import { accountLabel, PLATFORM_LABEL, PLATFORMS, type Platform } from '@/lib/platform'
 import {
   connectionErrorMessage,
+  looseProfile,
   useAddAccount,
   useRemoveCreator,
   useUpdateCreator,
@@ -255,6 +256,10 @@ function AddNetworkForm({
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (add.isPending || !value.trim()) return
+    if (looseProfile(value).platform !== platform) {
+      setError(platform === 'linkedin' ? 'Informe um link do LinkedIn (linkedin.com/in/…)' : 'Informe um @ ou link do Instagram')
+      return
+    }
     try {
       await add.mutateAsync({ input: value, kind: creator.kind, creatorId: creator.id })
       onClose()

@@ -117,7 +117,7 @@ describe('POST /v1/posts/delete', () => {
     for (const body of ['{', { postIds: 'x' }, { postIds: [] }]) {
       const res = await call(app, a, 'POST', '/v1/posts/delete', body)
       expect(res.status).toBe(400)
-      expect(await res.json()).toEqual({ error: 'invalid_body' })
+      expect(await res.json()).toMatchObject({ error: 'invalid_body' })
     }
   })
 })
@@ -153,7 +153,7 @@ describe('GET /v1/posts/search', () => {
   it('GET /v1/posts/search sem GEMINI → 503 { error: not_configured }', async () => {
     const res = await call(appWith(), a, 'GET', '/v1/posts/search?q=chatgpt')
     expect(res.status).toBe(503)
-    expect(await res.json()).toEqual({ error: 'not_configured' })
+    expect(await res.json()).toMatchObject({ error: 'not_configured' })
   })
 
   it('com ai → 200 { hits } da company, filtrando por kind e limit', async () => {
@@ -184,7 +184,7 @@ describe('GET /v1/posts/search', () => {
     for (const qs of ['', '?q=', '?q=x&kind=all', '?q=x&limit=abc']) {
       const res = await call(app, a, 'GET', `/v1/posts/search${qs}`)
       expect(res.status).toBe(400)
-      expect(await res.json()).toEqual({ error: 'invalid_body' })
+      expect(await res.json()).toMatchObject({ error: 'invalid_body' })
     }
   })
 })

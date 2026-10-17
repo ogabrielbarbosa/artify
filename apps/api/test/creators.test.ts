@@ -87,7 +87,7 @@ describe('pessoas', () => {
     expect((await call(a, 'POST', '/v1/accounts', { input: 'minha', kind: 'own' })).status).toBe(201)
     const res = await call(a, 'POST', '/v1/accounts', { handle: 'outra', kind: 'own' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'own_exists' })
+    expect(await res.json()).toEqual({ error: 'own_exists', detail: expect.stringMatching(/já existe uma conta própria no Instagram/) })
   })
 
   it('POST /v1/accounts/:id/creator move a conta', async () => {

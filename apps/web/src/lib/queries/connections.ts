@@ -86,7 +86,7 @@ export const subredditsKey = (companyId: string) => ['subreddits', companyId] as
 export const jobHistoryKey = (companyId: string) => ['jobs', 'history', companyId] as const
 
 const ERROR_MESSAGES: Record<string, string> = {
-  invalid_handle: 'Esse @ não parece válido',
+  invalid_handle: 'Esse @ ou link não parece válido',
   unsupported_platform: 'Só aceitamos perfis do Instagram e do LinkedIn (linkedin.com/in/…)',
   account_exists: 'Essa conta já foi adicionada',
   own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra',

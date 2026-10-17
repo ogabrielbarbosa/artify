@@ -1,13 +1,17 @@
 import { defineConfig, devices } from '@playwright/test'
 import { rootEnv } from './e2e/env'
+import { assertLocalE2eEnv } from './e2e/local-db'
 
 /**
  * E2E contra a stack local: o Supabase (55321/55322) já tem de estar de pé e os pacotes
  * construídos (`pnpm build`). Sobe o `api` (8787, sem workers: nada de Apify/Gemini) e o
- * `web` (3000), ou reaproveita os que já estão rodando fora do CI. O global-setup refaz o seed.
+ * `web` (3000), sempre novos (a porta ocupada faz o teste falhar). Env: `.env.example` + ambiente do
+ * processo, nunca o `.env` da raiz. O global-setup refaz o seed.
  * Fora do `pnpm test`: rode `pnpm --filter web e2e`.
  */
 const env = rootEnv()
+// Antes de subir api/web ou de qualquer seed: nada de nuvem (o env vem do .env.example, não do .env da raiz).
+assertLocalE2eEnv({ ...env, NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL })
 // E2E_API_PORT: outra porta quando a 8787 está ocupada por uma api de desenvolvimento (que aponta para a nuvem).
 const apiPort = process.env.E2E_API_PORT ?? '8787'
 const apiEnv = { ...env, ENABLE_WORKERS: 'false', PORT: apiPort }
@@ -18,7 +22,8 @@ const webEnv = {
   // O e2e roda na 3000 (Supabase local); o `pnpm dev` do dia a dia usa 3100.
   WEB_PORT: '3000',
 }
-const reuseExistingServer = !process.env.CI
+// Nunca reaproveita um servidor que já esteja de pé: a 8787/3000 pode ser a api/web de desenvolvimento apontando para a nuvem.
+const reuseExistingServer = false
 
 export default defineConfig({
   testDir: './e2e',

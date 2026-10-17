@@ -54,8 +54,9 @@ async function errorFrom(res: Response): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => null)
   const code =
     body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : 'http_error'
+  // A api manda `{ error, detail? }`: o `detail` é o texto para a pessoa.
   const message =
-    body && typeof body === 'object' && 'message' in body && typeof body.message === 'string' ? body.message : undefined
+    body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string' ? body.detail : undefined
   return new ApiError(res.status, code, message)
 }
 
