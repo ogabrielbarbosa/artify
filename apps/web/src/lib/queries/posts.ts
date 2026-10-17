@@ -183,6 +183,7 @@ export function usePostSearch(
     queryKey: [...postsKey(companyId), 'search', q, kind, platform],
     queryFn: async () => {
       const params = new URLSearchParams({ q, kind, limit: '50' })
+      if (platform) params.set('platform', platform)
       const { hits } = await apiFetch<{ hits: { postId: string; similarity: number }[] }>(
         `/v1/posts/search?${params}`,
         { companyId },
@@ -192,9 +193,7 @@ export function usePostSearch(
       const { data, error } = await postsQuery(companyId).in('id', ids)
       if (error) throw error
       const byId = new Map(((data ?? []) as unknown as PostQueryRow[]).map((r) => [r.id, toItem(r)]))
-      // A busca da API não conhece a rede: o seletor global filtra aqui.
-      const items = ids.flatMap((id) => byId.get(id) ?? []).filter((p) => !platform || (p.platform ?? 'instagram') === platform)
-      return { items, hits: hits.length }
+      return { items: ids.flatMap((id) => byId.get(id) ?? []), hits: hits.length }
     },
     enabled: Boolean(companyId && q),
     // 503 (sem Gemini) e 400 não melhoram tentando de novo.
@@ -339,20 +338,22 @@ async function fetchPost(companyId: string, id: string): Promise<PostDetailData 
   const engagement = row.score_metric === 'engagement'
   let priorValues: number[] = []
   if (row.posted_at) {
-    const prior = await supabase
+    // Como a base do SQL: só entram posts com a métrica, e daí os 20 anteriores.
+    let priorQuery = supabase
       .from('post')
       .select('views, likes, comments, shares')
       .eq('company_id', companyId)
       .eq('account_id', row.account_id)
+    priorQuery = engagement
+      ? priorQuery.or('likes.not.is.null,comments.not.is.null,shares.not.is.null')
+      : priorQuery.not('views', 'is', null)
+    const prior = await priorQuery
       .lt('posted_at', row.posted_at)
       .order('posted_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(BASELINE_WINDOW)
     if (prior.error) throw prior.error
-    priorValues = ((prior.data ?? []) as ScoreInputs[])
-      .map((p) => scoreOf(p, engagement))
-      .filter((v): v is number => v !== null)
-      .reverse()
+    priorValues = ((prior.data ?? []) as ScoreInputs[]).map((p) => scoreOf(p, engagement) ?? 0).reverse()
   }
 
   const { analysis, outlier_score, baseline_median, ...rest } = row

@@ -175,13 +175,19 @@ describe('GET /v1/posts/search', () => {
     expect(hits.map((h: { postId: string }) => h.postId)).toEqual([near, far])
     expect(hits[0].similarity).toBeCloseTo(1)
 
+    // A rede é repassada: os posts do seed são do Instagram, então LinkedIn não acha nada.
+    const insta = await call(app, a, 'GET', '/v1/posts/search?q=x&platform=instagram')
+    expect((await insta.json()).hits).toHaveLength(2)
+    const linkedin = await call(app, a, 'GET', '/v1/posts/search?q=x&platform=linkedin')
+    expect((await linkedin.json()).hits).toHaveLength(0)
+
     const one = await call(app, a, 'GET', '/v1/posts/search?q=x&limit=1')
     expect((await one.json()).hits).toHaveLength(1)
   })
 
   it('sem q, kind desconhecido ou limit não numérico → 400 invalid_body', async () => {
     const app = appWith({ embed: async () => basis(0) })
-    for (const qs of ['', '?q=', '?q=x&kind=all', '?q=x&limit=abc']) {
+    for (const qs of ['', '?q=', '?q=x&kind=all', '?q=x&platform=tiktok', '?q=x&limit=abc']) {
       const res = await call(app, a, 'GET', `/v1/posts/search${qs}`)
       expect(res.status).toBe(400)
       expect(await res.json()).toMatchObject({ error: 'invalid_body' })

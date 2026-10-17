@@ -3,11 +3,12 @@
 import { ArrowDown } from 'lucide-react'
 import Link from 'next/link'
 import { Checkbox, FORMAT_ICONS, Metric, OutlierBadge, PlatformIcon, Skeleton, Table, TBody, TCell, TH, THead, TRow } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
 import type { PostSort } from '@/lib/library-url'
 import type { PostListItem } from '@/lib/queries/posts'
-import { accountLabel, platformOf } from '@/lib/platform'
+import { accountLabel, platformOf, usePlatformFilter } from '@/lib/platform'
 import { AnalysisBadge, PostThumb, usePostHref } from './PostCard'
 
 const SORTED_COLUMN: Record<PostSort, string> = {
@@ -38,6 +39,8 @@ export function PostTable({
   showPlatform?: boolean
 }) {
   const hrefOf = usePostHref()
+  // O LinkedIn não expõe views: na rede LinkedIn a coluna some.
+  const showViews = usePlatformFilter() !== 'linkedin'
   const all = posts.length > 0 && posts.every((p) => selected.has(p.id))
   const some = !all && posts.some((p) => selected.has(p.id))
   const head = (label: string, className: string, numeric = false) => (
@@ -51,7 +54,7 @@ export function PostTable({
 
   return (
     // Larguras do design (1136): fixas, e o tema fica com o resto; abaixo disso rola dentro do card.
-    <Table className="min-w-284 table-fixed">
+    <Table className={cn(showViews ? 'min-w-284' : 'min-w-265', 'table-fixed')}>
       <THead>
         <tr>
           <TH className="w-10 pr-0">
@@ -65,7 +68,7 @@ export function PostTable({
           <TH className="w-37.5 px-2">@</TH>
           <TH className="w-25 px-2">Formato</TH>
           {head('Data', 'w-18 px-2')}
-          {head('Views', 'w-19 px-2', true)}
+          {showViews && head('Views', 'w-19 px-2', true)}
           <TH numeric className="w-19 px-2">
             Curtidas
           </TH>
@@ -112,9 +115,11 @@ export function PostTable({
                 </span>
               </TCell>
               <TCell className="px-2 whitespace-nowrap text-text-secondary">{p.posted_at ? formatDay(p.posted_at) : '—'}</TCell>
-              <TCell numeric className="px-2 whitespace-nowrap">
-                <Metric value={p.views} metric="views" />
-              </TCell>
+              {showViews && (
+                <TCell numeric className="px-2 whitespace-nowrap">
+                  <Metric value={p.views} metric="views" />
+                </TCell>
+              )}
               <TCell numeric className="px-2 whitespace-nowrap">
                 <Metric value={p.likes} metric="likes" />
               </TCell>

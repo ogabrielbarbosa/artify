@@ -258,21 +258,34 @@ export function PostDetail({ id }: { id: string }) {
         ) : (
           <>
             <Breadcrumb post={post} />
-            <div className={cn('grid items-start gap-8', hasCover && 'lg:grid-cols-[320px_minmax(0,1fr)]')}>
-              {hasCover && (
-                <div className="mx-auto flex w-full max-w-80 flex-col gap-4 lg:mx-0">
-                  <PostCover post={post} />
-                  {!linkedin && <CaptionCard caption={post.caption} />}
-                </div>
-              )}
+            {linkedin ? (
+              // LinkedIn: o texto é a peça principal e a mídia, quando existe, vem logo abaixo dele.
               <div className="flex min-w-0 flex-col gap-5">
                 <PostIdentity post={post} />
-                {linkedin && <PostText text={post.caption} />}
+                <PostText text={post.caption} />
+                {hasCover && (
+                  <div className="w-full max-w-80">
+                    <PostCover post={post} />
+                  </div>
+                )}
                 <PostMetrics post={post} />
                 <OutlierPanel post={post} />
                 <SnapshotChart snapshots={post.snapshots} />
               </div>
-            </div>
+            ) : (
+              <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+                <div className="mx-auto flex w-full max-w-80 flex-col gap-4 lg:mx-0">
+                  <PostCover post={post} />
+                  <CaptionCard caption={post.caption} />
+                </div>
+                <div className="flex min-w-0 flex-col gap-5">
+                  <PostIdentity post={post} />
+                  <PostMetrics post={post} />
+                  <OutlierPanel post={post} />
+                  <SnapshotChart snapshots={post.snapshots} />
+                </div>
+              </div>
+            )}
             <AnalysisSections post={post} onReanalyze={runReanalyze} reanalyzing={reanalyze.isPending} />
             <ConfirmDialog
               open={confirming}

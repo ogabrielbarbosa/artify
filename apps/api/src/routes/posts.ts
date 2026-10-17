@@ -9,6 +9,7 @@ const IdsBody = z.object({ postIds: z.array(z.string()) })
 const SearchQuery = z.object({
   q: z.string().trim().min(1),
   kind: z.enum(['own', 'rival', 'reference']).optional(),
+  platform: z.enum(['instagram', 'linkedin']).optional(),
   limit: z.coerce.number().int().optional(),
 })
 
@@ -28,10 +29,11 @@ export function postRoutes(deps: ActionDeps) {
     .get('/posts/search', async (c) => {
       const parsed = SearchQuery.safeParse(c.req.query())
       if (!parsed.success) return invalidBody(c)
-      const { q, kind, limit } = parsed.data
+      const { q, kind, platform, limit } = parsed.data
       const hits = await searchPosts(deps, c.get('ctx'), {
         query: q,
         ...(kind === undefined ? {} : { kind }),
+        ...(platform === undefined ? {} : { platform }),
         ...(limit === undefined ? {} : { limit }),
       })
       return c.json({ hits })

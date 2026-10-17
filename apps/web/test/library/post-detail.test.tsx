@@ -36,6 +36,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
         return b
       },
       not: () => b,
+      or: () => b,
       lt: () => b,
       order: () => b,
       limit: () => b,

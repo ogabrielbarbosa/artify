@@ -2,7 +2,6 @@ import { useId } from 'react'
 import { NO_BASELINE_HINT, OutlierBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatCompact } from '@/lib/format'
-import { platformOf } from '@/lib/platform'
 import type { PostDetailData } from '@/lib/queries/posts'
 
 const BAR_MAX_PX = 80
@@ -42,7 +41,7 @@ export function OutlierPanel({ post }: { post: PostDetailData }) {
   const handle = `@${post.account.handle}`
   const hasBase = post.outlier_tier !== null
   const prior = post.priorValues
-  const engagement = post.score_metric === 'engagement' || platformOf(post) === 'linkedin'
+  const engagement = post.score_metric === 'engagement'
   const unit = engagement ? 'Pontos de engajamento' : 'Views'
   return (
     <section

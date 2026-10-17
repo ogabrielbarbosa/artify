@@ -36,8 +36,14 @@ vi.mock('../../src/lib/supabase-browser', () => {
         return b
       },
       is: () => b,
-      or: () => b,
-      not: () => b,
+      or: (expr: string) => {
+        db.filters.push([table, 'or', expr])
+        return b
+      },
+      not: (col: string, op: string, value: unknown) => {
+        db.filters.push([table, `not:${col}`, [op, value]])
+        return b
+      },
       gte: () => b,
       lt: () => b,
       order: () => b,
@@ -149,6 +155,7 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
   if (route === 'POST /v1/posts/analyze') {
     return /linkedin\.com|instagram\.com/.test(String(body.url)) ? json(202, { jobId: 'j-1' }) : json(400, { error: 'invalid_url' })
   }
+  if (route === 'GET /v1/posts/search') return json(200, { hits: [] })
   return json(404, { error: 'not_found' })
 }
 
@@ -237,6 +244,22 @@ describe('Biblioteca com LinkedIn', () => {
     expect(sessionStorage.getItem('biblioteca:query')).toContain('rede=linkedin')
   })
 
+  it('a busca semântica manda a rede para a API', async () => {
+    await renderPage('rede=linkedin&aba=meus&q=gancho')
+    await waitFor(() => expect(callsTo('GET', '/v1/posts/search')).toHaveLength(1))
+    const url = new URL(String(callsTo('GET', '/v1/posts/search')[0]![0]))
+    expect(url.searchParams.get('platform')).toBe('linkedin')
+    expect(url.searchParams.get('q')).toBe('gancho')
+  })
+
+  it('tabela na rede LinkedIn não tem a coluna Views', async () => {
+    db.tables.post_with_score!.push(post('ana', 'linkedin'))
+    await renderPage('rede=linkedin&aba=meus&vista=tabela')
+    const table = await screen.findByRole('table')
+    expect(within(table).queryByRole('columnheader', { name: 'Views' })).not.toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: 'Curtidas' })).toBeInTheDocument()
+  })
+
   it('analisar link aceita o LinkedIn e o texto de ajuda cita as duas redes', async () => {
     const user = await renderPage('aba=referencias&rede=linkedin')
     const input = screen.getByLabelText('Analisar link')
@@ -261,7 +284,7 @@ describe('Detalhe de post do LinkedIn', () => {
       </AppProviders>,
     )
     await screen.findByRole('heading', { name: 'Detalhe do post' })
-    await screen.findByRole('heading', { level: 2, name: 'in/ana' })
+    await screen.findByRole('heading', { level: 2, name: /ana/ })
   }
 
   it('post de texto mostra o texto inteiro, o gancho antes do ver mais e Abrir no LinkedIn', async () => {
@@ -297,5 +320,18 @@ describe('Detalhe de post do LinkedIn', () => {
     expect(screen.getByRole('list', { name: 'Slides' })).toBeInTheDocument()
     const back = screen.getByRole('link', { name: 'Biblioteca' })
     expect(back.getAttribute('href')).toContain('rede=linkedin')
+  })
+
+  it('a mídia vem abaixo do texto e a base do histograma só conta posts com engajamento', async () => {
+    await renderDetail(post('ana', 'linkedin', { format: 'image', thumbnail_url: 'https://img.test/a.jpg', analysis: [analysis()] }))
+    const text = screen.getByRole('region', { name: 'Texto do post' })
+    const cover = screen.getByRole('link', { name: /Abrir o post de in\/ana no LinkedIn/ })
+    expect(text.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(db.filters).toContainEqual(['post', 'or', 'likes.not.is.null,comments.not.is.null,shares.not.is.null'])
+  })
+
+  it('no Instagram a base do histograma exige views', async () => {
+    await renderDetail(post('ana', 'instagram', { analysis: [analysis()] }), '')
+    expect(db.filters).toContainEqual(['post', 'not:views', ['is', null]])
   })
 })

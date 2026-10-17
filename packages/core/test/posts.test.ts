@@ -208,6 +208,29 @@ describe('searchPosts', () => {
     expect(await searchPosts(deps, ctxOf(a), { query: 'x', limit: 1 })).toHaveLength(1)
   })
 
+  it('platform filtra a busca pela rede do post; desconhecida → invalid_body', async () => {
+    const a = await user()
+    const ig = await insertPost(a, await insertAccount(a, 'own'))
+    const [acc] = await adminSql<{ id: string }[]>`
+      insert into public.account (company_id, creator_id, platform, kind, handle, origin)
+      values (${a.companyId}, ${await creatorFor(a.companyId, 'rival')}, 'linkedin', 'rival', ${`in-${randomUUID().slice(0, 8)}`}, 'web')
+      returning id
+    `
+    const [li] = await adminSql<{ id: string }[]>`
+      insert into public.post (company_id, account_id, platform, external_id, format, analysis_status)
+      values (${a.companyId}, ${acc!.id}, 'linkedin', ${randomUUID()}, 'text', 'done')
+      returning id
+    `
+    await insertAnalysis(a, ig, basis(0))
+    await insertAnalysis(a, li!.id, basis(1))
+    const { deps } = fakeDeps({ embed: async () => basis(0) })
+
+    expect((await searchPosts(deps, ctxOf(a), { query: 'x' })).map((h) => h.postId).sort()).toEqual([ig, li!.id].sort())
+    expect((await searchPosts(deps, ctxOf(a), { query: 'x', platform: 'linkedin' })).map((h) => h.postId)).toEqual([li!.id])
+    expect((await searchPosts(deps, ctxOf(a), { query: 'x', platform: 'instagram' })).map((h) => h.postId)).toEqual([ig])
+    await expectActionError(searchPosts(deps, ctxOf(a), { query: 'x', platform: 'tiktok' as never }), 'invalid_body')
+  })
+
   it('query vazia ou kind desconhecido → invalid_body; embedding com dimensão errada lança', async () => {
     const a = await user()
     const { deps } = fakeDeps({ embed: async () => [1, 2, 3] })
