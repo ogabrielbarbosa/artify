@@ -222,7 +222,7 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
   id: r.id,
   title: r.title,
   status: r.status,
-  format: r.format,
+  format: r.format as CardOutput['format'], // provisório até as tools conhecerem os formatos do LinkedIn
   source_type: r.sourceType,
   origin: r.origin,
   origin_detail: r.originDetail,

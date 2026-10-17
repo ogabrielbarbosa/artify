@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '@repo/db'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import { ActionError, resolveRequestContext, type RequestContext } from '../../src/index.js'
 import { z } from 'zod'
 import { checkCollectRate, resolveAccountRef, resolveSubredditRef, runTool, type ToolDef } from '../../src/mcp/index.js'
@@ -40,7 +40,8 @@ beforeAll(async () => {
   const acc = async (companyId: string, handle: string) =>
     (
       await adminSql<{ id: string }[]>`
-      insert into account (company_id, kind, handle, origin) values (${companyId}, 'rival', ${handle}, 'web') returning id`
+      insert into account (company_id, creator_id, kind, handle, origin)
+      values (${companyId}, ${await creatorFor(companyId, 'rival')}, 'rival', ${handle}, 'web') returning id`
     )[0]!.id
   accountA = await acc(a.companyId, 'fulano')
   accountB = await acc(b.companyId, 'ciclano')

@@ -83,9 +83,16 @@ async function insertAccount(
   handle: string,
   displayName: string,
 ): Promise<string> {
+  let creatorId: string | null = null
+  if (kind !== 'reference') {
+    const [c] = await tx<{ id: string }[]>`
+      insert into public.creator (company_id, kind, display_name, origin, created_by)
+      values (${companyId}, ${kind}, ${displayName}, 'web', ${userId}) returning id`
+    creatorId = c!.id
+  }
   const [row] = await tx<{ id: string }[]>`
-    insert into public.account (company_id, kind, handle, display_name, status, last_synced_at, origin, created_by)
-    values (${companyId}, ${kind}, ${handle}, ${displayName}, 'active', now(), 'web', ${userId})
+    insert into public.account (company_id, creator_id, kind, handle, display_name, status, last_synced_at, origin, created_by)
+    values (${companyId}, ${creatorId}, ${kind}, ${handle}, ${displayName}, 'active', now(), 'web', ${userId})
     returning id`
   return row!.id
 }

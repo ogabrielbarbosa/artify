@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin, creatorFor } from '@repo/db/testing'
 import { ActionError, type ActionDeps, type JobsPort } from '../../src/index.js'
 import { clientLabel, getWorkspace, resolveToolCompany, runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
 
@@ -45,8 +45,8 @@ async function addCompany(u: U, name: string): Promise<string> {
 
 async function addAccount(companyId: string, kind: 'own' | 'rival' | 'reference', handle: string, status = 'active') {
   const [row] = await adminSql<{ id: string }[]>`
-    insert into public.account (company_id, kind, handle, status, origin)
-    values (${companyId}, ${kind}, ${handle}, ${status}, 'web') returning id
+    insert into public.account (company_id, creator_id, kind, handle, status, origin)
+    values (${companyId}, ${await creatorFor(companyId, kind)}, ${kind}, ${handle}, ${status}, 'web') returning id
   `
   return row!.id
 }

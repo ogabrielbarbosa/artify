@@ -1,7 +1,7 @@
 import { sql as dsql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
-import { adminSql, asAuthenticated, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+import { adminSql, asAuthenticated, createTestUser, creatorFor, databaseUrl, deleteTestUsers } from '../src/testing.js'
 
 type TestUser = { userId: string; companyId: string }
 type JobRow = { id: string; status: string; progress: number; total: number | null; finished_at: Date | null; started_at: Date | null }
@@ -132,11 +132,13 @@ describe('realtime', () => {
 })
 
 describe('normalização de handle e subreddit', () => {
-  const insertAccount = (handle: string) =>
-    withUser(sql, a.userId, (tx) =>
-      tx.execute(dsql`insert into account (company_id, kind, platform, handle, origin, created_by)
-        values (${a.companyId}, 'rival', 'instagram', ${handle}, 'web', ${a.userId})`),
+  const insertAccount = async (handle: string) => {
+    const creatorId = await creatorFor(a.companyId, 'rival')
+    return withUser(sql, a.userId, (tx) =>
+      tx.execute(dsql`insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+        values (${a.companyId}, ${creatorId}, 'rival', 'instagram', ${handle}, 'web', ${a.userId})`),
     )
+  }
   const insertSub = (name: string) =>
     withUser(sql, a.userId, (tx) =>
       tx.execute(dsql`insert into subreddit (company_id, name, origin, created_by)

@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
-import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin, creatorFor } from '@repo/db/testing'
 import { createApp } from '../src/app.js'
 import { createJobsPort } from '@repo/jobs'
 
@@ -163,12 +163,12 @@ describe('apps/api', () => {
   it('GET /v1/me inclui ownAccount', async () => {
     // Um rival na mesma company não conta como conta própria.
     await adminSql`
-      insert into public.account (company_id, kind, handle, origin)
-      values (${b.companyId}, 'rival', 'rival.da.b', 'web')
+      insert into public.account (company_id, creator_id, kind, handle, origin)
+      values (${b.companyId}, ${await creatorFor(b.companyId, 'rival')}, 'rival', 'rival.da.b', 'web')
     `
     const [own] = await adminSql<{ id: string }[]>`
-      insert into public.account (company_id, kind, handle, status, origin)
-      values (${b.companyId}, 'own', 'conta.da.b', 'not_found', 'web')
+      insert into public.account (company_id, creator_id, kind, handle, status, origin)
+      values (${b.companyId}, ${await creatorFor(b.companyId, 'own')}, 'own', 'conta.da.b', 'not_found', 'web')
       returning id
     `
     const res = await get('/v1/me', bearer(b))

@@ -1,7 +1,7 @@
 import { sql as dsql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
-import { adminSql, asAuthenticated, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+import { adminSql, asAuthenticated, createTestUser, creatorFor, databaseUrl, deleteTestUsers } from '../src/testing.js'
 
 type TestUser = { userId: string; companyId: string }
 type Seeded = TestUser & { accountId: string; postId: string; subredditId: string; redditPostId: string }
@@ -44,9 +44,11 @@ async function seed(u: TestUser, tag: string): Promise<Seeded> {
   const [job] = await adminSql`
     insert into job (company_id, kind, origin, created_by)
     values (${c}, 'ingest_account', 'web', ${u.userId}) returning id`
+  const ownCreator = await creatorFor(c, 'own')
+  rivalCreatorOf[c] = (await creatorFor(c, 'rival'))!
   const [account] = await adminSql`
-    insert into account (company_id, kind, platform, handle, origin, created_by)
-    values (${c}, 'own', 'instagram', ${`perfil_${tag}`}, 'web', ${u.userId}) returning id`
+    insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+    values (${c}, ${ownCreator}, 'own', 'instagram', ${`perfil_${tag}`}, 'web', ${u.userId}) returning id`
   await adminSql`
     insert into account_snapshot (company_id, account_id, captured_at, followers)
     values (${c}, ${account!.id}, now(), 100)`
@@ -80,12 +82,15 @@ async function seed(u: TestUser, tag: string): Promise<Seeded> {
   }
 }
 
+/** Creator rival de cada company seedada, para o insert de `account`. */
+const rivalCreatorOf: Record<string, string> = {}
+
 /** Insert válido em cada tabela que o usuário escreve, com a company indicada. */
 function userInsert(table: string, companyId: string, userId: string) {
   switch (table) {
     case 'account':
-      return dsql`insert into account (company_id, kind, platform, handle, origin, created_by)
-        values (${companyId}, 'rival', 'instagram', 'rival_x', 'web', ${userId})`
+      return dsql`insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+        values (${companyId}, ${rivalCreatorOf[companyId]}, 'rival', 'instagram', 'rival_x', 'web', ${userId})`
     case 'subreddit':
       return dsql`insert into subreddit (company_id, name, origin, created_by)
         values (${companyId}, 'sub_x', 'web', ${userId})`
@@ -265,10 +270,11 @@ describe('integridade', () => {
   })
 
   it('segunda conta own na mesma company é rejeitada', async () => {
+    const ownCreatorId = await creatorFor(a.companyId, 'own')
     const msg = await pgErrorOf(
       withUser(sql, a.userId, (tx) =>
-        tx.execute(dsql`insert into account (company_id, kind, platform, handle, origin)
-          values (${a.companyId}, 'own', 'instagram', 'outra_own', 'web')`),
+        tx.execute(dsql`insert into account (company_id, creator_id, kind, platform, handle, origin)
+          values (${a.companyId}, ${ownCreatorId}, 'own', 'instagram', 'outra_own', 'web')`),
       ),
     )
     expect(msg).toMatch(/duplicate key value violates unique constraint/)

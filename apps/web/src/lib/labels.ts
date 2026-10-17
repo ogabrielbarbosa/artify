@@ -27,7 +27,14 @@ export type JobKind =
 export const LABELS = {
   accountKind: { own: 'Minha conta', rival: 'Rival', reference: 'Referência' },
   accountStatus: { active: 'Ativa', not_found: 'Não encontrada', paused: 'Pausada' },
-  postFormat: { reel: 'Reel', carousel: 'Carrossel', image: 'Imagem' },
+  postFormat: {
+    reel: 'Reel',
+    carousel: 'Carrossel',
+    image: 'Imagem',
+    text: 'Texto',
+    document: 'Documento',
+    video: 'Vídeo',
+  },
   analysisStatus: { pending: 'Analisando', done: 'Analisado', failed: 'Falhou' },
   outlierTier: {
     viral: 'Viral',
@@ -38,7 +45,14 @@ export const LABELS = {
     none: 'Sem base',
   },
   cardStatus: { idea: 'Ideia', script: 'Roteiro', ready: 'Pronto para gravar', published: 'Publicado' },
-  cardFormat: { reel: 'Reel', carousel: 'Carrossel' },
+  cardFormat: {
+    reel: 'Reel',
+    carousel: 'Carrossel',
+    text: 'Texto',
+    image: 'Imagem',
+    document: 'Documento',
+    video: 'Vídeo',
+  },
   cardSource: { own: 'Meu post', rival: 'Rival', reference: 'Referência', reddit: 'Reddit', free: 'Livre' },
   jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou' },
   jobKind: {

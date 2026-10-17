@@ -5,6 +5,7 @@ import {
   adminSql,
   asAuthenticated,
   createTestUser,
+  creatorFor,
   databaseUrl,
   deleteTestUsers,
   makePlatformAdmin,
@@ -26,9 +27,10 @@ let seq = 0
 const uniq = (p: string) => `${p}_${a.userId.slice(0, 8)}_${++seq}`
 
 async function newAccount(u: TestUser, kind: 'own' | 'rival' | 'reference', handle?: string): Promise<string> {
+  const creatorId = await creatorFor(u.companyId, kind, `Nome ${kind}`)
   const [row] = await adminSql<{ id: string }[]>`
-    insert into account (company_id, kind, platform, handle, display_name, origin, created_by)
-    values (${u.companyId}, ${kind}::account_kind, 'instagram', ${handle ?? uniq(kind)}, ${`Nome ${kind}`}, 'web', ${u.userId})
+    insert into account (company_id, creator_id, kind, platform, handle, display_name, origin, created_by)
+    values (${u.companyId}, ${creatorId}, ${kind}::account_kind, 'instagram', ${handle ?? uniq(kind)}, ${`Nome ${kind}`}, 'web', ${u.userId})
     returning id`
   return row!.id
 }

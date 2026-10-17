@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from 'vitest'
 import type { Sql } from '@repo/db'
-import { adminSql } from '@repo/db/testing'
+import { adminSql, creatorFor } from '@repo/db/testing'
 import type { ActionDeps, JobsPort } from '../../src/index.js'
 import { runTool, TOOLS, type ToolContext, type ToolErrorMeta } from '../../src/mcp/index.js'
 
@@ -44,6 +44,7 @@ export const makeCaller = (sql: Sql, jobs: JobsPort = noJobs) => {
 
 export async function account(companyId: string, kind: 'own' | 'rival' | 'reference', handle: string) {
   const [row] = await adminSql<{ id: string }[]>`
-    insert into public.account (company_id, kind, handle, origin) values (${companyId}, ${kind}, ${handle}, 'web') returning id`
+    insert into public.account (company_id, creator_id, kind, handle, origin)
+    values (${companyId}, ${await creatorFor(companyId, kind)}, ${kind}, ${handle}, 'web') returning id`
   return row!.id
 }

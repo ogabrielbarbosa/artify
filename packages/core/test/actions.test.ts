@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import {
   ActionError,
   addAccount,
@@ -69,8 +69,8 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
 
 async function insertAccount(u: U, handle: string, kind: 'own' | 'rival' | 'reference'): Promise<string> {
   const [row] = await adminSql<{ id: string }[]>`
-    insert into public.account (company_id, kind, handle, origin, created_by)
-    values (${u.companyId}, ${kind}, ${handle}, 'web', ${u.userId})
+    insert into public.account (company_id, creator_id, kind, handle, origin, created_by)
+    values (${u.companyId}, ${await creatorFor(u.companyId, kind)}, ${kind}, ${handle}, 'web', ${u.userId})
     returning id
   `
   return row!.id

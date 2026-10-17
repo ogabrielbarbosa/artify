@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
-import { createTestUser } from '@repo/db/testing'
+import { createTestUser, creatorFor } from '@repo/db/testing'
 import { createJob, type JobKind } from '../src/store/jobs.js'
 import { testSql } from './fakes.js'
 
@@ -18,11 +18,13 @@ export async function insertAccount(
   u: { userId: string; companyId: string },
   a: { handle?: string; kind?: 'own' | 'rival' | 'reference'; status?: 'active' | 'not_found' | 'paused' } = {},
 ): Promise<string> {
+  const kind = a.kind ?? 'own'
   const [row] = await db()
     .insert(schema.account)
     .values({
       companyId: u.companyId,
-      kind: a.kind ?? 'own',
+      creatorId: await creatorFor(u.companyId, kind),
+      kind,
       handle: a.handle ?? 'ogabarbosa',
       status: a.status ?? 'active',
       origin: 'web',

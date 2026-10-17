@@ -79,3 +79,24 @@ export function asAuthenticated<T>(
     return fn(tx)
   }) as Promise<T>
 }
+
+/**
+ * Creator da conta de teste: `reference` não tem (null); `own` reaproveita o creator próprio
+ * da company (cria se faltar); `rival` cria um novo. Use no `creator_id` do insert em `account`.
+ */
+export async function creatorFor(
+  companyId: string,
+  kind: 'own' | 'rival' | 'reference',
+  name = 'Pessoa de teste',
+): Promise<string | null> {
+  if (kind === 'reference') return null
+  if (kind === 'own') {
+    const [own] = await adminSql<{ id: string }[]>`
+      select id from public.creator where company_id = ${companyId} and kind = 'own'`
+    if (own) return own.id
+  }
+  const [row] = await adminSql<{ id: string }[]>`
+    insert into public.creator (company_id, kind, display_name, origin)
+    values (${companyId}, ${kind}, ${name}, 'web') returning id`
+  return row!.id
+}

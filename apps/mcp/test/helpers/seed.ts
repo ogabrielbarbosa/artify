@@ -28,9 +28,12 @@ export async function seedCompany(companyId: string, userId: string, tag: string
 
   return adminSql.begin(async (tx) => {
     const account = async (kind: 'own' | 'rival', h: string, followers: number) => {
+      const [creator] = await tx<{ id: string }[]>`
+        insert into public.creator (company_id, kind, display_name, origin, created_by)
+        values (${companyId}, ${kind}, ${h}, 'web', ${userId}) returning id`
       const [row] = await tx<{ id: string }[]>`
-        insert into public.account (company_id, kind, handle, display_name, status, last_synced_at, origin, created_by)
-        values (${companyId}, ${kind}, ${h}, ${h}, 'active', now(), 'web', ${userId}) returning id`
+        insert into public.account (company_id, creator_id, kind, handle, display_name, status, last_synced_at, origin, created_by)
+        values (${companyId}, ${creator!.id}, ${kind}, ${h}, ${h}, 'active', now(), 'web', ${userId}) returning id`
       // Perfil como o sync_profile grava (a foto é só o caminho no bucket `avatars`).
       await tx`
         update public.account

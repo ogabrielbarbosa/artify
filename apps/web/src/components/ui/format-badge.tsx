@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Clapperboard, GalleryHorizontalEnd, Image } from 'lucide-react'
+import { Clapperboard, FileText, GalleryHorizontalEnd, Image, Type, Video } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { LABELS, type PostFormat } from '@/lib/labels'
 
@@ -8,6 +8,9 @@ export const FORMAT_ICONS: Record<PostFormat, LucideIcon> = {
   reel: Clapperboard,
   carousel: GalleryHorizontalEnd,
   image: Image,
+  text: Type,
+  document: FileText,
+  video: Video,
 }
 
 /** Formato do post, por cima da capa. */

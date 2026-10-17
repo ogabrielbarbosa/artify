@@ -1,7 +1,7 @@
 import { sql as dsql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+import { adminSql, createTestUser, creatorFor, databaseUrl, deleteTestUsers } from '../src/testing.js'
 
 type Row = { external_id: string; baseline_median: string | null; outlier_score: string | null; outlier_tier: string | null }
 
@@ -12,9 +12,10 @@ const created: string[] = []
 const T0 = Date.UTC(2026, 0, 1)
 
 async function newAccount(companyId: string, userId: string, handle: string): Promise<string> {
+  const creatorId = await creatorFor(companyId, 'rival')
   const [row] = await adminSql`
-    insert into account (company_id, kind, platform, handle, origin, created_by)
-    values (${companyId}, 'rival', 'instagram', ${handle}, 'web', ${userId}) returning id`
+    insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+    values (${companyId}, ${creatorId}, 'rival', 'instagram', ${handle}, 'web', ${userId}) returning id`
   return row!.id
 }
 

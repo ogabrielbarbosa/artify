@@ -23,12 +23,13 @@ import { company, profile } from './tenancy.js'
 // As FKs compostas anuláveis são `on delete set null (x_id)` no banco; o Drizzle
 // não expressa a lista de colunas e descreve só `set null`.
 
-export const platform = pgEnum('platform', ['instagram'])
+export const platform = pgEnum('platform', ['instagram', 'linkedin'])
+export const creatorKind = pgEnum('creator_kind', ['own', 'rival'])
 export const accountKind = pgEnum('account_kind', ['own', 'rival', 'reference'])
 export const accountStatus = pgEnum('account_status', ['active', 'not_found', 'paused'])
-export const postFormat = pgEnum('post_format', ['reel', 'carousel', 'image'])
+export const postFormat = pgEnum('post_format', ['reel', 'carousel', 'image', 'text', 'document', 'video'])
 export const cardStatus = pgEnum('card_status', ['idea', 'script', 'ready', 'published'])
-export const cardFormat = pgEnum('card_format', ['reel', 'carousel'])
+export const cardFormat = pgEnum('card_format', ['reel', 'carousel', 'text', 'image', 'document', 'video'])
 export const cardSource = pgEnum('card_source', ['own', 'rival', 'reference', 'reddit', 'free'])
 export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded', 'failed'])
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
@@ -52,10 +53,27 @@ const originColumns = () => ({
   createdBy: uuid('created_by').references(() => profile.id, { onDelete: 'set null' }),
 })
 
+export const creator = pgTable(
+  'creator',
+  {
+    ...common(),
+    kind: creatorKind('kind').notNull(),
+    displayName: text('display_name').notNull(),
+    notes: text('notes'),
+    updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+    ...originColumns(),
+  },
+  (t) => [
+    unique().on(t.companyId, t.id),
+    uniqueIndex('creator_one_own_per_company').on(t.companyId).where(sql`kind = 'own'`),
+  ],
+)
+
 export const account = pgTable(
   'account',
   {
     ...common(),
+    creatorId: uuid('creator_id'),
     kind: accountKind('kind').notNull(),
     platform: platform('platform').notNull().default('instagram'),
     handle: text('handle').notNull(),
@@ -68,6 +86,7 @@ export const account = pgTable(
     category: text('category'),
     avatarPath: text('avatar_path'),
     avatarSourceId: text('avatar_source_id'),
+    platformData: jsonb('platform_data').notNull().default({}),
     status: accountStatus('status').notNull().default('active'),
     lastSyncedAt: timestamp('last_synced_at', tz),
     ...originColumns(),
@@ -75,7 +94,13 @@ export const account = pgTable(
   (t) => [
     unique().on(t.companyId, t.id),
     unique().on(t.companyId, t.platform, t.handle),
-    uniqueIndex('account_one_own_per_company').on(t.companyId).where(sql`kind = 'own'`),
+    foreignKey({ columns: [t.companyId, t.creatorId], foreignColumns: [creator.companyId, creator.id] }).onDelete(
+      'cascade',
+    ),
+    check('account_creator_required', sql`(kind = 'reference') = (creator_id is null)`),
+    uniqueIndex('account_one_own_per_platform').on(t.companyId, t.platform).where(sql`kind = 'own'`),
+    uniqueIndex('account_one_per_creator_platform').on(t.creatorId, t.platform),
+    index('account_creator_id_idx').on(t.creatorId),
   ],
 )
 
@@ -95,6 +120,7 @@ export const accountSnapshot = pgTable(
     isBusiness: boolean('is_business'),
     category: text('category'),
     avatarPath: text('avatar_path'),
+    platformData: jsonb('platform_data').notNull().default({}),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -155,6 +181,7 @@ export const post = pgTable(
     analysisStatus: analysisStatus('analysis_status').notNull().default('pending'),
     analysisError: text('analysis_error'),
     firstJobId: uuid('first_job_id'),
+    platformData: jsonb('platform_data').notNull().default({}),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -258,6 +285,8 @@ export const pipelineCard = pgTable(
   {
     ...common(),
     status: cardStatus('status').notNull().default('idea'),
+    platform: platform('platform').notNull().default('instagram'),
+    siblingGroupId: uuid('sibling_group_id'),
     format: cardFormat('format').notNull().default('reel'),
     title: text('title').notNull(),
     sourceType: cardSource('source_type').notNull().default('free'),
@@ -284,6 +313,11 @@ export const pipelineCard = pgTable(
     index('pipeline_card_source_post_id_idx').on(t.sourcePostId),
     index('pipeline_card_source_reddit_post_id_idx').on(t.sourceRedditPostId),
     index('pipeline_card_published_post_id_idx').on(t.publishedPostId),
+    index('pipeline_card_sibling_group_id_idx').on(t.siblingGroupId),
+    check(
+      'pipeline_card_format_by_platform',
+      sql`(platform = 'instagram' and format::text in ('reel', 'carousel')) or (platform = 'linkedin' and format::text in ('text', 'image', 'document', 'video'))`,
+    ),
   ],
 )
 

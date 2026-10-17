@@ -1,7 +1,7 @@
 import { sql as dsql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
-import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+import { adminSql, createTestUser, creatorFor, databaseUrl, deleteTestUsers } from '../src/testing.js'
 
 type TestUser = { userId: string; companyId: string }
 
@@ -26,9 +26,10 @@ beforeAll(async () => {
   const ua = await createTestUser({ companyName: 'Perfil A' })
   const ub = await createTestUser({ companyName: 'Perfil B' })
   created.push(ua.userId, ub.userId)
+  const ownCreator = await creatorFor(ua.companyId, 'own')
   const [account] = await adminSql`
-    insert into account (company_id, kind, platform, handle, origin, created_by)
-    values (${ua.companyId}, 'own', 'instagram', ${`perfil_${ua.userId.slice(0, 8)}`}, 'web', ${ua.userId})
+    insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+    values (${ua.companyId}, ${ownCreator}, 'own', 'instagram', ${`perfil_${ua.userId.slice(0, 8)}`}, 'web', ${ua.userId})
     returning id`
   a = { ...ua, accountId: account!.id }
   b = ub
@@ -57,9 +58,10 @@ describe('perfil da conta', () => {
   })
 
   it('is_verified e is_business da account são false por padrão', async () => {
+    const rival = await creatorFor(a.companyId, 'rival')
     const [acc] = await adminSql`
-      insert into account (company_id, kind, platform, handle, origin, created_by)
-      values (${a.companyId}, 'rival', 'instagram', ${`padrao_${a.userId.slice(0, 8)}`}, 'web', ${a.userId})
+      insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+      values (${a.companyId}, ${rival}, 'rival', 'instagram', ${`padrao_${a.userId.slice(0, 8)}`}, 'web', ${a.userId})
       returning is_verified, is_business`
     expect(acc).toMatchObject({ is_verified: false, is_business: false })
   })

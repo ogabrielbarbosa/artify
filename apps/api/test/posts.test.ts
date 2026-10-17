@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AiPort } from '@repo/core'
 import { createSql, type Sql } from '@repo/db'
-import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { adminSql, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import { createJobsPort, type Enqueue } from '@repo/jobs'
 import { createApp } from '../src/app.js'
 
@@ -63,8 +63,8 @@ function call(app: ReturnType<typeof createApp>, u: TestUser, method: string, pa
 
 async function insertPost(u: TestUser, embedding?: number[]): Promise<string> {
   const [acc] = await adminSql<{ id: string }[]>`
-    insert into public.account (company_id, kind, handle, origin)
-    values (${u.companyId}, 'own', ${`own-${randomUUID().slice(0, 8)}`}, 'web')
+    insert into public.account (company_id, creator_id, kind, handle, origin)
+    values (${u.companyId}, ${await creatorFor(u.companyId, 'own')}, 'own', ${`own-${randomUUID().slice(0, 8)}`}, 'web')
     on conflict do nothing
     returning id
   `

@@ -1,10 +1,36 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
-import { schema, withUser } from '@repo/db'
+import { schema, withUser, type Tx } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { normalizeHandle, normalizePostUrl } from '../normalize.js'
 import { ActionError, isUniqueViolation, isUuid, originOf, type ActionDeps } from './deps.js'
 
 export type AccountRow = typeof schema.account.$inferSelect
+
+/**
+ * Creator da conta nova (provisório até o addAccount multiplataforma): a conta
+ * própria reaproveita o creator próprio da company (cria se faltar); o rival
+ * ganha um creator novo. O nome é o handle.
+ */
+async function creatorFor(
+  tx: Tx,
+  companyId: string,
+  kind: 'own' | 'rival',
+  handle: string,
+  origin: ReturnType<typeof originOf>,
+): Promise<string> {
+  if (kind === 'own') {
+    const [own] = await tx
+      .select({ id: schema.creator.id })
+      .from(schema.creator)
+      .where(and(eq(schema.creator.companyId, companyId), eq(schema.creator.kind, 'own')))
+    if (own) return own.id
+  }
+  const [row] = await tx
+    .insert(schema.creator)
+    .values({ companyId, kind, displayName: handle, ...origin })
+    .returning({ id: schema.creator.id })
+  return row!.id
+}
 
 /**
  * Cadastra conta própria ou rival e dispara a ingestão completa. Um handle que
@@ -37,17 +63,18 @@ export async function addAccount(
     if (existing && existing.kind !== 'reference') throw new ActionError('account_exists')
 
     try {
+      const creatorId = await creatorFor(tx, ctx.companyId, a.kind, handle, origin)
       if (existing) {
         const [promoted] = await tx
           .update(schema.account)
-          .set({ kind: a.kind })
+          .set({ kind: a.kind, creatorId })
           .where(and(eq(schema.account.id, existing.id), eq(schema.account.companyId, ctx.companyId)))
           .returning()
         return promoted!
       }
       const [row] = await tx
         .insert(schema.account)
-        .values({ companyId: ctx.companyId, platform: 'instagram', handle, kind: a.kind, ...origin })
+        .values({ companyId: ctx.companyId, platform: 'instagram', handle, kind: a.kind, creatorId, ...origin })
         .returning()
       return row!
     } catch (err) {

@@ -224,7 +224,8 @@ export async function updatePipelineCard(
       patch.content = parseContent(a.format, a.content ?? {})
     } else if (a.content !== undefined) {
       const base = current.content && typeof current.content === 'object' ? current.content : {}
-      patch.content = parseContent(current.format, { ...base, ...a.content })
+      // Provisório: o banco já aceita os formatos do LinkedIn, o core ainda só edita reel/carousel.
+      patch.content = parseContent(current.format as CardFormat, { ...base, ...a.content })
     }
 
     if (a.status !== undefined) patch.status = a.status
