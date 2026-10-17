@@ -5,7 +5,7 @@ import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { INGEST_POST_LIMIT } from '../src/config.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
 import { incrementProgress } from '../src/store/jobs.js'
-import { endTestSql, testSql, FIXED_NOW, fakeDeps, fakeInstagram, fakeSource, fixturePosts, fixtureProfile } from './fakes.js'
+import { endTestSql, testSql, FIXED_NOW, fakeDeps, fakeInstagram, fakeSource, fixtureLiPosts, fixtureLiProfile, fixturePosts, fixtureProfile } from './fakes.js'
 import { created, db, getAccount, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
 
 afterAll(async () => {
@@ -44,6 +44,22 @@ describe('ingestAccount', () => {
     expect(linkedin.calls.fetchPosts[0]!.handle).toBe('fulana')
     expect(deps.instagram.calls.fetchPosts).toEqual([])
     expect(deps.instagram.calls.fetchProfile).toEqual([])
+  })
+
+  it('coleta de ponta a ponta de conta LinkedIn', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u, { platform: 'linkedin', handle: 'maria-silva' })
+    const jobId = await newJob(u, accountId)
+    const li = fakeSource('linkedin', { profile: fixtureLiProfile(), posts: await fixtureLiPosts() })
+    const deps = fakeDeps({ linkedin: li })
+    await ingestAccount(deps, { accountId, companyId: u.companyId, jobId })
+
+    const posts = await postsOf(u.companyId, accountId)
+    expect(posts).toHaveLength(4)
+    expect(posts.map((p) => p.format).sort()).toEqual(['document', 'image', 'text', 'video'])
+    expect(posts.every((p) => p.platform === 'linkedin')).toBe(true)
+    expect(deps.enqueued.filter((c) => c.queue === 'analyze_post')).toHaveLength(4)
+    expect(await getJob(jobId)).toMatchObject({ status: 'running', total: 4 })
   })
 
   it('grava platform_data do post e do perfil', async () => {

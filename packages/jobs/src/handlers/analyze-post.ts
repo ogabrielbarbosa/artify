@@ -1,6 +1,6 @@
 import { and, eq, ne, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
-import { analyzeReel, analyzeSlides } from '../analysis/analyze.js'
+import { analyzeReel, analyzeSlides, analyzeText } from '../analysis/analyze.js'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { DownloadError } from '../media.js'
 import { incrementProgress } from '../store/jobs.js'
@@ -36,8 +36,9 @@ const embeddingText = (summary: string | null, hook: string | null | undefined) 
     .join(' ')
 
 /**
- * Worker de `analyze_post`. Reel vai pelo vídeo inteiro, carrossel e imagem
- * pelos slides. Download recusado (link expirado, post apagado) e post sem
+ * Worker de `analyze_post`. O caminho vem de `post_media_kind(platform, format)`:
+ * vídeo vai inteiro, slides (carrossel, imagem, documento) pelas imagens, texto
+ * pela legenda. Vídeo ou slides sem mídia caem no texto se houver legenda. Download recusado (link expirado, post apagado) e post sem
  * mídia são definitivos: o post fica `failed` e o job pai avança. Qualquer
  * outro erro lança e o pg-boss faz o retry. Cada execução que termina avança o
  * job exatamente uma vez, mesmo quando a análise desse (post, model) já existia.
@@ -47,7 +48,12 @@ const embeddingText = (summary: string | null, hook: string | null | undefined) 
 export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise<void> {
   const db = createServiceDb(deps.sql)
   const [post] = await db
-    .select({ format: schema.post.format, caption: schema.post.caption })
+    .select({
+      platform: schema.post.platform,
+      caption: schema.post.caption,
+      // O mapeamento formato → mídia vive no banco (migration), não aqui.
+      kind: dsql<'video' | 'slides' | 'text'>`public.post_media_kind(${schema.post.platform}, ${schema.post.format})`,
+    })
     .from(schema.post)
     .where(and(eq(schema.post.id, data.postId), eq(schema.post.companyId, data.companyId)))
   if (!post) {
@@ -59,9 +65,14 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
   let fields: AnalysisFields
   let hook: string | null | undefined
   try {
-    if (post.format === 'reel') {
-      if (!data.media.videoUrl) return markAnalysisFailed(deps, data, 'no_media')
-      const r = await analyzeReel(deps, { caption: post.caption, videoUrl: data.media.videoUrl })
+    // Vídeo sem URL ou slides sem imagens: com legenda, o texto ainda dá o que analisar.
+    let kind = post.kind
+    if (kind === 'video' && !data.media.videoUrl) kind = 'text'
+    if (kind === 'slides' && data.media.slideUrls.length === 0) kind = 'text'
+    if (kind === 'text' && !post.caption?.trim()) return markAnalysisFailed(deps, data, 'no_media')
+
+    if (kind === 'video') {
+      const r = await analyzeReel(deps, { platform: post.platform, caption: post.caption, videoUrl: data.media.videoUrl! })
       fields = {
         transcript: r.transcript,
         slides: null,
@@ -81,9 +92,12 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
         cta: r.cta,
       }
       hook = r.spoken_hook
-    } else {
-      if (data.media.slideUrls.length === 0) return markAnalysisFailed(deps, data, 'no_media')
-      const s = await analyzeSlides(deps, { caption: post.caption, slideUrls: data.media.slideUrls })
+    } else if (kind === 'slides') {
+      const s = await analyzeSlides(deps, {
+        platform: post.platform,
+        caption: post.caption,
+        slideUrls: data.media.slideUrls,
+      })
       fields = {
         transcript: null,
         slides: s.slides,
@@ -94,6 +108,24 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
         cta: s.cta,
       }
       hook = s.slides[0]?.text
+    } else {
+      const t = await analyzeText(deps, {
+        platform: post.platform,
+        caption: post.caption!,
+        imageUrls: data.media.slideUrls,
+      })
+      fields = {
+        transcript: null,
+        slides: null,
+        hookFramework: t.hook_framework,
+        hookStructure: t.hook_structure,
+        textHook: t.text_hook,
+        topic: t.topic,
+        topicSummary: t.topic_summary,
+        contentStructure: t.content_structure,
+        cta: t.cta,
+      }
+      hook = t.text_hook
     }
   } catch (err) {
     if (err instanceof DownloadError) return markAnalysisFailed(deps, data, `download_failed: HTTP ${err.status}`)

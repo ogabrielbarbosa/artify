@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import type { AI, MediaInput } from '@repo/integrations'
-import { analyzeReel, analyzeSlides, REEL_PROMPT, SLIDES_PROMPT } from '../src/analysis/analyze.js'
+import { analyzeReel, analyzeSlides, analyzeText, REEL_PROMPT, SLIDES_PROMPT, TEXT_PROMPT } from '../src/analysis/analyze.js'
 import { ReelAnalysis, SlidesAnalysis } from '../src/analysis/schemas.js'
 import type { AnalyzePostData } from '../src/deps.js'
 import { analyzePost, markAnalysisFailed } from '../src/handlers/analyze-post.js'
@@ -60,6 +60,8 @@ afterAll(async () => {
   await endTestSql()
   await adminSql.end()
 })
+
+const IG_CONTEXT = 'post do Instagram'
 
 // --- Fakes ------------------------------------------------------------------
 
@@ -124,9 +126,13 @@ beforeEach(async () => {
 
 // --- Cenário no banco -------------------------------------------------------
 
-async function scenario(format: 'reel' | 'carousel' | 'image', opts: { total?: number; posts?: number } = {}) {
+async function scenario(
+  format: 'reel' | 'carousel' | 'image' | 'text' | 'document' | 'video',
+  opts: { total?: number; posts?: number; platform?: 'instagram' | 'linkedin'; caption?: string | null } = {},
+) {
   const u = await newCompany()
-  const accountId = await insertAccount(u)
+  const platform = opts.platform ?? 'instagram'
+  const accountId = await insertAccount(u, { platform })
   const jobId = await newJob(u, accountId)
   const n = opts.posts ?? 1
   const rows = await db()
@@ -135,9 +141,10 @@ async function scenario(format: 'reel' | 'carousel' | 'image', opts: { total?: n
       Array.from({ length: n }, (_, i) => ({
         companyId: u.companyId,
         accountId,
+        platform,
         externalId: `${format}-${i}-${crypto.randomUUID().slice(0, 8)}`,
         format,
-        caption: 'Legenda do post #ia',
+        caption: opts.caption === undefined ? 'Legenda do post #ia' : opts.caption,
         firstJobId: jobId,
       })),
     )
@@ -247,6 +254,7 @@ describe('analyzeReel / analyzeSlides', () => {
   it('o limite de download vem de JobDeps.downloadMaxBytes (env da api)', async () => {
     const { ai, calls } = recordingAI(reelResult)
     const err = await analyzeReel(fakeDeps({ ai, tmpDir: tmp, downloadMaxBytes: 10 }), {
+      platform: 'instagram',
       caption: null,
       videoUrl: `${base}/ct/reel.mp4`,
     }).catch((e) => e)
@@ -257,10 +265,10 @@ describe('analyzeReel / analyzeSlides', () => {
 
   it('reel: uma chamada com system = reel.md, legenda no texto e o vídeo como media', async () => {
     const { ai, calls } = recordingAI(reelResult)
-    const out = await analyzeReel(fakeDeps({ ai, tmpDir: tmp }), { caption: 'minha legenda', videoUrl: `${base}/ct/reel.mp4` })
+    const out = await analyzeReel(fakeDeps({ ai, tmpDir: tmp }), { platform: 'instagram', caption: 'minha legenda', videoUrl: `${base}/ct/reel.mp4` })
     expect(out).toEqual(reelResult)
     expect(calls).toHaveLength(1)
-    expect(calls[0]!.system).toBe(REEL_PROMPT)
+    expect(calls[0]!.system).toBe(REEL_PROMPT.replaceAll('{{platform}}', IG_CONTEXT))
     expect(calls[0]!.text).toContain('minha legenda')
     expect(calls[0]!.media).toHaveLength(1)
     expect(calls[0]!.media[0]!.mimeType).toBe('video/mp4')
@@ -269,9 +277,104 @@ describe('analyzeReel / analyzeSlides', () => {
 
   it('legenda nula não vira "null" no texto', async () => {
     const { ai, calls } = recordingAI(slidesResult)
-    await analyzeSlides(fakeDeps({ ai, tmpDir: tmp }), { caption: null, slideUrls: [`${base}/ct/slide-1.jpg`] })
+    await analyzeSlides(fakeDeps({ ai, tmpDir: tmp }), { platform: 'instagram', caption: null, slideUrls: [`${base}/ct/slide-1.jpg`] })
     expect(calls[0]!.text).not.toContain('null')
-    expect(calls[0]!.system).toBe(SLIDES_PROMPT)
+    expect(calls[0]!.system).toBe(SLIDES_PROMPT.replaceAll('{{platform}}', IG_CONTEXT))
+  })
+})
+
+const textResult = {
+  text_hook: 'Ninguém te conta isso sobre liderança.',
+  hook_framework: 'Ninguém te conta X sobre Y',
+  hook_structure: 'Secret Reveal',
+  topic: 'Liderança',
+  topic_summary: 'Conta o que ninguém diz sobre liderar equipes.',
+  content_structure: 'Story',
+  cta: 'Comente "eu" para receber o guia',
+}
+
+describe('analyzePost: caminho pela mídia', () => {
+  it('post de texto do LinkedIn usa o prompt de texto', async () => {
+    const s = await scenario('text', { platform: 'linkedin', caption: 'Ninguém te conta isso sobre liderança.\n\nMais texto.' })
+    const { ai, calls, embeds } = recordingAI(textResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [] },
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.system).toContain("antes do 'ver mais'")
+    expect(calls[0]!.system).not.toContain('{{platform}}')
+    expect(calls[0]!.system).toContain(TEXT_PROMPT.split('{{platform}}')[0]!)
+    expect(calls[0]!.text).toContain('Ninguém te conta isso sobre liderança.')
+    expect(calls[0]!.media).toHaveLength(0)
+    const [a] = await analysesOf(s.postIds[0]!)
+    expect(a).toMatchObject({
+      textHook: textResult.text_hook,
+      spokenHook: null,
+      transcript: null,
+      slides: null,
+      hookFramework: textResult.hook_framework,
+      hookStructure: textResult.hook_structure,
+      topicSummary: textResult.topic_summary,
+      cta: textResult.cta,
+    })
+    expect(embeds).toEqual([`${textResult.topic_summary} ${textResult.text_hook}`])
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+  })
+
+  it('documento do LinkedIn vai pelos slides', async () => {
+    const s = await scenario('document', { platform: 'linkedin' })
+    const { ai, calls } = recordingAI(slidesResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [`${base}/ct/slide-1.jpg`, `${base}/ct/slide-2.jpg`] },
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.media).toHaveLength(2)
+    expect(calls[0]!.system).toContain('post do LinkedIn')
+    const [a] = await analysesOf(s.postIds[0]!)
+    expect(a!.slides).toEqual(slidesResult.slides)
+  })
+
+  it('vídeo sem URL com legenda cai no texto', async () => {
+    const s = await scenario('video', { platform: 'linkedin', caption: 'Legenda do vídeo' })
+    const { ai, calls } = recordingAI(textResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [] },
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.system).toContain("antes do 'ver mais'")
+    expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
+  })
+
+  it('vídeo sem URL e sem legenda é no_media', async () => {
+    const s = await scenario('video', { platform: 'linkedin', caption: null })
+    const { ai, calls } = recordingAI(textResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), {
+      postId: s.postIds[0]!,
+      companyId: s.companyId,
+      jobId: s.jobId,
+      media: { videoUrl: null, slideUrls: [] },
+    })
+    expect(calls).toHaveLength(0)
+    expect(await getPost(s.postIds[0]!)).toMatchObject({ analysisStatus: 'failed', analysisError: 'no_media' })
+  })
+
+  it('reel do Instagram continua pelo vídeo', async () => {
+    const s = await scenario('reel')
+    const { ai, calls } = recordingAI(reelResult)
+    await analyzePost(fakeDeps({ ai, tmpDir: tmp }), reelData(s, s.postIds[0]!))
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.media[0]!.mimeType).toBe('video/mp4')
+    expect(calls[0]!.system).toContain('post do Instagram')
+    expect(calls[0]!.system).not.toContain('{{platform}}')
   })
 })
 
@@ -351,7 +454,7 @@ describe('analyzePost', () => {
       jobId: s.jobId,
       media: { videoUrl: null, slideUrls: [`${base}/ct/slide-1.jpg`] },
     })
-    expect(calls[0]!.system).toBe(SLIDES_PROMPT)
+    expect(calls[0]!.system).toBe(SLIDES_PROMPT.replaceAll('{{platform}}', IG_CONTEXT))
     expect((await getPost(s.postIds[0]!)).analysisStatus).toBe('done')
   })
 
@@ -428,8 +531,8 @@ describe('analyzePost', () => {
     expect((await analysesOf(s.postIds[0]!)).map((a) => a.model)).toEqual(['fake-model'])
   })
 
-  it('reel sem URL de vídeo é falha definitiva (no_media)', async () => {
-    const s = await scenario('reel')
+  it('reel sem URL de vídeo e sem legenda é falha definitiva (no_media)', async () => {
+    const s = await scenario('reel', { caption: null })
     const { ai, calls } = recordingAI(reelResult)
     await analyzePost(fakeDeps({ ai, tmpDir: tmp }), { ...reelData(s, s.postIds[0]!), media: { videoUrl: null, slideUrls: [] } })
     expect(calls).toHaveLength(0)
@@ -541,7 +644,7 @@ describe('analyzePost', () => {
     expect(await readdir(tmp)).toEqual([])
     // download transitório
     await expect(
-      analyzeReel(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), { caption: null, videoUrl: `${base}/boom.mp4` }),
+      analyzeReel(fakeDeps({ ai: recordingAI(reelResult).ai, tmpDir: tmp }), { platform: 'instagram', caption: null, videoUrl: `${base}/boom.mp4` }),
     ).rejects.toThrow()
     expect(await readdir(tmp)).toEqual([])
   })

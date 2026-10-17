@@ -35,3 +35,14 @@ export const SlidesAnalysis = z.object({
   cta: text(),
 })
 export type SlidesAnalysis = z.infer<typeof SlidesAnalysis>
+
+export const TextAnalysis = z.object({
+  text_hook: text(),
+  hook_framework: text(),
+  hook_structure: text(),
+  topic: text(),
+  topic_summary: text(),
+  content_structure: text(),
+  cta: text(),
+})
+export type TextAnalysis = z.infer<typeof TextAnalysis>

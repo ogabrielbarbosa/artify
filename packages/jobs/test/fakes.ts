@@ -5,6 +5,8 @@ import { databaseUrl } from '@repo/db/testing'
 import {
   normalizeIgPost,
   normalizeIgProfile,
+  normalizeLiProfile,
+  createLinkedInSource,
   normalizeRedditPost,
   type AI,
   type Platform,
@@ -28,6 +30,20 @@ export const fixtureRedditPosts = (): RedditPost[] =>
   fixture('reddit-top')
     .map(normalizeRedditPost)
     .filter((p): p is RedditPost => p !== null)
+
+export const fixtureLiProfile = (): Profile => normalizeLiProfile(fixture('li-profile')[0])!
+
+/** Posts do LinkedIn (texto, imagem, documento, vídeo) pelo adaptador de produção, com Apify e manifesto do documento simulados. */
+export async function fixtureLiPosts(): Promise<Post[]> {
+  const manifest = JSON.parse(
+    readFileSync(new URL('../../integrations/fixtures/li-document-manifest.json', import.meta.url), 'utf8'),
+  )
+  const source = createLinkedInSource('fake-token', {
+    runActor: async () => fixture('li-posts'),
+    fetch: (async () => ({ ok: true, status: 200, json: async () => manifest })) as unknown as typeof fetch,
+  })
+  return source.fetchPosts('maria-silva', { limit: 20 })
+}
 
 export const FIXED_NOW = new Date('2026-10-14T12:00:00.000Z')
 
