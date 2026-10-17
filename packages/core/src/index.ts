@@ -9,7 +9,7 @@ export {
   type JobsPort,
 } from './actions/deps.js'
 export { addAccount, analyzePostUrl, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from './actions/accounts.js'
-export { createCreator, linkAccountToCreator, removeCreator, updateCreator, type CreatorRow } from './actions/creators.js'
+export { createCreator, getOrCreateOwnCreator, linkAccountToCreator, removeCreator, updateCreator, type CreatorRow } from './actions/creators.js'
 export { addSubreddit, removeSubreddit, syncRedditNow, type SubredditRow } from './actions/reddit.js'
 export {
   CarouselContent,

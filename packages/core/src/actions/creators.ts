@@ -1,8 +1,8 @@
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, sql } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import type { AccountRow } from './accounts.js'
-import { ActionError, isUniqueViolation, isUuid, originOf, type ActionDeps } from './deps.js'
+import { ActionError, isUniqueViolation, isUuid, originOf, uniqueConstraintName, type ActionDeps, type JobOrigin } from './deps.js'
 
 export type CreatorRow = typeof schema.creator.$inferSelect
 
@@ -37,6 +37,28 @@ export async function dropRivalIfEmpty(tx: Tx, companyId: string, creatorId: str
     )
 }
 
+/**
+ * Pessoa `own` da company; cria com `displayName` se faltar. Race-safe: o insert
+ * ignora o conflito no índice único parcial e relê, então chamadas concorrentes
+ * acabam reaproveitando a mesma pessoa.
+ */
+export async function getOrCreateOwnCreator(
+  tx: Tx,
+  companyId: string,
+  displayName: string,
+  origin: JobOrigin,
+): Promise<CreatorRow> {
+  await tx
+    .insert(schema.creator)
+    .values({ companyId, kind: 'own', displayName, ...origin })
+    .onConflictDoNothing({ target: schema.creator.companyId, where: sql`kind = 'own'` })
+  const [own] = await tx
+    .select()
+    .from(schema.creator)
+    .where(and(eq(schema.creator.companyId, companyId), eq(schema.creator.kind, 'own')))
+  return own!
+}
+
 /** Cria uma pessoa. Só existe uma `own` por company (`own_exists`). */
 export async function createCreator(
   deps: ActionDeps,
@@ -53,7 +75,9 @@ export async function createCreator(
       return row!
     })
   } catch (err) {
-    if (isUniqueViolation(err)) throw new ActionError('own_exists', 'já existe uma pessoa própria; remova-a antes')
+    if (uniqueConstraintName(err) === 'creator_one_own_per_company') {
+      throw new ActionError('own_exists', 'já existe uma pessoa própria; remova-a antes')
+    }
     throw err
   }
 }

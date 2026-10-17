@@ -2,7 +2,7 @@ import { and, count, eq, inArray } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { normalizeHandle, normalizePostUrl } from '../normalize.js'
-import { dropRivalIfEmpty, findCreator, type CreatorRow } from './creators.js'
+import { dropRivalIfEmpty, findCreator, getOrCreateOwnCreator, type CreatorRow } from './creators.js'
 import { ActionError, isUniqueViolation, isUuid, originOf, uniqueConstraintName, type ActionDeps } from './deps.js'
 
 export type AccountRow = typeof schema.account.$inferSelect
@@ -51,21 +51,13 @@ export async function addAccount(
 
     try {
       if (!creator && a.kind === 'own') {
-        const [own] = await tx
-          .select()
-          .from(schema.creator)
-          .where(and(eq(schema.creator.companyId, ctx.companyId), eq(schema.creator.kind, 'own')))
-        creator = own
+        const [co] = await tx.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, ctx.companyId))
+        creator = await getOrCreateOwnCreator(tx, ctx.companyId, a.displayName?.trim() || co?.name || handle, origin)
       }
       if (!creator) {
-        let displayName = a.displayName?.trim() || handle
-        if (a.kind === 'own' && !a.displayName?.trim()) {
-          const [co] = await tx.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, ctx.companyId))
-          displayName = co?.name ?? handle
-        }
         const [created] = await tx
           .insert(schema.creator)
-          .values({ companyId: ctx.companyId, kind: a.kind, displayName, ...origin })
+          .values({ companyId: ctx.companyId, kind: a.kind, displayName: a.displayName?.trim() || handle, ...origin })
           .returning()
         creator = created!
       }

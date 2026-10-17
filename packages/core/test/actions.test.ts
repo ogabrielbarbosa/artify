@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createSql, type Sql } from '@repo/db'
+import { createSql, withUser, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import {
   ActionError,
@@ -16,6 +16,7 @@ import {
   type JobsPort,
   type RequestContext,
   linkAccountToCreator,
+  getOrCreateOwnCreator,
   removeCreator,
 } from '../src/index.js'
 
@@ -214,6 +215,15 @@ describe('addAccount e pessoas', () => {
     expect(rows[0]!.creator_id).toBe(first.creator.id)
     const creators = await adminSql`select id from public.creator where company_id = ${u.companyId} and kind = 'own'`
     expect(creators).toHaveLength(1)
+  })
+
+  it('criação concorrente da pessoa own reaproveita a mesma', async () => {
+    const u = await user()
+    const origin = { origin: 'web', originDetail: null, createdBy: u.userId } as const
+    const run = () => withUser(sql, u.userId, (tx) => getOrCreateOwnCreator(tx, u.companyId, 'Corrida', origin))
+    const [x, y] = await Promise.all([run(), run()])
+    expect(x.id).toBe(y.id)
+    expect(await adminSql`select id from public.creator where company_id = ${u.companyId} and kind = 'own'`).toHaveLength(1)
   })
 
   it('addAccount own repetida na rede → own_exists com detail', async () => {
