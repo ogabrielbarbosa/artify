@@ -3,6 +3,7 @@
 import { ChartLine } from 'lucide-react'
 import { useId } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { PLATFORM_LABEL, type Platform } from '@/lib/platform'
 import { formatDelta, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatCompact, formatDay } from '@/lib/format'
@@ -16,19 +17,34 @@ const MAX_TICKS = 5
 /** `YYYY-MM-DD` (dia de SP) → meio-dia em SP, para formatar sem escorregar de dia. */
 const dayDate = (day: string) => new Date(`${day}T12:00:00-03:00`)
 
-function ticks(points: FollowersPoint[]): string[] {
-  if (points.length <= MAX_TICKS) return points.map((p) => p.day)
-  const step = (points.length - 1) / (MAX_TICKS - 1)
-  return Array.from({ length: MAX_TICKS }, (_, i) => points[Math.round(i * step)]!.day)
+function ticks(days: string[]): string[] {
+  if (days.length <= MAX_TICKS) return days
+  const step = (days.length - 1) / (MAX_TICKS - 1)
+  return Array.from({ length: MAX_TICKS }, (_, i) => days[Math.round(i * step)]!)
 }
 
-function ChartTooltip({ active, payload }: { active?: boolean; payload?: { payload?: FollowersPoint }[] }) {
+/** Uma linha por rede (Todas com mais de uma rede); a rede única usa a chave `followers`. */
+const PLATFORM_COLOR: Record<Platform, string> = { instagram: 'var(--color-brand)', linkedin: 'var(--color-accent-blue)' }
+type Row = { day: string } & Partial<Record<Platform | 'followers', number>>
+
+function ChartTooltip({ active, payload, series }: { active?: boolean; payload?: { payload?: Row }[]; series: Platform[] }) {
   const p = payload?.[0]?.payload
   if (!active || !p) return null
   return (
     <div className="flex flex-col gap-1 rounded-sm border border-border-strong bg-popover px-3 py-2 shadow-overlay">
       <span className="text-caption text-text-secondary">{formatDay(dayDate(p.day))}</span>
-      <span className="text-caption font-medium text-text-primary">{formatCompact(p.followers)} seguidores</span>
+      {series.length > 0 ? (
+        series.map(
+          (pl) =>
+            p[pl] !== undefined && (
+              <span key={pl} className="text-caption font-medium text-text-primary">
+                {PLATFORM_LABEL[pl]}: {formatCompact(p[pl]!)} seguidores
+              </span>
+            ),
+        )
+      ) : (
+        <span className="text-caption font-medium text-text-primary">{formatCompact(p.followers ?? 0)} seguidores</span>
+      )}
     </div>
   )
 }
@@ -46,7 +62,17 @@ export type FollowersChartProps = {
 /** Seguidores ao longo do tempo: um ponto por dia de coleta (`followers_series`). */
 export function FollowersChart({ points, loading, followersNow, followersStart, span, className }: FollowersChartProps) {
   const fillId = `followers-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const data = points ?? []
+  const pts = points ?? []
+  const series = (['instagram', 'linkedin'] as const).filter((pl) => pts.some((p) => p.platform === pl))
+  const multi = series.length > 1
+  const rows = new Map<string, Row>()
+  for (const p of pts) {
+    const row = rows.get(p.day) ?? { day: p.day }
+    row[multi && p.platform ? p.platform : 'followers'] = p.followers
+    rows.set(p.day, row)
+  }
+  const data = [...rows.values()].sort((a, b) => a.day.localeCompare(b.day))
+  const lines = multi ? series : []
   const delta = data.length < 2 ? null : variation(followersNow, followersStart)
   const diff = followersNow !== null && followersStart !== null && data.length >= 2 ? followersNow - followersStart : null
 
@@ -65,7 +91,7 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
   return (
     <Panel
       title="Seguidores ao longo do tempo"
-      description={<span className="hidden md:inline">Um ponto por coleta diária · {span}</span>}
+      description={<span className="hidden md:inline">Um ponto por coleta diária{multi ? ', uma linha por rede' : ''} · {span}</span>}
       aside={aside}
       className={className}
     >
@@ -82,6 +108,17 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
           </div>
         </div>
       ) : (
+        <div className="flex flex-col gap-2">
+        {multi && (
+          <ul aria-label="Legenda do gráfico" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            {lines.map((pl) => (
+              <li key={pl} className="inline-flex items-center gap-1.5 text-caption text-text-secondary">
+                <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: PLATFORM_COLOR[pl] }} />
+                {PLATFORM_LABEL[pl]}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="h-36 w-full md:h-72" role="img" aria-label={`Gráfico de seguidores por dia, ${span}`}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -94,7 +131,7 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
               <CartesianGrid vertical={false} stroke="var(--color-border)" />
               <XAxis
                 dataKey="day"
-                ticks={ticks(data)}
+                ticks={ticks(data.map((r) => r.day))}
                 tickFormatter={(d: string) => formatDay(dayDate(d))}
                 tick={axisTick}
                 tickLine={false}
@@ -108,19 +145,38 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
                 axisLine={false}
                 width={64}
               />
-              <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--color-border-strong)' }} />
-              <Area
-                type="monotone"
-                dataKey="followers"
-                stroke="var(--color-brand)"
-                strokeWidth={2}
-                fill={`url(#${fillId})`}
-                dot={false}
-                activeDot={{ r: 4, fill: 'var(--color-brand)' }}
-                isAnimationActive={false}
-              />
+              <Tooltip content={<ChartTooltip series={lines} />} cursor={{ stroke: 'var(--color-border-strong)' }} />
+              {multi ? (
+                lines.map((pl) => (
+                  <Area
+                    key={pl}
+                    type="monotone"
+                    dataKey={pl}
+                    name={PLATFORM_LABEL[pl]}
+                    stroke={PLATFORM_COLOR[pl]}
+                    strokeWidth={2}
+                    fill="none"
+                    connectNulls
+                    dot={false}
+                    activeDot={{ r: 4, fill: PLATFORM_COLOR[pl] }}
+                    isAnimationActive={false}
+                  />
+                ))
+              ) : (
+                <Area
+                  type="monotone"
+                  dataKey="followers"
+                  stroke="var(--color-brand)"
+                  strokeWidth={2}
+                  fill={`url(#${fillId})`}
+                  dot={false}
+                  activeDot={{ r: 4, fill: 'var(--color-brand)' }}
+                  isAnimationActive={false}
+                />
+              )}
             </AreaChart>
           </ResponsiveContainer>
+        </div>
         </div>
       )}
     </Panel>

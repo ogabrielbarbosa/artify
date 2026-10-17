@@ -28,6 +28,10 @@ export function RivalsSummary({
   className?: string
 }) {
   const list = rivals ?? []
+  // Instagram compara por views, LinkedIn por engajamento; misturadas, a coluna diz as duas.
+  const metrics = new Set(list.map((r) => r.score_metric))
+  const medianHeader =
+    metrics.size > 1 ? 'Mediana de views ou engajamento' : metrics.has('engagement') ? 'Mediana de engajamento' : 'Mediana de views'
   return (
     <Panel title="Rivais em resumo" description="Clique num rival para ver o dashboard dele" className={className}>
       {loading ? (
@@ -49,7 +53,7 @@ export function RivalsSummary({
                 <TH numeric>Crescimento</TH>
                 <TH numeric>Posts</TH>
                 <TH numeric className="pr-5 md:pr-6">
-                  Mediana de views
+                  {medianHeader}
                 </TH>
               </tr>
             </thead>
@@ -83,7 +87,7 @@ export function RivalsSummary({
                     </TCell>
                     <TCell numeric>{r.posts}</TCell>
                     <TCell numeric className="pr-5 md:pr-6">
-                      <Metric value={r.median_views} metric="views" nullHint="Sem posts no período" />
+                      <Metric value={r.median_score_metric} metric="views" nullHint="Sem posts no período" />
                     </TCell>
                   </TRow>
                 )

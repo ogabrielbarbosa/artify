@@ -2,10 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const nav = vi.hoisted(() => ({ search: '' }))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }))
 
 type Row = Record<string, unknown>
@@ -94,6 +95,7 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
 function account(id: string, handle: string, kind: string, over: Row = {}): Row {
   return {
     id,
+    platform: 'instagram',
     handle,
     kind,
     status: 'active',
@@ -132,6 +134,7 @@ beforeEach(() => {
   fetchMock.mockImplementation(api)
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
+  nav.search = ''
   ownStatus = 'active'
   hasOwn = true
   db.tables = {
@@ -294,5 +297,64 @@ describe('Dashboard', () => {
       }
     })
     expect(db.filters.filter(([, col]) => col === 'company_id').every(([, , v]) => v === 'c-1')).toBe(true)
+  })
+
+  describe('por rede', () => {
+    const linkedinAccounts = () => [
+      account('a-own', 'clinicasorriso', 'own', { creator_id: 'cr-own' }),
+      account('a-own-li', 'clinica-sorriso', 'own', {
+        platform: 'linkedin',
+        creator_id: 'cr-own',
+        snapshots: [{ followers: 800, captured_at: '2026-10-14T12:00:00Z' }],
+      }),
+      account('a-rival', 'dra.marina', 'rival'),
+    ]
+
+    it('rede=linkedin chama as funções com p_platform e mostra Engajamento no lugar de Views', async () => {
+      nav.search = 'rede=linkedin'
+      db.tables.account = linkedinAccounts()
+      db.rpc.dashboard_summary = () => [summary({ views: null, prev_views: null, likes: 300, comments: 50, prev_likes: 200, prev_comments: 50 })]
+      await renderPage()
+      await waitFor(() => {
+        for (const fn of ['dashboard_summary', 'followers_series', 'posting_heatmap', 'rivals_summary']) {
+          expect(db.rpcCalls).toContainEqual([fn, expect.objectContaining({ p_platform: 'linkedin' })])
+        }
+      })
+      const eng = await kpi('Engajamento no período')
+      await waitFor(() => expect(eng).toHaveTextContent('350'))
+      expect(screen.queryByRole('group', { name: 'Views no período' })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('group', { name: /^Seguidores/ })).toHaveLength(1)
+    })
+
+    it('Todas com duas redes mostra um cartão de audiência por rede e o total', async () => {
+      db.tables.account = linkedinAccounts()
+      db.rpc.dashboard_summary = (args) => [
+        summary(
+          args.p_platform === 'linkedin'
+            ? { followers_now: 800, followers_start: 700 }
+            : args.p_platform === 'instagram'
+              ? { followers_now: 12_000, followers_start: 11_000 }
+              : { followers_now: 12_800, followers_start: 11_700 },
+        ),
+      ]
+      await renderPage()
+      const ig = await screen.findByRole('group', { name: 'Seguidores · Instagram' })
+      const li = await screen.findByRole('group', { name: 'Seguidores · LinkedIn' })
+      const total = await screen.findByRole('group', { name: 'Seguidores · Total' })
+      await waitFor(() => expect(ig).toHaveTextContent('12 mil'))
+      await waitFor(() => expect(li).toHaveTextContent('800'))
+      await waitFor(() => expect(total).toHaveTextContent('12,8 mil'))
+      expect(db.rpcCalls).toContainEqual(['dashboard_summary', expect.objectContaining({ p_platform: null })])
+    })
+
+    it('rede=instagram filtra os rivais e os posts', async () => {
+      nav.search = 'rede=instagram'
+      db.tables.account = linkedinAccounts()
+      await renderPage()
+      await waitFor(() =>
+        expect(db.rpcCalls).toContainEqual(['rivals_summary', expect.objectContaining({ p_platform: 'instagram' })]),
+      )
+      await waitFor(() => expect(db.filters).toContainEqual(['post_with_score', 'platform', 'instagram']))
+    })
   })
 })

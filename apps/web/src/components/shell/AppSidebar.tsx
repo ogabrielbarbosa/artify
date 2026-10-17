@@ -18,16 +18,18 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 import { cn } from '@/lib/cn'
+import { usePlatformFilter, withPlatform } from '@/lib/platform'
 import { useWorkspace, type Workspace } from '@/lib/workspace'
 import { Logo } from './Logo'
 
-type NavItem = { href: string; label: string; icon: LucideIcon }
+/** `scoped`: o link carrega o filtro global de rede (`?rede=`). */
+type NavItem = { href: string; label: string; icon: LucideIcon; scoped?: boolean }
 
 export const MAIN_NAV: NavItem[] = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/biblioteca', label: 'Biblioteca', icon: LibraryBig },
-  { href: '/pipeline', label: 'Pipeline', icon: SquareKanban },
-  { href: '/conexoes', label: 'Conexões', icon: Plug },
+  { href: '/', label: 'Dashboard', icon: LayoutDashboard, scoped: true },
+  { href: '/biblioteca', label: 'Biblioteca', icon: LibraryBig, scoped: true },
+  { href: '/pipeline', label: 'Pipeline', icon: SquareKanban, scoped: true },
+  { href: '/conexoes', label: 'Conexões', icon: Plug, scoped: true },
 ]
 
 /** Item ativo pela rota: `/` só na raiz; os demais incluem as subrotas. */
@@ -40,9 +42,10 @@ export function isActivePath(pathname: string, href: string): boolean {
 export function SidebarLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
   const active = isActivePath(pathname, item.href)
   const Icon = item.icon
+  const platform = usePlatformFilter()
   return (
     <Link
-      href={item.href}
+      href={item.scoped ? withPlatform(item.href, platform) : item.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(

@@ -5,6 +5,8 @@ import { assistantLabel, LABELS, originLabel } from '../src/lib/labels'
 describe('LABELS', () => {
   it('é exatamente a tabela do mapa de telas', () => {
     expect(LABELS).toEqual({
+      platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
+      scoreMetric: { views: 'Views', engagement: 'Engajamento' },
       accountKind: { own: 'Minha conta', rival: 'Rival', reference: 'Referência' },
       accountStatus: { active: 'Ativa', not_found: 'Não encontrada', paused: 'Pausada' },
       postFormat: {

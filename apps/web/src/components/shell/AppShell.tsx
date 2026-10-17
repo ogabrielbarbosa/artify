@@ -2,7 +2,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ToastProvider, TooltipProvider } from '@/components/ui'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { makeQueryClient } from '@/lib/query-client'
@@ -10,6 +10,7 @@ import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { AppSidebar } from './AppSidebar'
 import { JobIndicator } from './JobIndicator'
 import { MobileTopMenu } from './MobileTopMenu'
+import { PlatformSelect } from './PlatformSelect'
 import { SuperadminBanner } from './SuperadminBanner'
 
 /** Provedores do app logado: React Query, dicas, toasts e o workspace (GET /v1/me). Também usados pelo onboarding. */
@@ -30,7 +31,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AppProviders>
-      <ShellFrame>{children}</ShellFrame>
+      {/* O filtro de rede (`?rede=`) vem de useSearchParams, que numa rota estática pede um limite de Suspense. */}
+      <Suspense fallback={null}>
+        <ShellFrame>{children}</ShellFrame>
+      </Suspense>
     </AppProviders>
   )
 }
@@ -61,7 +65,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
       <MobileTopMenu />
       <div className="flex min-h-0 flex-1">
         <AppSidebar />
-        <main className="min-w-0 flex-1 overflow-y-auto pb-28">{children}</main>
+        <main className="min-w-0 flex-1 overflow-y-auto pb-28">
+          <PlatformSelect />
+          {children}
+        </main>
       </div>
       <JobIndicator jobs={jobs} />
     </div>

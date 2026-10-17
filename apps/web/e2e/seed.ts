@@ -82,17 +82,18 @@ async function insertAccount(
   kind: 'own' | 'rival' | 'reference',
   handle: string,
   displayName: string,
+  opts: { platform?: 'instagram' | 'linkedin'; creatorId?: string } = {},
 ): Promise<string> {
-  let creatorId: string | null = null
-  if (kind !== 'reference') {
+  let creatorId: string | null = opts.creatorId ?? null
+  if (kind !== 'reference' && !creatorId) {
     const [c] = await tx<{ id: string }[]>`
       insert into public.creator (company_id, kind, display_name, origin, created_by)
       values (${companyId}, ${kind}, ${displayName}, 'web', ${userId}) returning id`
     creatorId = c!.id
   }
   const [row] = await tx<{ id: string }[]>`
-    insert into public.account (company_id, creator_id, kind, handle, display_name, status, last_synced_at, origin, created_by)
-    values (${companyId}, ${creatorId}, ${kind}, ${handle}, ${displayName}, 'active', now(), 'web', ${userId})
+    insert into public.account (company_id, creator_id, kind, platform, handle, display_name, status, last_synced_at, origin, created_by)
+    values (${companyId}, ${creatorId}, ${kind}, ${opts.platform ?? 'instagram'}, ${handle}, ${displayName}, 'active', now(), 'web', ${userId})
     returning id`
   return row!.id
 }
@@ -199,6 +200,15 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
     where id = ${ownId}`
   await insertFollowers(tx, c, ownId, 12_000, 48)
   const ownPosts = await insertPosts(tx, c, ownId, f.own, ownSpecs(), { failedIndex: 7 })
+  // A mesma pessoa no LinkedIn (conta própria da outra rede, mesmo creator): só perfil e seguidores.
+  const [ownCreator] = await tx<{ creator_id: string }[]>`select creator_id from public.account where id = ${ownId}`
+  const linkedinId = await insertAccount(tx, c, u.id, 'own', f.ownLinkedin, 'Estúdio Lumen', {
+    platform: 'linkedin',
+    creatorId: ownCreator!.creator_id,
+  })
+  // `now()` é o mesmo na transação toda: a conta do Instagram precisa vir primeiro nas telas que pegam a primeira própria.
+  await tx`update public.account set created_at = created_at + interval '1 minute' where id = ${linkedinId}`
+  await insertFollowers(tx, c, linkedinId, 2_400, 12)
 
   const rivalPosts: string[][] = []
   for (const [k, handle] of f.rivals.entries()) {

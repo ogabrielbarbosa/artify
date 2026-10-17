@@ -18,6 +18,7 @@ import { subredditsKey, useSyncReddit } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { redditPostsKey, useLastRedditSync, usePostsRealtime } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
+import { readPlatform, withPlatform } from '@/lib/platform'
 
 /** Biblioteca (mapa §4): abas de posts (grade/tabela, filtros, seleção) e Reddit. Estado na URL. */
 export default function BibliotecaPage() {
@@ -35,6 +36,7 @@ function Biblioteca() {
   const { companyId } = useWorkspace()
   const { toast } = useToast()
   const state = useMemo(() => parseLibraryState(new URLSearchParams(params.toString())), [params])
+  const platform = readPlatform(params)
   const { jobs } = useActiveJobs(companyId)
   const [pending, setPending] = useState<PendingLink[]>([])
   const [searchUnavailable, setSearchUnavailable] = useState(false)
@@ -45,9 +47,9 @@ function Biblioteca() {
 
   const update = useCallback(
     (patch: Partial<LibraryState>) => {
-      router.replace(`/biblioteca?${libraryQueryString({ ...state, ...patch })}`, { scroll: false })
+      router.replace(withPlatform(`/biblioteca?${libraryQueryString({ ...state, ...patch })}`, platform), { scroll: false })
     },
-    [router, state],
+    [router, state, platform],
   )
   // A conta e a busca são da aba; o resto dos filtros vai junto.
   const changeTab = (tab: LibraryTab) => update({ tab, accountId: undefined, q: undefined })

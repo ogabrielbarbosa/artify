@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult, type Use
 import { useEffect, useRef } from 'react'
 import { ApiError, apiFetch } from '../api'
 import type { AccountKind, AccountStatus, JobKind, JobStatus, Origin } from '../labels'
+import type { Platform } from '../platform'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 import { activeJobsKey, type JobRow } from './jobs'
@@ -25,6 +26,9 @@ export type AccountJob = {
 
 export type AccountListItem = {
   id: string
+  platform: Platform
+  /** A pessoa dona da conta: o mesmo `creator_id` reúne as contas de cada rede. */
+  creator_id: string | null
   handle: string
   kind: AccountKind
   status: AccountStatus
@@ -107,7 +111,7 @@ async function fetchAccounts(companyId: string, kind?: AccountKind): Promise<Acc
   let query = getSupabaseBrowser()
     .from('account')
     .select(
-      'id, handle, kind, status, display_name, avatar_path, bio, external_url, is_verified, category, ' +
+      'id, platform, creator_id, handle, kind, status, display_name, avatar_path, bio, external_url, is_verified, category, ' +
         'origin, origin_detail, created_at, last_synced_at, ' +
         'snapshots:account_snapshot!account_snapshot_company_id_account_id_fkey(followers, following, post_count, captured_at), ' +
         'jobs:job!job_company_id_account_id_fkey(id, kind, status, progress, total, error, created_at, started_at, finished_at), ' +

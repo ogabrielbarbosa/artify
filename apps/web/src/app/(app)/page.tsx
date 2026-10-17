@@ -2,7 +2,7 @@
 
 import { CircleAlert, Plus, Wrench } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { AccountSelect, type AccountOption } from '@/components/dashboard/AccountSelect'
 import { FollowersChart } from '@/components/dashboard/FollowersChart'
 import { InitialCollection } from '@/components/dashboard/InitialCollection'
@@ -21,8 +21,10 @@ import { avatarUrl } from '@/lib/avatar'
 import { formatRelative } from '@/lib/format'
 import { libraryQueryString, type LibraryState } from '@/lib/library-url'
 import { DEFAULT_PERIOD, periodRange, type PeriodValue } from '@/lib/period'
+import { usePlatformFilter, usePlatforms, withPlatform, type Platform, type PlatformFilter } from '@/lib/platform'
 import { useAccounts } from '@/lib/queries/connections'
 import {
+  useAudienceByPlatform,
   useDashboardSummary,
   useFollowersSeries,
   usePostingHeatmap,
@@ -41,13 +43,24 @@ const libraryHref = (s: Partial<LibraryState> & Pick<LibraryState, 'tab'>) =>
 
 const OUTLIERS_HREF = libraryHref({ tab: 'rivais', tier: ['viral', 'hit'], period: { preset: '30d' } })
 
-/** Dashboard (mapa §3). */
+/** Dashboard (mapa §3). A rede vem do seletor global (`?rede=`), que pede um limite de Suspense. */
 export default function DashboardPage() {
+  return (
+    <Suspense fallback={null}>
+      <DashboardRoute />
+    </Suspense>
+  )
+}
+
+function DashboardRoute() {
   const ws = useWorkspace()
+  const platform = usePlatformFilter()
   const [period, setPeriod] = useState<PeriodValue>(DEFAULT_PERIOD)
   const own = ws.ownAccount
 
-  if (own) return <Dashboard ownId={own.id} ownHandle={own.handle} period={period} onPeriodChange={setPeriod} />
+  if (own) {
+    return <Dashboard ownId={own.id} ownHandle={own.handle} period={period} onPeriodChange={setPeriod} platform={platform} />
+  }
   // Sem conta própria (superadmin numa company que não terminou o onboarding).
   return (
     <>
@@ -74,11 +87,13 @@ function Dashboard({
   ownHandle,
   period,
   onPeriodChange,
+  platform,
 }: {
   ownId: string
   ownHandle: string
   period: PeriodValue
   onPeriodChange: (p: PeriodValue) => void
+  platform: PlatformFilter
 }) {
   const { companyId, ownAccount } = useWorkspace()
   // Calculado uma vez por período: as chaves de cache usam as datas.
@@ -88,8 +103,10 @@ function Dashboard({
   usePostsRealtime(companyId)
 
   const accounts = useAccounts(companyId)
-  const ownRow = accounts.data?.find((a) => a.id === ownId)
-  const rivals = (accounts.data ?? []).filter((a) => a.kind === 'rival')
+  const all = accounts.data ?? []
+  // Na rede escolhida, a conta própria é a daquela rede (ou a do cadastro, em "Todas").
+  const ownRow = (platform ? all.find((a) => a.kind === 'own' && a.platform === platform) : undefined) ?? all.find((a) => a.id === ownId)
+  const rivals = all.filter((a) => a.kind === 'rival' && (!platform || a.platform === platform))
   const options: AccountOption[] = [
     { id: ownId, handle: ownRow?.handle ?? ownHandle, avatarUrl: avatarUrl(ownRow?.avatar_path ?? null), own: true },
     ...rivals.map((r) => ({ id: r.id, handle: r.handle, avatarUrl: avatarUrl(r.avatar_path), own: false })),
@@ -98,23 +115,37 @@ function Dashboard({
   const accountId = current.id
   const isOwn = current.own
 
+  // Contas da pessoa escolhida (uma por rede): é o escopo das funções do dashboard.
+  const creatorId = all.find((a) => a.id === accountId)?.creator_id ?? null
+  const scope = all.filter(
+    (a) => (a.id === accountId || (creatorId !== null && a.creator_id === creatorId)) && (!platform || a.platform === platform),
+  )
+  const scopeIds = scope.map((a) => a.id)
+  const scopePlatforms = [...new Set(scope.map((a) => a.platform))] as Platform[]
+  const { data: companyPlatforms } = usePlatforms()
+  const showAudience = !platform && scopePlatforms.length > 1 && (companyPlatforms?.length ?? 0) > 1
+  const audience = useAudienceByPlatform(companyId, accountId, range, showAudience ? scopePlatforms : [])
+
+  const ownIds = new Set(all.filter((a) => a.kind === 'own').map((a) => a.id).concat(ownId))
   const { jobs } = useActiveJobs(companyId)
-  const ingest = jobs.find((j) => j.kind === 'ingest_account' && j.account_id === ownId)
+  const ingest = jobs.find((j) => j.kind === 'ingest_account' && j.account_id && ownIds.has(j.account_id))
   const collecting = isOwn && Boolean(ingest)
   const ownStatus = ownRow?.status ?? ownAccount?.status
   const failedAt = ownRow?.job?.status === 'failed' ? (ownRow.job.finished_at ?? ownRow.job.created_at) : null
 
-  const summary = useDashboardSummary(companyId, accountId, range)
-  const followers = useFollowersSeries(companyId, accountId, range)
-  const performance = usePostsPerformance(companyId, accountId, range)
-  const top = useTopPosts(companyId, accountId, range)
-  const outliers = useRecentOutliers(companyId)
-  const heatmap = usePostingHeatmap(companyId, accountId, range)
-  const rivalsSummary = useRivalsSummary(companyId, range)
+  const summary = useDashboardSummary(companyId, accountId, range, platform)
+  const followers = useFollowersSeries(companyId, accountId, range, platform)
+  const performance = usePostsPerformance(companyId, scopeIds, range, platform)
+  const top = useTopPosts(companyId, scopeIds, range, platform)
+  const outliers = useRecentOutliers(companyId, platform)
+  const heatmap = usePostingHeatmap(companyId, accountId, range, platform)
+  const rivalsSummary = useRivalsSummary(companyId, range, platform)
   const reddit = useRedditToday(companyId)
+  const followerDays = new Set((followers.data ?? []).map((p) => p.day)).size
 
-  const topHref = libraryHref(
-    isOwn ? { tab: 'meus', period, sort: 'views' } : { tab: 'rivais', accountId, period, sort: 'views' },
+  const topHref = withPlatform(
+    libraryHref(isOwn ? { tab: 'meus', period, sort: 'views' } : { tab: 'rivais', accountId, period, sort: 'views' }),
+    platform,
   )
   const topDescription = isOwn
     ? `Seus 5 posts com mais views ${texts.inSpan}`
@@ -154,10 +185,12 @@ function Dashboard({
 
         <MetricsRow
           summary={summary.data}
-          loading={summary.isPending}
+          loading={summary.isPending || (showAudience && audience.isPending)}
           collecting={collecting}
           comparison={texts.comparison}
-          followerPoints={followers.data?.length ?? 0}
+          followerPoints={followerDays}
+          platform={platform}
+          audience={showAudience ? audience.data : undefined}
         />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_460px]">
@@ -174,7 +207,7 @@ function Dashboard({
         <PostsPerformanceChart posts={performance.data} loading={performance.isPending} />
 
         <TopPosts posts={top.data} loading={top.isPending || collecting} description={topDescription} href={topHref} />
-        <RecentOutliers posts={outliers.data} loading={outliers.isPending} href={OUTLIERS_HREF} />
+        <RecentOutliers posts={outliers.data} loading={outliers.isPending} href={withPlatform(OUTLIERS_HREF, platform)} />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_440px]">
           <RivalsSummary

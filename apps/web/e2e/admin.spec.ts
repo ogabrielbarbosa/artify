@@ -18,7 +18,7 @@ test('superadmin entra como outra company, vê só os dados dela e sai pelo bann
   const banner = page.getByRole('region', { name: 'Modo superadmin' })
   await expect(banner).toContainText(`Você está vendo ${f.creator.company} como admin`)
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
-  await expect(page.getByRole('group', { name: 'Seguidores' })).toContainText('12,4 mil')
+  await expect(page.getByRole('group', { name: 'Seguidores · Instagram' })).toContainText('12,4 mil')
 
   // Biblioteca: só os 30 posts do criador, nada da company do admin.
   await page.goto('/biblioteca')

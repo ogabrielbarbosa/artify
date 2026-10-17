@@ -1,7 +1,8 @@
 'use client'
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import type { OutlierTier } from '../labels'
+import type { Platform, PlatformFilter, ScoreMetric } from '../platform'
 import { getSupabaseBrowser } from '../supabase-browser'
 import {
   postsKey,
@@ -42,11 +43,14 @@ export type DashboardSummary = {
   posts: number
 }
 
-export type FollowersPoint = { day: string; followers: number }
+/** Um ponto por dia e rede (`followers_series.platform`). */
+export type FollowersPoint = { day: string; followers: number; platform?: Platform }
 export type PerformancePost = {
   id: string
   posted_at: string
-  views: number | null
+  /** Valor da barra: views no Instagram, engajamento (curtidas + 2 comentários + 3 compartilhamentos) no LinkedIn. */
+  value: number | null
+  score_metric: ScoreMetric
   outlier_tier: OutlierTier | null
   outlier_score: number | null
 }
@@ -60,7 +64,10 @@ export type RivalSummary = {
   followers: number | null
   followers_growth: number | null
   posts: number
-  median_views: number | null
+  platform: Platform
+  /** Mediana da métrica do score da rede do rival (`score_metric`); `median_views` é nula no LinkedIn. */
+  median_score_metric: number | null
+  score_metric: ScoreMetric
 }
 
 // Debaixo de `postsKey`: o Realtime de `post` (coleta inicial) recarrega os blocos do Dashboard.
@@ -79,68 +86,124 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T[]>
   return (data ?? []) as T[]
 }
 
+async function fetchSummary(
+  accountId: string | null,
+  range: DashboardRange,
+  platform: PlatformFilter,
+): Promise<DashboardSummary | null> {
+  const [row] = await rpc<Record<string, unknown>>('dashboard_summary', {
+    p_account_id: accountId,
+    p_platform: platform,
+    ...rangeArgs(range),
+  })
+  if (!row) return null
+  return {
+    followers_now: num(row.followers_now),
+    followers_start: num(row.followers_start),
+    views: num(row.views),
+    likes: num(row.likes),
+    comments: num(row.comments),
+    prev_views: num(row.prev_views),
+    prev_likes: num(row.prev_likes),
+    prev_comments: num(row.prev_comments),
+    posts: num(row.posts) ?? 0,
+  }
+}
+
+const summaryKey = (companyId: string, accountId: string | null, range: DashboardRange, platform: PlatformFilter) =>
+  dashboardKey(companyId, 'summary', accountId, platform, ...rangeKey(range))
+
 /**
- * As funções do dashboard recebem só a conta (security invoker: a RLS vale dentro delas); a conta
- * vem da lista da company do workspace, então a company já está fixada por ela.
+ * As funções do dashboard recebem a conta (security invoker: a RLS vale dentro delas) e a rede
+ * (`null` = todas); a conta vem da lista da company do workspace, então a company já está fixada
+ * por ela, e o escopo é a pessoa dela nas redes pedidas.
  */
 export function useDashboardSummary(
   companyId: string,
   accountId: string | null,
   range: DashboardRange,
+  platform: PlatformFilter,
 ): UseQueryResult<DashboardSummary | null> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'summary', accountId, ...rangeKey(range)),
-    queryFn: async () => {
-      const [row] = await rpc<Record<string, unknown>>('dashboard_summary', { p_account_id: accountId, ...rangeArgs(range) })
-      if (!row) return null
-      return {
-        followers_now: num(row.followers_now),
-        followers_start: num(row.followers_start),
-        views: num(row.views),
-        likes: num(row.likes),
-        comments: num(row.comments),
-        prev_views: num(row.prev_views),
-        prev_likes: num(row.prev_likes),
-        prev_comments: num(row.prev_comments),
-        posts: num(row.posts) ?? 0,
-      }
-    },
+    queryKey: summaryKey(companyId, accountId, range, platform),
+    queryFn: () => fetchSummary(accountId, range, platform),
     enabled: Boolean(companyId && accountId),
   })
+}
+
+/** Seguidores agora/no início por rede (cartões de audiência do "Todas"). */
+export type Audience = { platform: Platform; followers_now: number | null; followers_start: number | null }
+
+export function useAudienceByPlatform(
+  companyId: string,
+  accountId: string | null,
+  range: DashboardRange,
+  platforms: Platform[],
+): { data: Audience[] | undefined; isPending: boolean } {
+  const results = useQueries({
+    queries: platforms.map((platform) => ({
+      queryKey: summaryKey(companyId, accountId, range, platform),
+      queryFn: () => fetchSummary(accountId, range, platform),
+      enabled: Boolean(companyId && accountId),
+    })),
+  })
+  const isPending = results.some((r) => r.isPending)
+  const data = isPending
+    ? undefined
+    : platforms.map((platform, i) => ({
+        platform,
+        followers_now: results[i]!.data?.followers_now ?? null,
+        followers_start: results[i]!.data?.followers_start ?? null,
+      }))
+  return { data, isPending }
 }
 
 export function useFollowersSeries(
   companyId: string,
   accountId: string | null,
   range: DashboardRange,
+  platform: PlatformFilter,
 ): UseQueryResult<FollowersPoint[]> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'followers', accountId, ...rangeKey(range)),
+    queryKey: dashboardKey(companyId, 'followers', accountId, platform, ...rangeKey(range)),
     queryFn: async () => {
-      const rows = await rpc<{ day: string; followers: number }>('followers_series', {
+      const rows = await rpc<{ day: string; followers: number; platform?: Platform }>('followers_series', {
         p_account_id: accountId,
+        p_platform: platform,
         ...rangeArgs(range),
       })
-      return rows.map((r) => ({ day: r.day, followers: Number(r.followers) }))
+      return rows.map((r) => ({ day: r.day, followers: Number(r.followers), platform: r.platform }))
     },
     enabled: Boolean(companyId && accountId),
   })
 }
 
-/** Views por post publicado no período (barras), em ordem de publicação. */
+/** Métrica do post (barras): views no Instagram; no LinkedIn, curtidas + 2 comentários + 3 compartilhamentos. */
+function postValue(r: Record<string, unknown>): { value: number | null; score_metric: ScoreMetric } {
+  if (r.score_metric !== 'engagement') return { value: num(r.views), score_metric: 'views' }
+  const [likes, comments, shares] = [num(r.likes), num(r.comments), num(r.shares)]
+  if (likes === null && comments === null && shares === null) return { value: null, score_metric: 'engagement' }
+  return { value: (likes ?? 0) + 2 * (comments ?? 0) + 3 * (shares ?? 0), score_metric: 'engagement' }
+}
+
+/** Desempenho por post publicado no período (barras), em ordem de publicação. */
 export function usePostsPerformance(
   companyId: string,
-  accountId: string | null,
+  accountIds: string[],
   range: DashboardRange,
+  platform: PlatformFilter,
 ): UseQueryResult<PerformancePost[]> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'performance', accountId, ...rangeKey(range)),
+    queryKey: dashboardKey(companyId, 'performance', accountIds, platform, ...rangeKey(range)),
     queryFn: async () => {
-      const { data, error } = await getSupabaseBrowser()
+      if (accountIds.length === 0) return []
+      let query = getSupabaseBrowser()
         .from('post_with_score')
-        .select('id, posted_at, views, outlier_tier, outlier_score')
+        .select('id, posted_at, views, likes, comments, shares, score_metric, outlier_tier, outlier_score')
         .eq('company_id', companyId)
-        .eq('account_id', accountId!)
+        .in('account_id', accountIds)
+      if (platform) query = query.eq('platform', platform)
+      const { data, error } = await query
         .gte('posted_at', range.from.toISOString())
         .lt('posted_at', range.to.toISOString())
         .order('posted_at', { ascending: true })
@@ -148,48 +211,53 @@ export function usePostsPerformance(
       return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
         id: String(r.id),
         posted_at: String(r.posted_at),
-        views: num(r.views),
+        ...postValue(r),
         outlier_tier: (r.outlier_tier as OutlierTier | null) ?? null,
         outlier_score: num(r.outlier_score),
       }))
     },
-    enabled: Boolean(companyId && accountId),
+    enabled: Boolean(companyId),
   })
 }
 
-/** Os 5 posts do período com mais views. */
+/** Os 5 posts do período com mais views (no LinkedIn, que não tem views, com mais curtidas). */
 export function useTopPosts(
   companyId: string,
-  accountId: string | null,
+  accountIds: string[],
   range: DashboardRange,
+  platform: PlatformFilter,
 ): UseQueryResult<PostListItem[]> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'top', accountId, ...rangeKey(range)),
+    queryKey: dashboardKey(companyId, 'top', accountIds, platform, ...rangeKey(range)),
     queryFn: async () => {
-      const { data, error } = await postsQuery(companyId)
-        .eq('account_id', accountId!)
+      if (accountIds.length === 0) return []
+      let query = postsQuery(companyId).in('account_id', accountIds)
+      if (platform) query = query.eq('platform', platform)
+      const { data, error } = await query
         .gte('posted_at', range.from.toISOString())
         .lt('posted_at', range.to.toISOString())
-        .order('views', { ascending: false, nullsFirst: false })
+        .order(platform === 'linkedin' ? 'likes' : 'views', { ascending: false, nullsFirst: false })
         .order('posted_at', { ascending: false, nullsFirst: false })
         .limit(TOP_LIMIT)
       if (error) throw error
       return ((data ?? []) as unknown as PostQueryRow[]).map(toItem)
     },
-    enabled: Boolean(companyId && accountId),
+    enabled: Boolean(companyId),
   })
 }
 
 /** Janelas relativas ("últimos 30 dias", "últimas 24 h") contam a partir de cada busca, e voltar à aba rebusca. */
 const sinceNow = (ms: number) => new Date(Date.now() - ms).toISOString()
 
-/** Posts Viral e Hit dos últimos 30 dias, meus e dos rivais (independe do período e da conta). */
-export function useRecentOutliers(companyId: string): UseQueryResult<PostListItem[]> {
+/** Posts Viral e Hit dos últimos 30 dias, meus e dos rivais (independe do período e da conta; filtra pela rede). */
+export function useRecentOutliers(companyId: string, platform: PlatformFilter): UseQueryResult<PostListItem[]> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'outliers'),
+    queryKey: dashboardKey(companyId, 'outliers', platform),
     queryFn: async () => {
       const since = sinceNow(OUTLIERS_DAYS * DAY_MS)
-      const { data, error } = await postsQuery(companyId)
+      let query = postsQuery(companyId)
+      if (platform) query = query.eq('platform', platform)
+      const { data, error } = await query
         .in('account.kind', ['own', 'rival'])
         .in('outlier_tier', ['viral', 'hit'])
         .gte('posted_at', since)
@@ -208,11 +276,16 @@ export function usePostingHeatmap(
   companyId: string,
   accountId: string | null,
   range: DashboardRange,
+  platform: PlatformFilter,
 ): UseQueryResult<HeatmapCell[]> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'heatmap', accountId, ...rangeKey(range)),
+    queryKey: dashboardKey(companyId, 'heatmap', accountId, platform, ...rangeKey(range)),
     queryFn: async () => {
-      const rows = await rpc<Record<string, unknown>>('posting_heatmap', { p_account_id: accountId, ...rangeArgs(range) })
+      const rows = await rpc<Record<string, unknown>>('posting_heatmap', {
+        p_account_id: accountId,
+        p_platform: platform,
+        ...rangeArgs(range),
+      })
       return rows.map((r) => ({
         dow: Number(r.dow),
         bucket: Number(r.bucket),
@@ -225,11 +298,19 @@ export function usePostingHeatmap(
 }
 
 /** Uma linha por rival da company (com ou sem posts no período). */
-export function useRivalsSummary(companyId: string, range: DashboardRange): UseQueryResult<RivalSummary[]> {
+export function useRivalsSummary(
+  companyId: string,
+  range: DashboardRange,
+  platform: PlatformFilter,
+): UseQueryResult<RivalSummary[]> {
   return useQuery({
-    queryKey: dashboardKey(companyId, 'rivals', ...rangeKey(range)),
+    queryKey: dashboardKey(companyId, 'rivals', platform, ...rangeKey(range)),
     queryFn: async () => {
-      const rows = await rpc<Record<string, unknown>>('rivals_summary', { p_company_id: companyId, ...rangeArgs(range) })
+      const rows = await rpc<Record<string, unknown>>('rivals_summary', {
+        p_company_id: companyId,
+        p_platform: platform,
+        ...rangeArgs(range),
+      })
       return rows.map((r) => ({
         account_id: String(r.account_id),
         handle: String(r.handle),
@@ -239,6 +320,10 @@ export function useRivalsSummary(companyId: string, range: DashboardRange): UseQ
         followers_growth: num(r.followers_growth),
         posts: num(r.posts) ?? 0,
         median_views: num(r.median_views),
+        platform: (r.platform as Platform | undefined) ?? 'instagram',
+        // Funções antigas (sem a coluna): views.
+        median_score_metric: num(r.median_score_metric ?? r.median_views),
+        score_metric: r.score_metric === 'engagement' ? ('engagement' as const) : ('views' as const),
       }))
     },
     enabled: Boolean(companyId),

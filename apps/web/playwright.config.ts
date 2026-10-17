@@ -8,11 +8,13 @@ import { rootEnv } from './e2e/env'
  * Fora do `pnpm test`: rode `pnpm --filter web e2e`.
  */
 const env = rootEnv()
-const apiEnv = { ...env, ENABLE_WORKERS: 'false', PORT: '8787' }
+// E2E_API_PORT: outra porta quando a 8787 está ocupada por uma api de desenvolvimento (que aponta para a nuvem).
+const apiPort = process.env.E2E_API_PORT ?? '8787'
+const apiEnv = { ...env, ENABLE_WORKERS: 'false', PORT: apiPort }
 const webEnv = {
   NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? 'http://127.0.0.1:55321',
   NEXT_PUBLIC_SUPABASE_ANON_KEY: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? env.SUPABASE_ANON_KEY ?? '',
-  NEXT_PUBLIC_API_URL: env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8787',
+  NEXT_PUBLIC_API_URL: env.NEXT_PUBLIC_API_URL ?? `http://localhost:${apiPort}`,
   // O e2e roda na 3000 (Supabase local); o `pnpm dev` do dia a dia usa 3100.
   WEB_PORT: '3000',
 }
@@ -34,7 +36,7 @@ export default defineConfig({
       // Um processo só (sem pnpm/tsx cli no meio), para o SIGTERM chegar ao servidor e ele fechar limpo.
       command: 'node --import tsx src/server.ts',
       cwd: '../api',
-      url: 'http://localhost:8787/v1/health',
+      url: `http://localhost:${apiPort}/v1/health`,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
       env: apiEnv,
       reuseExistingServer,

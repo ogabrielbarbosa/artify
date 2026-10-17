@@ -18,7 +18,7 @@ test('dashboard com seed mostra indicadores, gráficos e o "—" de curtidas ocu
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
 
   // Indicadores: último snapshot de seguidores (12.000 + 9 × 48) e somas do período.
-  await expect(page.getByRole('group', { name: 'Seguidores' })).toContainText('12,4 mil')
+  await expect(page.getByRole('group', { name: 'Seguidores · Instagram' })).toContainText('12,4 mil')
   for (const name of ['Views no período', 'Curtidas no período', 'Comentários no período']) {
     await expect(page.getByRole('group', { name })).toContainText(/\d/)
   }

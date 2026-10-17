@@ -12,6 +12,7 @@ import { Button, EmptyState, Skeleton } from '@/components/ui'
 import type { CardStatus } from '@/lib/labels'
 import { CARD_STATUSES, usePipeline, type PipelineFilters as Filters } from '@/lib/queries/pipeline'
 import { useWorkspace } from '@/lib/workspace'
+import { readPlatform, withPlatform } from '@/lib/platform'
 
 /** Pipeline (mapa §5): quadro kanban e editor do card em painel lateral (`?card=<id>` ou `?card=novo`). */
 export default function PipelinePage() {
@@ -32,6 +33,7 @@ function Pipeline() {
   const router = useRouter()
   const params = useSearchParams()
   const urlCard = params.get('card')
+  const platform = readPlatform(params)
   const { companyId } = useWorkspace()
   const [filters, setFilters] = useState<Filters>({})
   const board = usePipeline(companyId, filters)
@@ -55,11 +57,11 @@ function Pipeline() {
 
   function open(card: string, extra: Partial<EditorTarget> = {}) {
     setEditor(targetFor(card, extra))
-    router.replace(`/pipeline?card=${encodeURIComponent(card)}`, { scroll: false })
+    router.replace(withPlatform(`/pipeline?card=${encodeURIComponent(card)}`, platform), { scroll: false })
   }
   function close() {
     setEditor(null)
-    router.replace('/pipeline', { scroll: false })
+    router.replace(withPlatform('/pipeline', platform), { scroll: false })
   }
 
   const columns = board.data
@@ -127,7 +129,7 @@ function Pipeline() {
           onCreated={(id) => {
             // Mesmo editor (mesma sessão), agora com o id na URL.
             setEditor((e) => (e ? { ...e, cardId: id } : e))
-            router.replace(`/pipeline?card=${encodeURIComponent(id)}`, { scroll: false })
+            router.replace(withPlatform(`/pipeline?card=${encodeURIComponent(id)}`, platform), { scroll: false })
           }}
         />
       )}

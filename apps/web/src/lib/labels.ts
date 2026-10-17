@@ -13,6 +13,9 @@ export type CardFormat = Enums['card_format']
 export type CardSource = Enums['card_source']
 export type JobStatus = Enums['job_status']
 export type Origin = Enums['origin']
+export type PlatformName = Enums['platform']
+/** `post_with_score.score_metric`: o que o score do outlier mede em cada rede. */
+export type ScoreMetricName = 'views' | 'engagement'
 /** `post_with_score.outlier_tier` é texto na view; nulo (sem base) é a chave `none`. */
 export type OutlierTier = 'viral' | 'hit' | 'above_average' | 'average' | 'below_average'
 /** `job.kind` é texto com check constraint (packages/db `jobKinds`). */
@@ -25,6 +28,8 @@ export type JobKind =
   | 'sync_profile'
 
 export const LABELS = {
+  platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
+  scoreMetric: { views: 'Views', engagement: 'Engajamento' },
   accountKind: { own: 'Minha conta', rival: 'Rival', reference: 'Referência' },
   accountStatus: { active: 'Ativa', not_found: 'Não encontrada', paused: 'Pausada' },
   postFormat: {
@@ -64,6 +69,8 @@ export const LABELS = {
     sync_profile: 'Atualização do perfil',
   },
 } as const satisfies {
+  platform: Record<PlatformName, string>
+  scoreMetric: Record<ScoreMetricName, string>
   accountKind: Record<AccountKind, string>
   accountStatus: Record<AccountStatus, string>
   postFormat: Record<PostFormat, string>

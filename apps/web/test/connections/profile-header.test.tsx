@@ -9,6 +9,8 @@ const SUPABASE_URL = 'http://supabase.test'
 function own(over: Partial<AccountListItem> = {}): AccountListItem {
   return {
     id: 'a-1',
+    platform: 'instagram',
+    creator_id: null,
     handle: 'ogabarbosa',
     kind: 'own',
     status: 'active',

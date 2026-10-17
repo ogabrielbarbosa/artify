@@ -31,26 +31,29 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   return (
     <div className="flex flex-col gap-1.5 rounded-sm border border-border-strong bg-popover px-3 py-2 shadow-overlay">
       <span className="text-caption text-text-secondary">{p.label}</span>
-      <span className="text-caption font-medium text-text-primary">{formatCompact(p.views)} views</span>
+      <span className="text-caption font-medium text-text-primary">{formatCompact(p.value)} {p.score_metric === 'engagement' ? 'de engajamento' : 'views'}</span>
       <OutlierBadge tier={p.outlier_tier} score={p.outlier_score} size="sm" />
     </div>
   )
 }
 
-/** Desempenho dos posts: views por post publicado no período, cada barra na cor da faixa de outlier. */
+/** Desempenho dos posts: views (ou engajamento, no LinkedIn) por post publicado no período, cada barra na cor da faixa de outlier. */
 export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePost[] | undefined; loading: boolean }) {
   const router = useRouter()
   const data: Bar[] = (posts ?? []).map((p) => ({ ...p, label: formatDay(p.posted_at) }))
   // O recharts passa ao tickFormatter o índice do tick visível (não o da barra): rótulo pelo id.
   const labelById = new Map(data.map((p) => [p.id, p.label]))
-  const peak = data.reduce<number | null>((max, p) => (p.views !== null && (max === null || p.views > max) ? p.views : max), null)
+  const peak = data.reduce<number | null>((max, p) => (p.value !== null && (max === null || p.value > max) ? p.value : max), null)
   const tiers = new Set(data.map((p) => p.outlier_tier ?? 'none'))
+  const hasEng = data.some((p) => p.score_metric === 'engagement')
+  const hasViews = data.some((p) => p.score_metric === 'views')
+  const metricText = hasEng && hasViews ? 'Views (Instagram) ou engajamento (LinkedIn)' : hasEng ? 'Engajamento' : 'Views'
   const legend = LEGEND.filter((t) => t !== 'none' || tiers.has('none'))
 
   return (
     <Panel
       title="Desempenho dos posts"
-      description={data.length > 0 ? 'Views por post publicado no período, coloridas pela faixa de outlier' : undefined}
+      description={data.length > 0 ? `${metricText} por post publicado no período, coloridas pela faixa de outlier` : undefined}
       aside={
         data.length > 0 ? (
           <ul aria-label="Legenda do gráfico" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -74,7 +77,7 @@ export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePo
           </div>
         </div>
       ) : (
-        <div className="h-60 w-full" role="img" aria-label="Gráfico de views por post publicado no período">
+        <div className="h-60 w-full" role="img" aria-label={`Gráfico de ${metricText.toLowerCase()} por post publicado no período`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 24, right: 0, bottom: 0, left: 0 }} barCategoryGap="20%">
               <CartesianGrid vertical={false} stroke="var(--color-border)" />
@@ -82,7 +85,7 @@ export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePo
               <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={axisTick} tickLine={false} axisLine={false} width={64} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-surface-subtle)' }} />
               <Bar
-                dataKey="views"
+                dataKey="value"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={56}
                 isAnimationActive={false}
@@ -93,7 +96,7 @@ export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePo
                   <Cell key={p.id} fill={TIER_COLOR[p.outlier_tier ?? 'none']} />
                 ))}
                 <LabelList
-                  dataKey="views"
+                  dataKey="value"
                   content={(props: { x?: unknown; y?: unknown; width?: unknown; value?: unknown }) => {
                     const { x, y, width, value } = props
                     if (typeof value !== 'number' || value !== peak) return null
