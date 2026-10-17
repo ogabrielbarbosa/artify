@@ -1,15 +1,11 @@
 "use client";
 
 import { BadgeCheck, ExternalLink, MapPin } from "lucide-react";
-import { useState } from "react";
 import { Avatar, Metric } from "@/components/ui";
 import { avatarUrl } from "@/lib/avatar";
 import type { AccountListItem } from "@/lib/queries/connections";
 import { profileUrl } from "@/lib/platform";
 import { Bio } from "./Bio";
-
-/** As experiências abertas por padrão: as 3 mais recentes (o actor devolve da mais nova para a mais antiga). */
-export const OPEN_EXPERIENCES = 3;
 
 export type LinkedInExperience = {
   position: string | null;
@@ -143,7 +139,7 @@ function ExperienceItem({ e }: { e: LinkedInExperience }) {
         <span className="text-caption text-text-tertiary">{period}</span>
       )}
       {e.description && (
-        <p className="line-clamp-3 whitespace-pre-line text-caption text-text-secondary">
+        <p className="whitespace-pre-line text-caption text-text-secondary">
           {e.description}
         </p>
       )}
@@ -152,30 +148,17 @@ function ExperienceItem({ e }: { e: LinkedInExperience }) {
 }
 
 function Experiences({ items }: { items: LinkedInExperience[] }) {
-  const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
-  const hidden = items.length - OPEN_EXPERIENCES;
-  const shown = open || hidden <= 0 ? items : items.slice(0, OPEN_EXPERIENCES);
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-caption font-medium text-text-tertiary">
         Experiência
       </h3>
       <ul aria-label="Experiência" className="flex flex-col gap-3">
-        {shown.map((e, i) => (
+        {items.map((e, i) => (
           <ExperienceItem key={i} e={e} />
         ))}
       </ul>
-      {hidden > 0 && (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="cursor-pointer self-start rounded-xs text-caption font-medium text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {open ? "ver menos" : `ver mais ${hidden}`}
-        </button>
-      )}
     </div>
   );
 }
@@ -248,7 +231,7 @@ export function LinkedInProfile({ account }: { account: AccountListItem }) {
           <h3 className="text-caption font-medium text-text-tertiary">
             Sobre
           </h3>
-          <Bio text={account.bio} collapsible mentions={false} />
+          <Bio text={account.bio} mentions={false} />
         </div>
       )}
       <Experiences items={experiences} />

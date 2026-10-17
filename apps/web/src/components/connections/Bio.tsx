@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
 /** `@fulano` solto no texto; o lookbehind deixa de fora o `@` de e-mail (`a@b.com`). */
@@ -33,47 +33,12 @@ function withMentions(text: string): ReactNode[] {
   return parts
 }
 
-const COLLAPSE_CHARS = 280
-const COLLAPSE_LINES = 4
-
-/**
- * Bio do perfil com as quebras de linha mantidas. `collapsible` recolhe um texto longo (o "sobre" do
- * LinkedIn) em 4 linhas com "ver mais"; `mentions: false` não vira `@fulano` em link do Instagram.
- */
-export function Bio({
-  text,
-  className,
-  collapsible = false,
-  mentions = true,
-}: {
-  text: string
-  className?: string
-  collapsible?: boolean
-  mentions?: boolean
-}) {
-  const [open, setOpen] = useState(false)
-  const long = collapsible && (text.length > COLLAPSE_CHARS || text.split('\n').length > COLLAPSE_LINES)
-  const collapsed = long && !open
+/** Bio do perfil com as quebras de linha mantidas; `mentions: false` não vira `@fulano` em link do Instagram. */
+export function Bio({ text, className, mentions = true }: { text: string; className?: string; mentions?: boolean }) {
   return (
-    <div className="flex flex-col items-start gap-1">
-      <p
-        data-testid="profile-bio"
-        data-collapsed={long ? String(collapsed) : undefined}
-        className={cn('whitespace-pre-line text-body text-text-secondary', collapsed && 'line-clamp-4', className)}
-      >
-        {mentions ? withMentions(text) : text}
-      </p>
-      {long && (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="cursor-pointer rounded-xs text-caption font-medium text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {open ? 'ver menos' : 'ver mais'}
-        </button>
-      )}
-    </div>
+    <p data-testid="profile-bio" className={cn('whitespace-pre-line text-body text-text-secondary', className)}>
+      {mentions ? withMentions(text) : text}
+    </p>
   )
 }
 

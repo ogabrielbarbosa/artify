@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { LinkedInProfile } from '@/components/connections/LinkedInProfile'
 import type { AccountListItem } from '@/lib/queries/connections'
@@ -77,13 +76,7 @@ describe('LinkedInProfile', () => {
     const names = within(screen.getByRole('list', { name: 'Experiência' }))
       .getAllByRole('listitem')
       .map((li) => li.textContent?.split(' · ')[0])
-    expect(names).toEqual(['Atual', 'Recente', 'Meio'])
-    return Promise.resolve(userEvent.setup().click(screen.getByRole('button', { name: 'ver mais 3' }))).then(() => {
-      const all = within(screen.getByRole('list', { name: 'Experiência' }))
-        .getAllByRole('listitem')
-        .map((li) => li.textContent?.split(' · ')[0])
-      expect(all).toEqual(['Atual', 'Recente', 'Meio', 'Antigo', 'SemData A', 'SemData B'])
-    })
+    expect(names).toEqual(['Atual', 'Recente', 'Meio', 'Antigo', 'SemData A', 'SemData B'])
   })
 
   it('mostra nome, headline, seguidores e o sobre', () => {
@@ -98,34 +91,17 @@ describe('LinkedInProfile', () => {
     )
   })
 
-  it('com 5 experiências mostra as 3 primeiras e "ver mais 2"; clicar abre o resto', async () => {
-    const user = userEvent.setup()
-    render(<LinkedInProfile account={linkedin()} />)
-    const list = screen.getByRole('list', { name: 'Experiência' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
-    expect(within(list).getByText('Cargo 1 · Empresa 1')).toBeInTheDocument()
-    expect(within(list).queryByText('Cargo 4 · Empresa 4')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'ver mais 2' }))
-    expect(within(screen.getByRole('list', { name: 'Experiência' })).getAllByRole('listitem')).toHaveLength(5)
-    expect(screen.getByText('Cargo 5 · Empresa 5')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'ver menos' }))
-    expect(within(screen.getByRole('list', { name: 'Experiência' })).getAllByRole('listitem')).toHaveLength(3)
-  })
-
-  it('com até 3 experiências não há "ver mais"; sem experiências, a seção some', () => {
-    const { rerender } = render(<LinkedInProfile account={linkedin({ platform_data: { experience: [exp(1), exp(2)] } })} />)
-    expect(screen.queryByRole('button', { name: /ver mais/ })).not.toBeInTheDocument()
-    rerender(<LinkedInProfile account={linkedin({ platform_data: {} })} />)
-    expect(screen.queryByRole('list', { name: 'Experiência' })).not.toBeInTheDocument()
-  })
-
-  it('um sobre longo vem recolhido com "ver mais"', async () => {
-    const user = userEvent.setup()
+  it('mostra todas as experiências e o sobre inteiro, sem "ver mais"', () => {
     render(<LinkedInProfile account={linkedin({ bio: 'a'.repeat(400) })} />)
-    const more = screen.getByRole('button', { name: 'ver mais' })
-    expect(screen.getByTestId('profile-bio')).toHaveAttribute('data-collapsed', 'true')
-    await user.click(more)
-    expect(screen.getByTestId('profile-bio')).toHaveAttribute('data-collapsed', 'false')
+    const list = screen.getByRole('list', { name: 'Experiência' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    expect(within(list).getByText('Cargo 5 · Empresa 5')).toBeInTheDocument()
+    expect(screen.getByTestId('profile-bio')).not.toHaveClass('line-clamp-4')
+    expect(screen.queryByRole('button', { name: /ver mais/ })).not.toBeInTheDocument()
+  })
+
+  it('sem experiências, a seção some', () => {
+    render(<LinkedInProfile account={linkedin({ platform_data: {} })} />)
+    expect(screen.queryByRole('list', { name: 'Experiência' })).not.toBeInTheDocument()
   })
 })
