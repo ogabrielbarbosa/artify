@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
 import { adminSql, createTestUser, creatorFor, databaseUrl, deleteTestUsers } from '../src/testing.js'
 
-type Row = { external_id: string; baseline_median: string | null; outlier_score: string | null; outlier_tier: string | null }
+type Row = { score_metric?: string; external_id: string; baseline_median: string | null; outlier_score: string | null; outlier_tier: string | null }
 
 let sql: Sql
 let a: { userId: string; companyId: string }
@@ -39,7 +39,7 @@ async function insertPosts(
 async function scoresOf(userId: string, accountId: string): Promise<Row[]> {
   return withUser(sql, userId, (tx) =>
     tx.execute<Row>(dsql`
-      select external_id, baseline_median, outlier_score, outlier_tier
+      select external_id, score_metric, baseline_median, outlier_score, outlier_tier
       from post_with_score where account_id = ${accountId} order by posted_at`),
   ) as Promise<Row[]>
 }
@@ -57,7 +57,49 @@ afterAll(async () => {
   await adminSql.end()
 })
 
+async function newLinkedin(companyId: string, userId: string, handle: string): Promise<string> {
+  const creatorId = await creatorFor(companyId, 'rival')
+  const [row] = await adminSql`
+    insert into account (company_id, creator_id, kind, platform, handle, origin, created_by)
+    values (${companyId}, ${creatorId}, 'rival', 'linkedin', ${handle}, 'web', ${userId}) returning id`
+  return row!.id
+}
+
+async function insertLinkedin(companyId: string, accountId: string, prefix: string, eng: [number, number, number][]) {
+  for (const [i, [l, c, s]] of eng.entries()) {
+    await adminSql`
+      insert into post (company_id, account_id, platform, external_id, format, posted_at, likes, comments, shares)
+      values (${companyId}, ${accountId}, 'linkedin', ${`${prefix}_${i}`}, 'text',
+              ${new Date(T0 + i * 86_400_000)}, ${l}, ${c}, ${s})`
+  }
+}
+
 describe('post_with_score', () => {
+  it('score do LinkedIn usa engajamento', async () => {
+    const acc = await newLinkedin(a.companyId, a.userId, 'score_li')
+    await insertLinkedin(a.companyId, acc, 'li', [...Array<[number, number, number]>(20).fill([10, 0, 0]), [10, 5, 0]])
+    const rows = await scoresOf(a.userId, acc)
+    const last = rows[20]!
+    expect(Number(last.baseline_median)).toBe(10)
+    expect(Number(last.outlier_score)).toBe(2)
+    expect(last.score_metric).toBe('engagement')
+  })
+
+  it('mediana zero dá score nulo', async () => {
+    const acc = await newLinkedin(a.companyId, a.userId, 'score_li_zero')
+    await insertLinkedin(a.companyId, acc, 'liz', [...Array<[number, number, number]>(20).fill([0, 0, 0]), [5, 0, 0]])
+    const rows = await scoresOf(a.userId, acc)
+    expect(rows[20]!.outlier_score).toBeNull()
+  })
+
+  it('instagram continua por views', async () => {
+    const acc = await newAccount(a.companyId, a.userId, 'score_ig_metric')
+    await insertPosts(a.companyId, acc, 'igm', [100, 100, 100, 100, 100, 500])
+    const rows = await scoresOf(a.userId, acc)
+    expect(rows[5]!.score_metric).toBe('views')
+    expect(Number(rows[5]!.outlier_score)).toBe(5)
+  })
+
   it('6º post com 5 anteriores de 100 views → score 5, viral', async () => {
     const acc = await newAccount(a.companyId, a.userId, 'score_basico')
     await insertPosts(a.companyId, acc, 'basico', [100, 100, 100, 100, 100, 500])

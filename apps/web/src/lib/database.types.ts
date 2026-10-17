@@ -436,7 +436,7 @@ isOneToOne: false
           Views: {
             "post_with_score": {
                   Row: {
-                    "account_id": string | null,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"] | null,"baseline_median": number | null,"caption": string | null,"comments": number | null,"company_id": string | null,"created_at": string | null,"duration_seconds": number | null,"external_id": string | null,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"] | null,"id": string | null,"is_pinned": boolean | null,"likes": number | null,"metrics_updated_at": string | null,"outlier_score": number | null,"outlier_tier": string | null,"platform": Database["public"]['Enums']["platform"] | null,"posted_at": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
+                    "account_id": string | null,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"] | null,"baseline_median": number | null,"caption": string | null,"comments": number | null,"company_id": string | null,"created_at": string | null,"duration_seconds": number | null,"external_id": string | null,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"] | null,"id": string | null,"is_pinned": boolean | null,"likes": number | null,"metrics_updated_at": string | null,"outlier_score": number | null,"outlier_tier": string | null,"platform": Database["public"]['Enums']["platform"] | null,"platform_data": Json | null,"posted_at": string | null,"score_metric": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -468,7 +468,7 @@ isOneToOne: false
                            },
 "admin_companies":
 { Args: Record<PropertyKey, never>; Returns: {
-              "company_id": string,"created_at": string,"last_job_at": string,"name": string,"own_handle": string,"own_status": Database["public"]['Enums']["account_status"],"owner_email": string,"owner_last_sign_in_at": string,"posts": number,"rivals": number
+              "company_id": string,"created_at": string,"last_job_at": string,"name": string,"own_followers": number,"own_handle": string,"own_status": Database["public"]['Enums']["account_status"],"owner_email": string,"owner_last_sign_in_at": string,"posts": number,"rivals": number
             }[]
                            },
 "current_company_ids":
@@ -478,13 +478,13 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "dashboard_summary":
-{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
+{ Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
               "comments": number,"followers_now": number,"followers_start": number,"likes": number,"posts": number,"prev_comments": number,"prev_likes": number,"prev_views": number,"views": number
             }[]
                            },
 "followers_series":
-{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
-              "day": string,"followers": number
+{ Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
+              "day": string,"followers": number,"platform": Database["public"]['Enums']["platform"]
             }[]
                            },
 "increment_job_progress":
@@ -519,18 +519,21 @@ isOneToOne: false
 "post_media_kind":
 { Args: { "p_format": Database["public"]['Enums']["post_format"],"p_platform": Database["public"]['Enums']["platform"] }; Returns: string
                            },
+"post_score_metric":
+{ Args: { "p_comments": number,"p_likes": number,"p_platform": Database["public"]['Enums']["platform"],"p_shares": number,"p_views": number }; Returns: number
+                           },
 "posting_heatmap":
-{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
+{ Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
               "bucket": number,"dow": number,"median_score": number,"posts": number
             }[]
                            },
 "rivals_summary":
-{ Args: { "p_company_id": string,"p_from": string,"p_to": string }; Returns: {
+{ Args: { "p_company_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
               "account_id": string,"avatar_path": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_views": number,"posts": number
             }[]
                            },
 "search_posts":
-{ Args: { "p_company_id": string,"p_embedding": string,"p_kind": Database["public"]['Enums']["account_kind"],"p_limit": number }; Returns: {
+{ Args: { "p_company_id": string,"p_embedding": string,"p_kind": Database["public"]['Enums']["account_kind"],"p_limit": number,"p_platform"?: Database["public"]['Enums']["platform"] }; Returns: {
               "post_id": string,"similarity": number
             }[]
                            }

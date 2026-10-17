@@ -26,11 +26,16 @@ const TO = '2026-09-08T00:00:00Z'
 let seq = 0
 const uniq = (p: string) => `${p}_${a.userId.slice(0, 8)}_${++seq}`
 
-async function newAccount(u: TestUser, kind: 'own' | 'rival' | 'reference', handle?: string): Promise<string> {
+async function newAccount(
+  u: TestUser,
+  kind: 'own' | 'rival' | 'reference',
+  handle?: string,
+  platform: 'instagram' | 'linkedin' = 'instagram',
+): Promise<string> {
   const creatorId = await creatorFor(u.companyId, kind, `Nome ${kind}`)
   const [row] = await adminSql<{ id: string }[]>`
     insert into account (company_id, creator_id, kind, platform, handle, display_name, origin, created_by)
-    values (${u.companyId}, ${creatorId}, ${kind}::account_kind, 'instagram', ${handle ?? uniq(kind)}, ${`Nome ${kind}`}, 'web', ${u.userId})
+    values (${u.companyId}, ${creatorId}, ${kind}::account_kind, ${platform}::platform, ${handle ?? uniq(kind)}, ${`Nome ${kind}`}, 'web', ${u.userId})
     returning id`
   return row!.id
 }
@@ -149,6 +154,50 @@ describe('dashboard_summary', () => {
     await snapshot(a, other, '2026-09-05T12:00:00Z', 600)
     const [r2] = await summaryOf(a, other)
     expect(r2).toMatchObject({ followers_now: 600, followers_start: 500, posts: 0, views: null })
+  })
+})
+
+describe('filtro por rede', () => {
+  let c: TestUser
+  let ig: string
+  let li: string
+
+  beforeAll(async () => {
+    c = await createTestUser({ companyName: 'Frontend Redes' })
+    created.push(c.userId)
+    ig = await newAccount(c, 'own', undefined, 'instagram')
+    li = await newAccount(c, 'own', undefined, 'linkedin')
+    await snapshot(c, ig, '2026-09-03T12:00:00Z', 1000)
+    await snapshot(c, li, '2026-09-03T12:00:00Z', 300)
+  })
+
+  it('dashboard_summary filtra por rede', async () => {
+    const [all] = await summaryOf(c, ig)
+    expect(all).toMatchObject({ followers_now: 1300 })
+    const [only] = await withUser(sql, c.userId, (tx) =>
+      tx.execute<Summary>(
+        dsql`select * from dashboard_summary(${ig}, ${FROM}::timestamptz, ${TO}::timestamptz, 'linkedin')`,
+      ),
+    )
+    expect(only).toMatchObject({ followers_now: 300 })
+  })
+
+  it('followers_series devolve uma série por rede', async () => {
+    const rows = await withUser(sql, c.userId, (tx) =>
+      tx.execute<{ platform: string; followers: number }>(
+        dsql`select platform, followers from followers_series(${ig}, ${FROM}::timestamptz, ${TO}::timestamptz)`,
+      ),
+    )
+    expect(rows.map((r) => ({ ...r })).sort((x, y) => x.platform.localeCompare(y.platform))).toEqual([
+      { platform: 'instagram', followers: 1000 },
+      { platform: 'linkedin', followers: 300 },
+    ])
+  })
+
+  it('admin_companies soma seguidores das contas own de todas as redes', async () => {
+    const rows = await asAuthenticated(sql, admin.userId, (tx) => tx`select * from admin_companies()`)
+    const mine = rows.find((r) => r.company_id === c.companyId)
+    expect(mine!.own_followers).toBe(1300)
   })
 })
 
