@@ -47,15 +47,15 @@ function ctxOf(u: U, origin: RequestContext['origin'] = 'web', originDetail: str
   return { userId: u.userId, companyId: u.companyId, isPlatformAdmin: false, actingAsAdmin: false, origin, originDetail }
 }
 
-async function insertPost(u: U, kind: 'own' | 'rival' | 'reference'): Promise<string> {
+async function insertPost(u: U, kind: 'own' | 'rival' | 'reference', platform: 'instagram' | 'linkedin' = 'instagram'): Promise<string> {
   const [acc] = await adminSql<{ id: string }[]>`
-    insert into public.account (company_id, creator_id, kind, handle, origin)
-    values (${u.companyId}, ${await creatorFor(u.companyId, kind)}, ${kind}, ${`${kind}-${randomUUID().slice(0, 8)}`}, 'web')
+    insert into public.account (company_id, creator_id, platform, kind, handle, origin)
+    values (${u.companyId}, ${await creatorFor(u.companyId, kind)}, ${platform}, ${kind}, ${`${kind}-${randomUUID().slice(0, 8)}`}, 'web')
     returning id
   `
   const [post] = await adminSql<{ id: string }[]>`
-    insert into public.post (company_id, account_id, external_id, format)
-    values (${u.companyId}, ${acc!.id}, ${randomUUID()}, 'reel')
+    insert into public.post (company_id, account_id, platform, external_id, format)
+    values (${u.companyId}, ${acc!.id}, ${platform}, ${randomUUID()}, ${platform === 'linkedin' ? 'text' : 'reel'})
     returning id
   `
   return post!.id
@@ -315,6 +315,23 @@ describe('updatePipelineCard', () => {
       updatePipelineCard(deps, ctxOf(a), card.id, { publishedPostId: 'nao-e-uuid' }),
       'invalid_post',
     )
+  })
+})
+
+describe('post publicado de outra rede', () => {
+  it('card do Instagram não liga post do LinkedIn (e vice-versa) → invalid_post com detalhe', async () => {
+    const u = await user()
+    const ig = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'IG', format: 'reel' })
+    const li = await createPipelineCard(deps, ctxOf(u), { platform: 'linkedin', title: 'LI', format: 'text' })
+    const liPost = await insertPost(u, 'own', 'linkedin')
+    const igPost = await insertPost(u, 'own', 'instagram')
+    await expect(updatePipelineCard(deps, ctxOf(u), ig.id, { publishedPostId: liPost })).rejects.toMatchObject({
+      code: 'invalid_post',
+      message: expect.stringContaining('linkedin'),
+    })
+    await expectActionError(updatePipelineCard(deps, ctxOf(u), li.id, { publishedPostId: igPost }), 'invalid_post')
+    const ok = await updatePipelineCard(deps, ctxOf(u), li.id, { publishedPostId: liPost })
+    expect(ok).toMatchObject({ status: 'published', publishedPostId: liPost })
   })
 })
 

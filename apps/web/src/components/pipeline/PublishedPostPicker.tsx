@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { FORMAT_ICONS, Metric, Popover, PopoverContent, PopoverTrigger, SearchInput } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative } from '@/lib/format'
+import type { PlatformName } from '@/lib/labels'
 import { usePublishablePosts, type PublishablePost } from '@/lib/queries/pipeline'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -39,6 +40,7 @@ export type LinkedPost = { id: string; caption: string | null; views: number | n
  */
 export function PublishedPostPicker({
   cardId,
+  platform,
   since,
   linked,
   open,
@@ -48,6 +50,8 @@ export function PublishedPostPicker({
   disabled,
 }: {
   cardId: string | null
+  /** Rede do card: só entram posts dela. */
+  platform: PlatformName
   /** `created_at` do card. */
   since: string
   linked: LinkedPost | null
@@ -59,7 +63,7 @@ export function PublishedPostPicker({
 }) {
   const { companyId, ownAccount } = useWorkspace()
   const [q, setQ] = useState('')
-  const posts = usePublishablePosts(companyId, since, open)
+  const posts = usePublishablePosts(companyId, since, platform, open)
   const needle = q.trim().toLowerCase()
   const items = (posts.data ?? []).filter((p) => !needle || (p.caption ?? '').toLowerCase().includes(needle))
 
@@ -79,10 +83,12 @@ export function PublishedPostPicker({
             <>
               <Thumb url={linked.thumbnail_url} className="h-6 w-5" />
               <span className="truncate">{postTitle(linked.caption)}</span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-caption text-text-secondary">
-                <Eye aria-hidden className="size-3" />
-                <Metric value={linked.views} metric="views" />
-              </span>
+              {platform !== 'linkedin' && (
+                <span className="inline-flex shrink-0 items-center gap-1 text-caption text-text-secondary">
+                  <Eye aria-hidden className="size-3" />
+                  <Metric value={linked.views} metric="views" />
+                </span>
+              )}
             </>
           ) : (
             <>
@@ -149,9 +155,13 @@ export function PublishedPostPicker({
                   <span className="flex min-w-0 items-center gap-1.5 text-caption text-text-tertiary">
                     <Icon aria-hidden className="size-3 shrink-0" />
                     {p.posted_at && <span className="whitespace-nowrap">{formatRelative(p.posted_at)}</span>}
-                    <span aria-hidden>·</span>
-                    <Eye aria-hidden className="size-3 shrink-0" />
-                    <Metric value={p.views} metric="views" />
+                    {platform !== 'linkedin' && (
+                      <>
+                        <span aria-hidden>·</span>
+                        <Eye aria-hidden className="size-3 shrink-0" />
+                        <Metric value={p.views} metric="views" />
+                      </>
+                    )}
                     {elsewhere && <span className="truncate">· Vinculado a outro card</span>}
                   </span>
                 </div>

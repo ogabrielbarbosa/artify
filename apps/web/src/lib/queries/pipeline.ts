@@ -17,6 +17,7 @@ import {
   type Origin,
   type OutlierTier,
   type PlatformName,
+  type PostFormat,
 } from '../labels'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
@@ -311,16 +312,21 @@ export type PublishablePost = {
   caption: string | null
   posted_at: string | null
   views: number | null
-  format: 'reel' | 'carousel' | 'image'
+  format: PostFormat
   thumbnail_url: string | null
   /** Outro card já aponta para este post. */
   linkedCardId: string | null
 }
 
-/** Posts da conta `own` publicados depois de `since` (criação do card), mais recentes primeiro. */
-export function usePublishablePosts(companyId: string, since: string, enabled: boolean): UseQueryResult<PublishablePost[]> {
+/** Posts da conta `own` da rede do card publicados depois de `since` (criação do card), mais recentes primeiro. */
+export function usePublishablePosts(
+  companyId: string,
+  since: string,
+  platform: PlatformName,
+  enabled: boolean,
+): UseQueryResult<PublishablePost[]> {
   return useQuery({
-    queryKey: [...pipelineKey(companyId), 'publishable', since],
+    queryKey: [...pipelineKey(companyId), 'publishable', platform, since],
     enabled: Boolean(companyId && since) && enabled,
     queryFn: async () => {
       const supabase = getSupabaseBrowser()
@@ -329,6 +335,7 @@ export function usePublishablePosts(companyId: string, since: string, enabled: b
           .from('post')
           .select('id, caption, posted_at, views, format, thumbnail_url, account:account!post_company_id_account_id_fkey!inner(kind)')
           .eq('company_id', companyId)
+          .eq('platform', platform)
           .eq('account.kind', 'own')
           .gt('posted_at', since)
           .order('posted_at', { ascending: false })

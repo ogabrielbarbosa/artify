@@ -562,6 +562,7 @@ function EditorBody({
           <dd className="flex min-w-0 flex-col items-start gap-1">
             <PublishedPostPicker
               cardId={savedId}
+              platform={platform}
               since={card?.created_at ?? ''}
               linked={linked}
               open={pickerOpen && Boolean(savedId)}

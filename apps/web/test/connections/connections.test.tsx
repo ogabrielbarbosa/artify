@@ -176,6 +176,7 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     const linkedin = /linkedin\.com\/in\/([^/?#]+)/i.exec(raw)
     const platform = linkedin ? 'linkedin' : 'instagram'
     const handle = (linkedin ? linkedin[1]! : raw.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '').replace(/^@/, '')).toLowerCase()
+    if (/falha/.test(raw)) return json(400, { error: 'invalid_handle' })
     if (body.kind === 'own' && failOwnAdd) return json(400, { error: 'invalid_handle' })
     if (body.kind === 'own' && failOwnExists) return json(409, { error: 'own_exists', detail: 'já existe uma conta própria no LinkedIn; remova-a antes' })
     const existing = db.account.find((a) => a.handle === handle && a.platform === platform)
@@ -657,6 +658,25 @@ describe('Conexões por pessoa', () => {
     expect(first).toEqual({ input: '@dra.juliana', kind: 'rival', displayName: 'Dra. Juliana' })
     expect(second).toMatchObject({ input: 'linkedin.com/in/juliana-smile', kind: 'rival', creatorId: expect.any(String) })
     expect(await screen.findByRole('article', { name: 'Dra. Juliana' })).toBeInTheDocument()
+  })
+
+  it('reenviar o link que faltou entra na mesma pessoa, sem criar outra', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    const user = await renderPage()
+
+    await user.type(await screen.findByLabelText('Nome do rival (opcional)'), 'Dra. Juliana')
+    const links = screen.getByLabelText('@ ou links do rival')
+    await user.type(links, '@dra.juliana linkedin.com/in/falha')
+    await user.click(screen.getByRole('button', { name: 'Adicionar rival' }))
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
+    await waitFor(() => expect(links).toHaveValue('linkedin.com/in/falha'))
+    const created = (bodyOf(callsTo('POST', '/v1/accounts')[1]!) as { creatorId: string }).creatorId
+
+    await user.clear(links)
+    await user.type(links, 'linkedin.com/in/juliana-smile')
+    await user.click(screen.getByRole('button', { name: 'Adicionar rival' }))
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(3))
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[2]!)).toMatchObject({ input: 'linkedin.com/in/juliana-smile', creatorId: created })
   })
 
   it('remover a pessoa diz quantas contas e posts saem e chama DELETE /v1/creators/:id', async () => {

@@ -273,6 +273,7 @@ describe('Pipeline — quadro', () => {
       views: 3104,
       format: 'reel',
       thumbnail_url: null,
+      platform: 'instagram',
       account: { kind: 'own' },
     })
     await renderPage()
@@ -286,6 +287,26 @@ describe('Pipeline — quadro', () => {
     expect(screen.getByRole('dialog', { name: 'Pronto pra gravar' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/move'))).toBe(false)
     expect(nav.replace).toHaveBeenCalledWith(`/pipeline?card=${id(1)}`, { scroll: false })
+  })
+})
+
+describe('Pipeline — post publicado por rede', () => {
+  it('card do LinkedIn só oferece posts do LinkedIn, sem views', async () => {
+    db.tables.pipeline_card!.push(card(1, { status: 'ready', title: 'Texto pronto', platform: 'linkedin', format: 'text' }))
+    const own = { posted_at: '2026-10-15T09:00:00.000Z', thumbnail_url: null, account: { kind: 'own' } }
+    db.tables.post!.push(
+      { ...own, id: id(90), caption: 'Reel do Insta', views: 3104, format: 'reel', platform: 'instagram' },
+      { ...own, id: id(91), caption: 'Texto do LinkedIn', views: 777, format: 'text', platform: 'linkedin' },
+    )
+    await renderPage()
+    expect(within(await findColumn('Pronto para gravar')).getByText('Texto pronto')).toBeInTheDocument()
+
+    drag('board', id(1), 'column:published')
+
+    const picker = await screen.findByRole('dialog', { name: 'Selecionar post publicado' })
+    const li = await within(picker).findByRole('option', { name: /Texto do LinkedIn/ })
+    expect(within(picker).queryByRole('option', { name: /Reel do Insta/ })).toBeNull()
+    expect(li.textContent).not.toMatch(/777/)
   })
 })
 

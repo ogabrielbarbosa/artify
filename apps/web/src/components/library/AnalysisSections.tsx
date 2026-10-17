@@ -291,7 +291,14 @@ export type AnalysisSectionsProps = {
 /** Análise (mapa §4.2): seções recolhíveis conforme o tipo de mídia (vídeo, slides ou texto), e o rodapé com o modelo. */
 export function AnalysisSections({ post, onReanalyze, reanalyzing }: AnalysisSectionsProps) {
   const a = post.analysis
-  const kind = mediaKind(platformOf(post), post.format)
+  // O worker manda vídeo sem URL e slides sem imagens (inclusive no Instagram, com a mídia expirada)
+  // pelo caminho de texto: a análise não tem transcrição nem slides, e o layout acompanha.
+  const textFallback =
+    a != null &&
+    !a.transcript &&
+    !(a.slides && a.slides.length > 0) &&
+    (Boolean(a.text_hook) || post.platform_data?.video_unavailable === true)
+  const kind = textFallback ? 'text' : mediaKind(platformOf(post), post.format)
   const titleId = useId()
   let body: ReactNode
   if (post.analysis_status === 'pending') {

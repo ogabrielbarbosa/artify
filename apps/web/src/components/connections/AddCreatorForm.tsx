@@ -1,7 +1,7 @@
 'use client'
 
 import { Plus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Button, Input } from '@/components/ui'
 import { connectionErrorMessage, sameProfile, useAccounts, useAddAccount } from '@/lib/queries/connections'
 import { useWorkspace } from '@/lib/workspace'
@@ -22,6 +22,8 @@ export function AddCreatorForm() {
   const [name, setName] = useState('')
   const [links, setLinks] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // A pessoa criada pelo primeiro link vale até o formulário ser limpo: reenviar o que faltou entra nela.
+  const creatorRef = useRef<string | undefined>(undefined)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,7 +35,7 @@ export function AddCreatorForm() {
       return
     }
     setError(null)
-    let creatorId: string | undefined
+    let creatorId = creatorRef.current
     const left = [...inputs]
     try {
       const displayName = name.trim() || undefined
@@ -41,8 +43,10 @@ export function AddCreatorForm() {
         const input = left[0]!
         const res = await add.mutateAsync({ input, kind: 'rival', creatorId, displayName: creatorId ? undefined : displayName })
         creatorId = res.creator.id
+        creatorRef.current = creatorId
         left.shift()
       }
+      creatorRef.current = undefined
       setName('')
       setLinks('')
     } catch (err) {

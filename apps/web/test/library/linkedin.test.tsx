@@ -309,6 +309,20 @@ describe('Detalhe de post do LinkedIn', () => {
     expect(screen.getByRole('region', { name: 'Desempenho' })).toBeInTheDocument()
   })
 
+  it('análise pelo caminho de texto (vídeo sem URL) usa o layout de texto, sem seções vazias', async () => {
+    await renderDetail(
+      post('ana', 'linkedin', {
+        format: 'video',
+        platform_data: { video_unavailable: true },
+        analysis: [analysis()],
+      }),
+    )
+    expect(screen.getByRole('region', { name: 'Gancho (antes do ver mais)' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Transcrição' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Hook visual' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Hook de áudio' })).not.toBeInTheDocument()
+  })
+
   it('documento mostra os slides; o caminho de volta mantém a rede', async () => {
     await renderDetail(
       post('ana', 'linkedin', {

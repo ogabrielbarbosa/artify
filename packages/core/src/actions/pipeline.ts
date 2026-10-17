@@ -240,7 +240,7 @@ export async function updatePipelineCard(
     } else if (a.publishedPostId !== undefined) {
       if (!isUuid(a.publishedPostId)) throw new ActionError('invalid_post')
       const [own] = await tx
-        .select({ id: schema.post.id })
+        .select({ id: schema.post.id, platform: schema.post.platform })
         .from(schema.post)
         .innerJoin(schema.account, eq(schema.account.id, schema.post.accountId))
         .where(
@@ -251,6 +251,9 @@ export async function updatePipelineCard(
           ),
         )
       if (!own) throw new ActionError('invalid_post')
+      if (own.platform !== current.platform) {
+        throw new ActionError('invalid_post', `o post é do ${own.platform} e o card é do ${current.platform}`)
+      }
       patch.publishedPostId = own.id
       patch.status = 'published'
     }
