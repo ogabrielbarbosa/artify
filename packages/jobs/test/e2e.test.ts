@@ -73,7 +73,7 @@ const deps = fakeDeps({
     embed: (t) => ai.embed(t),
   },
 })
-deps.instagram = Object.assign(deps.instagram, {
+Object.assign(deps.platforms.instagram, {
   fetchProfile: (h: string) => instagram.fetchProfile(h),
   fetchPosts: (h: string, o: { limit: number; newerThan?: Date }) => instagram.fetchPosts(h, o),
   fetchPost: (u: string) => instagram.fetchPost(u),

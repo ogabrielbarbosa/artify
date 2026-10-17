@@ -31,6 +31,19 @@ const accountsOf = (companyId: string) =>
   db().select().from(schema.account).where(eq(schema.account.companyId, companyId))
 
 describe('analyzeUrl', () => {
+  it('payload legado sem platform cai em instagram', async () => {
+    const s = await scenario()
+    const post = fixturePosts()[0]!
+    const deps = fakeDeps({ instagram: fakeInstagram({ post }) })
+    const { platform: _omit, ...legacy } = s.data
+    await analyzeUrl(deps, legacy as typeof s.data)
+
+    const accounts = await accountsOf(s.companyId)
+    expect(accounts).toHaveLength(1)
+    expect(accounts[0]).toMatchObject({ platform: 'instagram', kind: 'reference' })
+    expect(deps.enqueued.map((e) => e.queue)).toEqual(['analyze_post'])
+  })
+
   it('referência criada na rede do job', async () => {
     const s = await scenario()
     const post = { ...fixturePosts()[0]!, format: 'text' as const, ownerHandle: 'Fulana' }

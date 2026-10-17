@@ -20,7 +20,9 @@ export type AnalyzeUrlData = {
  * Post apagado/privado é definitivo (job `failed`, sem lançar); erro do Apify lança.
  */
 export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<void> {
-  const post = await deps.platforms[data.platform].fetchPost(data.url)
+  // Payload legado: jobs enfileirados antes do registro de plataformas não têm `platform`.
+  const platform: Platform = (data as { platform?: Platform }).platform ?? 'instagram'
+  const post = await deps.platforms[platform].fetchPost(data.url)
   if (!post) {
     await failJob(deps.sql, data.jobId, 'not_found')
     return
@@ -33,7 +35,7 @@ export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<v
     .insert(schema.account)
     .values({
       companyId: data.companyId,
-      platform: data.platform,
+      platform,
       handle,
       kind: 'reference',
       origin: data.origin,
@@ -47,7 +49,7 @@ export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<v
     .where(
       and(
         eq(schema.account.companyId, data.companyId),
-        eq(schema.account.platform, data.platform),
+        eq(schema.account.platform, platform),
         eq(schema.account.handle, handle),
       ),
     )
@@ -61,7 +63,7 @@ export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<v
   const [upserted] = await upsertPosts(deps.sql, {
     companyId: data.companyId,
     accountId,
-    platform: data.platform,
+    platform,
     jobId: data.jobId,
     posts: [post],
     capturedAt: deps.now(),

@@ -9,7 +9,6 @@ import {
   type AI,
   type Platform,
   type PlatformSource,
-  type Platforms,
   type Post,
   type Profile,
   type RedditPost,
@@ -75,7 +74,10 @@ export function fakeInstagram(opts: { profile?: Profile | null; posts?: Post[]; 
   return fakeSource('instagram', opts)
 }
 
-export function fakePlatforms(o: { instagram?: PlatformSource; linkedin?: PlatformSource } = {}): Platforms {
+export function fakePlatforms(o: { instagram?: FakeSource; linkedin?: FakeSource } = {}): {
+  instagram: FakeSource
+  linkedin: FakeSource
+} {
   return { instagram: o.instagram ?? fakeInstagram(), linkedin: o.linkedin ?? fakeSource('linkedin') }
 }
 
@@ -144,7 +146,7 @@ export function fakeDeps(
 ): FakeDeps {
   const enqueued: EnqueueCall[] = []
   const { instagram: ig, linkedin: li, platforms: given, ...rest } = overrides
-  const platforms = given ?? { instagram: ig ?? fakeInstagram(), linkedin: li ?? fakeSource('linkedin') }
+  const platforms = given ?? fakePlatforms({ ...(ig ? { instagram: ig } : {}), ...(li ? { linkedin: li } : {}) })
   return {
     sql: testSql(),
     platforms,
