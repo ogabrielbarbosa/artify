@@ -1,6 +1,6 @@
 import { sql as dsql } from 'drizzle-orm'
-import { createServiceDb, schema, type Sql } from '@repo/db'
-import type { IgPost, IgProfile } from '@repo/integrations'
+import { createServiceDb, schema, type Platform, type Sql } from '@repo/db'
+import type { Post, Profile } from '@repo/integrations'
 
 const excluded = (column: string) => dsql.raw(`excluded.${column}`)
 /** Métrica nula no re-fetch (ex.: curtidas ocultadas) não apaga o último valor conhecido. */
@@ -19,8 +19,8 @@ const keepKnown = (column: string) => dsql.raw(`coalesce(excluded.${column}, pos
  */
 export async function upsertPosts(
   sql: Sql,
-  a: { companyId: string; accountId: string; jobId: string; posts: IgPost[]; capturedAt: Date },
-): Promise<{ postId: string; isNew: boolean; post: IgPost }[]> {
+  a: { companyId: string; accountId: string; platform: Platform; jobId: string; posts: Post[]; capturedAt: Date },
+): Promise<{ postId: string; isNew: boolean; post: Post }[]> {
   // O mesmo shortCode duas vezes no lote (ex.: fixado repetido) quebraria o ON CONFLICT.
   const byExternal = new Map(a.posts.map((p) => [p.externalId, p]))
   const posts = [...byExternal.values()]
@@ -33,7 +33,7 @@ export async function upsertPosts(
         posts.map((p) => ({
           companyId: a.companyId,
           accountId: a.accountId,
-          platform: 'instagram' as const,
+          platform: a.platform,
           externalId: p.externalId,
           format: p.format,
           url: p.url,
@@ -42,6 +42,7 @@ export async function upsertPosts(
           postedAt: p.postedAt,
           durationSeconds: p.durationSeconds === null ? null : String(p.durationSeconds),
           isPinned: p.isPinned,
+          platformData: p.platformData,
           views: p.views,
           likes: p.likes,
           comments: p.comments,
@@ -60,6 +61,7 @@ export async function upsertPosts(
           postedAt: excluded('posted_at'),
           durationSeconds: excluded('duration_seconds'),
           isPinned: excluded('is_pinned'),
+          platformData: excluded('platform_data'),
           views: keepKnown('views'),
           likes: keepKnown('likes'),
           comments: keepKnown('comments'),
@@ -99,7 +101,7 @@ export async function insertAccountSnapshot(
   sql: Sql,
   companyId: string,
   accountId: string,
-  p: IgProfile,
+  p: Profile,
   avatarPath: string | null,
   capturedAt: Date,
 ): Promise<void> {
@@ -116,6 +118,7 @@ export async function insertAccountSnapshot(
     isVerified: p.isVerified,
     isBusiness: p.isBusiness,
     category: p.category,
+    platformData: p.platformData,
     avatarPath,
   })
 }

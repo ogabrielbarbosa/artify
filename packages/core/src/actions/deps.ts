@@ -1,4 +1,4 @@
-import type { Origin, Sql } from '@repo/db'
+import type { Origin, Platform, Sql } from '@repo/db'
 import type { RequestContext } from '../context.js'
 
 /** Colunas de origem gravadas em tudo que a ação cria (linha de domínio e job). */
@@ -12,7 +12,7 @@ export type JobOrigin = { origin: Origin; originDetail: string | null; createdBy
 export type JobsPort = {
   enqueueIngest(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
   enqueueSync(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
-  enqueueAnalyzeUrl(a: { companyId: string; url: string } & JobOrigin): Promise<{ jobId: string }>
+  enqueueAnalyzeUrl(a: { companyId: string; platform: Platform; url: string } & JobOrigin): Promise<{ jobId: string }>
   enqueueRedditSync(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
   /** Marca o post `pending` e cria o job `reanalyze_post` na mesma transação. */
   enqueueReanalyze(a: { companyId: string; postId: string } & JobOrigin): Promise<{ jobId: string }>

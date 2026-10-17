@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 import { schema } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import type { AI, IgPost, InstagramSource } from '@repo/integrations'
+import type { AI, Post, PlatformSource } from '@repo/integrations'
 import { ReelAnalysis } from '../src/analysis/schemas.js'
 import { bossEnqueue, createBoss, registerWorkers } from '../src/boss.js'
 import { enqueueAnalyzeUrl, enqueueIngest, enqueueReanalyze } from '../src/enqueue.js'
@@ -62,7 +62,7 @@ const failingAI = (): AI =>
   })
 
 // Os workers são registrados uma vez; cada teste troca o Instagram e a IA por trás deles.
-let instagram: InstagramSource = fakeInstagram()
+let instagram: PlatformSource = fakeInstagram()
 let ai: AI = okAI()
 const deps = fakeDeps({
   ai: {
@@ -80,7 +80,7 @@ deps.instagram = Object.assign(deps.instagram, {
 })
 
 /** Mídias das fixtures apontando para o servidor local (reel → vídeo, o resto → slides). */
-const localMedia = (p: IgPost): IgPost => ({
+const localMedia = (p: Post): Post => ({
   ...p,
   media:
     p.format === 'reel'
@@ -176,6 +176,7 @@ describe('ponta a ponta pelo pg-boss', () => {
     const u = await newCompany()
 
     const { jobId } = await enqueueAnalyzeUrl(deps, {
+      platform: 'instagram',
       companyId: u.companyId,
       url: `https://www.instagram.com/reel/${post.externalId}/`,
       ...origin(u.userId),

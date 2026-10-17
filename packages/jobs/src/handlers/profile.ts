@@ -1,6 +1,6 @@
 import { and, eq, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
-import type { IgProfile } from '@repo/integrations'
+import type { Profile } from '@repo/integrations'
 import type { JobDeps } from '../deps.js'
 import { insertAccountSnapshot } from '../store/posts.js'
 
@@ -16,7 +16,7 @@ async function resolveAvatar(
   deps: JobDeps,
   a: { companyId: string; accountId: string },
   current: Avatar,
-  profile: IgProfile,
+  profile: Profile,
 ): Promise<Avatar> {
   const { avatarUrl, avatarSourceId } = profile
   if (!avatarUrl || !avatarSourceId) return current
@@ -46,6 +46,7 @@ export async function refreshProfile(
   const [account] = await db
     .select({
       handle: schema.account.handle,
+      platform: schema.account.platform,
       avatarPath: schema.account.avatarPath,
       avatarSourceId: schema.account.avatarSourceId,
     })
@@ -53,7 +54,7 @@ export async function refreshProfile(
     .where(where)
   if (!account) return 'account_deleted'
 
-  const profile = await deps.instagram.fetchProfile(account.handle)
+  const profile = await deps.platforms[account.platform].fetchProfile(account.handle)
   if (!profile) {
     await db.update(schema.account).set({ status: 'not_found' }).where(where)
     return 'not_found'
@@ -73,6 +74,7 @@ export async function refreshProfile(
       isVerified: profile.isVerified,
       isBusiness: profile.isBusiness,
       category: profile.category,
+      platformData: profile.platformData,
       avatarPath: avatar.path,
       avatarSourceId: avatar.sourceId,
       lastSyncedAt: capturedAt,

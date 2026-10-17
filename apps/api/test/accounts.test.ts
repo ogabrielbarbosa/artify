@@ -174,6 +174,7 @@ describe('posts', () => {
         companyId: a.companyId,
         jobId,
         url: 'https://www.instagram.com/p/ABC123/',
+        platform: 'instagram',
         origin: 'web',
         originDetail: null,
         createdBy: a.userId,

@@ -30,14 +30,14 @@ export async function collectAccount(
     }
   }
 
-  const [account] = await db.select({ handle: schema.account.handle }).from(schema.account).where(where)
+  const [account] = await db.select({ handle: schema.account.handle, platform: schema.account.platform }).from(schema.account).where(where)
   if (!account) {
     // Conta removida depois de enfileirar: nada a coletar, sem retry.
     await failJob(deps.sql, data.jobId, 'account_deleted')
     return
   }
 
-  const fetched = await deps.instagram.fetchPosts(account.handle, {
+  const fetched = await deps.platforms[account.platform].fetchPosts(account.handle, {
     limit: INGEST_POST_LIMIT,
     ...(opts.newerThan ? { newerThan: opts.newerThan } : {}),
   })
@@ -48,6 +48,7 @@ export async function collectAccount(
   const upserted = await upsertPosts(deps.sql, {
     companyId: data.companyId,
     accountId: data.accountId,
+    platform: account.platform,
     jobId: data.jobId,
     posts,
     capturedAt: deps.now(),

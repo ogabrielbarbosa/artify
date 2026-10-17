@@ -6,7 +6,7 @@ export {
   normalizeIgPost,
   normalizeIgProfile,
 } from './apify/instagram.js'
-export type { IgPost, IgProfile, InstagramSource } from './apify/instagram.js'
+export { createPlatforms } from './platforms.js'
 export type { Platform, PlatformSource, Platforms, Post, PostFormat, Profile } from './platform.js'
 export { createRedditSource, normalizeRedditPost } from './reddit/apify.js'
 export type { RedditPost, RedditSource } from './reddit/apify.js'

@@ -3,13 +3,6 @@ import { runActor as defaultRunActor, type RunActor } from './client.js'
 
 import type { Post, PlatformSource, Profile } from '../platform.js'
 
-/** @deprecated alias de `Profile`; removido na Task 4 do plano multiplataforma. */
-export type IgProfile = Profile
-/** @deprecated alias de `Post`; removido na Task 4 do plano multiplataforma. */
-export type IgPost = Post
-/** @deprecated alias de `PlatformSource`; removido na Task 4 do plano multiplataforma. */
-export type InstagramSource = PlatformSource
-
 const ACTOR_ID = 'apify/instagram-scraper'
 const PROFILE_ACTOR_ID = 'apify/instagram-profile-scraper'
 

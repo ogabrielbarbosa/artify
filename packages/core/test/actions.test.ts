@@ -343,6 +343,7 @@ describe('analyzePostUrl', () => {
         method: 'enqueueAnalyzeUrl',
         args: {
           companyId: u.companyId,
+          platform: 'instagram',
           url: 'https://www.instagram.com/p/ABC123/',
           origin: 'web',
           originDetail: null,

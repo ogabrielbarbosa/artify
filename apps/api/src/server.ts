@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
 import { createSql } from '@repo/db'
-import { createGemini, createInstagramSource, createRedditSource } from '@repo/integrations'
+import { createGemini, createPlatforms, createRedditSource } from '@repo/integrations'
 import {
   bossEnqueue,
   createAvatarStore,
@@ -38,7 +38,7 @@ if (env.ENABLE_WORKERS) {
   // O superRefine do env garante as chaves quando ENABLE_WORKERS é true.
   const deps: JobDeps = {
     sql,
-    instagram: createInstagramSource(env.APIFY_TOKEN!),
+    platforms: createPlatforms({ apifyToken: env.APIFY_TOKEN! }),
     reddit: createRedditSource(env.APIFY_TOKEN!),
     ai: ai!,
     avatars: createAvatarStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY! }),

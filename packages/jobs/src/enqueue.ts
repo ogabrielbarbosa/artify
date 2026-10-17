@@ -1,4 +1,4 @@
-import type { TxSql } from '@repo/db'
+import type { Platform, TxSql } from '@repo/db'
 import type { JobDeps, JobOrigin } from './deps.js'
 import type { AccountJobData } from './handlers/ingest-account.js'
 import type { AnalyzeUrlData } from './handlers/analyze-url.js'
@@ -76,13 +76,14 @@ export function enqueueSyncProfile(
 
 export function enqueueAnalyzeUrl(
   deps: EnqueueDeps,
-  a: { companyId: string; url: string } & JobOrigin,
+  a: { companyId: string; platform: Platform; url: string } & JobOrigin,
 ): Promise<{ jobId: string }> {
-  const { url, ...job } = a
+  const { url, platform, ...job } = a
   return enqueueJob(deps, { ...job, kind: 'analyze_url' }, (jobId): AnalyzeUrlData => ({
     companyId: a.companyId,
     jobId,
     url,
+    platform,
     origin: a.origin,
     originDetail: a.originDetail,
     createdBy: a.createdBy,

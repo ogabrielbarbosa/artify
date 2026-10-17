@@ -16,7 +16,12 @@ export async function newCompany() {
 
 export async function insertAccount(
   u: { userId: string; companyId: string },
-  a: { handle?: string; kind?: 'own' | 'rival' | 'reference'; status?: 'active' | 'not_found' | 'paused' } = {},
+  a: {
+    handle?: string
+    kind?: 'own' | 'rival' | 'reference'
+    status?: 'active' | 'not_found' | 'paused'
+    platform?: 'instagram' | 'linkedin'
+  } = {},
 ): Promise<string> {
   const kind = a.kind ?? 'own'
   const [row] = await db()
@@ -25,6 +30,7 @@ export async function insertAccount(
       companyId: u.companyId,
       creatorId: await creatorFor(u.companyId, kind),
       kind,
+      platform: a.platform ?? 'instagram',
       handle: a.handle ?? 'ogabarbosa',
       status: a.status ?? 'active',
       origin: 'web',

@@ -77,12 +77,12 @@ describe('enqueue*', () => {
 
     const sync = await enqueueSync(deps, { companyId: u.companyId, accountId, ...origin })
     const url = 'https://www.instagram.com/p/ABC123/'
-    const analyze = await enqueueAnalyzeUrl(deps, { companyId: u.companyId, url, ...origin })
+    const analyze = await enqueueAnalyzeUrl(deps, { companyId: u.companyId, platform: 'instagram', url, ...origin })
     const reddit = await enqueueRedditSync(deps, { companyId: u.companyId, ...origin })
 
     expect(sent.map(({ queue, data }) => ({ queue, data }))).toEqual([
       { queue: 'sync_account', data: { accountId, companyId: u.companyId, jobId: sync.jobId } },
-      { queue: 'analyze_url', data: { companyId: u.companyId, jobId: analyze.jobId, url, ...origin } },
+      { queue: 'analyze_url', data: { companyId: u.companyId, jobId: analyze.jobId, url, platform: 'instagram', ...origin } },
       { queue: 'sync_reddit', data: { companyId: u.companyId, jobId: reddit.jobId } },
     ])
     expect(await getJob(sync.jobId)).toMatchObject({ kind: 'sync_account', accountId })

@@ -173,5 +173,5 @@ export async function syncProfileNow(
 export async function analyzePostUrl(deps: ActionDeps, ctx: RequestContext, url: string): Promise<{ jobId: string }> {
   const normalized = normalizePostUrl(url)
   if (!normalized) throw new ActionError('invalid_url')
-  return deps.jobs.enqueueAnalyzeUrl({ companyId: ctx.companyId, url: normalized, ...originOf(ctx) })
+  return deps.jobs.enqueueAnalyzeUrl({ companyId: ctx.companyId, platform: 'instagram', url: normalized, ...originOf(ctx) })
 }

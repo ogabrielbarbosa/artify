@@ -1,5 +1,5 @@
 import type { Origin, Sql, TxSql } from '@repo/db'
-import type { AI, IgPost, InstagramSource, RedditSource } from '@repo/integrations'
+import type { AI, Platforms, Post, RedditSource } from '@repo/integrations'
 import type { AvatarStore } from './avatars.js'
 import type { QueueName } from './queues.js'
 
@@ -21,7 +21,8 @@ export type Enqueue = (queue: QueueName, data: object, opts?: { tx?: TxSql }) =>
  */
 export type JobDeps = {
   sql: Sql
-  instagram: InstagramSource
+  /** Registro de adaptadores por rede; os handlers escolhem por `account.platform`. */
+  platforms: Platforms
   reddit: RedditSource
   ai: AI
   /** Foto de perfil no Storage (bucket `avatars`); em produção, `createAvatarStore`. */
@@ -38,7 +39,7 @@ export type AnalyzePostData = {
   postId: string
   companyId: string
   jobId: string | null
-  media: IgPost['media']
+  media: Post['media']
   /** Reanálise: substitui a análise do mesmo `(post_id, model)` em vez de manter a que existe. */
   replace?: boolean
 }

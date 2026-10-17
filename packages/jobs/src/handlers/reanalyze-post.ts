@@ -8,7 +8,7 @@ import { markAnalysisFailed } from './analyze-post.js'
 export type ReanalyzePostData = { companyId: string; jobId: string; postId: string }
 
 /**
- * Worker de `reanalyze_post`. As URLs de mídia do Instagram expiram, então o
+ * Worker de `reanalyze_post`. As URLs de mídia expiram, então o
  * post é buscado de novo pelo link (métricas atualizadas e um snapshot novo)
  * e a análise vai para `analyze_post` com `replace`. Post que sumiu (apagado
  * no app ou no Instagram) é definitivo: job `failed` com `not_found`, sem
@@ -18,7 +18,7 @@ export type ReanalyzePostData = { companyId: string; jobId: string; postId: stri
 export async function reanalyzePost(deps: JobDeps, data: ReanalyzePostData): Promise<void> {
   const db = createServiceDb(deps.sql)
   const [post] = await db
-    .select({ url: schema.post.url, accountId: schema.post.accountId, externalId: schema.post.externalId })
+    .select({ url: schema.post.url, accountId: schema.post.accountId, platform: schema.post.platform, externalId: schema.post.externalId })
     .from(schema.post)
     .where(and(eq(schema.post.id, data.postId), eq(schema.post.companyId, data.companyId)))
   if (!post) {
@@ -26,7 +26,7 @@ export async function reanalyzePost(deps: JobDeps, data: ReanalyzePostData): Pro
     return
   }
 
-  const fresh = post.url ? await deps.instagram.fetchPost(post.url) : null
+  const fresh = post.url ? await deps.platforms[post.platform].fetchPost(post.url) : null
   if (!fresh) {
     await markAnalysisFailed(deps, { postId: data.postId, companyId: data.companyId, jobId: null }, 'not_found')
     await failJob(deps.sql, data.jobId, 'not_found')
@@ -37,6 +37,7 @@ export async function reanalyzePost(deps: JobDeps, data: ReanalyzePostData): Pro
   await upsertPosts(deps.sql, {
     companyId: data.companyId,
     accountId: post.accountId,
+    platform: post.platform,
     jobId: data.jobId,
     posts: [{ ...fresh, externalId: post.externalId }],
     capturedAt: deps.now(),

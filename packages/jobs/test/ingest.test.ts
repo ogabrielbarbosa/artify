@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { INGEST_POST_LIMIT } from '../src/config.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
 import { incrementProgress } from '../src/store/jobs.js'
-import { endTestSql, testSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts, fixtureProfile } from './fakes.js'
+import { endTestSql, testSql, FIXED_NOW, fakeDeps, fakeInstagram, fakeSource, fixturePosts, fixtureProfile } from './fakes.js'
 import { created, db, getAccount, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
 
 afterAll(async () => {
@@ -13,6 +13,13 @@ afterAll(async () => {
   await endTestSql()
   await adminSql.end()
 })
+
+const snapshotsOfAccountDesc = (accountId: string) =>
+  db()
+    .select()
+    .from(schema.accountSnapshot)
+    .where(eq(schema.accountSnapshot.accountId, accountId))
+    .orderBy(desc(schema.accountSnapshot.capturedAt))
 
 async function scenario() {
   const u = await newCompany()
@@ -22,6 +29,44 @@ async function scenario() {
 }
 
 describe('ingestAccount', () => {
+  it('usa o adaptador da rede da conta', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u, { platform: 'linkedin', handle: 'fulana' })
+    const jobId = await newJob(u, accountId)
+    const post = { ...fixturePosts()[0]!, format: 'text' as const, externalId: 'urn:li:activity:1' }
+    const linkedin = fakeSource('linkedin', { posts: [post] })
+    const deps = fakeDeps({ linkedin })
+    await ingestAccount(deps, { accountId, companyId: u.companyId, jobId })
+
+    const posts = await postsOf(u.companyId, accountId)
+    expect(posts).toHaveLength(1)
+    expect(posts[0]!.platform).toBe('linkedin')
+    expect(linkedin.calls.fetchPosts[0]!.handle).toBe('fulana')
+    expect(deps.instagram.calls.fetchPosts).toEqual([])
+    expect(deps.instagram.calls.fetchProfile).toEqual([])
+  })
+
+  it('grava platform_data do post e do perfil', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u, { platform: 'linkedin', handle: 'fulana' })
+    const jobId = await newJob(u, accountId)
+    const post = {
+      ...fixturePosts()[0]!,
+      format: 'text' as const,
+      externalId: 'urn:li:activity:2',
+      platformData: { reactions: { LIKE: 3 } },
+    }
+    const profile = { ...fixtureProfile(), handle: 'fulana', platformData: { experience: [{ title: 'CEO' }] } }
+    const linkedin = fakeSource('linkedin', { posts: [post], profile })
+    await ingestAccount(fakeDeps({ linkedin }), { accountId, companyId: u.companyId, jobId })
+
+    const [row] = await postsOf(u.companyId, accountId)
+    expect(row!.platformData).toEqual({ reactions: { LIKE: 3 } })
+    expect((await getAccount(accountId)).platformData).toEqual({ experience: [{ title: 'CEO' }] })
+    const snaps = await snapshotsOfAccountDesc(accountId)
+    expect(snaps[0]!.platformData).toEqual({ experience: [{ title: 'CEO' }] })
+  })
+
   it('ingest grava snapshot da conta, posts com first_job_id e um snapshot por post', async () => {
     const s = await scenario()
     const deps = fakeDeps()

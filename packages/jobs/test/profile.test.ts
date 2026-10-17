@@ -3,7 +3,7 @@ import { asc, eq } from 'drizzle-orm'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
-import type { IgProfile } from '@repo/integrations'
+import type { Profile } from '@repo/integrations'
 import { AVATAR_BUCKET, AVATAR_MAX_BYTES, AVATAR_TIMEOUT_MS, createAvatarStore } from '../src/avatars.js'
 import { refreshProfile } from '../src/handlers/profile.js'
 import { endTestSql, FIXED_NOW, fakeAvatars, fakeDeps, fakeInstagram, fixtureProfile } from './fakes.js'
@@ -17,7 +17,7 @@ afterAll(async () => {
 
 const SOURCE_ID = 'synthetic_ogabarbosa'
 
-function profile(over: Partial<IgProfile> = {}): IgProfile {
+function profile(over: Partial<Profile> = {}): Profile {
   return {
     ...fixtureProfile(),
     bio: 'Primeira linha\nsegunda linha',

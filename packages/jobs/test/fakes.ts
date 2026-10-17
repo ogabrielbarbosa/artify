@@ -7,9 +7,11 @@ import {
   normalizeIgProfile,
   normalizeRedditPost,
   type AI,
-  type IgPost,
-  type IgProfile,
-  type InstagramSource,
+  type Platform,
+  type PlatformSource,
+  type Platforms,
+  type Post,
+  type Profile,
   type RedditPost,
   type RedditSource,
 } from '@repo/integrations'
@@ -21,8 +23,8 @@ import type { JobDeps, QueueName } from '../src/deps.js'
 const fixture = (name: string): unknown[] =>
   JSON.parse(readFileSync(new URL(`../../integrations/fixtures/${name}.json`, import.meta.url), 'utf8'))
 
-export const fixtureProfile = (): IgProfile => normalizeIgProfile(fixture('ig-profile-public')[0])!
-export const fixturePosts = (): IgPost[] => fixture('ig-posts').map(normalizeIgPost)
+export const fixtureProfile = (): Profile => normalizeIgProfile(fixture('ig-profile-public')[0])!
+export const fixturePosts = (): Post[] => fixture('ig-posts').map(normalizeIgPost)
 export const fixtureRedditPosts = (): RedditPost[] =>
   fixture('reddit-top')
     .map(normalizeRedditPost)
@@ -41,17 +43,19 @@ export async function endTestSql(): Promise<void> {
   shared = undefined
 }
 
-export type FakeInstagram = InstagramSource & {
+export type FakeSource = PlatformSource & {
   calls: { fetchProfile: string[]; fetchPosts: { handle: string; limit: number; newerThan?: Date }[] }
 }
+export type FakeInstagram = FakeSource
 
 /** Serve as fixtures. Ignora `newerThan` de propósito: o handler tem de descartar o que vier fora da janela. */
-export function fakeInstagram(
-  opts: { profile?: IgProfile | null; posts?: IgPost[]; post?: IgPost | null } = {},
-): FakeInstagram {
-  const calls: FakeInstagram['calls'] = { fetchProfile: [], fetchPosts: [] }
+export function fakeSource(
+  platform: Platform,
+  opts: { profile?: Profile | null; posts?: Post[]; post?: Post | null } = {},
+): FakeSource {
+  const calls: FakeSource['calls'] = { fetchProfile: [], fetchPosts: [] }
   return {
-    platform: 'instagram',
+    platform,
     calls,
     async fetchProfile(handle) {
       calls.fetchProfile.push(handle)
@@ -65,6 +69,14 @@ export function fakeInstagram(
       return opts.post === undefined ? (fixturePosts()[0] ?? null) : opts.post
     },
   }
+}
+
+export function fakeInstagram(opts: { profile?: Profile | null; posts?: Post[]; post?: Post | null } = {}): FakeSource {
+  return fakeSource('instagram', opts)
+}
+
+export function fakePlatforms(o: { instagram?: PlatformSource; linkedin?: PlatformSource } = {}): Platforms {
+  return { instagram: o.instagram ?? fakeInstagram(), linkedin: o.linkedin ?? fakeSource('linkedin') }
 }
 
 export function fakeReddit(posts: RedditPost[] = fixtureRedditPosts()): RedditSource {
@@ -114,15 +126,29 @@ export function fakeAvatars(opts: { failDownload?: boolean } = {}): FakeAvatars 
 
 export type EnqueueCall = { queue: QueueName; data: any }
 
-export type FakeDeps = JobDeps & { instagram: FakeInstagram; avatars: FakeAvatars; enqueued: EnqueueCall[] }
+export type FakeDeps = JobDeps & {
+  platforms: { instagram: FakeSource; linkedin: FakeSource }
+  /** Atalho para `platforms.instagram`. */
+  instagram: FakeSource
+  avatars: FakeAvatars
+  enqueued: EnqueueCall[]
+}
 
 export function fakeDeps(
-  overrides: Partial<Omit<JobDeps, 'instagram' | 'avatars'>> & { instagram?: FakeInstagram; avatars?: FakeAvatars } = {},
+  overrides: Partial<Omit<JobDeps, 'platforms' | 'avatars'>> & {
+    instagram?: FakeSource
+    linkedin?: FakeSource
+    platforms?: { instagram: FakeSource; linkedin: FakeSource }
+    avatars?: FakeAvatars
+  } = {},
 ): FakeDeps {
   const enqueued: EnqueueCall[] = []
+  const { instagram: ig, linkedin: li, platforms: given, ...rest } = overrides
+  const platforms = given ?? { instagram: ig ?? fakeInstagram(), linkedin: li ?? fakeSource('linkedin') }
   return {
     sql: testSql(),
-    instagram: fakeInstagram(),
+    platforms,
+    instagram: platforms.instagram,
     reddit: fakeReddit(),
     ai: fakeAI(),
     avatars: fakeAvatars(),
@@ -131,7 +157,7 @@ export function fakeDeps(
     },
     now: () => FIXED_NOW,
     tmpDir: tmpdir(),
-    ...overrides,
+    ...rest,
     enqueued,
   }
 }

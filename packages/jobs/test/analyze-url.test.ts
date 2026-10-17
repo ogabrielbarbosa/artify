@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { analyzeUrl } from '../src/handlers/analyze-url.js'
-import { endTestSql, fakeDeps, fakeInstagram, fixturePosts } from './fakes.js'
+import { endTestSql, fakeDeps, fakeInstagram, fakeSource, fixturePosts } from './fakes.js'
 import { created, db, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
 
 afterAll(async () => {
@@ -19,6 +19,7 @@ async function scenario() {
     companyId: u.companyId,
     jobId,
     url: 'https://www.instagram.com/reel/abc/',
+    platform: 'instagram' as const,
     createdBy: u.userId,
     origin: 'mcp' as const,
     originDetail: 'chatgpt',
@@ -30,6 +31,20 @@ const accountsOf = (companyId: string) =>
   db().select().from(schema.account).where(eq(schema.account.companyId, companyId))
 
 describe('analyzeUrl', () => {
+  it('referência criada na rede do job', async () => {
+    const s = await scenario()
+    const post = { ...fixturePosts()[0]!, format: 'text' as const, ownerHandle: 'Fulana' }
+    const deps = fakeDeps({ linkedin: fakeSource('linkedin', { post }) })
+    await analyzeUrl(deps, { ...s.data, platform: 'linkedin' })
+
+    const accounts = await accountsOf(s.companyId)
+    expect(accounts).toHaveLength(1)
+    expect(accounts[0]).toMatchObject({ platform: 'linkedin', kind: 'reference', creatorId: null, handle: 'fulana' })
+    const posts = await postsOf(s.companyId, accounts[0]!.id)
+    expect(posts[0]!.platform).toBe('linkedin')
+    expect(deps.instagram.calls.fetchPosts).toEqual([])
+  })
+
   it('link de autor desconhecido cria conta reference e enfileira análise', async () => {
     const s = await scenario()
     const post = fixturePosts()[0]!
