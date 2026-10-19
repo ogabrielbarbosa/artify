@@ -153,6 +153,7 @@ export function PostCard({
                 score={post.outlier_score}
                 size="sm"
                 metric={post.score_metric ?? undefined}
+                compact
               />
             </span>
           </div>
