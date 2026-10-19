@@ -22,7 +22,7 @@ test('superadmin entra como outra company, vê só os dados dela e sai pelo bann
 
   // Biblioteca: só os 30 posts do criador, nada da company do admin.
   await page.goto('/biblioteca')
-  await expect(page.getByText('30 posts', { exact: true })).toBeVisible()
+  await expect(page.getByText(/de 30 posts$/)).toBeVisible()
   await expect(page.getByRole('link', { name: `@${f.own}` }).first()).toBeVisible()
   await expect(page.getByRole('link', { name: `@${f.otherOwn}` })).toHaveCount(0)
 
