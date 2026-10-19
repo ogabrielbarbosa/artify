@@ -30,7 +30,7 @@ export type JobKind =
 export const LABELS = {
   platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
   scoreMetric: { views: 'Views', engagement: 'Engajamento' },
-  accountKind: { own: 'Minha conta', rival: 'Rival', reference: 'Referência' },
+  accountKind: { own: 'Minha conta', rival: 'Inspiração', reference: 'Inspiração' },
   accountStatus: { active: 'Ativa', not_found: 'Não encontrada', paused: 'Pausada' },
   postFormat: {
     reel: 'Reel',
@@ -58,7 +58,7 @@ export const LABELS = {
     document: 'Documento',
     video: 'Vídeo',
   },
-  cardSource: { own: 'Meu post', rival: 'Rival', reference: 'Referência', reddit: 'Reddit', free: 'Livre' },
+  cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre' },
   jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou' },
   jobKind: {
     ingest_account: 'Coleta inicial',

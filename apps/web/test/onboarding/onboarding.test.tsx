@@ -209,7 +209,7 @@ async function renderOnboarding() {
 async function passStep1(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('@ do seu Instagram'), '@clinicasorriso')
   await user.click(screen.getByRole('button', { name: 'Continuar' }))
-  await screen.findByRole('heading', { name: 'Seus rivais' })
+  await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 }
 
 describe('Onboarding', () => {
@@ -217,7 +217,7 @@ describe('Onboarding', () => {
     const user = await renderOnboarding()
     await user.type(screen.getByLabelText('Link do seu LinkedIn'), 'https://www.linkedin.com/in/maria-silva')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByRole('heading', { name: 'Seus rivais' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(1)
     expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({
@@ -231,7 +231,7 @@ describe('Onboarding', () => {
     await user.type(screen.getByLabelText('@ do seu Instagram'), '@clinicasorriso')
     await user.type(screen.getByLabelText('Link do seu LinkedIn'), 'linkedin.com/in/maria-silva')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByRole('heading', { name: 'Seus rivais' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
     expect(callsTo('POST', '/v1/accounts').map(bodyOf)).toEqual([
       { input: '@clinicasorriso', kind: 'own' },
       { input: 'linkedin.com/in/maria-silva', kind: 'own' },
@@ -248,9 +248,9 @@ describe('Onboarding', () => {
   it('passo 2 aceita o link do LinkedIn de um rival', async () => {
     const user = await renderOnboarding()
     await passStep1(user)
-    await user.type(screen.getByLabelText('Adicionar rival'), 'https://www.linkedin.com/in/joao-rival')
+    await user.type(screen.getByLabelText('Adicionar perfil de inspiração'), 'https://www.linkedin.com/in/joao-rival')
     await user.click(screen.getByRole('button', { name: 'Adicionar' }))
-    const list = await screen.findByRole('list', { name: 'Rivais adicionados' })
+    const list = await screen.findByRole('list', { name: 'Perfis adicionados' })
     expect(await within(list).findByText('in/joao-rival')).toBeInTheDocument()
     expect(bodyOf(callsTo('POST', '/v1/accounts')[1]!)).toEqual({
       input: 'https://www.linkedin.com/in/joao-rival',
@@ -290,28 +290,28 @@ describe('Onboarding', () => {
     const user = await renderOnboarding()
     await passStep1(user)
 
-    await user.type(screen.getByLabelText('Adicionar rival'), '@dr.paulo.odonto')
+    await user.type(screen.getByLabelText('Adicionar perfil de inspiração'), '@dr.paulo.odonto')
     await user.click(screen.getByRole('button', { name: 'Adicionar' }))
-    const list = await screen.findByRole('list', { name: 'Rivais adicionados' })
+    const list = await screen.findByRole('list', { name: 'Perfis adicionados' })
     expect(await within(list).findByText('@dr.paulo.odonto')).toBeInTheDocument()
-    expect(screen.getByText('1 rival adicionado')).toBeInTheDocument()
+    expect(screen.getByText('1 perfil adicionado')).toBeInTheDocument()
     expect(bodyOf(callsTo('POST', '/v1/accounts')[1]!)).toEqual({ input: '@dr.paulo.odonto', kind: 'rival' })
     // A lista lê só os rivais da company do workspace.
     expect(db.filters).toContainEqual(['account', 'company_id', 'c-1'])
     expect(db.filters).toContainEqual(['account', 'kind', 'rival'])
 
-    await user.type(screen.getByLabelText('Adicionar rival'), 'dr.paulo.odonto')
+    await user.type(screen.getByLabelText('Adicionar perfil de inspiração'), 'dr.paulo.odonto')
     await user.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(await screen.findByText('Essa conta já foi adicionada')).toBeInTheDocument()
 
     // A própria conta não entra como rival (nem pelo link).
-    await user.clear(screen.getByLabelText('Adicionar rival'))
-    await user.type(screen.getByLabelText('Adicionar rival'), 'instagram.com/ClinicaSorriso')
+    await user.clear(screen.getByLabelText('Adicionar perfil de inspiração'))
+    await user.type(screen.getByLabelText('Adicionar perfil de inspiração'), 'instagram.com/ClinicaSorriso')
     await user.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(await screen.findByText('Essa é a sua conta')).toBeInTheDocument()
     // own + rival + rival duplicado; a própria não chega à api.
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(3)
-    await user.clear(screen.getByLabelText('Adicionar rival'))
+    await user.clear(screen.getByLabelText('Adicionar perfil de inspiração'))
 
     await user.click(screen.getByRole('button', { name: 'Remover @dr.paulo.odonto' }))
     await waitFor(() => expect(screen.queryByText('@dr.paulo.odonto')).not.toBeInTheDocument())
@@ -348,7 +348,7 @@ describe('Onboarding', () => {
 
     // Voltar retorna ao passo anterior.
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
-    await screen.findByRole('heading', { name: 'Seus rivais' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Subreddits' })
 
@@ -369,13 +369,13 @@ describe('Onboarding', () => {
     nav.setSearch('?passo=2')
     const user = userEvent.setup()
     render(<OnboardingPage />)
-    await screen.findByRole('heading', { name: 'Seus rivais' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
     await screen.findByRole('heading', { name: 'Conecte suas redes' })
     expect(screen.getByLabelText('@ do seu Instagram')).toHaveValue('@clinicasorriso')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByRole('heading', { name: 'Seus rivais' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
@@ -401,7 +401,7 @@ describe('Onboarding', () => {
     db.failTable = 'account'
     render(<OnboardingPage />)
     expect(
-      await screen.findByText('Não conseguimos carregar seus rivais. Recarregue a página.', {}, { timeout: 8000 }),
+      await screen.findByText('Não conseguimos carregar seus perfis de inspiração. Recarregue a página.', {}, { timeout: 8000 }),
     ).toBeInTheDocument()
   })
 

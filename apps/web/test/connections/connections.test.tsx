@@ -16,6 +16,8 @@ const db = vi.hoisted(() => ({
   subreddit: [] as Row[],
   job: [] as Row[],
   filters: [] as [string, string, unknown][],
+  /** `kind` de conta cuja leitura falha (simula erro do PostgREST). */
+  failKind: null as string | null,
 }))
 
 /** `creator` lido pelo Supabase falso: uma pessoa por `creator_id` das contas own/rival (o nome vem da primeira). */
@@ -51,7 +53,10 @@ vi.mock('../../src/lib/supabase-browser', () => {
       },
       order: () => b,
       limit: () => b,
-      then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
+      then: (resolve: (r: { data: Row[] | null; error: Error | null }) => unknown) => {
+        if (table === 'account' && db.failKind && eqs.some(([c, v]) => c === 'kind' && v === db.failKind)) {
+          return Promise.resolve({ data: null, error: new Error('falhou') }).then(resolve)
+        }
         const source: Row[] = table === 'creator' ? creatorsFromAccounts() : (db[table as 'account' | 'subreddit' | 'job'] ?? [])
         const rows = source.filter(
           (r) =>
@@ -244,6 +249,7 @@ beforeEach(() => {
   failOwnAdd = false
   failOwnExists = false
   db.account = []
+  db.failKind = null
   db.subreddit = []
   db.job = []
   db.filters = []
@@ -340,7 +346,7 @@ describe('Conexões', () => {
     const rival = db.account.find((a) => a.handle === 'dra.julianasmile')!
     expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
       'href',
-      `/biblioteca?aba=rivais&conta=${rival.id}`,
+      `/biblioteca?aba=inspiracao&conta=${rival.id}`,
     )
   })
 
@@ -355,7 +361,7 @@ describe('Conexões', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('as referências também abrem o drawer pelo nome', async () => {
+  it('os perfis só analisados também abrem o drawer pelo nome', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('marketingodonto', 'reference', { bio: 'Marketing para dentistas' }))
     const user = await renderPage()
@@ -366,7 +372,7 @@ describe('Conexões', () => {
     const ref = db.account.find((a) => a.handle === 'marketingodonto')!
     expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
       'href',
-      `/biblioteca?aba=referencias&conta=${ref.id}`,
+      `/biblioteca?aba=inspiracao&conta=${ref.id}`,
     )
   })
 
@@ -529,7 +535,7 @@ describe('Conexões', () => {
     await user.type(within(dialog).getByLabelText('Novo @'), 'instagram.com/Dra.JulianaSmile')
     await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
 
-    expect(await within(dialog).findByText('Essa conta já está em Rivais ou Referências')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Essa conta já está em Perfis de inspiração')).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'DELETE')).toHaveLength(0)
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
   })
@@ -553,19 +559,60 @@ describe('Conexões', () => {
     expect(await screen.findByLabelText('@ do seu Instagram')).toBeInTheDocument()
   })
 
-  it('promover referência chama addAccount rival', async () => {
+  it('Acompanhar um perfil só analisado chama addAccount rival', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.account.push(account('marketingodonto', 'reference', { posts: [{ count: 3 }] }))
     const user = await renderPage()
 
     expect(await screen.findByText('3 posts analisados')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Promover @marketingodonto a rival' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Promover @marketingodonto a rival?' })
-    expect(dialog).toHaveTextContent('50 posts')
-    await user.click(within(dialog).getByRole('button', { name: 'Promover a rival' }))
+    await user.click(screen.getByRole('button', { name: 'Acompanhar @marketingodonto' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Acompanhar @marketingodonto?' })
+    expect(dialog).toHaveTextContent('Vamos coletar os 50 posts mais recentes de @marketingodonto e acompanhar a conta todo dia.')
+    await user.click(within(dialog).getByRole('button', { name: 'Acompanhar' }))
 
     await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(1))
     expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: 'marketingodonto', kind: 'rival' })
+  })
+
+  it('não há seção Referências: os só analisados ficam dentro de Perfis de inspiração', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival'))
+    db.account.push(account('marketingodonto', 'reference', { posts: [{ count: 1 }] }))
+    await renderPage()
+
+    const section = (await screen.findByRole('heading', { name: 'Perfis de inspiração', level: 2 })).closest('section')!
+    expect(screen.queryByRole('heading', { name: 'Referências' })).not.toBeInTheDocument()
+    expect(within(section).getByRole('heading', { name: 'Só posts analisados' })).toBeInTheDocument()
+    expect(await within(section).findByRole('button', { name: '@marketingodonto' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: '@dra.julianasmile' })).toBeInTheDocument()
+  })
+
+  it('só com perfis analisados (sem acompanhados) não mostra o estado vazio', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('marketingodonto', 'reference', { posts: [{ count: 1 }] }))
+    await renderPage()
+
+    expect(await screen.findByRole('button', { name: '@marketingodonto' })).toBeInTheDocument()
+    expect(screen.queryByText('Adicione perfis de inspiração para comparar e achar ideias')).not.toBeInTheDocument()
+  })
+
+  it('falha ao carregar os só analisados mostra o erro, não o estado vazio', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.failKind = 'reference'
+    await renderPage()
+
+    expect(
+      await screen.findByText('Não conseguimos carregar seus perfis de inspiração. Recarregue a página.', {}, { timeout: 8000 }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Adicione perfis de inspiração para comparar e achar ideias')).not.toBeInTheDocument()
+  }, 10_000)
+
+  it('sem nenhum perfil mostra o estado vazio', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    await renderPage()
+
+    expect(await screen.findByText('Adicione perfis de inspiração para comparar e achar ideias')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Só posts analisados' })).not.toBeInTheDocument()
   })
 
   it('switch do subreddit chama setSubredditActive', async () => {
@@ -653,9 +700,9 @@ describe('Conexões por pessoa', () => {
     db.account.push(account('clinicasorriso', 'own'))
     const user = await renderPage()
 
-    await user.type(await screen.findByLabelText('Nome do rival (opcional)'), 'Dra. Juliana')
-    await user.type(screen.getByLabelText('@ ou links do rival'), '@dra.juliana linkedin.com/in/juliana-smile')
-    await user.click(screen.getByRole('button', { name: 'Adicionar rival' }))
+    await user.type(await screen.findByLabelText('Nome do perfil (opcional)'), 'Dra. Juliana')
+    await user.type(screen.getByLabelText('@ ou links do perfil'), '@dra.juliana linkedin.com/in/juliana-smile')
+    await user.click(screen.getByRole('button', { name: 'Adicionar perfil' }))
 
     await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
     const [first, second] = callsTo('POST', '/v1/accounts').map(bodyOf)
@@ -668,17 +715,17 @@ describe('Conexões por pessoa', () => {
     db.account.push(account('clinicasorriso', 'own'))
     const user = await renderPage()
 
-    await user.type(await screen.findByLabelText('Nome do rival (opcional)'), 'Dra. Juliana')
-    const links = screen.getByLabelText('@ ou links do rival')
+    await user.type(await screen.findByLabelText('Nome do perfil (opcional)'), 'Dra. Juliana')
+    const links = screen.getByLabelText('@ ou links do perfil')
     await user.type(links, '@dra.juliana linkedin.com/in/falha')
-    await user.click(screen.getByRole('button', { name: 'Adicionar rival' }))
+    await user.click(screen.getByRole('button', { name: 'Adicionar perfil' }))
     await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
     await waitFor(() => expect(links).toHaveValue('linkedin.com/in/falha'))
     const created = (bodyOf(callsTo('POST', '/v1/accounts')[1]!) as { creatorId: string }).creatorId
 
     await user.clear(links)
     await user.type(links, 'linkedin.com/in/juliana-smile')
-    await user.click(screen.getByRole('button', { name: 'Adicionar rival' }))
+    await user.click(screen.getByRole('button', { name: 'Adicionar perfil' }))
     await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(3))
     expect(bodyOf(callsTo('POST', '/v1/accounts')[2]!)).toMatchObject({ input: 'linkedin.com/in/juliana-smile', creatorId: created })
   })

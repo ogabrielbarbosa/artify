@@ -42,8 +42,8 @@ export const WorkspaceOutput = z.object({
   me: Person.extend({ profiles: z.array(Profile) })
     .nullable()
     .describe('Você: a pessoa própria e o perfil de cada rede (no LinkedIn, com as experiências). Nulo sem conta própria.'),
-  rivals: z.array(Person.extend({ accounts: z.array(accountRef) })).describe('Rivais agrupados por pessoa.'),
-  references: z.array(accountRef),
+  rivals: z.array(Person.extend({ accounts: z.array(accountRef) })).describe('Perfis de inspiração acompanhados, agrupados por pessoa.'),
+  references: z.array(accountRef).describe('Perfis de inspiração só com posts analisados pelo link (sem coleta nem medição diária).'),
   subreddits: z.array(z.object({ id: z.string(), name: z.string(), is_active: z.boolean() })),
   jobs_in_progress: z.array(
     z.object({
@@ -233,9 +233,9 @@ export function summarizeWorkspace(w: Workspace): string {
   }
   const people = (r: Workspace['rivals'][number]) =>
     `${r.display_name} (${r.accounts.map((a) => `${NETWORK_PT[a.platform]} @${a.handle}`).join(', ') || 'sem contas'})`
-  lines.push(`Rivais (${w.rivals.length}): ${w.rivals.length ? w.rivals.map(people).join('; ') : 'nenhum'}.`)
+  lines.push(`Perfis de inspiração acompanhados (${w.rivals.length}): ${w.rivals.length ? w.rivals.map(people).join('; ') : 'nenhum'}.`)
   const handles = (list: Workspace['references']) => list.map((a) => `@${a.handle} (${NETWORK_PT[a.platform]})`).join(', ')
-  lines.push(`Referências (${w.references.length}): ${w.references.length ? handles(w.references) : 'nenhuma'}.`)
+  lines.push(`Perfis de inspiração só com posts analisados (${w.references.length}): ${w.references.length ? handles(w.references) : 'nenhuma'}.`)
   lines.push(
     `Subreddits (${w.subreddits.length}): ${w.subreddits.length ? w.subreddits.map((s) => `r/${s.name}`).join(', ') : 'nenhum'}.`,
   )
@@ -251,7 +251,7 @@ export const getWorkspaceTool: ToolDef<z.ZodObject<{}>, typeof WorkspaceOutput> 
   description:
     'Chame no início da conversa: devolve a company (nome e nicho), as redes em uso (`platforms`: Instagram e/ou ' +
     'LinkedIn), você (`me`: o perfil de cada rede com @, bio, seguidores e, no LinkedIn, as experiências), os ' +
-    'rivais agrupados por pessoa, as referências, subreddits, jobs em andamento e a contagem da pipeline por ' +
+    'perfis de inspiração (os acompanhados, agrupados por pessoa, e os só com posts analisados pelo link), subreddits, jobs em andamento e a contagem da pipeline por ' +
     'status. Quando o usuário falar de uma rede ("quero produzir conteúdo do meu LinkedIn"), use o perfil dela ' +
     'daqui e passe `platform` nas outras tools. Use também para conferir o estado antes de criar algo.',
   input: z.object({}),

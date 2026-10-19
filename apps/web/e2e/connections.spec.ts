@@ -53,7 +53,7 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sinc
   await expect(row).toContainText('Na fila')
 })
 
-test('Conexões: cada rival é um cartão por pessoa, com "+ LinkedIn" para a rede que falta', async ({ page }) => {
+test('Conexões: cada perfil de inspiração acompanhado é um cartão por pessoa, com "+ LinkedIn" para a rede que falta', async ({ page }) => {
   await page.goto('/conexoes')
   const person = page.getByRole('article', { name: 'Marca Aurora' })
   await expect(person.getByRole('button', { name: `@${f.rivals[0]}`, exact: true })).toBeVisible()
@@ -62,4 +62,13 @@ test('Conexões: cada rival é um cartão por pessoa, com "+ LinkedIn" para a re
 
   await person.getByRole('button', { name: '+ LinkedIn' }).click()
   await expect(person.getByLabel('Link do LinkedIn')).toBeVisible()
+})
+
+test('Conexões: o perfil só analisado fica em Perfis de inspiração, com Acompanhar', async ({ page }) => {
+  await page.goto('/conexoes')
+  const section = page.getByRole('region', { name: 'Perfis de inspiração' })
+  await expect(page.getByRole('heading', { name: 'Referências' })).toHaveCount(0)
+  const analyzed = section.getByRole('list', { name: 'Só posts analisados' })
+  await expect(analyzed.getByRole('button', { name: `@${f.reference}`, exact: true })).toBeVisible()
+  await expect(analyzed.getByRole('button', { name: `Acompanhar @${f.reference}` })).toBeVisible()
 })

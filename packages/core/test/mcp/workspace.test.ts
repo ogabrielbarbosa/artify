@@ -206,6 +206,10 @@ describe('get_workspace', () => {
     const text = res.content[0].text
     expect(text).toContain('Workspace Completo')
     expect(text).toContain('@minhaconta')
+    expect(text).toContain('Perfis de inspiração acompanhados (1):')
+    expect(text).toContain('Perfis de inspiração só com posts analisados (1): @referencia1')
+    expect(text).not.toContain('Rivais (')
+    expect(text).not.toContain('Referências (')
     expect(getWorkspaceDef.output.safeParse(data).success).toBe(true)
   })
 

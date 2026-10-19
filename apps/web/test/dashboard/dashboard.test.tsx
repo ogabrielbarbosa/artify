@@ -253,7 +253,7 @@ describe('Dashboard', () => {
     const trigger = screen.getByRole('button', { name: /Conta do dashboard/ })
     expect(trigger).toHaveTextContent('Minha conta')
 
-    const table = await screen.findByRole('table', { name: 'Rivais em resumo' })
+    const table = await screen.findByRole('table', { name: 'Perfis de inspiração em resumo' })
     await user.click(await within(table).findByRole('button', { name: '@dra.marina' }))
 
     await waitFor(() => expect(trigger).toHaveTextContent('@dra.marina'))
@@ -352,7 +352,7 @@ describe('Dashboard', () => {
         { account_id: 'a-rival-li', handle: 'marina-li', followers: 1, followers_growth: 0, posts: 1, platform: 'linkedin', score_metric: 'engagement', median_score_metric: 7 },
       ]
       await renderPage()
-      const table = await screen.findByRole('table', { name: 'Rivais em resumo' })
+      const table = await screen.findByRole('table', { name: 'Perfis de inspiração em resumo' })
       const li = await within(table).findByRole('button', { name: '@marina-li' })
       expect(li.querySelector('[data-platform="linkedin"]')).not.toBeNull()
       expect(within(table).getByRole('button', { name: '@dra.marina' }).querySelector('[data-platform="instagram"]')).not.toBeNull()

@@ -31,7 +31,7 @@ export function SectionHeader({
   )
 }
 
-/** Lista em card r 12 com divisórias (Referências, Subreddits). */
+/** Lista em card r 12 com divisórias (Só posts analisados, Subreddits). */
 export function ListCard({ label, children }: { label: string; children: ReactNode }) {
   return (
     <ul aria-label={label} className="flex flex-col divide-y divide-border overflow-hidden rounded-md border border-border bg-surface">
@@ -55,7 +55,7 @@ export type PillAddFormProps = {
   className?: string
 }
 
-/** Campo pill com o botão "Adicionar" dentro (rivais, subreddits). */
+/** Campo pill com o botão "Adicionar" dentro (subreddits). */
 export function PillAddForm({ label, placeholder, icon: Icon, prefix, pending, error, onAdd, onChange, className }: PillAddFormProps) {
   const [value, setValue] = useState('')
   const inputId = useId()

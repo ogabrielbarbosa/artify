@@ -279,7 +279,7 @@ describe('Biblioteca com LinkedIn', () => {
   })
 
   it('analisar link aceita o LinkedIn e o texto de ajuda cita as duas redes', async () => {
-    const user = await renderPage('aba=referencias&rede=linkedin')
+    const user = await renderPage('aba=inspiracao&rede=linkedin')
     expect(screen.queryByLabelText('Analisar link')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Colar link para analisar' }))
     const input = screen.getByLabelText('Analisar link')

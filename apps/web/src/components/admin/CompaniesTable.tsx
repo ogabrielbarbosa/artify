@@ -38,7 +38,7 @@ export function CompaniesTable({ companies, filtered }: { companies: AdminCompan
         <TRow className="border-b-0">
           <TH>Company</TH>
           <TH>Conta própria</TH>
-          <TH numeric>Rivais</TH>
+          <TH numeric>Inspirações</TH>
           <TH numeric>Posts</TH>
           <TH>Último job</TH>
           <TH>Último acesso</TH>

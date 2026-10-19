@@ -36,19 +36,19 @@ export function RivalsSummary({
   const medianHeader =
     metrics.size > 1 ? 'Mediana de views ou engajamento' : metrics.has('engagement') ? 'Mediana de engajamento' : 'Mediana de views'
   return (
-    <Panel title="Rivais em resumo" description="Clique num rival para ver o dashboard dele" className={className}>
+    <Panel title="Perfis de inspiração em resumo" description="Clique num perfil para ver o dashboard dele" className={className}>
       {loading ? (
         <Skeleton className="h-48 w-full" />
       ) : list.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <p className="text-sm text-text-secondary">Nenhum rival ainda.</p>
+          <p className="text-sm text-text-secondary">Nenhum perfil de inspiração ainda.</p>
           <Link href="/conexoes" className="text-sm font-medium text-text-primary underline-offset-4 hover:underline">
-            Adicionar rival
+            Adicionar perfil de inspiração
           </Link>
         </div>
       ) : (
         <div className="-mx-5 overflow-x-auto md:-mx-6">
-          <table aria-label="Rivais em resumo" className="w-full min-w-120 border-collapse text-left">
+          <table aria-label="Perfis de inspiração em resumo" className="w-full min-w-120 border-collapse text-left">
             <thead>
               <tr className="border-b border-border">
                 <TH className="pl-5 md:pl-6">Conta</TH>

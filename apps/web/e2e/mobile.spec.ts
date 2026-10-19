@@ -19,7 +19,7 @@ async function expectNoHorizontalScroll(page: Page) {
 const ROUTES = [
   { path: '/', title: 'Dashboard' },
   { path: '/biblioteca', title: 'Biblioteca' },
-  { path: '/biblioteca?aba=rivais&vista=tabela', title: 'Biblioteca' },
+  { path: '/biblioteca?aba=inspiracao&vista=tabela', title: 'Biblioteca' },
   { path: '/biblioteca?aba=reddit', title: 'Biblioteca' },
   { path: '/pipeline', title: 'Pipeline' },
   { path: '/conexoes', title: 'Conexões' },

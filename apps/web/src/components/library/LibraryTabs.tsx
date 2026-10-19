@@ -5,8 +5,7 @@ import type { LibraryTab } from '@/lib/library-url'
 
 const TABS: { value: LibraryTab; label: string }[] = [
   { value: 'meus', label: 'Meus posts' },
-  { value: 'rivais', label: 'Rivais' },
-  { value: 'referencias', label: 'Referências' },
+  { value: 'inspiracao', label: 'Perfis de inspiração' },
   { value: 'reddit', label: 'Reddit' },
 ]
 

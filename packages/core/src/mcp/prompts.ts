@@ -189,9 +189,9 @@ const HOOK_LINKEDIN = [
 
 const FONTE = {
   meus: 'os posts da conta própria',
-  rivais: 'os posts dos rivais',
+  rivais: 'os posts dos perfis de inspiração',
   reddit: 'os posts em alta no Reddit',
-  todas: 'os posts da conta própria, dos rivais e do Reddit',
+  todas: 'os posts da conta própria, dos perfis de inspiração e do Reddit',
 } as const
 
 /** Os 8 prompts, na ordem do `prompts/list` (spec §4 e §7.3). */
@@ -200,12 +200,12 @@ export const PROMPTS: PromptDef[] = [
     name: 'gerar_ideias',
     title: 'Gerar ideias',
     description:
-      'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de rivais) e do Reddit em alta, ' +
+      'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de perfis de inspiração) e do Reddit em alta, ' +
       'com ângulo, hook sugerido, formato e origem, no Instagram ou no LinkedIn; cria na pipeline só as que você aprovar.',
     arguments: [
       {
         name: 'fonte',
-        description: 'De onde tirar as ideias: `meus`, `rivais`, `reddit` ou `todas` (padrão).',
+        description: 'De onde tirar as ideias: `meus`, `rivais` (perfis de inspiração), `reddit` ou `todas` (padrão).',
         required: false,
         parse: oneOf('meus', 'rivais', 'reddit', 'todas'),
       },
@@ -357,11 +357,11 @@ export const PROMPTS: PromptDef[] = [
   }),
   definePrompt({
     name: 'analisar_rivais',
-    title: 'Analisar rivais',
+    title: 'Analisar perfis de inspiração',
     description:
-      'Mostra o que funciona para os rivais, compara com a conta própria e aponta as lacunas e os hooks para adaptar.',
+      'Mostra o que funciona para os perfis de inspiração, compara com a conta própria e aponta as lacunas e os hooks para adaptar.',
     arguments: [
-      { name: 'rival', description: 'Um rival só (@, link `/in/` ou id); sem ele, todos os rivais cadastrados.', required: false },
+      { name: 'rival', description: 'Um perfil de inspiração só (@, link `/in/` ou id); sem ele, todos os acompanhados.', required: false },
       periodoDias,
       plataformaArg,
     ],
@@ -371,7 +371,7 @@ export const PROMPTS: PromptDef[] = [
       return {
         ...redeVars(a),
         periodo_dias: (a.periodo_dias as number | undefined) ?? 30,
-        rival_texto: at ? `o rival ${at}` : 'os rivais cadastrados',
+        rival_texto: at ? `o perfil de inspiração ${at}` : 'os perfis de inspiração acompanhados',
         passo_rival: at ? ` Confira que ${at} está entre eles; se não estiver, ofereça cadastrá-lo e pare.` : '',
         filtro_rival: at
           ? ` Fique só com os posts de ${at}; se vierem poucos, use \`list_posts\` com \`account\` ${at} e \`sort\` \`outlier\`.`
@@ -389,9 +389,9 @@ export const PROMPTS: PromptDef[] = [
   }),
   definePrompt({
     name: 'descobrir_rivais',
-    title: 'Descobrir rivais',
+    title: 'Descobrir perfis de inspiração',
     description:
-      'Sugere perfis do Instagram ou do LinkedIn do mesmo nicho para acompanhar como rivais e cadastra os que você aprovar.',
+      'Sugere perfis do Instagram ou do LinkedIn do mesmo nicho para acompanhar como perfis de inspiração e cadastra os que você aprovar.',
     arguments: [
       { name: 'quantidade', description: 'Quantos perfis sugerir, de 1 a 20 (padrão 5).', required: false, parse: int(1, 20) },
       plataformaArg,

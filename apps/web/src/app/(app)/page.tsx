@@ -42,7 +42,7 @@ import { useWorkspace } from '@/lib/workspace'
 const libraryHref = (s: Partial<LibraryState> & Pick<LibraryState, 'tab'>) =>
   `/biblioteca?${libraryQueryString({ view: 'grid', format: [], tier: [], analysis: [], sort: 'recent', ...s })}`
 
-const OUTLIERS_HREF = libraryHref({ tab: 'rivais', tier: ['viral', 'hit'], period: { preset: '30d' } })
+const OUTLIERS_HREF = libraryHref({ tab: 'inspiracao', tier: ['viral', 'hit'], period: { preset: '30d' } })
 
 /** Dashboard (mapa §3). A rede vem do seletor global (`?rede=`), que pede um limite de Suspense. */
 export default function DashboardPage() {
@@ -173,7 +173,7 @@ function Dashboard({
   const topSort = platform === 'linkedin' ? 'outlier' : 'views'
   const topMetric = platform === 'linkedin' ? 'engajamento' : 'views'
   const topHref = withPlatform(
-    libraryHref(isOwn ? { tab: 'meus', period, sort: topSort } : { tab: 'rivais', accountId, period, sort: topSort }),
+    libraryHref(isOwn ? { tab: 'meus', period, sort: topSort } : { tab: 'inspiracao', accountId, period, sort: topSort }),
     platform,
   )
   const topDescription = isOwn

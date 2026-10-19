@@ -12,11 +12,11 @@ import { getSupabaseBrowser } from '@/lib/supabase-browser'
 
 /** O que o cliente poderá fazer (mapa de telas §7.1). */
 const PERMISSIONS: { icon: LucideIcon; title: string; description: string }[] = [
-  { icon: ChartColumn, title: 'Ler posts e métricas', description: 'Biblioteca, outliers e desempenho seu e dos rivais.' },
+  { icon: ChartColumn, title: 'Ler posts e métricas', description: 'Biblioteca, outliers e desempenho seu e dos perfis de inspiração.' },
   {
     icon: UserPlus,
     title: 'Adicionar contas e disparar coletas',
-    description: 'Incluir rivais e subreddits e atualizar os dados.',
+    description: 'Incluir perfis de inspiração e subreddits e atualizar os dados.',
   },
   { icon: SquareKanban, title: 'Criar e editar a pipeline', description: 'Ideias, roteiros e carrosséis no seu quadro.' },
 ]

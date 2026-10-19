@@ -13,7 +13,7 @@ export function DangerZone() {
             <Badge size="sm">em breve</Badge>
           </div>
           <p className="text-sm text-text-secondary">
-            Remove posts, rivais, subreddits, pipeline e conexões do projeto. Não dá para desfazer.
+            Remove posts, perfis de inspiração, subreddits, pipeline e conexões do projeto. Não dá para desfazer.
           </p>
         </div>
         <Button variant="destructive" icon={Trash2} disabled className="self-start md:self-auto">
