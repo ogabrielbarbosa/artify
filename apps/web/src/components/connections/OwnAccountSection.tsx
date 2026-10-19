@@ -101,7 +101,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
     }
     // O `addAccount own` falharia com `account_exists` depois de já ter apagado a conta antiga.
     if ([...(rivals.data ?? []), ...(refs.data ?? [])].some((a) => sameProfile(nextHandle, a))) {
-      setSwapError('Essa conta já está em Rivais ou Referências')
+      setSwapError('Essa conta já está em Perfis de inspiração')
       return
     }
     setSwapFrom(own)
