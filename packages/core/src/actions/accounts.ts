@@ -35,7 +35,7 @@ export async function addAccount(
     let creator: CreatorRow | undefined
     if (a.creatorId !== undefined) {
       creator = await findCreator(tx, ctx.companyId, a.creatorId)
-      if (creator.kind !== a.kind) throw new ActionError('invalid_body', 'a pessoa é de outro tipo (própria ou rival)')
+      if (creator.kind !== a.kind) throw new ActionError('invalid_body', 'a pessoa é de outro tipo (própria ou perfil de inspiração)')
     }
     const [existing] = await tx
       .select()

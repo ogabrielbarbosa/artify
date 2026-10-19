@@ -16,6 +16,8 @@ const db = vi.hoisted(() => ({
   subreddit: [] as Row[],
   job: [] as Row[],
   filters: [] as [string, string, unknown][],
+  /** `kind` de conta cuja leitura falha (simula erro do PostgREST). */
+  failKind: null as string | null,
 }))
 
 /** `creator` lido pelo Supabase falso: uma pessoa por `creator_id` das contas own/rival (o nome vem da primeira). */
@@ -51,7 +53,10 @@ vi.mock('../../src/lib/supabase-browser', () => {
       },
       order: () => b,
       limit: () => b,
-      then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
+      then: (resolve: (r: { data: Row[] | null; error: Error | null }) => unknown) => {
+        if (table === 'account' && db.failKind && eqs.some(([c, v]) => c === 'kind' && v === db.failKind)) {
+          return Promise.resolve({ data: null, error: new Error('falhou') }).then(resolve)
+        }
         const source: Row[] = table === 'creator' ? creatorsFromAccounts() : (db[table as 'account' | 'subreddit' | 'job'] ?? [])
         const rows = source.filter(
           (r) =>
@@ -243,6 +248,7 @@ beforeEach(() => {
   failOwnAdd = false
   failOwnExists = false
   db.account = []
+  db.failKind = null
   db.subreddit = []
   db.job = []
   db.filters = []
@@ -565,6 +571,17 @@ describe('Conexões', () => {
     expect(await screen.findByRole('button', { name: '@marketingodonto' })).toBeInTheDocument()
     expect(screen.queryByText('Adicione perfis de inspiração para comparar e achar ideias')).not.toBeInTheDocument()
   })
+
+  it('falha ao carregar os só analisados mostra o erro, não o estado vazio', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.failKind = 'reference'
+    await renderPage()
+
+    expect(
+      await screen.findByText('Não conseguimos carregar seus perfis de inspiração. Recarregue a página.', {}, { timeout: 8000 }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Adicione perfis de inspiração para comparar e achar ideias')).not.toBeInTheDocument()
+  }, 10_000)
 
   it('sem nenhum perfil mostra o estado vazio', async () => {
     db.account.push(account('clinicasorriso', 'own'))

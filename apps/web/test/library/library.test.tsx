@@ -305,7 +305,7 @@ describe('Biblioteca', () => {
     expect(screen.queryByRole('article', { name: /@clinicasorriso/ })).not.toBeInTheDocument()
   })
 
-  it('busca semântica na aba de inspiração não traz posts próprios', async () => {
+  it('busca semântica na aba de inspiração busca rival e reference à parte e junta por similaridade', async () => {
     db.tables.post_with_score!.push(
       post('dra.marina', 'rival'),
       post('clinicasorriso', 'own'),
@@ -314,18 +314,22 @@ describe('Biblioteca', () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = new URL(String(input))
       if (url.pathname === '/v1/posts/search') {
-        return json(200, { hits: ['p-1', 'p-2', 'p-3'].map((postId) => ({ postId, similarity: 0.9 })) })
+        const kind = url.searchParams.get('kind')
+        if (kind === 'rival') return json(200, { hits: [{ postId: 'p-1', similarity: 0.7 }] })
+        if (kind === 'reference') return json(200, { hits: [{ postId: 'p-3', similarity: 0.9 }] })
+        // Sem kind, o banco devolveria os próprios primeiro e empurraria os outros para fora dos 50.
+        return json(200, { hits: [{ postId: 'p-2', similarity: 0.99 }] })
       }
       return api(input, init)
     })
     await renderPage('aba=inspiracao&q=implante')
 
-    await screen.findByRole('article', { name: /@dra\.marina/ })
-    expect(screen.getByRole('article', { name: /@avulso\.perfil/ })).toBeInTheDocument()
+    await screen.findByRole('article', { name: /@avulso\.perfil/ })
+    const names = screen.getAllByRole('article').map((a) => a.getAttribute('aria-label') ?? a.textContent ?? '')
+    expect(names.findIndex((n) => n.includes('@avulso.perfil'))).toBeLessThan(names.findIndex((n) => n.includes('@dra.marina')))
     expect(screen.queryByRole('article', { name: /@clinicasorriso/ })).not.toBeInTheDocument()
-    const search = callsTo('GET', '/v1/posts/search')
-    expect(search.length).toBeGreaterThan(0)
-    expect(new URL(String(search[0]![0])).searchParams.has('kind')).toBe(false)
+    const kinds = callsTo('GET', '/v1/posts/search').map(([u]) => new URL(String(u)).searchParams.get('kind'))
+    expect(new Set(kinds)).toEqual(new Set(['rival', 'reference']))
   })
 
   it('filtro de conta na aba de inspiração lista rivais e referências', async () => {

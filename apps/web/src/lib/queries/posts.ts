@@ -183,21 +183,28 @@ export function usePostSearch(
   return useQuery({
     queryKey: [...postsKey(companyId), 'search', q, kinds.join(','), platform],
     queryFn: async () => {
-      // A busca do banco filtra um kind só: com mais de um, busca em todos e descarta os de fora da aba.
-      const params = new URLSearchParams({ q, limit: '50' })
-      if (kinds.length === 1) params.set('kind', kinds[0]!)
-      if (platform) params.set('platform', platform)
-      const { hits } = await apiFetch<{ hits: { postId: string; similarity: number }[] }>(
-        `/v1/posts/search?${params}`,
-        { companyId },
+      // A busca do banco filtra um kind só: uma chamada por kind da aba, juntando pela similaridade.
+      const perKind = await Promise.all(
+        kinds.map(async (kind) => {
+          const params = new URLSearchParams({ q, kind, limit: '50' })
+          if (platform) params.set('platform', platform)
+          const { hits } = await apiFetch<{ hits: { postId: string; similarity: number }[] }>(
+            `/v1/posts/search?${params}`,
+            { companyId },
+          )
+          return hits
+        }),
       )
+      const hits = perKind
+        .flat()
+        .sort((x, y) => y.similarity - x.similarity)
+        .slice(0, 50)
       if (hits.length === 0) return { items: [], hits: 0 }
       const ids = hits.map((h) => h.postId)
       const { data, error } = await postsQuery(companyId).in('id', ids)
       if (error) throw error
       const byId = new Map(((data ?? []) as unknown as PostQueryRow[]).map((r) => [r.id, toItem(r)]))
-      const items = ids.flatMap((id) => byId.get(id) ?? []).filter((p) => kinds.includes(p.account.kind))
-      return { items, hits: items.length }
+      return { items: ids.flatMap((id) => byId.get(id) ?? []), hits: hits.length }
     },
     enabled: Boolean(companyId && q),
     // 503 (sem Gemini) e 400 não melhoram tentando de novo.

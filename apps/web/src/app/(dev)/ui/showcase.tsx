@@ -202,7 +202,7 @@ export function Showcase() {
             <FormatBadge format="image" />
           </Group>
           <Group label="Fonte da ideia">
-            <SourceBadge sourceType="rival" label="Rival · @fulano" />
+            <SourceBadge sourceType="rival" label="Inspiração · @fulano" />
             <SourceBadge sourceType="reddit" label="Reddit · r/desabafos" />
             <SourceBadge sourceType="own" label="Meu post · Hit 2,6×" />
             <SourceBadge sourceType="free" label="Ideia própria" />

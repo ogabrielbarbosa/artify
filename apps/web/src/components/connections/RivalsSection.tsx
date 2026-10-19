@@ -92,7 +92,7 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
 
       {rivals.isPending ? (
         <Skeleton className="h-17.5 w-full rounded-md" />
-      ) : rivals.isError ? (
+      ) : rivals.isError || analyzedOnly.isError ? (
         <p role="alert" className="text-caption text-error">
           Não conseguimos carregar seus perfis de inspiração. Recarregue a página.
         </p>
