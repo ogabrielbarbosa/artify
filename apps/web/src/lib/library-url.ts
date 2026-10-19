@@ -4,10 +4,10 @@ import type { PeriodValue } from './period'
 
 /**
  * Estado da Biblioteca na URL, para os links de outras telas (Conexões, Dashboard) abrirem
- * a aba e os filtros certos: `?aba=rivais&conta=<id>&formato=reel,carousel&periodo=30d&...`.
+ * a aba e os filtros certos: `?aba=inspiracao&conta=<id>&formato=reel,carousel&periodo=30d&...`.
  */
 
-export type LibraryTab = 'meus' | 'rivais' | 'referencias' | 'reddit'
+export type LibraryTab = 'meus' | 'inspiracao' | 'reddit'
 export type PostKind = 'own' | 'rival' | 'reference'
 export type PostSort = 'recent' | 'views' | 'outlier' | 'comments'
 export type ViewMode = 'grid' | 'table'
@@ -27,19 +27,24 @@ export type LibraryState = {
   minScore?: number
 }
 
-export const TAB_KIND: Record<Exclude<LibraryTab, 'reddit'>, PostKind> = {
-  meus: 'own',
-  rivais: 'rival',
-  referencias: 'reference',
+/** Kinds de conta de cada aba: perfis de inspiração juntam os acompanhados (`rival`) e os só analisados (`reference`). */
+export const TAB_KINDS: Record<Exclude<LibraryTab, 'reddit'>, PostKind[]> = {
+  meus: ['own'],
+  inspiracao: ['rival', 'reference'],
 }
 
 export const KIND_TAB: Record<PostKind, Exclude<LibraryTab, 'reddit'>> = {
   own: 'meus',
-  rival: 'rivais',
-  reference: 'referencias',
+  rival: 'inspiracao',
+  reference: 'inspiracao',
 }
 
-const TABS: LibraryTab[] = ['meus', 'rivais', 'referencias', 'reddit']
+const TABS: LibraryTab[] = ['meus', 'inspiracao', 'reddit']
+/** Abas antigas (links e bookmarks de antes dos perfis de inspiração). */
+const TAB_ALIAS = new Map<string, LibraryTab>([
+  ['rivais', 'inspiracao'],
+  ['referencias', 'inspiracao'],
+])
 /** Formatos de cada rede, na ordem dos filtros. */
 export const FORMATS_BY_PLATFORM: Record<Platform, PostFormat[]> = {
   instagram: ['reel', 'carousel', 'image'],
@@ -77,7 +82,8 @@ function period(params: URLSearchParams): PeriodValue | undefined {
 }
 
 export function parseLibraryState(params: URLSearchParams): LibraryState {
-  const tab = TABS.find((t) => t === params.get('aba')) ?? 'meus'
+  const aba = params.get('aba') ?? ''
+  const tab = TABS.find((t) => t === aba) ?? TAB_ALIAS.get(aba) ?? 'meus'
   const sortParam = params.get('ordem')
   const sort = (Object.keys(SORT_PARAM) as PostSort[]).find((s) => SORT_PARAM[s] === sortParam) ?? 'recent'
   const score = Number(params.get('score'))
