@@ -60,7 +60,7 @@ test('biblioteca: filtra por rival, abre detalhe e cria card → editor aberto n
 
   const cards = page.getByRole('article')
   await expect(cards).toHaveCount(12)
-  await expect(page.getByText('12 posts', { exact: true })).toBeVisible()
+  await expect(page.getByText(/de 12 posts$/)).toBeVisible()
   await expect(page.getByRole('link', { name: `@${other}` })).toHaveCount(0)
 
   // O mais recente do rival (#11, tema "Rotina de conteúdo em 30 minutos").
