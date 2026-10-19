@@ -2,7 +2,7 @@ import { sql as dsql } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser } from '@repo/db'
 import type { ToolDef } from '../define.js'
-import { addAccount, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from '../../actions/accounts.js'
+import { addAccount, ingestAccountNow, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from '../../actions/accounts.js'
 import {
   CONFIRM_FIRST,
   fmtNumber,
@@ -355,7 +355,16 @@ export const removeAccountTool: ToolDef<typeof RemoveAccountInput, typeof Remove
   },
 }
 
-const SyncAccountInput = z.object({ account: accountArg })
+const SyncAccountInput = z.object({
+  account: accountArg,
+  full: z
+    .boolean()
+    .optional()
+    .describe(
+      'true = coleta completa: busca de novo os posts mais antigos, não só os recentes. Use quando faltarem posts ' +
+        'antigos da conta (ex.: reels que nunca apareceram). Padrão false.',
+    ),
+})
 const SyncAccountOutput = z.object({ account_id: z.string(), handle: z.string(), job_id: z.string() })
 
 export const syncAccountTool: ToolDef<typeof SyncAccountInput, typeof SyncAccountOutput> = {
@@ -363,7 +372,8 @@ export const syncAccountTool: ToolDef<typeof SyncAccountInput, typeof SyncAccoun
   title: 'Sincronizar conta',
   description:
     'Use para atualizar agora os posts recentes e as métricas deles numa conta já cadastrada (sem esperar a coleta ' +
-    'diária). Conta que nunca foi coletada recebe a coleta completa. Não atualiza foto, nome, bio nem ' +
+    'diária). Conta que nunca foi coletada recebe a coleta completa; com `full: true` a coleta completa vale para ' +
+    'qualquer conta (se já houver uma em andamento, devolve o job dela). Não atualiza foto, nome, bio nem ' +
     'seguidores: para isso use `sync_profile`.',
   input: SyncAccountInput,
   output: SyncAccountOutput,
@@ -371,9 +381,12 @@ export const syncAccountTool: ToolDef<typeof SyncAccountInput, typeof SyncAccoun
   collects: true,
   async handler(ctx, args, tc) {
     const acc = await withUser(tc.deps.sql, ctx.userId, (tx) => resolveAccountRef(tx, ctx, args.account))
-    const { jobId } = await syncAccountNow(tc.deps, ctx, acc.id)
+    const { jobId } = args.full
+      ? await ingestAccountNow(tc.deps, ctx, acc.id)
+      : await syncAccountNow(tc.deps, ctx, acc.id)
+    const what = args.full ? 'Coleta completa' : 'Sincronização'
     return {
-      summary: `Sincronização de @${acc.handle} iniciada. ${jobQueuedLine(jobId)}`,
+      summary: `${what} de @${acc.handle} iniciada. ${jobQueuedLine(jobId)}`,
       data: { account_id: acc.id, handle: acc.handle, job_id: jobId },
     }
   },

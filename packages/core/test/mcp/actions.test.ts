@@ -130,6 +130,18 @@ describe('contas', () => {
     expect(calls).toHaveLength(1)
   })
 
+  it('sync_account com full: true enfileira ingest_account; repetir devolve o mesmo job', async () => {
+    const id = await account(a.companyId, 'rival', 'paracompleta')
+    await adminSql`update public.account set last_synced_at = now() where id = ${id}`
+    const res = await call('sync_account', { account: 'paracompleta', full: true }, a)
+    expect(res.isError).toBeUndefined()
+    expect(res.content[0].text).toContain('Coleta completa de @paracompleta')
+    expect(calls.map((c) => c.method)).toEqual(['enqueueIngest'])
+    const again = await call('sync_account', { account: 'paracompleta', full: true }, a)
+    expect(again.structuredContent.job_id).toBe(res.structuredContent.job_id)
+    expect(calls).toHaveLength(1)
+  })
+
   it('sync_profile por @ enfileira sync_profile, cita @handle e devolve job_id; outra company → not_found', async () => {
     await account(a.companyId, 'rival', 'paraperfil')
     const res = await call('sync_profile', { account: '@ParaPerfil' }, a)
@@ -146,7 +158,9 @@ describe('contas', () => {
   it('11ª ação de coleta no minuto → rate_limited e nenhum job novo', async () => {
     const r = await createTestUser({ companyName: `Rate ${randomUUID().slice(0, 6)}` })
     created.push(r.userId)
-    await account(r.companyId, 'rival', 'loop')
+    // Já coletada: cada chamada vira um sync_account novo (ingestão ativa seria reaproveitada).
+    const loop = await account(r.companyId, 'rival', 'loop')
+    await adminSql`update public.account set last_synced_at = now() where id = ${loop}`
     for (let i = 0; i < 10; i++) {
       const ok = await call('sync_account', { account: 'loop' }, r)
       expect(ok.isError).toBeUndefined()
