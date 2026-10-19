@@ -7,14 +7,14 @@ import { fmtNumber, metricFields, metricWithReason, platformArg, toNumber } from
 import { resolveAccountRef, resolveCreatorRef } from '../refs.js'
 
 const NETWORK_PT = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
-const KIND_PT = { own: 'própria', rival: 'rival' } as const
+const KIND_PT = { own: 'própria', rival: 'perfil de inspiração' } as const
 
 // ---------------------------------------------------------------------------
 // list_creators
 // ---------------------------------------------------------------------------
 
 const ListCreatorsInput = z.object({
-  kind: z.enum(['own', 'rival']).optional().describe('Só pessoas deste tipo: `own` (você) ou `rival`.'),
+  kind: z.enum(['own', 'rival']).optional().describe('Só pessoas deste tipo: `own` (você) ou `rival` (perfil de inspiração).'),
 })
 
 const CreatorItem = z.object({
@@ -36,7 +36,7 @@ export const listCreatorsTool: ToolDef<typeof ListCreatorsInput, typeof ListCrea
   name: 'list_creators',
   title: 'Listar pessoas',
   description:
-    'Use para ver as pessoas acompanhadas (você e os rivais) com as contas de cada uma no Instagram e no ' +
+    'Use para ver as pessoas acompanhadas (você e os perfis de inspiração) com as contas de cada uma no Instagram e no ' +
     'LinkedIn e os seguidores. Uma pessoa pode ter uma conta por rede. Bom para achar o id/nome da pessoa antes ' +
     'de `add_account` com `creator` ou `link_account_to_creator`.',
   input: ListCreatorsInput,
@@ -115,8 +115,8 @@ export const linkAccountToCreatorTool: ToolDef<typeof LinkInput, typeof LinkOutp
   title: 'Ligar conta a uma pessoa',
   description:
     'Use para dizer que uma conta pertence a uma pessoa, por exemplo juntar o LinkedIn e o Instagram do mesmo ' +
-    'rival. Move a conta para a pessoa (do mesmo tipo, própria ou rival); se a pessoa já tem conta nessa rede, ' +
-    'responde `account_exists`. Uma pessoa rival que fica sem contas some.',
+    'perfil de inspiração. Move a conta para a pessoa (do mesmo tipo, própria ou perfil de inspiração); se a pessoa já tem conta nessa rede, ' +
+    'responde `account_exists`. Um perfil de inspiração que fica sem contas some.',
   input: LinkInput,
   output: LinkOutput,
   annotations: { idempotentHint: true },

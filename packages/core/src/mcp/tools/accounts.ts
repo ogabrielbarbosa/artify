@@ -22,7 +22,7 @@ export { platformArg }
 const AccountStatus = z.enum(['active', 'not_found', 'paused'])
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
 const NETWORK_PT = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
-const KIND_PT = { own: 'própria', rival: 'rival', reference: 'referência' } as const
+const KIND_PT = { own: 'própria', rival: 'perfil de inspiração', reference: 'perfil de inspiração (só posts analisados)' } as const
 
 // ---------------------------------------------------------------------------
 // list_accounts
@@ -30,7 +30,7 @@ const KIND_PT = { own: 'própria', rival: 'rival', reference: 'referência' } as
 
 const ListAccountsInput = z.object({
   platform: platformArg.optional().describe('Só contas desta rede: `instagram` ou `linkedin`. Omita para ver as duas.'),
-  kind: AccountKind.optional().describe('Só contas deste tipo: `own` (própria), `rival` ou `reference`.'),
+  kind: AccountKind.optional().describe('Só contas deste tipo: `own` (própria), `rival` (perfil de inspiração acompanhado) ou `reference` (perfil de inspiração só com posts analisados pelo link).'),
 })
 
 const ProfileFields = {
@@ -60,9 +60,9 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
   name: 'list_accounts',
   title: 'Listar contas',
   description:
-    'Use para ver as contas acompanhadas no Instagram e no LinkedIn (a própria, rivais e referências) com rede, ' +
+    'Use para ver as contas acompanhadas no Instagram e no LinkedIn (a própria e os perfis de inspiração, acompanhados ou só com posts analisados) com rede, ' +
     'status, seguidores, quantos posts foram coletados, última sincronização e por onde foram adicionadas. Passe ' +
-    '`platform` para ver uma rede só. Bom antes de comparar rivais ou ' +
+    '`platform` para ver uma rede só. Bom antes de comparar perfis de inspiração ou ' +
     'escolher uma conta para `get_account_overview`.',
   input: ListAccountsInput,
   output: ListAccountsOutput,
@@ -155,7 +155,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
   name: 'get_account_overview',
   title: 'Resumo de uma conta',
   description:
-    'Use para avaliar como uma conta do Instagram ou do LinkedIn (a sua ou de um rival) foi no período: seguidores ' +
+    'Use para avaliar como uma conta do Instagram ou do LinkedIn (a sua ou de um perfil de inspiração) foi no período: seguidores ' +
     'no início e no fim e a variação, posts publicados, mediana de views, somas de views, curtidas e comentários e ' +
     'os 3 melhores posts. O LinkedIn não expõe views: as métricas de views vêm nulas (`not_exposed_by_platform`) e valem `engagement` e `median_engagement`.',
   input: OverviewInput,
@@ -288,14 +288,14 @@ const AddAccountInput = z.object({
     .string()
     .min(1)
     .describe('@ do Instagram (com ou sem `@`), link do perfil do Instagram ou link `linkedin.com/in/…` do LinkedIn.'),
-  kind: z.enum(['own', 'rival']).describe('`own` para a conta do próprio criador (só uma por rede), `rival` para concorrente.'),
+  kind: z.enum(['own', 'rival']).describe('`own` para a conta do próprio criador (só uma por rede), `rival` para um perfil de inspiração (alguém do nicho para acompanhar e comparar).'),
   creator: z
     .string()
     .min(1)
     .optional()
     .describe(
       'Pessoa dona da conta (id ou nome, de `list_creators`), do mesmo `kind`. Omita: `own` usa a sua pessoa e `rival` ganha uma pessoa nova. ' +
-        'Para a mesma pessoa em outra rede (ex.: o LinkedIn de um rival que já está no Instagram), passe a pessoa.',
+        'Para a mesma pessoa em outra rede (ex.: o LinkedIn de um perfil de inspiração que já está no Instagram), passe a pessoa.',
     ),
 })
 const AddAccountOutput = z.object({ account: AccountRef, job_id: z.string() })
@@ -305,7 +305,7 @@ export const addAccountTool: ToolDef<typeof AddAccountInput, typeof AddAccountOu
   title: 'Adicionar conta',
   description:
     'Use quando o usuário pedir para acompanhar uma conta do Instagram (@ ou link) ou do LinkedIn (link ' +
-    '`linkedin.com/in/…`): a própria (`own`, uma por rede) ou de um rival (`rival`). A rede vem do que for passado. ' +
+    '`linkedin.com/in/…`): a própria (`own`, uma por rede) ou de um perfil de inspiração (`rival`). A rede vem do que for passado. ' +
     'Para ligar a conta a uma pessoa que já existe, passe `creator`. Cadastra e dispara a coleta completa dos ' +
     'posts (demora alguns minutos). Conta já cadastrada → `account_exists`; segunda conta própria na rede → ' +
     '`own_exists`; para atualizar, use `sync_account` (posts) ou `sync_profile` (foto, nome, bio e seguidores).',

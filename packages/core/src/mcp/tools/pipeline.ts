@@ -264,7 +264,7 @@ const NewCardInput = z.object({
     .string()
     .min(1)
     .optional()
-    .describe('Post (Instagram ou LinkedIn) que inspirou o card; a fonte (`own`/`rival`/`reference`) é deduzida dele.'),
+    .describe('Post (Instagram ou LinkedIn) que inspirou o card; a fonte (`own`, `rival` ou `reference`, os dois últimos perfis de inspiração) é deduzida dele.'),
   source_reddit_post_id: z
     .string()
     .min(1)

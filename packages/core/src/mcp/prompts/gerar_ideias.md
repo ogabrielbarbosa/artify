@@ -8,7 +8,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 
 ## Roteiro
 
-1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`), os rivais e os subreddits, e fixe a rede conforme a seção Rede.
+1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`), os perfis de inspiração e os subreddits, e fixe a rede conforme a seção Rede.
 2. {{passo_outliers}}
 3. {{passo_reddit}}
 4. Escolha os 3 a 5 melhores candidatos. Nos posts coletados (Instagram ou LinkedIn), chame `get_post` (pelo `post_id`) para ler o hook, a transcrição, os slides ou o texto e a análise completa; nos do Reddit, o título e o trecho bastam. Entenda *por que* funcionou: o hook, o formato, o tema, a estrutura.

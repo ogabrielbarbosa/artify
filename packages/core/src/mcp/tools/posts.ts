@@ -203,7 +203,7 @@ const platformFilter = platformArg
 const ListPostsInput = z.object({
   account: z.string().min(1).optional().describe('Conta: id, @ do Instagram ou link `/in/` do LinkedIn.'),
   platform: platformFilter,
-  kind: AccountKind.optional().describe('Tipo de conta: `own` (própria), `rival` ou `reference`.'),
+  kind: AccountKind.optional().describe('Tipo de conta: `own` (própria), `rival` (perfil de inspiração acompanhado) ou `reference` (perfil de inspiração só com posts analisados pelo link).'),
   format: PostFormat.optional(),
   since: dateArg('Posts publicados a partir de'),
   until: dateArg('Posts publicados antes de'),
@@ -237,7 +237,7 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
   name: 'list_posts',
   title: 'Listar posts',
   description:
-    'Use para navegar pelos posts coletados do Instagram e do LinkedIn (próprios, de rivais e referências) com ' +
+    'Use para navegar pelos posts coletados do Instagram e do LinkedIn (próprios e de perfis de inspiração) com ' +
     'filtros: rede (`platform`; passe quando o usuário falar de uma rede só), conta, tipo de conta, formato, ' +
     'período, tier de outlier. Ordena por `recent`, `views`, `outlier` ou `comments`. Devolve resumos ' +
     '(métricas, outlier, tema e hook), sem transcrição; para o post completo use `get_post`. ' +
@@ -524,7 +524,7 @@ export const searchPostsTool: ToolDef<typeof SearchPostsInput, typeof SearchPost
 // ---------------------------------------------------------------------------
 
 const TopOutliersInput = z.object({
-  kind: z.enum(['own', 'rival', 'all']).optional().describe('`own` (só os seus), `rival` ou `all` (padrão).'),
+  kind: z.enum(['own', 'rival', 'all']).optional().describe('`own` (só os seus), `rival` (perfis de inspiração acompanhados) ou `all` (padrão, inclui os só analisados).'),
   platform: platformFilter,
   period_days: z.number().int().min(1).max(365).optional().describe('Janela em dias até hoje (padrão 30).'),
   min_tier: OutlierTier.optional().describe(
@@ -539,7 +539,7 @@ export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutlier
   name: 'top_outliers',
   title: 'Posts que mais performaram',
   description:
-    'Use para achar o que funcionou: os posts com maior outlier no período, seus ou de rivais. No Instagram o ' +
+    'Use para achar o que funcionou: os posts com maior outlier no período, seus ou de perfis de inspiração. No Instagram o ' +
     'outlier é views sobre a mediana da própria conta; no LinkedIn (sem views) é o engajamento ' +
     '(`score_metric`). Passe `platform` quando o usuário falar de uma rede só (ex.: "meu LinkedIn"). É o ponto ' +
     'de partida para gerar ideias. Ordenado por `outlier_score`.',
@@ -561,7 +561,7 @@ export const topOutliersTool: ToolDef<typeof TopOutliersInput, typeof TopOutlier
       selectPostSummaries(tx, { companyId: ctx.companyId, where, sort: 'outlier', limit: args.limit ?? 20 }),
     )
     const posts = rows.map(strip)
-    const who = kind === 'own' ? 'seus' : kind === 'rival' ? 'de rivais' : 'de todas as contas'
+    const who = kind === 'own' ? 'seus' : kind === 'rival' ? 'de perfis de inspiração' : 'de todas as contas'
     const tiersText = tierCounts(posts)
     const lines = [
       `${posts.length} posts ${who} com tier ≥ ${minTier} nos últimos ${days} dias${tiersText ? `; ${tiersText}` : ''}.`,
