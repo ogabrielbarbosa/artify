@@ -65,9 +65,9 @@ export function StepRivals() {
   return (
     <div className="flex flex-col gap-8">
       <AddForm
-        label="Adicionar rival"
+        label="Adicionar perfil de inspiração"
         icon={AtSign}
-        placeholder="@ do rival ou link do perfil"
+        placeholder="@ ou link do perfil"
         helper="Aceita @usuario, link do Instagram ou link do LinkedIn (linkedin.com/in/…)."
         pending={add.isPending}
         error={error}
@@ -77,14 +77,14 @@ export function StepRivals() {
 
       {rivals.isError && (
         <p role="alert" className="text-caption text-error">
-          Não conseguimos carregar seus rivais. Recarregue a página.
+          Não conseguimos carregar seus perfis de inspiração. Recarregue a página.
         </p>
       )}
 
       {list.length > 0 && (
         <AddedList
-          title={list.length === 1 ? '1 rival adicionado' : `${list.length} rivais adicionados`}
-          label="Rivais adicionados"
+          title={list.length === 1 ? '1 perfil adicionado' : `${list.length} perfis adicionados`}
+          label="Perfis adicionados"
         >
           {list.map((a) => (
             <AddedRow
@@ -104,10 +104,10 @@ export function StepRivals() {
         <Sparkles aria-hidden className="mt-px size-4.5 shrink-0 text-brand" />
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-body font-medium text-text-primary">
-            Dica: depois você pode pedir ao seu ChatGPT para descobrir rivais
+            Dica: depois você pode pedir ao seu ChatGPT para descobrir perfis de inspiração
           </p>
           <p className="text-sm text-text-secondary">
-            Ex.: “Encontre 5 perfis de dentistas que viralizam e adicione como rivais.”
+            Ex.: “Encontre 5 perfis de dentistas que viralizam e adicione como perfis de inspiração.”
           </p>
         </div>
       </div>

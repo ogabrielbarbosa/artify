@@ -11,7 +11,7 @@ const styles: Record<CardSource, { box: string; icon: LucideIcon }> = {
   free: { box: 'bg-accent-surface text-text-secondary-fg', icon: Lightbulb },
 }
 
-/** De onde veio a ideia do card: "Rival · @fulano", "Reddit · r/x", "Ideia própria". */
+/** De onde veio a ideia do card: "Inspiração · @fulano", "Reddit · r/x", "Ideia própria". */
 export function SourceBadge({
   sourceType,
   label,

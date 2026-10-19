@@ -65,7 +65,7 @@ export type PipelineCardItem = {
   sibling_group_id: string | null
   /** Os outros cards do mesmo grupo (adaptações em outras redes). */
   siblings: Sibling[]
-  /** "Rival · @fulano", "Reddit · r/x", "Livre". */
+  /** "Inspiração · @fulano", "Reddit · r/x", "Livre". */
   sourceLabel: string
   sourcePost: {
     id: string
@@ -127,7 +127,7 @@ type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceRedd
   published_post: PipelineCardItem['publishedPost']
 }
 
-/** Texto do selo de fonte: "Rival · @fulano", "Reddit · r/marketing", "Meu post", "Livre". */
+/** Texto do selo de fonte: "Inspiração · @fulano", "Reddit · r/marketing", "Meu post", "Livre". */
 export function sourceLabelOf(type: CardSource, handle: string | null, subreddit: string | null): string {
   const base = LABELS.cardSource[type]
   if ((type === 'rival' || type === 'reference') && handle) return `${base} · @${handle}`
@@ -231,7 +231,9 @@ async function fetchBoard(companyId: string, f: PipelineFilters): Promise<Pipeli
     // RLS é teto, não filtro: o superadmin enxerga todas as companies.
     .eq('company_id', companyId)
   if (f.format) q = q.eq('format', f.format)
-  if (f.sourceType) q = q.eq('source_type', f.sourceType)
+  // Perfis de inspiração: acompanhados (`rival`) e só analisados (`reference`) são uma fonte só.
+  if (f.sourceType === 'rival' || f.sourceType === 'reference') q = q.in('source_type', ['rival', 'reference'])
+  else if (f.sourceType) q = q.eq('source_type', f.sourceType)
   if (f.origin) q = q.eq('origin', f.origin)
   if (f.platform) q = q.eq('platform', f.platform)
   const [cards, groups] = await Promise.all([

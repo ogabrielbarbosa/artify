@@ -206,7 +206,7 @@ export function Showcase() {
             <SourceBadge sourceType="reddit" label="Reddit · r/desabafos" />
             <SourceBadge sourceType="own" label="Meu post · Hit 2,6×" />
             <SourceBadge sourceType="free" label="Ideia própria" />
-            <SourceBadge sourceType="reference" label="Referência · @perfil" />
+            <SourceBadge sourceType="reference" label="Inspiração · @perfil" />
           </Group>
           <Group label="Métrica (nulo = —)">
             <span className="inline-flex items-center gap-1 text-caption text-text-secondary-fg">
@@ -283,13 +283,13 @@ export function Showcase() {
                 <FilterChip label="Fonte da ideia" icon={Lightbulb} />
               </PopoverTrigger>
               <PopoverContent className="flex w-60 flex-col gap-2">
-                <Checkbox label="Rival" defaultChecked />
+                <Checkbox label="Inspiração" defaultChecked />
                 <Checkbox label="Reddit" />
               </PopoverContent>
             </Popover>
           </Group>
           <Group label="Stepper">
-            <Stepper steps={['Sua conta', 'Rivais', 'Subreddits']} current={2} />
+            <Stepper steps={['Sua conta', 'Inspiração', 'Subreddits']} current={2} />
           </Group>
         </Section>
 
@@ -297,8 +297,7 @@ export function Showcase() {
           <Tabs defaultValue="mine">
             <TabsList>
               <TabsTrigger value="mine">Meus posts</TabsTrigger>
-              <TabsTrigger value="rivals">Rivais</TabsTrigger>
-              <TabsTrigger value="refs">Referências</TabsTrigger>
+              <TabsTrigger value="rivals">Perfis de inspiração</TabsTrigger>
               <TabsTrigger value="reddit">Reddit</TabsTrigger>
               <TabsTrigger value="settings">Configurações</TabsTrigger>
             </TabsList>
@@ -306,7 +305,7 @@ export function Showcase() {
               Conteúdo de Meus posts
             </TabsContent>
             <TabsContent value="rivals" className="pt-4 text-body text-text-secondary">
-              Conteúdo de Rivais
+              Conteúdo de Perfis de inspiração
             </TabsContent>
           </Tabs>
           <Group label="Avatar">
@@ -408,7 +407,7 @@ export function Showcase() {
               <Input label="URL do MCP" readOnly defaultValue="https://mcp.exemplo.localhost/mcp" />
             </Modal>
             <Button variant="destructive" icon={Trash2} onClick={() => setConfirmOpen(true)}>
-              Remover rival
+              Remover perfil
             </Button>
             <ConfirmDialog
               open={confirmOpen}

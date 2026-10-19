@@ -139,7 +139,7 @@ function ManageRivals() {
     <Button variant="outline" asChild>
       <Link href="/conexoes">
         <Users aria-hidden />
-        Gerenciar rivais
+        Gerenciar perfis de inspiração
       </Link>
     </Button>
   )

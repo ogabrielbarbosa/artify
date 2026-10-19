@@ -41,6 +41,11 @@ vi.mock('../../src/lib/supabase-browser', () => {
         if (col !== 'company_id') preds.push((r) => read(r, col) === value)
         return b
       },
+      in: (col: string, values: unknown[]) => {
+        db.filters.push([table, col, values])
+        preds.push((r) => values.includes(read(r, col)))
+        return b
+      },
       not: (col: string) => {
         preds.push((r) => read(r, col) != null)
         return b
@@ -541,6 +546,27 @@ describe('Pipeline — por rede', () => {
     expect(within(idea).getByText('Reel do Insta')).toBeInTheDocument()
     expect(idea.querySelector('[data-platform="linkedin"]')).not.toBeNull()
     expect(idea.querySelector('[data-platform="instagram"]')).not.toBeNull()
+  })
+
+  it('fonte da ideia tem uma opção Inspiração que junta rival e reference', async () => {
+    db.tables.pipeline_card!.push(
+      card(1, { title: 'De um rival', source_type: 'rival' }),
+      card(2, { title: 'De um link avulso', source_type: 'reference' }),
+      card(3, { title: 'Ideia livre', source_type: 'free' }),
+    )
+    const user = await renderPage()
+    await findColumn('Ideia')
+
+    await user.click(screen.getByRole('button', { name: /Fonte da ideia/ }))
+    const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent)
+    expect(options).toEqual(['Todas', 'Meu post', 'Inspiração', 'Reddit', 'Livre'])
+    await user.click(screen.getByRole('menuitemradio', { name: 'Inspiração' }))
+
+    await waitFor(() => expect(db.filters).toContainEqual(['pipeline_card', 'source_type', ['rival', 'reference']]))
+    const idea = await findColumn('Ideia')
+    expect(await within(idea).findByText('De um link avulso')).toBeInTheDocument()
+    expect(within(idea).getByText('De um rival')).toBeInTheDocument()
+    expect(within(idea).queryByText('Ideia livre')).not.toBeInTheDocument()
   })
 
   it('com rede=linkedin o quadro lê só cards do LinkedIn, sem ícone de rede e com os formatos dela no filtro', async () => {

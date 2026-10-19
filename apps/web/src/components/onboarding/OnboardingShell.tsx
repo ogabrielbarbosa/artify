@@ -7,7 +7,7 @@ import { Logo } from '@/components/shell/Logo'
 import { Button, Input, Stepper } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 
-export const ONBOARDING_STEPS = ['Sua conta', 'Rivais', 'Subreddits']
+export const ONBOARDING_STEPS = ['Sua conta', 'Inspiração', 'Subreddits']
 
 export type OnboardingShellProps = {
   /** Passo atual, de 1 a 3. */
@@ -133,7 +133,7 @@ export function AddForm({ label, placeholder, helper, icon, prefix, pending, err
   )
 }
 
-/** Cabeçalho + lista com divisórias ("3 rivais adicionados"). */
+/** Cabeçalho + lista com divisórias ("3 perfis adicionados"). */
 export function AddedList({ title, label, children }: { title: string; label: string; children: ReactNode }) {
   return (
     <section className="flex flex-col">

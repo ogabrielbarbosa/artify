@@ -75,7 +75,7 @@ function OnboardingFlow() {
     return (
       <OnboardingShell
         step={2}
-        title="Seus rivais"
+        title="Seus perfis de inspiração"
         subtitle="Perfis do seu nicho que você quer acompanhar. Os posts deles entram na sua biblioteca, já marcados quando performam acima da média."
         onBack={() => setStep(1)}
         onSkip={() => setStep(3)}
