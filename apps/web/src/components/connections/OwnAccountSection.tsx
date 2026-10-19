@@ -1,9 +1,20 @@
 'use client'
 
-import { CircleAlert, Plus, RefreshCw, Repeat } from 'lucide-react'
+import { CircleAlert, Ellipsis, History, Plus, RefreshCw, Repeat } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { StepOwnAccount } from '@/components/onboarding/StepOwnAccount'
-import { Alert, Button, ConfirmDialog, Input, PLATFORM_ICON, Skeleton } from '@/components/ui'
+import {
+  Alert,
+  Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Input,
+  PLATFORM_ICON,
+  Skeleton,
+} from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { accountLabel, PLATFORM_LABEL, PLATFORMS, type Platform } from '@/lib/platform'
 import {
@@ -12,6 +23,7 @@ import {
   sameProfile,
   useAccounts,
   useAddAccount,
+  useIngestAccount,
   useRemoveAccount,
   useSyncProfile,
   type AccountListItem,
@@ -55,6 +67,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const rivals = useAccounts(companyId, 'rival')
   const refs = useAccounts(companyId, 'reference')
   const sync = useSyncProfile()
+  const ingest = useIngestAccount()
   const remove = useRemoveAccount()
   const add = useAddAccount()
 
@@ -128,6 +141,15 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
     setSyncError(null)
     try {
       await sync.mutateAsync({ id: a.id })
+    } catch (err) {
+      setSyncError(connectionErrorMessage(err))
+    }
+  }
+
+  async function ingestNow(a: AccountListItem) {
+    setSyncError(null)
+    try {
+      await ingest.mutateAsync({ id: a.id })
     } catch (err) {
       setSyncError(connectionErrorMessage(err))
     }
@@ -226,6 +248,22 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
                         >
                           Sincronizar perfil
                         </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              icon={Ellipsis}
+                              aria-label={`Ações de ${accountLabel(own)}`}
+                              disabled={swapping}
+                            />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent className="w-56">
+                            <DropdownMenuItem icon={History} disabled={collecting} onSelect={() => void ingestNow(own)}>
+                              Coletar histórico completo
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     }
                   />

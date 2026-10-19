@@ -8,6 +8,7 @@ import {
   connectionErrorMessage,
   looseHandle,
   useCreators,
+  useIngestAccount,
   useRemoveAccount,
   useSyncAccount,
   type AccountListItem,
@@ -33,6 +34,7 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const { companyId } = useWorkspace()
   const rivals = useCreators(companyId, 'rival')
   const sync = useSyncAccount()
+  const ingest = useIngestAccount()
   const remove = useRemoveAccount()
   const [rowError, setRowError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<AccountListItem | null>(null)
@@ -44,6 +46,15 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
     setRowError(null)
     try {
       await sync.mutateAsync({ id: a.id })
+    } catch (err) {
+      setRowError(connectionErrorMessage(err))
+    }
+  }
+
+  async function onIngest(a: AccountListItem) {
+    setRowError(null)
+    try {
+      await ingest.mutateAsync({ id: a.id })
     } catch (err) {
       setRowError(connectionErrorMessage(err))
     }
@@ -99,6 +110,7 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
               accounts={accounts}
               activeJobs={activeJobs}
               onSyncAccount={(a) => void onSync(a)}
+              onIngestAccount={(a) => void onIngest(a)}
               onRemoveAccount={askRemove}
             />
           ))}

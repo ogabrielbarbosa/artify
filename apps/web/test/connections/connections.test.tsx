@@ -215,6 +215,7 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     return new Response(null, { status: 204 })
   }
   if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/sync$/.test(url.pathname)) return json(202, { jobId: 'j-sync' })
+  if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/ingest$/.test(url.pathname)) return json(202, { jobId: 'j-ingest' })
   if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/sync-profile$/.test(url.pathname)) {
     return json(202, { jobId: 'j-profile' })
   }
@@ -288,6 +289,29 @@ describe('Conexões', () => {
     await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-1/sync-profile')).toHaveLength(1))
     expect(callsTo('POST', '/v1/accounts/a-1/sync')).toHaveLength(0)
     expect(within(section).getByRole('button', { name: 'Trocar @' })).toBeInTheDocument()
+  })
+
+  it('"Coletar histórico completo" da Minha conta chama a rota ingest', async () => {
+    db.account.push(account('ogabarbosa', 'own'))
+    const user = await renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Minha conta' })
+    await user.click(await within(section).findByRole('button', { name: 'Ações de @ogabarbosa' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Coletar histórico completo' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-1/ingest')).toHaveLength(1))
+    expect(callsTo('POST', '/v1/accounts/a-1/sync')).toHaveLength(0)
+  })
+
+  it('"Coletar histórico completo" do rival chama a rota ingest', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival'))
+    const user = await renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Ações de @dra.julianasmile' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Coletar histórico completo' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-2/ingest')).toHaveLength(1))
   })
 
   it('clicar no @ do rival abre o drawer com o perfil completo e o link da Biblioteca', async () => {
