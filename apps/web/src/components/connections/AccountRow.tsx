@@ -117,7 +117,7 @@ export function AccountRow({ account, activeJob, detail, actions }: AccountRowPr
           <span className="truncate text-caption text-text-secondary">{detail}</span>
         </div>
       </ProfileTrigger>
-      {actions && <div className="order-2 shrink-0 md:order-last">{actions}</div>}
+      {actions && <div className="order-2 max-w-full shrink-0 md:order-last">{actions}</div>}
       <div className="order-3 flex w-27.5 shrink-0 flex-col gap-0.5">
         <Metric
           value={account.followers}
