@@ -1,9 +1,23 @@
 'use client'
 
-import { Eye, Heart, ImageOff, Link2, LoaderCircle, MessageCircle, RotateCw, Send, X } from 'lucide-react'
+import { Ellipsis, Eye, Heart, ImageOff, Link2, ListChecks, LoaderCircle, MessageCircle, RotateCw, Send, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, Button, Checkbox, FormatBadge, Metric, OutlierBadge, PlatformIcon, Progress, Skeleton, type BadgeTone } from '@/components/ui'
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  FormatBadge,
+  Metric,
+  OutlierBadge,
+  PlatformIcon,
+  Progress,
+  Skeleton,
+  type BadgeTone,
+} from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatDuration, formatRelative, mediaKind, type Metric as MetricKind } from '@/lib/format'
 import { jobErrorLabel, LABELS, type AnalysisStatus } from '@/lib/labels'
@@ -73,11 +87,13 @@ function MetricItem({ metric, value }: { metric: keyof typeof metricIcons & Metr
 
 export type PostCardProps = {
   post: PostListItem
-  /** Seleção múltipla (Biblioteca); sem `onSelectedChange` o card não tem caixa. */
+  /** Seleção múltipla (Biblioteca): o menu ⋯ tem "Selecionar"; sem `onSelectedChange` não tem. */
   selected?: boolean
   onSelectedChange?: (selected: boolean) => void
-  /** Com algo selecionado a caixa fica sempre visível (não só no hover). */
+  /** Modo seleção (algo selecionado): clicar no card marca/desmarca em vez de abrir o post. */
   selecting?: boolean
+  /** Menu ⋯ → "Apagar" (a confirmação fica com quem usa o card). */
+  onDelete?: () => void
   onRetry?: () => void
   retrying?: boolean
   /** @ em destaque (lime): Outliers recentes do Dashboard, onde se misturam meus posts e dos rivais. */
@@ -102,6 +118,7 @@ export function PostCard({
   selected = false,
   onSelectedChange,
   selecting,
+  onDelete,
   onRetry,
   retrying,
   highlightHandle,
@@ -113,12 +130,15 @@ export function PostCard({
   const kind = mediaKind(platform, post.format)
   const href = usePostHref()(post.id)
   const date = post.posted_at ? formatRelative(post.posted_at) : null
+  const toggling = Boolean(selecting && onSelectedChange)
+  const hasMenu = !toggling && Boolean(onSelectedChange || onDelete)
   return (
     <article
       aria-label={[handle, LABELS.postFormat[post.format], date].filter(Boolean).join(' · ')}
       className={cn(
         'group relative flex flex-col overflow-hidden rounded-md border bg-surface transition-colors',
-        selected ? 'border-brand-lime/60' : 'border-border hover:border-border-strong',
+        // Sempre 1px: o hover e a seleção só trocam a cor (nada de ring, que mexe no tamanho).
+        selected ? 'border-brand-lime' : 'border-border hover:border-brand-lime/50',
         className,
       )}
     >
@@ -130,31 +150,49 @@ export function PostCard({
         )}
         <div className="absolute inset-0 flex flex-col justify-between p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              {onSelectedChange && (
-                <span
-                  className={cn(
-                    'relative z-10 grid size-6 place-items-center rounded-xs bg-scrim',
-                    !selected && !selecting && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
-                  )}
-                >
-                  <Checkbox
-                    checked={selected}
-                    onCheckedChange={(v) => onSelectedChange(v === true)}
-                    aria-label={`Selecionar post de ${handle}`}
-                  />
-                </span>
-              )}
-              <FormatBadge format={post.format} />
-            </div>
-            <span className="relative z-10">
+            <FormatBadge format={post.format} />
+            <div className="relative z-10 flex items-center gap-1">
               <OutlierBadge
                 tier={post.outlier_tier}
                 score={post.outlier_score}
                 size="sm"
                 metric={post.score_metric ?? undefined}
               />
-            </span>
+              {hasMenu && (
+                <DropdownMenu>
+                  {/*
+                   * Fora do fluxo, à esquerda do selo: aparecer não empurra nada. Entra no hover/foco
+                   * com fade + escala + deslize; sem hover (toque) fica sempre visível.
+                   */}
+                  <DropdownMenuTrigger
+                    aria-label="Mais ações"
+                    className={cn(
+                      'absolute top-1/2 right-full mr-1 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-xs bg-scrim text-text-primary outline-none',
+                      'pointer-events-none translate-x-1.5 scale-75 opacity-0 transition-[opacity,translate,scale] duration-200 ease-out motion-reduce:transition-none',
+                      'group-focus-within:pointer-events-auto group-focus-within:translate-x-0 group-focus-within:scale-100 group-focus-within:opacity-100',
+                      'group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:scale-100 group-hover:opacity-100',
+                      'data-[state=open]:pointer-events-auto data-[state=open]:translate-x-0 data-[state=open]:scale-100 data-[state=open]:opacity-100',
+                      '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100',
+                      'focus-visible:outline-2 focus-visible:outline-ring active:scale-90',
+                    )}
+                  >
+                    <Ellipsis aria-hidden className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-44">
+                    {onSelectedChange && (
+                      <DropdownMenuItem icon={ListChecks} onSelect={() => onSelectedChange(true)}>
+                        Selecionar
+                      </DropdownMenuItem>
+                    )}
+                    {onDelete && (
+                      <DropdownMenuItem icon={Trash2} destructive onSelect={onDelete}>
+                        Apagar
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
           </div>
           {kind === 'video' && post.duration_seconds !== null && (
             <span className="self-end rounded-[4px] bg-scrim px-1.5 py-0.5 font-mono text-micro text-text-primary">
@@ -205,6 +243,16 @@ export function PostCard({
           <AnalysisBadge status={post.analysis_status} />
         </div>
       </div>
+
+      {toggling && (
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={`Selecionar post de ${handle}`}
+          onClick={() => onSelectedChange?.(!selected)}
+          className="absolute inset-0 z-20 cursor-pointer rounded-md outline-none focus-visible:outline-2 focus-visible:outline-ring"
+        />
+      )}
     </article>
   )
 }

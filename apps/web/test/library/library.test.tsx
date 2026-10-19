@@ -268,6 +268,52 @@ describe('Biblioteca', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
+  it('grade: card sem caixa; ⋯ → Selecionar abre o modo seleção, clique no card alterna, Esc sai', async () => {
+    db.tables.post_with_score!.push(
+      post('clinicasorriso', 'own'),
+      post('clinicasorriso', 'own'),
+      post('clinicasorriso', 'own'),
+    )
+    const user = await renderPage('aba=meus')
+
+    await screen.findAllByRole('article')
+    const cards = () => screen.getAllByRole('article')
+    expect(cards()).toHaveLength(3)
+    expect(within(cards()[0]!).queryByRole('checkbox')).not.toBeInTheDocument()
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Mais ações' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Selecionar' }))
+    expect(screen.getByText('1 selecionado')).toBeInTheDocument()
+    expect(within(cards()[0]!).getByRole('button', { name: /Selecionar post/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(cards()[1]!).queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
+
+    await user.click(within(cards()[2]!).getByRole('button', { name: /Selecionar post/ }))
+    expect(screen.getByText('2 selecionados')).toBeInTheDocument()
+    await user.click(within(cards()[0]!).getByRole('button', { name: /Selecionar post/ }))
+    expect(screen.getByText('1 selecionado')).toBeInTheDocument()
+    expect(nav.push).not.toHaveBeenCalled()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'Seleção' })).not.toBeInTheDocument()
+    expect(within(cards()[0]!).queryByRole('button', { name: /Selecionar post/ })).not.toBeInTheDocument()
+  })
+
+  it('grade: ⋯ → Apagar pede confirmação e apaga só aquele post', async () => {
+    db.tables.post_with_score!.push(post('clinicasorriso', 'own'), post('clinicasorriso', 'own'))
+    const user = await renderPage('aba=meus')
+
+    const [, second] = await screen.findAllByRole('article')
+    await user.click(within(second!).getByRole('button', { name: 'Mais ações' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Apagar' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Apagar 1 post?' })
+    expect(callsTo('POST', '/v1/posts/delete')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Apagar post' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/posts/delete')).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', '/v1/posts/delete')[0]!)).toEqual({ postIds: ['p-2'] })
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
   it('analisar link inválido mostra a mensagem de link inválido', async () => {
     const user = await renderPage('aba=inspiracao')
 

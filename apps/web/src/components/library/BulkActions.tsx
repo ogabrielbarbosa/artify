@@ -2,11 +2,10 @@
 
 import { RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Button, Checkbox, ConfirmDialog, useToast } from '@/components/ui'
+import { Button, Checkbox, useToast } from '@/components/ui'
 import { formatCompact } from '@/lib/format'
-import { useDeletePosts, useReanalyzePosts } from '@/lib/queries/posts'
-
-const posts = (n: number) => (n === 1 ? '1 post' : `${formatCompact(n)} posts`)
+import { useReanalyzePosts } from '@/lib/queries/posts'
+import { DeletePostsDialog, postsLabel as posts } from './DeletePostsDialog'
 
 /**
  * Barra da seleção múltipla (mapa §4.1): apagar (com confirmação e a contagem) e reanalisar.
@@ -27,23 +26,10 @@ export function BulkActions({
   onClear: () => void
 }) {
   const { toast } = useToast()
-  const del = useDeletePosts()
   const reanalyze = useReanalyzePosts()
   const [confirming, setConfirming] = useState(false)
   const count = selected.length
   if (count === 0) return null
-
-  async function confirmDelete() {
-    try {
-      const { deleted } = await del.mutateAsync({ postIds: selected })
-      setConfirming(false)
-      onClear()
-      toast({ title: deleted === 1 ? 'Post apagado' : `${formatCompact(deleted)} posts apagados`, tone: 'success' })
-    } catch {
-      setConfirming(false)
-      toast({ title: 'Não deu para apagar agora', description: 'Tente de novo em instantes.', tone: 'error' })
-    }
-  }
 
   async function runReanalyze() {
     try {
@@ -94,17 +80,7 @@ export function BulkActions({
         </Button>
       </div>
 
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={count === 1 ? 'Apagar 1 post?' : `Apagar ${posts(count)}?`}
-        description={`${count === 1 ? 'O post selecionado será apagado' : `Os ${posts(count)} selecionados serão apagados`}, junto com as análises e métricas. Cards da pipeline que usam esses posts como fonte perdem o link. Não é possível desfazer.`}
-        confirmLabel={count === 1 ? 'Apagar post' : `Apagar ${posts(count)}`}
-        confirmIcon={Trash2}
-        destructive
-        loading={del.isPending}
-        onConfirm={() => void confirmDelete()}
-      />
+      <DeletePostsDialog postIds={selected} open={confirming} onOpenChange={setConfirming} onDeleted={onClear} />
     </div>
   )
 }

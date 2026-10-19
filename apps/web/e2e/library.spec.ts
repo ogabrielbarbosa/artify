@@ -113,3 +113,26 @@ test('curtidas ocultas: "—" com a dica no card, na tabela e no detalhe, nunca 
   await detailLikes.getByText('—').hover()
   await expect(page.getByRole('tooltip')).toHaveText('Curtidas ocultas pela conta')
 })
+
+test('biblioteca (grade): ⋯ → Selecionar abre o modo seleção, clique no card marca, Esc sai', async ({ page }) => {
+  await page.goto('/biblioteca?aba=meus')
+  const cards = page.getByRole('article')
+  await expect(cards.first()).toBeVisible()
+  await expect(cards.first().getByRole('checkbox')).toHaveCount(0)
+
+  // O ⋯ só aparece no hover.
+  await cards.first().hover()
+  await cards.first().getByRole('button', { name: 'Mais ações' }).click()
+  await page.getByRole('menuitem', { name: 'Selecionar' }).click()
+  const bar = page.getByRole('region', { name: 'Seleção' })
+  await expect(bar).toContainText('1 selecionado')
+
+  // No modo seleção o clique marca o card em vez de abrir o post.
+  await cards.nth(1).click()
+  await expect(bar).toContainText('2 selecionados')
+  await expect(page).toHaveURL(/\/biblioteca\?/)
+  await expect(cards.nth(1).getByRole('button', { name: /Selecionar post/ })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.keyboard.press('Escape')
+  await expect(bar).toHaveCount(0)
+})
