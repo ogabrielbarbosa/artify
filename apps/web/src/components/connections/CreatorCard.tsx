@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Ellipsis, Pencil, Plus, RefreshCw, Trash2, UserMinus, X } from 'lucide-react'
+import { Check, Ellipsis, History, Pencil, Plus, RefreshCw, Trash2, UserMinus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
   Button,
@@ -47,13 +47,21 @@ export type CreatorCardProps = {
   creator: CreatorRow
   accounts: AccountListItem[]
   activeJobs: JobRow[]
-  /** Sincronizar e remover uma conta ficam com a seção (erro e confirmação com o @ digitado). */
+  /** Sincronizar, coletar tudo e remover uma conta ficam com a seção (erro e confirmação com o @ digitado). */
   onSyncAccount: (a: AccountListItem) => void
+  onIngestAccount: (a: AccountListItem) => void
   onRemoveAccount: (a: AccountListItem) => void
 }
 
 /** Uma pessoa (rival): nome editável, uma linha por rede ligada, "+ rede" para a que falta e remover a pessoa. */
-export function CreatorCard({ creator, accounts, activeJobs, onSyncAccount, onRemoveAccount }: CreatorCardProps) {
+export function CreatorCard({
+  creator,
+  accounts,
+  activeJobs,
+  onSyncAccount,
+  onIngestAccount,
+  onRemoveAccount,
+}: CreatorCardProps) {
   const update = useUpdateCreator()
   const removeCreator = useRemoveCreator()
   const [renaming, setRenaming] = useState(false)
@@ -197,6 +205,9 @@ export function CreatorCard({ creator, accounts, activeJobs, onSyncAccount, onRe
                 <DropdownMenuContent className="w-48">
                   <DropdownMenuItem icon={RefreshCw} disabled={collecting} onSelect={() => onSyncAccount(a)}>
                     Sincronizar agora
+                  </DropdownMenuItem>
+                  <DropdownMenuItem icon={History} disabled={collecting} onSelect={() => onIngestAccount(a)}>
+                    Coletar histórico completo
                   </DropdownMenuItem>
                   <DropdownMenuItem icon={Trash2} destructive onSelect={() => onRemoveAccount(a)}>
                     Remover conta

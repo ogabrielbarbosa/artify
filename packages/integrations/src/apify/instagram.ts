@@ -155,14 +155,31 @@ export function createInstagramSource(
       return profile && !profile.isPrivate ? profile : null
     },
 
+    /**
+     * `resultsType: 'posts'` só lê o grid do perfil: reel publicado sem
+     * "compartilhar no feed" fica só na aba Reels. Busca as duas, junta por
+     * shortCode e corta no `limit` do mais novo ao mais antigo.
+     */
     async fetchPosts(handle, { limit, newerThan }) {
-      const items = await run(token, ACTOR_ID, {
+      const input = (resultsType: 'posts' | 'reels') => ({
         directUrls: [profileUrl(handle)],
-        resultsType: 'posts',
+        resultsType,
         resultsLimit: limit,
         ...(newerThan ? { onlyPostsNewerThan: newerThan.toISOString() } : {}),
       })
-      return items.filter((i) => !isErrorItem(i)).map(normalizeIgPost)
+      const [grid, reels] = await Promise.all([
+        run(token, ACTOR_ID, input('posts')),
+        run(token, ACTOR_ID, input('reels')),
+      ])
+      const byId = new Map<string, Post>()
+      for (const item of [...grid, ...reels]) {
+        if (isErrorItem(item)) continue
+        const post = normalizeIgPost(item)
+        if (!byId.has(post.externalId)) byId.set(post.externalId, post)
+      }
+      return [...byId.values()]
+        .sort((a, b) => b.postedAt.getTime() - a.postedAt.getTime())
+        .slice(0, limit)
     },
 
     async fetchPost(url) {

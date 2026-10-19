@@ -77,6 +77,10 @@ for (const t of ['Video', 'Sidecar', 'Image']) {
   if (!types.has(t)) console.warn(`AVISO: nenhum post do tipo ${t}; escolha outro perfil`)
 }
 save('ig-posts', posts)
+save(
+  'ig-reels',
+  await runActor(token, ACTOR, { directUrls: [url(PUBLIC_HANDLE)], resultsType: 'reels', resultsLimit: 2 }),
+)
 
 const first = posts[0]
 if (first?.url) {

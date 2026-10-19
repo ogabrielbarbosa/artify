@@ -324,6 +324,18 @@ export function useSyncAccount(): UseMutationResult<{ jobId: string }, ApiError,
   )
 }
 
+/**
+ * Coleta completa (`ingest_account`) de conta já coletada: traz de novo os posts antigos, fora da
+ * janela do "Sincronizar agora". Com uma ingestão já ativa, a api devolve o job dela.
+ */
+export function useIngestAccount(): UseMutationResult<{ jobId: string }, ApiError, { id: string }> {
+  return useConnectionMutation(
+    (companyId, { id }: { id: string }) =>
+      apiFetch<{ jobId: string }>(`/v1/accounts/${encodeURIComponent(id)}/ingest`, { method: 'POST', companyId }),
+    (companyId) => [accountsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
+  )
+}
+
 /** Atualiza só o perfil (foto, bio, números) pelo job `sync_profile`. */
 export function useSyncProfile(): UseMutationResult<{ jobId: string }, ApiError, { id: string }> {
   return useConnectionMutation(

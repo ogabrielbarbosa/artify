@@ -114,26 +114,73 @@ export async function removeAccount(
   })
 }
 
+type AccountJobKind = 'ingest_account' | 'sync_profile'
+
+/**
+ * Confere que a conta é da company do contexto e devolve o job `kind` dela que
+ * ainda está na fila ou rodando, se houver. Lança `not_found` para conta alheia.
+ */
+async function findAccountWithActiveJob(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  accountId: string,
+  kind: AccountJobKind,
+): Promise<{ lastSyncedAt: Date | null; activeJobId: string | null }> {
+  if (!isUuid(accountId)) throw new ActionError('not_found')
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const [account] = await tx
+      .select({ id: schema.account.id, lastSyncedAt: schema.account.lastSyncedAt })
+      .from(schema.account)
+      .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId)))
+    if (!account) throw new ActionError('not_found')
+    const [job] = await tx
+      .select({ id: schema.job.id })
+      .from(schema.job)
+      .where(
+        and(
+          eq(schema.job.companyId, ctx.companyId),
+          eq(schema.job.accountId, accountId),
+          eq(schema.job.kind, kind),
+          inArray(schema.job.status, ['queued', 'running']),
+        ),
+      )
+      .limit(1)
+    return { lastSyncedAt: account.lastSyncedAt, activeJobId: job?.id ?? null }
+  })
+}
+
 /**
  * Sincroniza agora (janela de dias recentes) uma conta da company do contexto.
  * Conta nunca coletada (`last_synced_at` nulo, ex.: o enfileiramento do
- * `addAccount` falhou ou a ingestão terminou em erro) recebe a ingestão completa.
+ * `addAccount` falhou ou a ingestão terminou em erro) recebe a ingestão completa,
+ * ou o job da ingestão que já está na fila ou rodando.
  */
 export async function syncAccountNow(
   deps: ActionDeps,
   ctx: RequestContext,
   accountId: string,
 ): Promise<{ jobId: string }> {
-  if (!isUuid(accountId)) throw new ActionError('not_found')
-  const [account] = await withUser(deps.sql, ctx.userId, (tx) =>
-    tx
-      .select({ id: schema.account.id, lastSyncedAt: schema.account.lastSyncedAt })
-      .from(schema.account)
-      .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId))),
-  )
-  if (!account) throw new ActionError('not_found')
+  const { lastSyncedAt, activeJobId } = await findAccountWithActiveJob(deps, ctx, accountId, 'ingest_account')
   const job = { companyId: ctx.companyId, accountId, ...originOf(ctx) }
-  return account.lastSyncedAt === null ? deps.jobs.enqueueIngest(job) : deps.jobs.enqueueSync(job)
+  if (lastSyncedAt !== null) return deps.jobs.enqueueSync(job)
+  if (activeJobId) return { jobId: activeJobId }
+  return deps.jobs.enqueueIngest(job)
+}
+
+/**
+ * Coleta completa agora (`ingest_account`), mesmo de conta já coletada: busca de
+ * novo os posts mais antigos, fora da janela do `sync_account` (ex.: depois de
+ * a coleta passar a trazer mais coisa). Se já há uma ingestão na fila ou rodando
+ * para a conta, devolve o job dela em vez de enfileirar outra.
+ */
+export async function ingestAccountNow(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  accountId: string,
+): Promise<{ jobId: string }> {
+  const { activeJobId } = await findAccountWithActiveJob(deps, ctx, accountId, 'ingest_account')
+  if (activeJobId) return { jobId: activeJobId }
+  return deps.jobs.enqueueIngest({ companyId: ctx.companyId, accountId, ...originOf(ctx) })
 }
 
 /**
@@ -146,28 +193,8 @@ export async function syncProfileNow(
   ctx: RequestContext,
   accountId: string,
 ): Promise<{ jobId: string }> {
-  if (!isUuid(accountId)) throw new ActionError('not_found')
-  const active = await withUser(deps.sql, ctx.userId, async (tx) => {
-    const [account] = await tx
-      .select({ id: schema.account.id })
-      .from(schema.account)
-      .where(and(eq(schema.account.id, accountId), eq(schema.account.companyId, ctx.companyId)))
-    if (!account) throw new ActionError('not_found')
-    const [job] = await tx
-      .select({ id: schema.job.id })
-      .from(schema.job)
-      .where(
-        and(
-          eq(schema.job.companyId, ctx.companyId),
-          eq(schema.job.accountId, accountId),
-          eq(schema.job.kind, 'sync_profile'),
-          inArray(schema.job.status, ['queued', 'running']),
-        ),
-      )
-      .limit(1)
-    return job
-  })
-  if (active) return { jobId: active.id }
+  const { activeJobId } = await findAccountWithActiveJob(deps, ctx, accountId, 'sync_profile')
+  if (activeJobId) return { jobId: activeJobId }
   return deps.jobs.enqueueSyncProfile({ companyId: ctx.companyId, accountId, ...originOf(ctx) })
 }
 

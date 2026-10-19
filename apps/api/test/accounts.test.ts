@@ -227,6 +227,31 @@ describe('reddit', () => {
     expect(res.status).toBe(404)
   })
 
+  it('POST /v1/accounts/:id/ingest → 202, reaproveita a ingestão ativa e enfileira outra depois', async () => {
+    const created = await (await call(a, 'POST', '/v1/accounts', { handle: 'recoleta', kind: 'rival' })).json()
+    const again = await call(a, 'POST', `/v1/accounts/${created.account.id}/ingest`)
+    expect(again.status).toBe(202)
+    expect(await again.json()).toEqual({ jobId: created.jobId })
+
+    await adminSql`update public.job set status = 'succeeded' where id = ${created.jobId}`
+    const res = await call(a, 'POST', `/v1/accounts/${created.account.id}/ingest`)
+    expect(res.status).toBe(202)
+    const { jobId } = await res.json()
+    expect(jobId).not.toBe(created.jobId)
+    expect(await jobRow(jobId)).toMatchObject({
+      kind: 'ingest_account',
+      company_id: a.companyId,
+      account_id: created.account.id,
+      origin: 'web',
+    })
+  })
+
+  it('ingest de conta de outra company → 404', async () => {
+    const created = await (await call(b, 'POST', '/v1/accounts', { handle: 'recoletaalheia', kind: 'rival' })).json()
+    const res = await call(a, 'POST', `/v1/accounts/${created.account.id}/ingest`)
+    expect(res.status).toBe(404)
+  })
+
   it('POST /v1/reddit/sync → 202', async () => {
     const res = await call(a, 'POST', '/v1/reddit/sync')
     expect(res.status).toBe(202)
