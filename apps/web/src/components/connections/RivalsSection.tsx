@@ -7,6 +7,7 @@ import { accountLabel } from '@/lib/platform'
 import {
   connectionErrorMessage,
   looseHandle,
+  useAccounts,
   useCreators,
   useIngestAccount,
   useRemoveAccount,
@@ -16,6 +17,7 @@ import {
 import type { JobRow } from '@/lib/queries/jobs'
 import { useWorkspace } from '@/lib/workspace'
 import { AddCreatorForm } from './AddCreatorForm'
+import { AnalyzedOnlyList } from './AnalyzedOnlyList'
 import { CreatorCard } from './CreatorCard'
 import { SectionHeader } from './Section'
 
@@ -29,10 +31,15 @@ function removeDescription(a: AccountListItem): string {
   return `${posts}, junto com as análises e métricas. Cards da pipeline que usam esses posts como fonte perdem o link. Não é possível desfazer.`
 }
 
-/** Rivais (mapa §6.2, spec §6.3): um cartão por pessoa com as redes ligadas; adicionar, sincronizar, remover conta (digitando o @) ou a pessoa toda. */
+/**
+ * Perfis de inspiração (mapa §6.2, spec §6.3): um cartão por pessoa acompanhada (`rival`) com as redes
+ * ligadas (adicionar, sincronizar, remover conta digitando o @ ou a pessoa toda) e, embaixo, os só
+ * analisados (`reference`).
+ */
 export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const { companyId } = useWorkspace()
   const rivals = useCreators(companyId, 'rival')
+  const analyzedOnly = useAccounts(companyId, 'reference')
   const sync = useSyncAccount()
   const ingest = useIngestAccount()
   const remove = useRemoveAccount()
@@ -41,6 +48,7 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const [confirmText, setConfirmText] = useState('')
   const [removeError, setRemoveError] = useState<string | null>(null)
   const list = rivals.data ?? []
+  const refs = analyzedOnly.data ?? []
 
   async function onSync(a: AccountListItem) {
     setRowError(null)
@@ -83,8 +91,8 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
     <section aria-labelledby="conexoes-rivais" className="flex flex-col gap-4">
       <SectionHeader
         id="conexoes-rivais"
-        title="Rivais"
-        description="Pessoas que você quer comparar e usar como fonte de ideias, no Instagram e no LinkedIn"
+        title="Perfis de inspiração"
+        description="Pessoas que te inspiram, no Instagram e no LinkedIn. As que você acompanha têm os posts coletados e os números do dia a dia."
       />
       <AddCreatorForm />
       {rowError && (
@@ -95,13 +103,15 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
 
       {rivals.isPending ? (
         <Skeleton className="h-17.5 w-full rounded-md" />
-      ) : rivals.isError ? (
+      ) : rivals.isError || analyzedOnly.isError ? (
         <p role="alert" className="text-caption text-error">
-          Não conseguimos carregar seus rivais. Recarregue a página.
+          Não conseguimos carregar seus perfis de inspiração. Recarregue a página.
         </p>
-      ) : list.length === 0 ? (
-        <EmptyState icon={Users} title="Adicione rivais para comparar e achar ideias" className="py-10" />
-      ) : (
+      ) : list.length === 0 && refs.length === 0 ? (
+        analyzedOnly.isPending ? null : (
+          <EmptyState icon={Users} title="Adicione perfis de inspiração para comparar e achar ideias" className="py-10" />
+        )
+      ) : list.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           {list.map(({ creator, accounts }) => (
             <CreatorCard
@@ -116,6 +126,8 @@ export function RivalsSection({ activeJobs }: { activeJobs: JobRow[] }) {
           ))}
         </div>
       )}
+
+      {refs.length > 0 && <AnalyzedOnlyList accounts={refs} />}
 
       <ConfirmDialog
         open={removing !== null}

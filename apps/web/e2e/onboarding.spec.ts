@@ -19,10 +19,10 @@ test('cadastro → onboarding (own + rival + subreddit) → dashboard mostra col
   await page.getByRole('button', { name: 'Continuar' }).click()
 
   // Passo 2: um rival.
-  await expect(page.getByRole('heading', { name: 'Seus rivais' })).toBeVisible()
-  await page.getByLabel('Adicionar rival').fill('@rival_e2e')
+  await expect(page.getByRole('heading', { name: 'Seus perfis de inspiração' })).toBeVisible()
+  await page.getByLabel('Adicionar perfil de inspiração').fill('@rival_e2e')
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
-  await expect(page.getByRole('list', { name: 'Rivais adicionados' })).toContainText('@rival_e2e')
+  await expect(page.getByRole('list', { name: 'Perfis adicionados' })).toContainText('@rival_e2e')
   await page.getByRole('button', { name: 'Continuar' }).click()
 
   // Passo 3: um subreddit.

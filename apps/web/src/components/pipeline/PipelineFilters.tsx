@@ -17,7 +17,8 @@ import type { PipelineFilters as Filters } from '@/lib/queries/pipeline'
 /** Formatos da rede; em "Todas", os de todas as redes (sem repetir). */
 export const formatsFor = (platform: PlatformName | null): CardFormat[] =>
   platform ? [...CARD_FORMATS[platform]] : [...new Set(Object.values(CARD_FORMATS).flat())]
-const SOURCES: CardSource[] = ['own', 'rival', 'reference', 'reddit', 'free']
+/** `rival` responde pelos perfis de inspiração: no quadro, junta `rival` e `reference` (mesmo rótulo). */
+const SOURCES: CardSource[] = ['own', 'rival', 'reddit', 'free']
 const ORIGINS: Origin[] = ['web', 'mcp', 'automation', 'api']
 
 function OneOf<T extends string>({

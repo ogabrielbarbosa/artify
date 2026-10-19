@@ -1,6 +1,6 @@
 'use client'
 
-import { FileSearch, Link2, Plus, Users } from 'lucide-react'
+import { FileSearch, Plus, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Button, EmptyState, Skeleton, useToast } from '@/components/ui'
@@ -17,13 +17,13 @@ import { PostGrid } from './PostGrid'
 import { PostTable } from './PostTable'
 
 /** Estado vazio de cada aba, sem filtros (textos do mapa §4.1). */
-function EmptyTab({ kind }: { kind: PostKind }) {
-  if (kind === 'rival') {
+function EmptyTab({ kinds }: { kinds: PostKind[] }) {
+  if (!kinds.includes('own')) {
     return (
       <EmptyState
         icon={Users}
-        title="Adicione um rival em Conexões"
-        description="Os posts dos rivais entram aqui, já marcados quando performam acima da média."
+        title="Adicione um perfil de inspiração em Conexões"
+        description="Os posts dos perfis que você acompanha e os que você analisou pelo link entram aqui."
         action={
           <Button asChild>
             <Link href="/conexoes">
@@ -32,15 +32,6 @@ function EmptyTab({ kind }: { kind: PostKind }) {
             </Link>
           </Button>
         }
-      />
-    )
-  }
-  if (kind === 'reference') {
-    return (
-      <EmptyState
-        icon={Link2}
-        title="Cole o link de um post acima"
-        description="Posts avulsos que você analisa pelo link aparecem aqui."
       />
     )
   }
@@ -71,7 +62,7 @@ const hasFilters = (s: LibraryState) =>
  */
 export function PostsView({
   state,
-  kind,
+  kinds,
   onChange,
   pending,
   activeJobs,
@@ -80,7 +71,7 @@ export function PostsView({
   onSearchUnavailable,
 }: {
   state: LibraryState
-  kind: PostKind
+  kinds: PostKind[]
   onChange: (patch: Partial<LibraryState>, platform?: PlatformFilter) => void
   pending: PendingLink[]
   activeJobs: JobRow[]
@@ -94,7 +85,7 @@ export function PostsView({
   const companyPlatforms = usePlatforms().data
   const showPlatform = platform === null && (companyPlatforms?.length ?? 0) > 1
   const filters = {
-    kind,
+    kinds,
     platform,
     accountId: state.accountId,
     format: state.format,
@@ -105,7 +96,7 @@ export function PostsView({
   }
   const searching = Boolean(state.q)
   const list = usePosts(companyId, filters)
-  const search = usePostSearch(state.q ?? '', kind, platform)
+  const search = usePostSearch(state.q ?? '', kinds, platform)
   const reanalyze = useReanalyzePosts()
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
@@ -192,7 +183,7 @@ export function PostsView({
           }
         />
       )
-    } else body = <EmptyTab kind={kind} />
+    } else body = <EmptyTab kinds={kinds} />
   } else if (state.view === 'table') {
     body = (
       <div className="flex flex-col gap-4">

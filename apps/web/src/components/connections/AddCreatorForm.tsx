@@ -12,7 +12,7 @@ export function splitInputs(raw: string): string[] {
 }
 
 /**
- * Novo rival: nome (opcional) + um ou mais `@`/links, de qualquer rede. O primeiro cria a pessoa
+ * Novo perfil de inspiração: nome (opcional) + um ou mais `@`/links, de qualquer rede. O primeiro cria a pessoa
  * (`addAccount rival`); os outros entram nela pelo `creatorId` que a api devolveu.
  */
 export function AddCreatorForm() {
@@ -59,7 +59,7 @@ export function AddCreatorForm() {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3 md:flex-row md:items-start">
       <Input
-        label="Nome do rival (opcional)"
+        label="Nome do perfil (opcional)"
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Ex.: Dra. Juliana"
@@ -67,7 +67,7 @@ export function AddCreatorForm() {
         wrapperClassName="md:w-60"
       />
       <Input
-        label="@ ou links do rival"
+        label="@ ou links do perfil"
         value={links}
         onChange={(e) => {
           setLinks(e.target.value)
@@ -82,7 +82,7 @@ export function AddCreatorForm() {
         wrapperClassName="md:flex-1"
       />
       <Button type="submit" icon={Plus} loading={add.isPending} className="md:mt-6">
-        Adicionar rival
+        Adicionar perfil
       </Button>
     </form>
   )

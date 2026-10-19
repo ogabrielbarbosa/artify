@@ -300,7 +300,7 @@ describe('Detalhe do post', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apagar post' }))
     await waitFor(() => expect(callsTo('POST', '/v1/posts/delete')).toHaveLength(1))
     expect(bodyOf(callsTo('POST', '/v1/posts/delete')[0]!)).toEqual({ postIds: [POST_ID] })
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/biblioteca?aba=rivais'))
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/biblioteca?aba=inspiracao'))
     expect(nav.notFound).not.toHaveBeenCalled()
   })
 

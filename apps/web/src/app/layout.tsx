@@ -10,7 +10,7 @@ const robotoMono = Roboto_Mono({ subsets: ['latin'], weight: ['400', '500'], var
 
 export const metadata: Metadata = {
   title: 'autor.ai',
-  description: 'Organize a criação de conteúdo com os seus posts, os dos rivais e o Reddit.',
+  description: 'Organize a criação de conteúdo com os seus posts, os dos perfis que te inspiram e o Reddit.',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

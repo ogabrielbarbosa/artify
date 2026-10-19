@@ -66,7 +66,7 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   invalid_url: 'Esse link não parece um post do Instagram nem do LinkedIn. Peça ao usuário o link correto.',
   invalid_subreddit: 'Esse subreddit não parece válido. Peça ao usuário o nome correto.',
   account_exists: 'Essa conta já está cadastrada. Para atualizar: posts com `sync_account`; foto, nome, bio e seguidores com `sync_profile`.',
-  own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra, ou cadastre a nova como `rival`.',
+  own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra, ou cadastre a nova como perfil de inspiração (`rival`).',
   unsupported_platform: 'Rede ou tipo de link não suportado. Só perfis pessoais (`linkedin.com/in/…`) do LinkedIn e contas do Instagram.',
   invalid_format: 'Formato inválido para essa rede. Confira os formatos aceitos.',
   subreddit_exists: 'Esse subreddit já está cadastrado; siga em frente.',

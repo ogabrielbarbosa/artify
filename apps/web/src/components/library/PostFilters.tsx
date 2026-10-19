@@ -17,18 +17,18 @@ import { useWorkspace } from '@/lib/workspace'
 import { AppliedFilters, countFilters, FiltersPopover, type PostFilterValues } from './FiltersPopover'
 
 function AccountFilter({
-  kind,
+  kinds,
   platform,
   value,
   onChange,
 }: {
-  kind: PostKind
+  kinds: PostKind[]
   platform: PlatformFilter
   value?: string
   onChange: (id?: string) => void
 }) {
   const { companyId } = useWorkspace()
-  const all = useAccounts(companyId, kind).data ?? []
+  const all = (useAccounts(companyId).data ?? []).filter((a) => kinds.includes(a.kind))
   const accounts = platform ? all.filter((a) => a.platform === platform) : all
   const current = accounts.find((a) => a.id === value)
   const text = current ? accountLabel(current) : value ? 'Uma conta' : `Todas · ${accounts.length}`
@@ -75,17 +75,17 @@ function applyWith(state: LibraryState, platform: PlatformFilter, onChange: OnCh
 }
 
 /**
- * Controles da barra da lista de posts (mapa §4.1), na mesma linha da busca: conta (rivais e
- * referências) e o botão "Filtros", cujo popover reúne ordenação, rede, período, formato, outlier e análise.
+ * Controles da barra da lista de posts (mapa §4.1), na mesma linha da busca: conta (perfis de
+ * inspiração) e o botão "Filtros", cujo popover reúne ordenação, rede, período, formato, outlier e análise.
  */
 export function PostFilterControls({
   state,
-  kind,
+  kinds,
   platform,
   onChange,
 }: {
   state: LibraryState
-  kind: PostKind
+  kinds: PostKind[]
   /** Rede do seletor global (`null` = Todas). */
   platform: PlatformFilter
   /** `platform` ausente mantém a rede; `null` volta para Todas. */
@@ -94,8 +94,8 @@ export function PostFilterControls({
   const { data: platforms } = usePlatforms()
   return (
     <>
-      {kind !== 'own' && (
-        <AccountFilter kind={kind} platform={platform} value={state.accountId} onChange={(accountId) => onChange({ accountId })} />
+      {!kinds.includes('own') && (
+        <AccountFilter kinds={kinds} platform={platform} value={state.accountId} onChange={(accountId) => onChange({ accountId })} />
       )}
       <FiltersPopover value={valuesOf(state, platform)} platforms={platforms ?? []} onApply={applyWith(state, platform, onChange)} />
     </>

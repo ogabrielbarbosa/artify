@@ -140,7 +140,7 @@ export async function linkAccountToCreator(
     if (!account) throw new ActionError('not_found')
     const target = await findCreator(tx, ctx.companyId, a.creatorId)
     if (account.kind === 'reference' || account.kind !== target.kind) {
-      throw new ActionError('invalid_body', 'a conta e a pessoa precisam ser do mesmo tipo (própria ou rival)')
+      throw new ActionError('invalid_body', 'a conta e a pessoa precisam ser do mesmo tipo (própria ou perfil de inspiração)')
     }
     if (account.creatorId === target.id) return account
     try {

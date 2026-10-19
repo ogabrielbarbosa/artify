@@ -311,6 +311,20 @@ describe('addAccount e pessoas', () => {
     await expectActionError(addAccount(deps, ctxOf(a), { input: 'x1', kind: 'rival', creatorId: other.creator.id }), 'not_found')
     const own = await addAccount(deps, ctxOf(a), { input: 'meu', kind: 'own' })
     await expectActionError(addAccount(deps, ctxOf(a), { input: 'x2', kind: 'rival', creatorId: own.creator.id }), 'invalid_body')
+    const err = await addAccount(deps, ctxOf(a), { input: 'x3', kind: 'rival', creatorId: own.creator.id }).catch((e: ActionError) => e)
+    expect((err as ActionError).detail).toBe('a pessoa é de outro tipo (própria ou perfil de inspiração)')
+  })
+
+  it('linkAccountToCreator entre tipos diferentes → invalid_body com o nome novo', async () => {
+    const u = await user()
+    const { deps } = fakeDeps()
+    const own = await addAccount(deps, ctxOf(u), { input: 'meu2', kind: 'own' })
+    const rival = await addAccount(deps, ctxOf(u), { input: 'insp2', kind: 'rival' })
+    const err = await linkAccountToCreator(deps, ctxOf(u), { accountId: rival.account.id, creatorId: own.creator.id }).catch(
+      (e: ActionError) => e,
+    )
+    expect((err as ActionError).code).toBe('invalid_body')
+    expect((err as ActionError).detail).toBe('a conta e a pessoa precisam ser do mesmo tipo (própria ou perfil de inspiração)')
   })
 
   it('removeAccount apaga o rival sem contas e preserva o own', async () => {

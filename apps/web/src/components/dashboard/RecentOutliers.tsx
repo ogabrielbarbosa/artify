@@ -4,7 +4,7 @@ import type { PostListItem } from '@/lib/queries/posts'
 import { Section } from './Panel'
 import { PostCardsGrid } from './PostCardsGrid'
 
-/** Outliers recentes: posts Viral e Hit dos últimos 30 dias, meus e dos rivais, com o @ do rival em destaque. */
+/** Outliers recentes: posts Viral e Hit dos últimos 30 dias, meus e dos perfis de inspiração, com o @ do perfil em destaque. */
 export function RecentOutliers({
   posts,
   loading,
@@ -17,7 +17,7 @@ export function RecentOutliers({
   showPlatform?: boolean
 }) {
   return (
-    <Section title="Outliers recentes" description="Posts Viral e Hit dos últimos 30 dias — seus e dos rivais" href={href}>
+    <Section title="Outliers recentes" description="Posts Viral e Hit dos últimos 30 dias — seus e dos perfis de inspiração" href={href}>
       <PostCardsGrid
         posts={posts}
         loading={loading}

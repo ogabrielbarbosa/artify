@@ -168,16 +168,16 @@ describe('Biblioteca', () => {
 
   it('filtros e aba vão para a URL e voltam dela', async () => {
     db.tables.post_with_score!.push(post('dra.marina', 'rival', { format: 'reel' }))
-    const user = await renderPage('aba=rivais&formato=reel&ordem=views')
+    const user = await renderPage('aba=inspiracao&formato=reel&ordem=views')
 
     // Da URL para a tela: aba, formato e ordenação.
-    expect(screen.getByRole('tab', { name: 'Rivais' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Perfis de inspiração' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: /Filtros/ })).toHaveTextContent('1')
     expect(screen.getByRole('button', { name: /Filtros/ })).toHaveAccessibleName(/Mais views/)
     const applied = screen.getByRole('list', { name: 'Filtros aplicados' })
     expect(within(applied).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mais views', 'Reel', 'Limpar'])
     await screen.findByRole('article', { name: /@dra\.marina/ })
-    expect(db.filters).toContainEqual(['post_with_score', 'account.kind', 'rival'])
+    expect(db.filters).toContainEqual(['post_with_score', 'account.kind', ['rival', 'reference']])
     expect(db.filters).toContainEqual(['post_with_score', 'format', ['reel']])
 
     // Da tela para a URL.
@@ -187,12 +187,12 @@ describe('Biblioteca', () => {
     expect(within(sort).getByRole('radio', { name: 'Mais views' })).toBeChecked()
     await user.click(within(sort).getByRole('radio', { name: 'Mais comentários' }))
     await user.click(screen.getByRole('button', { name: 'Aplicar' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=rivais&formato=reel&ordem=comentarios', {
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=inspiracao&formato=reel&ordem=comentarios', {
       scroll: false,
     })
 
-    await user.click(screen.getByRole('tab', { name: 'Referências' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=referencias&formato=reel&ordem=views', {
+    await user.click(screen.getByRole('tab', { name: 'Meus posts' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=meus&formato=reel&ordem=views', {
       scroll: false,
     })
   })
@@ -269,7 +269,7 @@ describe('Biblioteca', () => {
   })
 
   it('analisar link inválido mostra a mensagem de link inválido', async () => {
-    const user = await renderPage('aba=referencias')
+    const user = await renderPage('aba=inspiracao')
 
     await user.click(screen.getByRole('button', { name: 'Colar link para analisar' }))
     await user.type(screen.getByLabelText('Analisar link'), 'https://example.com/foo')
@@ -279,11 +279,71 @@ describe('Biblioteca', () => {
     expect(callsTo('POST', '/v1/posts/analyze')).toHaveLength(1)
   })
 
-  it('aba Rivais vazia mostra "Adicione um rival em Conexões"', async () => {
+  it('aba Perfis de inspiração vazia mostra "Adicione um perfil de inspiração em Conexões"', async () => {
     db.tables.post_with_score!.push(post('clinicasorriso', 'own'))
-    await renderPage('aba=rivais')
+    await renderPage('aba=inspiracao')
 
-    expect(await screen.findByText('Adicione um rival em Conexões')).toBeInTheDocument()
+    expect(await screen.findByText('Adicione um perfil de inspiração em Conexões')).toBeInTheDocument()
+  })
+
+  it('abas: Meus posts, Perfis de inspiração e Reddit', async () => {
+    await renderPage('aba=meus')
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Meus posts', 'Perfis de inspiração', 'Reddit'])
+  })
+
+  it('aba de inspiração mostra posts de rival e de reference, não os próprios', async () => {
+    db.tables.post_with_score!.push(
+      post('dra.marina', 'rival'),
+      post('avulso.perfil', 'reference'),
+      post('clinicasorriso', 'own'),
+    )
+    await renderPage('aba=referencias')
+
+    expect(screen.getByRole('tab', { name: 'Perfis de inspiração' })).toHaveAttribute('aria-selected', 'true')
+    await screen.findByRole('article', { name: /@dra\.marina/ })
+    expect(screen.getByRole('article', { name: /@avulso\.perfil/ })).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: /@clinicasorriso/ })).not.toBeInTheDocument()
+  })
+
+  it('busca semântica na aba de inspiração busca rival e reference à parte e junta por similaridade', async () => {
+    db.tables.post_with_score!.push(
+      post('dra.marina', 'rival'),
+      post('clinicasorriso', 'own'),
+      post('avulso.perfil', 'reference'),
+    )
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input))
+      if (url.pathname === '/v1/posts/search') {
+        const kind = url.searchParams.get('kind')
+        if (kind === 'rival') return json(200, { hits: [{ postId: 'p-1', similarity: 0.7 }] })
+        if (kind === 'reference') return json(200, { hits: [{ postId: 'p-3', similarity: 0.9 }] })
+        // Sem kind, o banco devolveria os próprios primeiro e empurraria os outros para fora dos 50.
+        return json(200, { hits: [{ postId: 'p-2', similarity: 0.99 }] })
+      }
+      return api(input, init)
+    })
+    await renderPage('aba=inspiracao&q=implante')
+
+    await screen.findByRole('article', { name: /@avulso\.perfil/ })
+    const names = screen.getAllByRole('article').map((a) => a.getAttribute('aria-label') ?? a.textContent ?? '')
+    expect(names.findIndex((n) => n.includes('@avulso.perfil'))).toBeLessThan(names.findIndex((n) => n.includes('@dra.marina')))
+    expect(screen.queryByRole('article', { name: /@clinicasorriso/ })).not.toBeInTheDocument()
+    const kinds = callsTo('GET', '/v1/posts/search').map(([u]) => new URL(String(u)).searchParams.get('kind'))
+    expect(new Set(kinds)).toEqual(new Set(['rival', 'reference']))
+  })
+
+  it('filtro de conta na aba de inspiração lista rivais e referências', async () => {
+    const acc = (id: string, handle: string, kind: string) => ({
+      id, handle, kind, platform: 'instagram', company_id: 'c-1', creator_id: null, status: 'active',
+      display_name: null, avatar_path: null, snapshots: [], jobs: [], posts: [{ count: 1 }],
+    })
+    db.tables.account!.push(acc('a-r', 'dra.marina', 'rival'), acc('a-f', 'avulso.perfil', 'reference'), acc('a-o', 'clinicasorriso', 'own'))
+    const user = await renderPage('aba=inspiracao')
+
+    await user.click(await screen.findByRole('button', { name: /^Conta:/ }))
+    const items = (await screen.findAllByRole('menuitemradio')).map((i) => i.textContent)
+    expect(items).toEqual(expect.arrayContaining(['Todas', '@dra.marina', '@avulso.perfil']))
+    expect(items.join(' ')).not.toContain('clinicasorriso')
   })
 
   it('criar card a partir de post do Reddit navega para a pipeline com o card', async () => {
