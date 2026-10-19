@@ -7,6 +7,7 @@ import {
   addAccount,
   addSubreddit,
   analyzePostUrl,
+  ingestAccountNow,
   removeAccount,
   removeSubreddit,
   syncAccountNow,
@@ -426,6 +427,73 @@ describe('syncAccountNow', () => {
     const id = await insertAccount(b, 'alheia', 'rival')
     const { deps, calls } = fakeDeps()
     await expectActionError(syncAccountNow(deps, ctxOf(a), id), 'not_found')
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('ingestAccountNow', () => {
+  it('conta já coletada enfileira ingestão completa com a origem do ctx', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'recoletar', 'own')
+    await adminSql`update public.account set last_synced_at = now() where id = ${id}`
+    const { deps, calls } = fakeDeps()
+    const { jobId } = await ingestAccountNow(deps, ctxOf(u, 'mcp', 'Claude'), id)
+    expect(jobId).toBeTruthy()
+    expect(calls).toEqual([
+      {
+        method: 'enqueueIngest',
+        args: { companyId: u.companyId, accountId: id, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
+      },
+    ])
+  })
+
+  it('id inválido ou de outra company → not_found', async () => {
+    const a = await user()
+    const b = await user()
+    const id = await insertAccount(b, 'alheia-ingest', 'rival')
+    const { deps, calls } = fakeDeps()
+    await expectActionError(ingestAccountNow(deps, ctxOf(a), id), 'not_found')
+    await expectActionError(ingestAccountNow(deps, ctxOf(a), 'nao-e-uuid'), 'not_found')
+    expect(calls).toHaveLength(0)
+  })
+
+  it.each(['queued', 'running'])('com ingest_account %s da mesma conta devolve o job dele', async (status) => {
+    const u = await user()
+    const id = await insertAccount(u, `ingest-${status}`, 'rival')
+    const [job] = await adminSql<{ id: string }[]>`
+      insert into public.job (company_id, kind, status, account_id, origin, created_by)
+      values (${u.companyId}, 'ingest_account', ${status}, ${id}, 'web', ${u.userId})
+      returning id
+    `
+    const { deps, calls } = fakeDeps()
+    expect(await ingestAccountNow(deps, ctxOf(u), id)).toEqual({ jobId: job!.id })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('ingestão concluída ou de outra conta não bloqueia', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'ingest-livre', 'rival')
+    const other = await insertAccount(u, 'ingest-outra', 'rival')
+    await adminSql`
+      insert into public.job (company_id, kind, status, account_id, origin, created_by)
+      values (${u.companyId}, 'ingest_account', 'succeeded', ${id}, 'web', ${u.userId}),
+             (${u.companyId}, 'ingest_account', 'running', ${other}, 'web', ${u.userId})
+    `
+    const { deps, calls } = fakeDeps()
+    await ingestAccountNow(deps, ctxOf(u), id)
+    expect(calls.map((c) => c.method)).toEqual(['enqueueIngest'])
+  })
+
+  it('syncAccountNow de conta nunca coletada com ingestão ativa devolve o job dela', async () => {
+    const u = await user()
+    const id = await insertAccount(u, 'nunca-mas-na-fila', 'rival')
+    const [job] = await adminSql<{ id: string }[]>`
+      insert into public.job (company_id, kind, status, account_id, origin, created_by)
+      values (${u.companyId}, 'ingest_account', 'queued', ${id}, 'web', ${u.userId})
+      returning id
+    `
+    const { deps, calls } = fakeDeps()
+    expect(await syncAccountNow(deps, ctxOf(u), id)).toEqual({ jobId: job!.id })
     expect(calls).toHaveLength(0)
   })
 })
