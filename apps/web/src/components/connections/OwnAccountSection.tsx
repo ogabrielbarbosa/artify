@@ -237,7 +237,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
                     activeJob={activeJob}
                     detail={ownDetail(own)}
                     actions={
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {swapButton(own, 'md')}
                         <Button
                           variant="secondary"
