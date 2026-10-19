@@ -47,12 +47,12 @@ test('dashboard com seed mostra indicadores, gráficos e o "—" de curtidas ocu
   await expect(outliers.getByText(`@${f.rivals[0]}`).first()).toBeVisible()
 })
 
-test('biblioteca: filtra por rival, abre detalhe e cria card → editor aberto na pipeline', async ({ page }) => {
+test('biblioteca: filtra por perfil de inspiração, abre detalhe e cria card → editor aberto na pipeline', async ({ page }) => {
   const [rival, other] = f.rivals
   await page.goto('/biblioteca')
   await expect(page.getByRole('heading', { name: 'Biblioteca', level: 1 })).toBeVisible()
-  await page.getByRole('tab', { name: 'Rivais' }).click()
-  await expect(page).toHaveURL(/aba=rivais/)
+  await page.getByRole('tab', { name: 'Perfis de inspiração' }).click()
+  await expect(page).toHaveURL(/aba=inspiracao/)
 
   await page.getByRole('button', { name: /^Conta/ }).click()
   await page.getByRole('menuitemradio', { name: `@${rival}` }).click()

@@ -35,7 +35,8 @@ export const PAGE_SIZE = 40
 const IDS_PER_CALL = 50
 
 export type PostFilters = {
-  kind: PostKind
+  /** Kinds de conta da aba (`TAB_KINDS`). */
+  kinds: PostKind[]
   /** Rede do seletor global; `null`/ausente = Todas. */
   platform?: PlatformFilter
   accountId?: string
@@ -134,7 +135,7 @@ const SORT_COLUMN: Record<PostSort, string> = {
 }
 
 async function fetchPostsPage(companyId: string, f: PostFilters, page: number): Promise<PostPage> {
-  let q = postsQuery(companyId).eq('account.kind', f.kind)
+  let q = postsQuery(companyId).in('account.kind', f.kinds)
   if (f.platform) q = q.eq('platform', f.platform)
   if (f.accountId) q = q.eq('account_id', f.accountId)
   if (f.format?.length) q = q.in('format', f.format)
@@ -175,14 +176,16 @@ export type PostSearchResult = { items: PostListItem[]; hits: number }
 /** Busca semântica (`GET /v1/posts/search`) e as linhas dos ids, na ordem dos hits. `not_configured` vira ApiError 503. */
 export function usePostSearch(
   q: string,
-  kind: PostKind,
+  kinds: PostKind[],
   platform: PlatformFilter = null,
 ): UseQueryResult<PostSearchResult, Error> {
   const { companyId } = useWorkspace()
   return useQuery({
-    queryKey: [...postsKey(companyId), 'search', q, kind, platform],
+    queryKey: [...postsKey(companyId), 'search', q, kinds.join(','), platform],
     queryFn: async () => {
-      const params = new URLSearchParams({ q, kind, limit: '50' })
+      // A busca do banco filtra um kind só: com mais de um, busca em todos e descarta os de fora da aba.
+      const params = new URLSearchParams({ q, limit: '50' })
+      if (kinds.length === 1) params.set('kind', kinds[0]!)
       if (platform) params.set('platform', platform)
       const { hits } = await apiFetch<{ hits: { postId: string; similarity: number }[] }>(
         `/v1/posts/search?${params}`,
@@ -193,7 +196,8 @@ export function usePostSearch(
       const { data, error } = await postsQuery(companyId).in('id', ids)
       if (error) throw error
       const byId = new Map(((data ?? []) as unknown as PostQueryRow[]).map((r) => [r.id, toItem(r)]))
-      return { items: ids.flatMap((id) => byId.get(id) ?? []), hits: hits.length }
+      const items = ids.flatMap((id) => byId.get(id) ?? []).filter((p) => kinds.includes(p.account.kind))
+      return { items, hits: items.length }
     },
     enabled: Boolean(companyId && q),
     // 503 (sem Gemini) e 400 não melhoram tentando de novo.

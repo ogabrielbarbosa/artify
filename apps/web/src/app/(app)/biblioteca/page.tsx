@@ -14,7 +14,7 @@ import type { PendingLink } from '@/components/library/PostCard'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { Button, Input, useToast, ViewToggle } from '@/components/ui'
 import { formatDayTime } from '@/lib/format'
-import { formatsFor, libraryQueryString, parseLibraryState, rememberLibraryQuery, TAB_KIND, type LibraryState, type LibraryTab } from '@/lib/library-url'
+import { formatsFor, libraryQueryString, parseLibraryState, rememberLibraryQuery, TAB_KINDS, type LibraryState, type LibraryTab } from '@/lib/library-url'
 import { subredditsKey, useSyncReddit } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { redditPostsKey, useLastRedditSync, usePostsRealtime } from '@/lib/queries/posts'
@@ -69,7 +69,7 @@ function Biblioteca() {
   const onFound = useCallback(
     (jobId: string) => {
       removePending(jobId)
-      toast({ title: 'Post encontrado', description: 'Ele aparece em Referências (ou na aba do rival).', tone: 'success' })
+      toast({ title: 'Post encontrado', description: 'Ele aparece em Perfis de inspiração (ou em Meus posts, se for seu).', tone: 'success' })
     },
     [removePending, toast],
   )
@@ -80,7 +80,7 @@ function Biblioteca() {
   }, [update])
 
   const isReddit = state.tab === 'reddit'
-  const kind = state.tab === 'reddit' ? null : TAB_KIND[state.tab]
+  const kinds = state.tab === 'reddit' ? null : TAB_KINDS[state.tab]
 
   return (
     <>
@@ -88,7 +88,7 @@ function Biblioteca() {
       <div className="flex flex-col gap-5 px-4 pb-12 md:px-8">
         <LibraryTabs value={state.tab} onChange={changeTab} />
 
-        {kind === null ? (
+        {kinds === null ? (
           <RedditList state={state} onChange={update} />
         ) : (
           <>
@@ -112,14 +112,14 @@ function Biblioteca() {
                   }
                 />
                 {/* A busca semântica não usa os filtros: enquanto ela vale, eles saem da barra. */}
-                {!state.q && <PostFilterControls state={state} kind={kind} platform={platform} onChange={update} />}
+                {!state.q && <PostFilterControls state={state} kinds={kinds} platform={platform} onChange={update} />}
                 <ViewToggle value={state.view} onValueChange={(view) => update({ view })} className="ml-auto shrink-0" />
               </div>
             </div>
             <PostsView
               key={libraryQueryString({ ...state, view: 'grid' })}
               state={state}
-              kind={kind}
+              kinds={kinds}
               onChange={update}
               pending={pending}
               activeJobs={jobs}
