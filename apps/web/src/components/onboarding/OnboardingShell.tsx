@@ -7,10 +7,10 @@ import { Logo } from '@/components/shell/Logo'
 import { Button, Input, Stepper } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 
-export const ONBOARDING_STEPS = ['Sua conta', 'Inspiração', 'Subreddits']
+export const ONBOARDING_STEPS = ['Sua conta', 'Inspiração']
 
 export type OnboardingShellProps = {
-  /** Passo atual, de 1 a 3. */
+  /** Passo atual, de 1 a 2. */
   step: number
   title: string
   subtitle: string
@@ -87,7 +87,7 @@ export type AddFormProps = {
   label: string
   placeholder: string
   helper: string
-  /** Ícone à esquerda (rivais) ou prefixo mono (subreddits). */
+  /** Ícone à esquerda ou prefixo mono. */
   icon?: LucideIcon
   prefix?: string
   pending: boolean
@@ -97,7 +97,7 @@ export type AddFormProps = {
   onChange: () => void
 }
 
-/** Campo "Adicionar …" com o botão Adicionar dentro (rivais e subreddits). */
+/** Campo "Adicionar …" com o botão Adicionar dentro (perfis de inspiração). */
 export function AddForm({ label, placeholder, helper, icon, prefix, pending, error, onAdd, onChange }: AddFormProps) {
   const [value, setValue] = useState('')
   async function submit(e: FormEvent) {

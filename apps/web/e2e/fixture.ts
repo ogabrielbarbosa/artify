@@ -23,10 +23,15 @@ export function seedFixture(prefix: string) {
     },
     rivals: ['marca.aurora', 'studio.norte'] as const,
     reference: 'ref.criativa',
-    subreddits: ['marketing', 'socialmedia'] as const,
+    /** Pesquisa do dia: títulos das 3 ideias de hoje e de ontem (a 1ª de hoje tem o card do pipeline). */
+    research: {
+      today: ['Dev monta agente que edita vídeo sozinho', 'Ferramenta gratuita gera legenda em 20 idiomas', 'Modelo local roda no celular'],
+      yesterday: ['Template de carrossel que viralizou no X', 'Repo novo automatiza o calendário de posts', 'Nova API de voz sem custo'],
+    },
     otherOwn: 'outra.marca',
     cards: {
       dragMe: 'Três erros na primeira consulta',
+      fromResearch: 'Agente de vídeo da pesquisa',
       otherCompany: 'Pauta da outra marca',
     },
   }

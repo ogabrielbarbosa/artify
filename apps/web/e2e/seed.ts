@@ -189,6 +189,53 @@ async function insertPosts(
   return ids
 }
 
+const SP_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/** Dia civil em São Paulo (`YYYY-MM-DD`), `daysAgo` dias antes de agora. */
+const saoPauloDay = (daysAgo: number) => SP_DAY.format(new Date(Date.now() - daysAgo * DAY))
+
+/**
+ * Pesquisa do dia: uma run de ontem e uma de hoje (datas de São Paulo), cada uma com 3 ideias e os
+ * itens que as sustentam. Devolve os ids das ideias de hoje, na ordem do ranking.
+ */
+async function insertResearch(tx: Tx, f: SeedFixture, u: SeedUser): Promise<string[]> {
+  const c = u.companyId
+  let todayIdeas: string[] = []
+  for (const [daysAgo, titles] of [[1, f.research.yesterday], [0, f.research.today]] as const) {
+    const date = saoPauloDay(daysAgo)
+    const [run] = await tx<{ id: string }[]>`
+      insert into public.research_run (
+        company_id, run_date, plan, source_stats, evaluated_count, skipped_repeats, model, origin, origin_detail, created_by,
+        created_at
+      ) values (
+        ${c}, ${date}, ${tx.json({ subreddits: ['marketing'], x_queries: ['ia criadores'], web_queries: ['ia vídeo'] })},
+        ${tx.json({ x: { count: 40 }, reddit: { count: 25 }, github: { count: 30 }, web: { count: 10 } })},
+        105, ${daysAgo === 0 ? 2 : 0}, 'seed-model', 'automation', 'seed', ${u.id},
+        ${new Date(Date.now() - daysAgo * DAY).toISOString()}
+      ) returning id`
+    const ids: string[] = []
+    for (const [rank, title] of titles.entries()) {
+      const [xItem] = await tx<{ id: string }[]>`
+        insert into public.research_item (company_id, run_id, source, url, author, metrics)
+        values (${c}, ${run!.id}, 'x', ${`https://x.com/seed${daysAgo}${rank}/status/${rank + 1}`}, ${`seed${daysAgo}${rank}`}, ${tx.json({ likes: 1200 - rank * 100 })})
+        returning id`
+      const [ghItem] = await tx<{ id: string }[]>`
+        insert into public.research_item (company_id, run_id, source, url, title, metrics)
+        values (${c}, ${run!.id}, 'github', ${`https://github.com/seed/repo-${daysAgo}-${rank}`}, ${`seed/repo-${daysAgo}-${rank}`}, ${tx.json({ stars_today: 300 - rank * 40, stars: 5000 })})
+        returning id`
+      const [idea] = await tx<{ id: string }[]>`
+        insert into public.research_idea (company_id, run_id, rank, title, archetypes, decision, why, angle, item_ids)
+        values (
+          ${c}, ${run!.id}, ${rank + 1}, ${title}, ${[1, 6]}, ${rank === 0 ? 'make' : 'maybe'},
+          ${`Demo visual forte (${title}).`}, ${'Mostrar o antes e depois em 30 segundos.'}, ${[xItem!.id, ghItem!.id]}
+        ) returning id`
+      ids.push(idea!.id)
+    }
+    if (daysAgo === 0) todayIdeas = ids
+  }
+  return todayIdeas
+}
+
 async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
   const c = u.companyId
   const ownId = await insertAccount(tx, c, u.id, 'own', f.own, 'Estúdio Lumen')
@@ -223,32 +270,7 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
     { daysAgo: 5, format: 'carousel', ...metrics(2, 48_000, true) },
   ])
 
-  const redditIds: string[] = []
-  for (const [k, name] of f.subreddits.entries()) {
-    const [sub] = await tx<{ id: string }[]>`
-      insert into public.subreddit (company_id, name, origin, created_by)
-      values (${c}, ${name}, 'web', ${u.id}) returning id`
-    const titles = [
-      'Qual foi o post que mais trouxe clientes para vocês?',
-      'Reels curtos ainda funcionam em 2026?',
-      'Como vocês organizam a pauta da semana?',
-      'Carrossel ou Reel para explicar um serviço?',
-      'Dica: responda os comentários na primeira hora',
-    ]
-    const rows = titles.map((title, i) => ({
-      company_id: c,
-      subreddit_id: sub!.id,
-      external_id: `t3_${name}${i}`,
-      title: k === 0 ? title : `[${name}] ${title}`,
-      body: 'Queria ouvir a experiência de quem já testou. O que deu certo e o que não deu?',
-      score: i === 4 ? null : 1500 - i * 230 - k * 100,
-      num_comments: 40 + i * 12,
-      url: `https://www.reddit.com/r/${name}/comments/${name}${i}/`,
-      posted_at: at(0, 2 + i * 3),
-    }))
-    const inserted = await tx<{ id: string }[]>`insert into public.reddit_post ${tx(rows)} returning id`
-    redditIds.push(...inserted.map((r) => r.id))
-  }
+  const researchIdeaIds = await insertResearch(tx, f, u)
 
   const reel = (hook: string) => ({
     spoken_hook: hook,
@@ -279,9 +301,9 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
     {
       status: 'idea',
       format: 'carousel',
-      title: 'Responder dúvidas do Reddit',
-      source_type: 'reddit',
-      source_reddit_post_id: redditIds[0],
+      title: f.cards.fromResearch,
+      source_type: 'research',
+      source_research_idea_id: researchIdeaIds[0],
       content: { slides: [], cta: null },
       origin: 'web',
       origin_detail: null,
@@ -302,11 +324,11 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
   for (const [i, card] of cards.entries()) {
     await tx`
       insert into public.pipeline_card (
-        company_id, status, format, title, source_type, source_post_id, source_reddit_post_id, content,
+        company_id, status, format, title, source_type, source_post_id, source_research_idea_id, content,
         published_post_id, position, origin, origin_detail, created_by
       ) values (
         ${c}, ${card.status}, ${card.format}, ${card.title}, ${card.source_type},
-        ${card.source_post_id ?? null}, ${card.source_reddit_post_id ?? null}, ${tx.json(card.content)},
+        ${card.source_post_id ?? null}, ${card.source_research_idea_id ?? null}, ${tx.json(card.content)},
         ${card.published_post_id ?? null}, ${i + 1}, ${card.origin}, ${card.origin_detail}, ${u.id}
       )`
   }
@@ -331,7 +353,7 @@ async function insertOtherCompanyData(tx: Tx, f: SeedFixture, u: SeedUser) {
 
 /**
  * Apaga o seed anterior do mesmo prefixo e cria: criador (company com conta própria de 30 posts,
- * 2 rivais, 1 referência, 2 subreddits e cards em todas as colunas) e um superadmin com uma
+ * 2 rivais, 1 referência, a pesquisa de ontem e de hoje e cards em todas as colunas) e um superadmin com uma
  * segunda company.
  */
 export async function seed(o: SeedOptions): Promise<SeedResult> {

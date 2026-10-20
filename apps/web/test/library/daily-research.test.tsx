@@ -280,6 +280,13 @@ describe('Pesquisa do dia', () => {
     expect(screen.getByText(/^Fontes:/)).toHaveTextContent('→ 0 ideias')
   })
 
+  it('run com 0 ideias de outro dia: nada que valha vídeo neste dia', async () => {
+    db.tables.research_run!.push(run('r-18', '2026-10-18', { skipped_repeats: 0 }))
+    await renderPage('aba=pesquisa&dia=2026-10-18')
+    expect(await screen.findByText('Nada que valha vídeo neste dia')).toBeInTheDocument()
+    expect(screen.queryByText('Nada que valha vídeo hoje')).not.toBeInTheDocument()
+  })
+
   it('hoje sem run: mostra o último dia e diz qual é', async () => {
     db.tables.research_run!.push(run('r-18', '2026-10-18'))
     db.tables.research_idea!.push(idea('i-a', 'r-18', 1, { title: 'Ideia de sábado' }))
@@ -315,6 +322,42 @@ describe('Pesquisa do dia', () => {
     })
     await renderPage()
     expect(await screen.findByRole('alert')).toHaveTextContent('Nenhuma fonte respondeu')
+    expect(screen.getByRole('button', { name: 'Pesquisar agora' })).toBeEnabled()
+  })
+
+  it('job que falhou por falta de nicho não duplica o aviso do estado vazio', async () => {
+    niche = null
+    db.tables.job!.push({
+      id: 'j-1',
+      company_id: 'c-1',
+      kind: 'research_day',
+      status: 'failed',
+      error: 'no_context',
+      created_at: '2026-10-20T12:00:00Z',
+    })
+    await renderPage()
+    expect(await screen.findByText('Preencha o nicho em Configurações')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('nunca mostra run, ideia, fonte nem job de outra company', async () => {
+    seedToday()
+    db.tables.research_run!.push(run('r-other', '2026-10-20', { company_id: 'c-2', created_at: '2026-10-20T09:00:00Z' }))
+    db.tables.research_item!.push(item('it-other', 'r-other', { company_id: 'c-2', url: 'https://x.com/outra/status/9' }))
+    db.tables.research_idea!.push(idea('i-other', 'r-other', 1, { company_id: 'c-2', title: 'Ideia da outra company', item_ids: ['it-other'] }))
+    db.tables.job!.push({
+      id: 'j-other',
+      company_id: 'c-2',
+      kind: 'research_day',
+      status: 'running',
+      error: null,
+      created_at: '2026-10-20T12:59:00Z',
+    })
+    await renderPage()
+    await screen.findByRole('article', { name: /Dev monta agente/ })
+    expect(screen.queryByText('Ideia da outra company')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Fontes:/)).toHaveTextContent('→ 10 ideias')
+    // O job running da outra company não trava o botão.
     expect(screen.getByRole('button', { name: 'Pesquisar agora' })).toBeEnabled()
   })
 

@@ -113,6 +113,7 @@ function card(n: number, over: Row = {}): Row {
     updated_at: CREATED,
     source_post_id: null,
     source_reddit_post_id: null,
+    source_research_idea_id: null,
     published_post_id: null,
     source_post: null,
     source_reddit: null,
@@ -200,7 +201,7 @@ beforeEach(() => {
   fetchMock.mockImplementation(api)
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
-  db.tables = { pipeline_card: [], post: [] }
+  db.tables = { pipeline_card: [], post: [], research_idea: [], research_item: [] }
   db.filters = []
   dnd.contexts = {}
   ctl.patchGate = null
@@ -332,6 +333,51 @@ describe('Pipeline — editor', () => {
     expect(body.expectedUpdatedAt).toBe(CREATED)
     expect(body.content).toMatchObject({ spoken_hook: 'Se dói, alguém fez errado' })
     expect(await within(editor).findByText('Salvo')).toBeInTheDocument()
+  })
+
+  it('card da pesquisa do dia mostra título, porquê, ângulo e links da ideia', async () => {
+    db.tables.research_idea!.push(
+      {
+        id: 'i-1',
+        company_id: 'c-1',
+        title: 'Dev monta agente que edita vídeo',
+        why: 'Demo visual forte.',
+        angle: 'Antes e depois em 30 segundos.',
+        item_ids: ['it-1'],
+      },
+      // Outra company: nunca aparece, mesmo com o mesmo id de ideia.
+      { id: 'i-2', company_id: 'c-2', title: 'Ideia de outra company', why: 'Não vale.', angle: 'Não vale.', item_ids: [] },
+    )
+    db.tables.research_item!.push({
+      id: 'it-1',
+      company_id: 'c-1',
+      source: 'github',
+      url: 'https://github.com/fulano/agente',
+      title: 'fulano/agente',
+      author: null,
+      metrics: { stars_today: 340 },
+    })
+    db.tables.pipeline_card!.push(card(1, { title: 'Agente de vídeo', source_type: 'research', source_research_idea_id: 'i-1' }))
+    await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Agente de vídeo' })
+
+    expect(within(editor).getByText('Pesquisa do dia')).toBeInTheDocument()
+    expect(await within(editor).findByText('Dev monta agente que edita vídeo')).toBeInTheDocument()
+    expect(within(editor).getByText('Por que é um vídeo')).toBeInTheDocument()
+    expect(within(editor).getByText('Demo visual forte.')).toBeInTheDocument()
+    expect(within(editor).getByText('Ângulo sugerido')).toBeInTheDocument()
+    expect(within(editor).getByText('Antes e depois em 30 segundos.')).toBeInTheDocument()
+    expect(within(editor).getByRole('link', { name: /fulano\/agente/ })).toHaveAttribute('href', 'https://github.com/fulano/agente')
+    expect(db.filters).toContainEqual(['research_idea', 'company_id', 'c-1'])
+    expect(db.filters).toContainEqual(['research_item', 'company_id', 'c-1'])
+  })
+
+  it('card da pesquisa cuja ideia foi apagada mostra só o selo', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Sem ideia', source_type: 'research', source_research_idea_id: null }))
+    await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Sem ideia' })
+    expect(within(editor).getByText('Pesquisa do dia')).toBeInTheDocument()
+    expect(within(editor).queryByText('Por que é um vídeo')).not.toBeInTheDocument()
   })
 
   it('409 conflict mostra o aviso de alteração e para de salvar', async () => {
@@ -559,7 +605,7 @@ describe('Pipeline — por rede', () => {
 
     await user.click(screen.getByRole('button', { name: /Fonte da ideia/ }))
     const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent)
-    expect(options).toEqual(['Todas', 'Meu post', 'Inspiração', 'Reddit', 'Livre'])
+    expect(options).toEqual(['Todas', 'Meu post', 'Inspiração', 'Pesquisa do dia', 'Reddit', 'Livre'])
     await user.click(screen.getByRole('menuitemradio', { name: 'Inspiração' }))
 
     await waitFor(() => expect(db.filters).toContainEqual(['pipeline_card', 'source_type', ['rival', 'reference']]))

@@ -68,6 +68,26 @@ type ItemRow = WebResearchSource & { id: string }
 
 const RUN_SELECT = 'id, run_date, created_at, source_stats, evaluated_count, skipped_repeats, also_noted'
 
+/** Lê os `research_item` pedidos (da company) e devolve quem monta as fontes de uma lista de ids. */
+async function fetchSources(companyId: string, ids: string[]): Promise<(itemIds: string[]) => WebResearchSource[]> {
+  let items: ItemRow[] = []
+  if (ids.length) {
+    const { data, error } = await getSupabaseBrowser()
+      .from('research_item')
+      .select('id, source, url, title, author, metrics')
+      .eq('company_id', companyId)
+      .in('id', ids)
+    if (error) throw error
+    items = (data ?? []) as ItemRow[]
+  }
+  const byId = new Map(items.map((i) => [i.id, i]))
+  return (itemIds) =>
+    itemIds.flatMap((id) => {
+      const i = byId.get(id)
+      return i ? [{ source: i.source, url: i.url, title: i.title, author: i.author, metrics: i.metrics ?? {} }] : []
+    })
+}
+
 /** Mesma escolha do `core`: a run mais recente do dia; sem ela, o último dia antes; senão, o primeiro depois. */
 async function fetchDailyResearch(companyId: string, date: string | null): Promise<WebDailyResearch | null> {
   const supabase = getSupabaseBrowser()
@@ -106,22 +126,7 @@ async function fetchDailyResearch(companyId: string, date: string | null): Promi
   const alsoNoted = row.also_noted ?? []
 
   const ids = [...new Set([...ideas.flatMap((i) => i.item_ids), ...alsoNoted.flatMap((n) => n.item_ids ?? [])])]
-  let items: ItemRow[] = []
-  if (ids.length) {
-    const { data, error } = await supabase
-      .from('research_item')
-      .select('id, source, url, title, author, metrics')
-      .eq('company_id', companyId)
-      .in('id', ids)
-    if (error) throw error
-    items = (data ?? []) as ItemRow[]
-  }
-  const byId = new Map(items.map((i) => [i.id, i]))
-  const sourcesOf = (itemIds: string[]): WebResearchSource[] =>
-    itemIds.flatMap((id) => {
-      const i = byId.get(id)
-      return i ? [{ source: i.source, url: i.url, title: i.title, author: i.author, metrics: i.metrics ?? {} }] : []
-    })
+  const sourcesOf = await fetchSources(companyId, ids)
 
   return {
     date: row.run_date,
@@ -150,6 +155,32 @@ export function useDailyResearch(companyId: string, date: string | null): UseQue
     queryKey: [...researchKey(companyId), 'day', date],
     queryFn: () => fetchDailyResearch(companyId, date),
     enabled: Boolean(companyId),
+  })
+}
+
+/** A ideia que originou um card (`source_research_idea_id`), com as fontes. */
+export type WebResearchIdea = Pick<WebDailyResearch['ideas'][number], 'id' | 'title' | 'why' | 'angle' | 'sources'>
+
+async function fetchResearchIdea(companyId: string, ideaId: string): Promise<WebResearchIdea | null> {
+  const { data, error } = await getSupabaseBrowser()
+    .from('research_idea')
+    .select('id, title, why, angle, item_ids')
+    .eq('company_id', companyId)
+    .eq('id', ideaId)
+    .limit(1)
+  if (error) throw error
+  const row = ((data ?? []) as Pick<IdeaRow, 'id' | 'title' | 'why' | 'angle' | 'item_ids'>[])[0]
+  if (!row) return null
+  const sourcesOf = await fetchSources(companyId, row.item_ids)
+  return { id: row.id, title: row.title, why: row.why, angle: row.angle, sources: sourcesOf(row.item_ids) }
+}
+
+/** Ideia da pesquisa do dia de um card (título, porquê, ângulo e links); `null` se foi apagada. */
+export function useResearchIdea(companyId: string, ideaId: string | null): UseQueryResult<WebResearchIdea | null> {
+  return useQuery({
+    queryKey: [...researchKey(companyId), 'idea', ideaId],
+    queryFn: () => fetchResearchIdea(companyId, ideaId!),
+    enabled: Boolean(companyId && ideaId),
   })
 }
 

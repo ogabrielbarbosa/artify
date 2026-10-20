@@ -76,20 +76,7 @@ export type PostListItem = {
 /** Página da lista: as linhas e o total que casa com os filtros (o "128 posts"). */
 export type PostPage = { items: PostListItem[]; total: number | null }
 
-export type RedditPostItem = {
-  id: string
-  subreddit_id: string
-  title: string
-  body: string | null
-  score: number | null
-  num_comments: number | null
-  posted_at: string | null
-  url: string | null
-  subreddit: { name: string }
-}
-
 export const postsKey = (companyId: string) => ['posts', companyId] as const
-export const redditPostsKey = (companyId: string) => ['reddit-posts', companyId] as const
 
 const POST_SELECT =
   'id, account_id, platform, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +

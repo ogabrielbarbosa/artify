@@ -16,7 +16,7 @@ const PERMISSIONS: { icon: LucideIcon; title: string; description: string }[] = 
   {
     icon: UserPlus,
     title: 'Adicionar contas e disparar coletas',
-    description: 'Incluir perfis de inspiração e subreddits e atualizar os dados.',
+    description: 'Incluir perfis de inspiração e atualizar os dados.',
   },
   { icon: SquareKanban, title: 'Criar e editar a pipeline', description: 'Ideias, roteiros e carrosséis no seu quadro.' },
 ]

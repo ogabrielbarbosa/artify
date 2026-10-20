@@ -10,7 +10,7 @@ import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 import { activeJobsKey, type JobRow } from './jobs'
 import { pipelineKey } from './pipeline'
-import { postsKey, redditPostsKey } from './posts'
+import { postsKey } from './posts'
 
 /** Último job da conta (ativo ou o mais recente). */
 export type AccountJob = {
@@ -66,23 +66,11 @@ export type CreatorRow = {
 }
 export type CreatorWithAccounts = { creator: CreatorRow; accounts: AccountListItem[] }
 
-export type SubredditListItem = {
-  id: string
-  name: string
-  is_active: boolean
-  origin: Origin
-  origin_detail: string | null
-  created_at: string
-  postCount: number
-}
-
 /** Linha de conta como a api devolve (Drizzle, camelCase). */
 export type ApiAccount = { id: string; handle: string; kind: AccountKind; status: AccountStatus; companyId: string }
-export type ApiSubreddit = { id: string; name: string; isActive: boolean; companyId: string }
 export type ApiCompany = { id: string; name: string; niche: string | null }
 
 export const accountsKey = (companyId: string) => ['accounts', companyId] as const
-export const subredditsKey = (companyId: string) => ['subreddits', companyId] as const
 export const jobHistoryKey = (companyId: string) => ['jobs', 'history', companyId] as const
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -90,8 +78,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   unsupported_platform: 'Só aceitamos perfis do Instagram e do LinkedIn (linkedin.com/in/…)',
   account_exists: 'Essa conta já foi adicionada',
   own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra',
-  invalid_subreddit: 'Esse subreddit não parece válido',
-  subreddit_exists: 'Esse subreddit já foi adicionado',
 }
 
 /** Texto da tela para um erro das ações de conexões (código da api → mensagem do mapa). */
@@ -202,33 +188,6 @@ export function useCreators(companyId: string, kind?: 'own' | 'rival'): UseQuery
     queryFn: () => fetchCreators(companyId),
     enabled: Boolean(companyId),
     select: (all) => (kind ? all.filter((c) => c.creator.kind === kind) : all),
-  })
-}
-
-type SubredditQueryRow = Omit<SubredditListItem, 'postCount'> & { posts: { count: number }[] | null }
-
-async function fetchSubreddits(companyId: string): Promise<SubredditListItem[]> {
-  const { data, error } = await getSupabaseBrowser()
-    .from('subreddit')
-    .select(
-      'id, name, is_active, origin, origin_detail, created_at, ' +
-        'posts:reddit_post!reddit_post_company_id_subreddit_id_fkey(count)',
-    )
-    .eq('company_id', companyId)
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return ((data ?? []) as unknown as SubredditQueryRow[]).map(({ posts, ...sub }) => ({
-    ...sub,
-    postCount: posts?.[0]?.count ?? 0,
-  }))
-}
-
-/** Subreddits seguidos pela company, com o nº de `reddit_post` coletados. */
-export function useSubreddits(companyId: string): UseQueryResult<SubredditListItem[]> {
-  return useQuery({
-    queryKey: subredditsKey(companyId),
-    queryFn: () => fetchSubreddits(companyId),
-    enabled: Boolean(companyId),
   })
 }
 
@@ -345,46 +304,6 @@ export function useSyncProfile(): UseMutationResult<{ jobId: string }, ApiError,
   )
 }
 
-export function useAddSubreddit(): UseMutationResult<ApiSubreddit, ApiError, { name: string }> {
-  return useConnectionMutation(
-    (companyId, json: { name: string }) =>
-      apiFetch<ApiSubreddit>('/v1/subreddits', { method: 'POST', json, companyId }),
-    (companyId) => [subredditsKey(companyId)],
-  )
-}
-
-export function useRemoveSubreddit(): UseMutationResult<void, ApiError, { id: string }> {
-  return useConnectionMutation(
-    (companyId, { id }: { id: string }) =>
-      apiFetch<void>(`/v1/subreddits/${encodeURIComponent(id)}`, { method: 'DELETE', companyId }),
-    // Os posts do subreddit saem junto e os cards perdem a fonte.
-    (companyId) => [subredditsKey(companyId), redditPostsKey(companyId), pipelineKey(companyId)],
-  )
-}
-
-export function useSetSubredditActive(): UseMutationResult<
-  { subreddit: ApiSubreddit },
-  ApiError,
-  { id: string; isActive: boolean }
-> {
-  return useConnectionMutation(
-    (companyId, { id, isActive }: { id: string; isActive: boolean }) =>
-      apiFetch<{ subreddit: ApiSubreddit }>(`/v1/subreddits/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        json: { isActive },
-        companyId,
-      }),
-    (companyId) => [subredditsKey(companyId)],
-  )
-}
-
-export function useSyncReddit(): UseMutationResult<{ jobId: string }, ApiError, void> {
-  return useConnectionMutation(
-    (companyId) => apiFetch<{ jobId: string }>('/v1/reddit/sync', { method: 'POST', companyId }),
-    (companyId) => [subredditsKey(companyId), activeJobsKey(companyId), jobHistoryKey(companyId)],
-  )
-}
-
 export function useUpdateCompany(): UseMutationResult<
   { company: ApiCompany },
   ApiError,
@@ -441,7 +360,7 @@ export function useJobHistory(companyId: string): UseQueryResult<JobHistoryItem[
 
 /**
  * O Realtime só atualiza a lista de jobs ativos. Quando um job entra (ex.: disparado pelo
- * ChatGPT) ou sai dela (terminou), recarrega o que ele muda: contas, subreddits e o histórico.
+ * ChatGPT) ou sai dela (terminou), recarrega o que ele muda: contas e o histórico.
  */
 export function useRefreshOnJobChanges(companyId: string, activeJobs: JobRow[]): void {
   const qc = useQueryClient()
@@ -457,7 +376,6 @@ export function useRefreshOnJobChanges(companyId: string, activeJobs: JobRow[]):
     const started = [...current].some((id) => !prev.has(id))
     if (finished) {
       void qc.invalidateQueries({ queryKey: accountsKey(companyId) })
-      void qc.invalidateQueries({ queryKey: subredditsKey(companyId) })
     }
     if (finished || started) void qc.invalidateQueries({ queryKey: jobHistoryKey(companyId) })
   }, [ids, companyId, qc])

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 // Sem sessão salva: o spec cadastra um usuário novo (e-mail `e2e-…`, apagado no próximo seed).
-test('cadastro → onboarding (own + rival + subreddit) → dashboard mostra coleta inicial', async ({ page }) => {
+test('cadastro → onboarding (own + rival) → dashboard mostra coleta inicial', async ({ page }) => {
   const stamp = Date.now().toString(36)
   const handle = `e2e_own_${stamp}`
 
@@ -23,13 +23,8 @@ test('cadastro → onboarding (own + rival + subreddit) → dashboard mostra col
   await page.getByLabel('Adicionar perfil de inspiração').fill('@rival_e2e')
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Perfis adicionados' })).toContainText('@rival_e2e')
-  await page.getByRole('button', { name: 'Continuar' }).click()
-
-  // Passo 3: um subreddit.
-  await expect(page.getByRole('heading', { name: 'Subreddits' })).toBeVisible()
-  await page.getByLabel('Adicionar subreddit').fill('marketing')
-  await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
-  await expect(page.getByRole('list', { name: 'Subreddits adicionados' })).toContainText('r/marketing')
+  // Dois passos só: não há mais o passo de subreddits.
+  await expect(page.getByText('PASSO 2 DE 2')).toBeVisible()
   await page.getByRole('button', { name: 'Concluir' }).click()
 
   // Dashboard: sem workers a coleta fica na fila, então o banner e o indicador mostram o job ativo.

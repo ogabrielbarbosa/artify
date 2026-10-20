@@ -204,8 +204,12 @@ export function DailyResearch({ day, onDay }: { day?: string; onDay: (day: strin
   const data = research.data
 
   // O erro só vale se o job que falhou é mais novo que a pesquisa na tela.
+  // Sem pesquisa e sem nicho o estado vazio já pede o nicho: o aviso do job `no_context` repetiria.
+  const needsNiche = !research.isPending && !research.isError && !data && !niche?.trim()
   const failed =
-    job.data?.status === 'failed' && (!data || new Date(job.data.created_at) > new Date(data.run.created_at)) ? job.data : null
+    !needsNiche && job.data?.status === 'failed' && (!data || new Date(job.data.created_at) > new Date(data.run.created_at))
+      ? job.data
+      : null
 
   let body
   if (research.isPending) body = <Skeleton className="h-64 w-full rounded-lg" />
@@ -251,7 +255,7 @@ export function DailyResearch({ day, onDay }: { day?: string; onDay: (day: strin
         {data.ideas.length === 0 ? (
           <EmptyState
             icon={Telescope}
-            title="Nada que valha vídeo hoje"
+            title={data.date === saoPauloToday() ? 'Nada que valha vídeo hoje' : 'Nada que valha vídeo neste dia'}
             description="Olhamos as fontes e nada passou no filtro. Veja o que ficou de fora em Também notado."
           />
         ) : (

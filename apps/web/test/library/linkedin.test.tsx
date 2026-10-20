@@ -168,7 +168,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
   seq = 0
-  db.tables = { post_with_score: [], post: [], reddit_post: [], subreddit: [], job: [], account: [] }
+  db.tables = { post_with_score: [], post: [], job: [], account: [] }
   db.filters = []
   nav.push.mockReset()
   nav.replace.mockReset()

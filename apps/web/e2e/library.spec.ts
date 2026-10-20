@@ -45,6 +45,11 @@ test('dashboard com seed mostra indicadores, gráficos e o "—" de curtidas ocu
   const outliers = page.getByRole('region', { name: 'Outliers recentes' })
   await expect(outliers.getByText('Viral').first()).toBeVisible()
   await expect(outliers.getByText(`@${f.rivals[0]}`).first()).toBeVisible()
+
+  // Pesquisa do dia: as 3 primeiras ideias de hoje e o link para a aba.
+  const research = page.getByRole('region', { name: 'Pesquisa do dia' })
+  for (const title of f.research.today) await expect(research.getByText(title, { exact: true })).toBeVisible()
+  await expect(research.getByRole('link', { name: /Ver todos/ })).toHaveAttribute('href', '/biblioteca?aba=pesquisa')
 })
 
 test('biblioteca: filtra por perfil de inspiração, abre detalhe e cria card → editor aberto na pipeline', async ({ page }) => {
@@ -78,7 +83,7 @@ test('biblioteca: filtra por perfil de inspiração, abre detalhe e cria card �
 
 test('curtidas ocultas: "—" com a dica no card, na tabela e no detalhe, nunca 0', async ({ page }) => {
   // O viral da conta própria (#20, 65 mil views) tem curtidas nulas.
-  await page.goto('/biblioteca')
+  await page.goto('/biblioteca?aba=meus')
   await expect(page.getByRole('heading', { name: 'Biblioteca', level: 1 })).toBeVisible()
   const card = page.getByRole('article').filter({ has: page.getByRole('group', { name: 'Views' }).filter({ hasText: '65 mil' }) })
   await expect(card).toHaveCount(1)
@@ -88,7 +93,7 @@ test('curtidas ocultas: "—" com a dica no card, na tabela e no detalhe, nunca 
   await expect(page.getByRole('tooltip')).toHaveText('Curtidas ocultas pela conta')
 
   // Tabela: a coluna Curtidas da mesma linha.
-  await page.goto('/biblioteca?vista=tabela')
+  await page.goto('/biblioteca?aba=meus&vista=tabela')
   const headers = page.getByRole('columnheader')
   await expect(headers.first()).toBeVisible()
   const likesCol = (await headers.allInnerTexts()).findIndex((t) => t.trim() === 'Curtidas')
@@ -135,4 +140,56 @@ test('biblioteca (grade): ⋯ → Selecionar abre o modo seleção, clique no ca
 
   await page.keyboard.press('Escape')
   await expect(bar).toHaveCount(0)
+})
+
+test('biblioteca abre na aba Pesquisa do dia com as ideias de hoje do seed', async ({ page }) => {
+  await page.goto('/biblioteca')
+  await expect(page.getByRole('heading', { name: 'Biblioteca', level: 1 })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Pesquisa do dia' })).toHaveAttribute('aria-selected', 'true')
+
+  for (const title of f.research.today) await expect(page.getByRole('article', { name: title })).toBeVisible()
+  await expect(page.getByRole('article', { name: f.research.yesterday[0] })).toHaveCount(0)
+  await expect(page.getByText('Hoje', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Fontes:/)).toContainText('→ 3 ideias')
+  // Fonte externa da ideia: o repo do GitHub do seed.
+  const first = page.getByRole('article', { name: f.research.today[0] })
+  await expect(first.getByRole('link', { name: /seed\/repo-0-0/ })).toHaveAttribute('href', 'https://github.com/seed/repo-0-0')
+})
+
+test('pesquisa do dia: ← vai para ontem e → volta para hoje', async ({ page }) => {
+  await page.goto('/biblioteca?aba=pesquisa')
+  await expect(page.getByRole('article', { name: f.research.today[0] })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Dia anterior' }).click()
+  await expect(page).toHaveURL(/dia=\d{4}-\d{2}-\d{2}/)
+  await expect(page.getByText('Ontem', { exact: true })).toBeVisible()
+  for (const title of f.research.yesterday) await expect(page.getByRole('article', { name: title })).toBeVisible()
+  await expect(page.getByRole('article', { name: f.research.today[0] })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Próximo dia' }).click()
+  await expect(page.getByRole('article', { name: f.research.today[1] })).toBeVisible()
+})
+
+test('pesquisa do dia: "Criar card" leva ao pipeline com o card e a ideia no editor', async ({ page }) => {
+  await page.goto('/biblioteca?aba=pesquisa')
+  const idea = page.getByRole('article', { name: f.research.today[1] })
+  await idea.getByRole('button', { name: 'Criar card' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Criar card' })
+  await dialog.getByRole('radio', { name: 'Reel' }).check()
+  await dialog.getByRole('button', { name: 'Criar card' }).click()
+
+  await expect(page).toHaveURL(/\/pipeline\?card=[0-9a-f-]{36}/)
+  const editor = page.getByRole('dialog', { name: f.research.today[1] })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByText('Pesquisa do dia')).toBeVisible()
+  await expect(editor.getByText('Por que é um vídeo')).toBeVisible()
+  await expect(editor.getByText('Mostrar o antes e depois em 30 segundos.')).toBeVisible()
+})
+
+test('pesquisa do dia: "Pesquisar agora" enfileira o job e o botão fica em "Pesquisando…"', async ({ page }) => {
+  await page.goto('/biblioteca?aba=pesquisa')
+  await page.getByRole('button', { name: 'Pesquisar agora' }).click()
+  // Sem workers o job fica na fila.
+  await expect(page.getByRole('button', { name: 'Pesquisando…' })).toBeDisabled()
 })

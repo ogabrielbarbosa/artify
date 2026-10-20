@@ -19,8 +19,9 @@ async function expectNoHorizontalScroll(page: Page) {
 const ROUTES = [
   { path: '/', title: 'Dashboard' },
   { path: '/biblioteca', title: 'Biblioteca' },
+  { path: '/biblioteca?aba=meus', title: 'Biblioteca' },
   { path: '/biblioteca?aba=inspiracao&vista=tabela', title: 'Biblioteca' },
-  { path: '/biblioteca?aba=reddit', title: 'Biblioteca' },
+  { path: '/biblioteca?aba=pesquisa', title: 'Biblioteca' },
   { path: '/pipeline', title: 'Pipeline' },
   { path: '/conexoes', title: 'Conexões' },
   { path: '/configuracoes', title: 'Configurações' },
@@ -49,7 +50,7 @@ test('mobile 375px: menu do topo abre e nenhuma página tem rolagem horizontal',
   }
 
   // Detalhe de um post (primeiro card da Biblioteca).
-  await page.goto('/biblioteca')
+  await page.goto('/biblioteca?aba=meus')
   await page.getByRole('article').first().getByRole('link').first().click()
   await expect(page).toHaveURL(/\/biblioteca\/post\//)
   await expect(page.getByRole('button', { name: 'Criar card a partir deste post' })).toBeVisible()

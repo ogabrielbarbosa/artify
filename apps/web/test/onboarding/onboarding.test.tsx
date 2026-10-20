@@ -33,7 +33,6 @@ type Row = Record<string, unknown>
 /** "Banco" lido pelo Supabase falso; a api falsa (fetch) escreve nele. */
 const db = vi.hoisted(() => ({
   account: [] as Row[],
-  subreddit: [] as Row[],
   filters: [] as [string, string, unknown][],
   failTable: null as string | null,
 }))
@@ -52,7 +51,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
       order: () => b,
       limit: () => b,
       then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
-        const rows = (db[table as 'account' | 'subreddit'] ?? []).filter((r) =>
+        const rows = (db[table as 'account'] ?? []).filter((r) =>
           eqs.every(([col, v]) => col === 'company_id' || r[col] === v),
         )
         if (db.failTable === table) return Promise.resolve({ data: null, error: new Error('boom') }).then(resolve as never)
@@ -143,28 +142,6 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     db.account = db.account.filter((a) => a.id !== id)
     return new Response(null, { status: 204 })
   }
-  if (route === 'POST /v1/subreddits') {
-    const name = String(body.name).trim().replace(/^r\//i, '').toLowerCase()
-    if (!/^[a-z0-9_]{2,21}$/.test(name)) return json(400, { error: 'invalid_subreddit' })
-    if (db.subreddit.some((s) => s.name === name)) return json(409, { error: 'subreddit_exists' })
-    seq += 1
-    const row = {
-      id: `s-${seq}`,
-      name,
-      is_active: true,
-      origin: 'web',
-      origin_detail: null,
-      created_at: new Date(2026, 9, 15, 11, seq).toISOString(),
-      posts: [{ count: 0 }],
-    }
-    db.subreddit.push(row)
-    return json(201, { id: row.id, name, isActive: true, companyId: 'c-1' })
-  }
-  if (method === 'DELETE' && url.pathname.startsWith('/v1/subreddits/')) {
-    const id = url.pathname.split('/').pop()
-    db.subreddit = db.subreddit.filter((s) => s.id !== id)
-    return new Response(null, { status: 204 })
-  }
   return json(404, { error: 'not_found' })
 }
 
@@ -181,7 +158,6 @@ beforeEach(() => {
   ownAccount = null
   seq = 0
   db.account = []
-  db.subreddit = []
   db.filters = []
   db.failTable = null
   nav.push.mockReset()
@@ -280,13 +256,13 @@ describe('Onboarding', () => {
     expect(new Headers(add![1]!.headers).get('x-company-id')).toBe('c-1')
     const [patch] = callsTo('PATCH', '/v1/company')
     expect(bodyOf(patch!)).toEqual({ niche: 'marketing para dentistas' })
-    expect(screen.getByText('PASSO 2 DE 3')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 2 DE 2')).toBeInTheDocument()
     // Segue sem esperar a coleta e sem sair do onboarding (agora já há conta própria).
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=2')
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
-  it('passo 2 adiciona e remove rival; Pular vai ao passo 3', async () => {
+  it('passo 2 adiciona e remove rival; Pular conclui', async () => {
     const user = await renderOnboarding()
     await passStep1(user)
 
@@ -318,40 +294,23 @@ describe('Onboarding', () => {
     expect(callsTo('DELETE', '/v1/accounts/a-2')).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
-    expect(await screen.findByRole('heading', { name: 'Subreddits' })).toBeInTheDocument()
-    expect(screen.getByText('PASSO 3 DE 3')).toBeInTheDocument()
-  })
-
-  it('exemplo clicável de subreddit adiciona o subreddit', async () => {
-    const user = await renderOnboarding()
-    await passStep1(user)
-    await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
-    await screen.findByRole('heading', { name: 'Subreddits' })
-
-    await user.click(screen.getByRole('button', { name: 'Adicionar r/Entrepreneur' }))
-    const list = await screen.findByRole('list', { name: 'Subreddits adicionados' })
-    expect(await within(list).findByText('r/entrepreneur')).toBeInTheDocument()
-    expect(bodyOf(callsTo('POST', '/v1/subreddits')[0]!)).toEqual({ name: 'Entrepreneur' })
-    // A sugestão já seguida some da lista de exemplos.
-    expect(screen.queryByRole('button', { name: 'Adicionar r/Entrepreneur' })).not.toBeInTheDocument()
-
-    await user.type(screen.getByLabelText('Adicionar subreddit'), 'r/x')
-    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
-    expect(await screen.findByText('Esse subreddit não parece válido')).toBeInTheDocument()
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'))
   })
 
   it('Concluir leva ao Dashboard', async () => {
     const user = await renderOnboarding()
     await passStep1(user)
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByRole('heading', { name: 'Subreddits' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 
     // Voltar retorna ao passo anterior.
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
-    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
+    await screen.findByRole('heading', { name: 'Conecte suas redes' })
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByRole('heading', { name: 'Subreddits' })
+    await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 
+    // Dois passos só: sem "Continuar" no último e sem passo de subreddits.
+    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Subreddits')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Concluir' }))
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'))
   })
@@ -380,19 +339,11 @@ describe('Onboarding', () => {
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
-  it('recarregar no passo 3 continua no passo 3', async () => {
-    ownAccount = { id: 'a-0', handle: 'clinicasorriso', status: 'active' }
-    nav.setSearch('?passo=3')
-    render(<OnboardingPage />)
-    expect(await screen.findByRole('heading', { name: 'Subreddits' })).toBeInTheDocument()
-    expect(screen.getByText('PASSO 3 DE 3')).toBeInTheDocument()
-    expect(nav.replace).not.toHaveBeenCalledWith('/')
-  })
-
-  it('passo fora de 1–3 é limitado', async () => {
+  it('passo fora de 1–2 é limitado ao último', async () => {
     nav.setSearch('?passo=9')
     render(<OnboardingPage />)
-    expect(await screen.findByRole('heading', { name: 'Subreddits' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })).toBeInTheDocument()
+    expect(screen.getByText('PASSO 2 DE 2')).toBeInTheDocument()
   })
 
   // O query client do app repete 2× erros que não são da api (≈3 s de espera) antes de falhar.
