@@ -11,6 +11,7 @@ import type { JobRow } from '@/lib/queries/jobs'
 import { isSearchUnavailable, usePosts, usePostSearch, useReanalyzePosts, type PostListItem } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
 import { BulkActions } from './BulkActions'
+import { DeletePostsDialog } from './DeletePostsDialog'
 import { ProvisionalPostCard, type PendingLink } from './PostCard'
 import { AppliedFiltersRow } from './PostFilters'
 import { PostGrid } from './PostGrid'
@@ -124,6 +125,20 @@ export function PostsView({
     })
   const selectAll = (on: boolean) => setSelected(on ? new Set(posts.map((p) => p.id)) : new Set())
 
+  // Esc sai do modo seleção; menus e diálogos do Radix consomem o próprio Esc (defaultPrevented).
+  const selecting = selectedIds.length > 0
+  useEffect(() => {
+    if (!selecting) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setSelected(new Set())
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selecting])
+
+  // Menu ⋯ do card → Apagar. O id fica depois de fechar, para o título não mudar na animação.
+  const [deleting, setDeleting] = useState<{ id: string; open: boolean } | null>(null)
+
   const retrying = new Set(reanalyze.isPending ? (reanalyze.variables?.postIds ?? []) : [])
   const retry = (id: string) =>
     reanalyze.mutate(
@@ -206,6 +221,7 @@ export function PostsView({
         posts={posts}
         selected={selectedSet}
         onToggle={toggle}
+        onDelete={(id) => setDeleting({ id, open: true })}
         onRetry={retry}
         retryingIds={retrying}
         leading={provisional}
@@ -230,6 +246,12 @@ export function PostsView({
         allLoadedSelected={posts.length > 0 && selectedIds.length === posts.length}
         onSelectAll={() => selectAll(true)}
         onClear={() => setSelected(new Set())}
+      />
+      <DeletePostsDialog
+        postIds={deleting ? [deleting.id] : []}
+        open={deleting?.open ?? false}
+        onOpenChange={(open) => setDeleting((d) => d && { ...d, open })}
+        onDeleted={() => deleting && toggle(deleting.id, false)}
       />
       {body}
       {!searching && posts.length > 0 && (

@@ -9,6 +9,7 @@ export function PostGrid({
   posts,
   selected,
   onToggle,
+  onDelete,
   onRetry,
   retryingIds,
   leading,
@@ -17,6 +18,7 @@ export function PostGrid({
   posts: PostListItem[]
   selected: Set<string>
   onToggle: (id: string, selected: boolean) => void
+  onDelete: (id: string) => void
   onRetry: (id: string) => void
   retryingIds: Set<string>
   /** Cards provisórios dos links em análise, antes dos posts. */
@@ -34,6 +36,7 @@ export function PostGrid({
           selected={selected.has(p.id)}
           selecting={selected.size > 0}
           onSelectedChange={(v) => onToggle(p.id, v)}
+          onDelete={() => onDelete(p.id)}
           onRetry={() => onRetry(p.id)}
           retrying={retryingIds.has(p.id)}
           showPlatform={showPlatform}
