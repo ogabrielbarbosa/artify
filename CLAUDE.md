@@ -320,8 +320,6 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.
-- Aplicar na nuvem as migrations `20261019000001..0002` (`supabase db push`) e
-  conferir `select count(*) from account where social_profile_id is null` = 0.
 
 ## Processo de desenvolvimento (Superpowers)
 
