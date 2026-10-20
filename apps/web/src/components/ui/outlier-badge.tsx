@@ -33,13 +33,22 @@ export type OutlierBadgeProps = {
   size?: 'sm' | 'md' | 'lg'
   /** O que o score mede (`post_with_score.score_metric`); com ele o selo ganha a dica "por views" / "por engajamento". */
   metric?: ScoreMetricName
+  /** Só ícone + "3,8×" (card da Biblioteca); o nome da faixa vai para a dica no hover/foco. */
+  compact?: boolean
   className?: string
 }
 
 const METRIC_HINT: Record<ScoreMetricName, string> = { views: 'por views', engagement: 'por engajamento' }
 
 /** Faixa de desempenho do post contra a mediana da conta: "Viral · 5,2×". */
-export function OutlierBadge({ tier, score, size = 'md', metric, className }: OutlierBadgeProps) {
+export function OutlierBadge({
+  tier,
+  score,
+  size = 'md',
+  metric,
+  compact = false,
+  className,
+}: OutlierBadgeProps) {
   const key = tier ?? 'none'
   const { box, icon: Icon } = styles[key]
   const classes = cn(
@@ -48,6 +57,22 @@ export function OutlierBadge({ tier, score, size = 'md', metric, className }: Ou
     box,
     className,
   )
+  if (compact) {
+    const label = LABELS.outlierTier[key]
+    const hint = key === 'none' ? NO_BASELINE_HINT : metric ? METRIC_HINT[metric] : null
+    return (
+      <Tooltip content={hint ? `${label} · ${hint}` : label}>
+        <span
+          tabIndex={0}
+          aria-label={score === null || key === 'none' ? label : `${label} · ${formatMultiplier(score)}`}
+          className={cn(classes, focusRing)}
+        >
+          <Icon aria-hidden />
+          {key !== 'none' && (score === null ? label : formatMultiplier(score))}
+        </span>
+      </Tooltip>
+    )
+  }
   if (key === 'none') {
     return (
       <Tooltip content={NO_BASELINE_HINT}>
