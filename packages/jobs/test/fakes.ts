@@ -8,6 +8,8 @@ import {
   normalizeLiProfile,
   createLinkedInSource,
   normalizeRedditPost,
+  normalizeTweet,
+  parseGithubTrending,
   type AI,
   type Platform,
   type PlatformSource,
@@ -15,6 +17,9 @@ import {
   type Profile,
   type RedditPost,
   type RedditSource,
+  type TrendingRepo,
+  type TrendsSource,
+  type Tweet,
 } from '@repo/integrations'
 import type { AvatarStore } from '../src/avatars.js'
 import type { JobDeps, QueueName } from '../src/deps.js'
@@ -30,6 +35,13 @@ export const fixtureRedditPosts = (): RedditPost[] =>
   fixture('reddit-top')
     .map(normalizeRedditPost)
     .filter((p): p is RedditPost => p !== null)
+
+export const fixtureTweets = (): Tweet[] =>
+  fixture('tweets-search')
+    .map(normalizeTweet)
+    .filter((t): t is Tweet => t !== null)
+export const fixtureRepos = (): TrendingRepo[] =>
+  parseGithubTrending(readFileSync(new URL('../../integrations/fixtures/github-trending.html', import.meta.url), 'utf8'))
 
 export const fixtureLiProfile = (): Profile => normalizeLiProfile(fixture('li-profile')[0])!
 
@@ -129,6 +141,33 @@ export function fakeAI(
   }
 }
 
+export type FakeTrends = TrendsSource & {
+  calls: {
+    searchTweets: { queries: string[]; since: string; until: string; perQuery: number }[]
+    fetchGithubTrending: string[][]
+  }
+}
+
+/** Tweets e repos das fixtures (mesmos normalizers da produção); `failTweets`/`failGithub` fazem a fonte lançar. */
+export function fakeTrends(
+  opts: { tweets?: Tweet[]; repos?: TrendingRepo[]; failTweets?: boolean; failGithub?: boolean } = {},
+): FakeTrends {
+  const calls: FakeTrends['calls'] = { searchTweets: [], fetchGithubTrending: [] }
+  return {
+    calls,
+    async searchTweets(a) {
+      calls.searchTweets.push(a)
+      if (opts.failTweets) throw new Error('fakeTrends: tweets falharam')
+      return opts.tweets ?? fixtureTweets()
+    },
+    async fetchGithubTrending(languages) {
+      calls.fetchGithubTrending.push(languages)
+      if (opts.failGithub) throw new Error('fakeTrends: github falhou')
+      return opts.repos ?? fixtureRepos()
+    },
+  }
+}
+
 export type FakeAvatars = AvatarStore & {
   downloads: string[]
   puts: { path: string; contentType: string }[]
@@ -178,6 +217,7 @@ export function fakeDeps(
     platforms,
     instagram: platforms.instagram,
     reddit: fakeReddit(),
+    trends: fakeTrends(),
     ai: fakeAI(),
     avatars: fakeAvatars(),
     enqueue: async (queue, data) => {

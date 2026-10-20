@@ -35,3 +35,12 @@ export const DOWNLOAD_TIMEOUT_MS = 120_000
  * (`JobDeps.downloadMaxBytes`).
  */
 export const DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024
+
+// Pesquisa do dia
+export const RESEARCH_TWEETS_PER_QUERY = 30
+export const RESEARCH_REDDIT_PER_SUBREDDIT = 15
+export const RESEARCH_GITHUB_LANGUAGES = ['', 'python', 'typescript']
+/** Ideias dos N dias anteriores (dia de São Paulo) entram no prompt para não repetir. */
+export const RESEARCH_DEDUP_DAYS = 2
+/** Corte por engajamento antes da avaliação. */
+export const RESEARCH_MAX_ITEMS = { x: 120, reddit: 90, web: 20, github: 35 }

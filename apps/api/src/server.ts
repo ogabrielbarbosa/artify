@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
 import { createSql } from '@repo/db'
-import { createGemini, createPlatforms, createRedditSource } from '@repo/integrations'
+import { createGemini, createPlatforms, createRedditSource, createTrendsSource } from '@repo/integrations'
 import {
   bossEnqueue,
   createAvatarStore,
@@ -40,6 +40,7 @@ if (env.ENABLE_WORKERS) {
     sql,
     platforms: createPlatforms({ apifyToken: env.APIFY_TOKEN! }),
     reddit: createRedditSource(env.APIFY_TOKEN!),
+    trends: createTrendsSource(env.APIFY_TOKEN!),
     ai: ai!,
     avatars: createAvatarStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY! }),
     enqueue,
