@@ -74,6 +74,23 @@ describe('loadResearchContext', () => {
     expect(ctx.recentIdeaTitles.sort()).toEqual(['ideia de anteontem', 'ideia de ontem'])
   })
 
+  it('um post analisado por dois modelos conta uma vez, com a análise mais recente', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u, { kind: 'own', handle: 'doces2' })
+    const [p] = await db()
+      .insert(schema.post)
+      .values({ companyId: u.companyId, accountId, externalId: 'dup', format: 'reel', postedAt: new Date('2026-10-01T00:00:00Z') })
+      .returning({ id: schema.post.id })
+    await db()
+      .insert(schema.postAnalysis)
+      .values({ companyId: u.companyId, postId: p!.id, model: 'm1', topic: 'tema velho', topicSummary: 'r', createdAt: new Date('2026-10-02T00:00:00Z') })
+    await db()
+      .insert(schema.postAnalysis)
+      .values({ companyId: u.companyId, postId: p!.id, model: 'm2', topic: 'tema novo', topicSummary: 'r', createdAt: new Date('2026-10-03T00:00:00Z') })
+    const ctx = (await loadResearchContext(testSql(), u.companyId, TODAY))!
+    expect(ctx.topics).toEqual(['tema novo: r'])
+  })
+
   it('company sem nicho, bio nem tópicos → null', async () => {
     const u = await newCompany()
     await insertAccount(u, { kind: 'own' })
@@ -103,6 +120,25 @@ describe('planResearch', () => {
     expect(arg.text).toContain('bolo de pote')
     expect(arg.text).toContain('2026-10-20')
     expect(arg.system).toContain('Alguém construiu X')
+  })
+})
+
+describe('planResearch: limites', () => {
+  it('apara, descarta vazios e corta em 14 buscas no X, 3 de notícia e 6 subreddits', async () => {
+    const structured = vi.fn(async () => ({
+      subreddits: ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8'],
+      x_queries: [
+        ...Array.from({ length: 16 }, (_, i) => ({ archetype: 1, query: `  busca ${i}  ` })),
+        { archetype: 2, query: '   ' },
+      ],
+      web_queries: ['  n1 ', '', '   ', 'n2', 'n3', 'n4', 'n5'],
+      language_note: '',
+    }))
+    const plan = await planResearch(fakeAI({ structured: structured as any }), ctx, '2026-10-20')
+    expect(plan.subreddits).toEqual(['a1', 'b2', 'c3', 'd4', 'e5', 'f6'])
+    expect(plan.x_queries).toHaveLength(14)
+    expect(plan.x_queries[0]!.query).toBe('busca 0')
+    expect(plan.web_queries).toEqual(['n1', 'n2', 'n3'])
   })
 })
 

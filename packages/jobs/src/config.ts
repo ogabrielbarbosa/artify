@@ -44,3 +44,8 @@ export const RESEARCH_GITHUB_LANGUAGES = ['', 'python', 'typescript']
 export const RESEARCH_DEDUP_DAYS = 2
 /** Corte por engajamento antes da avaliação. */
 export const RESEARCH_MAX_ITEMS = { x: 120, reddit: 90, web: 20, github: 35 }
+/** Teto do plano do Gemini (ele às vezes passa do pedido). */
+export const RESEARCH_PLAN_MAX = { xQueries: 14, webQueries: 3, subreddits: 6 }
+/** Ideias por pesquisa e tamanho do texto de cada item enviado à avaliação. */
+export const RESEARCH_MAX_IDEAS = 10
+export const RESEARCH_EVAL_BODY_MAX = 600

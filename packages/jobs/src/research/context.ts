@@ -24,13 +24,12 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     .from(schema.account)
     .where(and(eq(schema.account.companyId, companyId), eq(schema.account.kind, 'own')))
   const analyses = await db
-    .select({ topic: schema.postAnalysis.topic, summary: schema.postAnalysis.topicSummary })
+    .select({ postId: schema.postAnalysis.postId, topic: schema.postAnalysis.topic, summary: schema.postAnalysis.topicSummary })
     .from(schema.postAnalysis)
     .innerJoin(schema.post, eq(schema.post.id, schema.postAnalysis.postId))
     .innerJoin(schema.account, eq(schema.account.id, schema.post.accountId))
     .where(and(eq(schema.postAnalysis.companyId, companyId), eq(schema.account.kind, 'own'), isNotNull(schema.postAnalysis.topic)))
     .orderBy(desc(schema.post.postedAt), desc(schema.postAnalysis.createdAt))
-    .limit(MAX_TOPICS)
   const recent = await db
     .select({ title: schema.researchIdea.title })
     .from(schema.researchIdea)
@@ -44,7 +43,10 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     )
 
   const niche = co?.niche?.trim() || null
-  const topics = analyses.map((a) => (a.summary?.trim() ? `${a.topic}: ${a.summary}` : a.topic!))
+  // `post_analysis` é versionado por modelo: um post pode aparecer duas vezes. Vale a análise mais recente (a 1ª da ordenação).
+  const latest = new Map<string, (typeof analyses)[number]>()
+  for (const a of analyses) if (!latest.has(a.postId)) latest.set(a.postId, a)
+  const topics = [...latest.values()].slice(0, MAX_TOPICS).map((a) => (a.summary?.trim() ? `${a.topic}: ${a.summary}` : a.topic!))
   if (!niche && topics.length === 0 && !accounts.some((a) => a.bio?.trim())) return null
   return { niche, accounts, topics, recentIdeaTitles: [...new Set(recent.map((r) => r.title))] }
 }

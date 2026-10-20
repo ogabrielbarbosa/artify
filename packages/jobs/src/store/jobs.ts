@@ -42,6 +42,14 @@ export async function startJob(sql: Sql, jobId: string, total: number): Promise<
     .where(eq(schema.job.id, jobId))
 }
 
+/** Marca `running` sem `total` (jobs de uma etapa só, como `research_day`); num retry, limpa o erro. */
+export async function markJobRunning(sql: Sql, jobId: string): Promise<void> {
+  await createServiceDb(sql)
+    .update(schema.job)
+    .set({ status: 'running', startedAt: dsql`coalesce(${schema.job.startedAt}, now())`, finishedAt: null, error: null })
+    .where(eq(schema.job.id, jobId))
+}
+
 /** Fecha como `succeeded` sem mexer em `total`/`progress` (jobs sem contagem, como `sync_profile`). */
 export async function finishJob(sql: Sql, jobId: string): Promise<void> {
   await createServiceDb(sql)

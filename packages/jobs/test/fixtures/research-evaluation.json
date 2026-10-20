@@ -1,0 +1,20 @@
+{
+  "ideas": [
+    { "title": "Tema A", "archetypes": [1], "decision": "make", "why": "Dá para mostrar na tela.", "angle": "Mostrar o passo a passo.", "refs": ["x1"] },
+    { "title": "Tema B", "archetypes": [2], "decision": "make", "why": "Lançamento de hoje.", "angle": "Reagir ao lançamento.", "refs": ["x2"] },
+    { "title": "Tema C", "archetypes": [3, 6], "decision": "make", "why": "Ferramenta grátis.", "angle": "Testar ao vivo.", "refs": ["x3"] },
+    { "title": "Tema D", "archetypes": [4], "decision": "maybe", "why": "Contrário ao senso comum.", "angle": "Pare de fazer assim.", "refs": ["r1"] },
+    { "title": "Tema E", "archetypes": [5], "decision": "maybe", "why": "Comparação clara.", "angle": "X contra Y.", "refs": ["r2"] },
+    { "title": "Tema F", "archetypes": [1], "decision": "make", "why": "Repo plug-and-play.", "angle": "Instalar em 1 minuto.", "refs": ["g1"] },
+    { "title": "Tema G", "archetypes": [6], "decision": "maybe", "why": "Nova capacidade.", "angle": "Agora dá para fazer.", "refs": ["g2"] },
+    { "title": "Tema H", "archetypes": [7], "decision": "make", "why": "Choque de mercado.", "angle": "Por que isso muda tudo.", "refs": ["r1", "x999"] },
+    { "title": "Tema fantasma", "archetypes": [8], "decision": "make", "why": "Ref inventado.", "angle": "Não deve existir.", "refs": ["x999"] },
+    { "title": "Tema J", "archetypes": [2], "decision": "maybe", "why": "Notícia do dia.", "angle": "Resumo rápido.", "refs": ["w1"] }
+  ],
+  "also_noted": [
+    { "title": "Anotado 1", "refs": ["x1"], "skip_reason": "Sem demo." },
+    { "title": "Anotado 2", "refs": ["r3", "x999"], "skip_reason": "Muito técnico." },
+    { "title": "Anotado 3", "refs": ["g3"], "skip_reason": "Já coberto." }
+  ],
+  "skipped_repeats": 4
+}

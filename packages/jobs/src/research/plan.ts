@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { AI } from '@repo/integrations'
+import { RESEARCH_PLAN_MAX } from '../config.js'
 import { ResearchPlan, type ResearchContext } from './types.js'
 
 // Como em analysis/analyze.ts: o build copia `src/research/prompts` para `dist/research/prompts`.
@@ -38,5 +39,14 @@ function contextText(ctx: ResearchContext, today: string): string {
 export async function planResearch(ai: AI, ctx: ResearchContext, today: string): Promise<ResearchPlan> {
   const plan = await ai.structured({ schema: ResearchPlan, system: PLAN_PROMPT, text: contextText(ctx, today) })
   const subreddits = [...new Set(plan.subreddits.map(normalizeSubreddit).filter((s): s is string => s !== null))]
-  return { ...plan, subreddits }
+  const x_queries = plan.x_queries
+    .map((q) => ({ ...q, query: q.query.trim() }))
+    .filter((q) => q.query !== '')
+  const web_queries = plan.web_queries.map((q) => q.trim()).filter((q) => q !== '')
+  return {
+    ...plan,
+    subreddits: subreddits.slice(0, RESEARCH_PLAN_MAX.subreddits),
+    x_queries: x_queries.slice(0, RESEARCH_PLAN_MAX.xQueries),
+    web_queries: web_queries.slice(0, RESEARCH_PLAN_MAX.webQueries),
+  }
 }
