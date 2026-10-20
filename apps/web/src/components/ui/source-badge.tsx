@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bookmark, Lightbulb, MessageSquare, Swords, UserRound } from 'lucide-react'
+import { Bookmark, Lightbulb, MessageSquare, Swords, Telescope, UserRound } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { CardSource } from '@/lib/labels'
 
@@ -9,6 +9,7 @@ const styles: Record<CardSource, { box: string; icon: LucideIcon }> = {
   own: { box: 'bg-brand-muted text-brand', icon: UserRound },
   reference: { box: 'bg-accent-surface text-text-secondary-fg', icon: Bookmark },
   free: { box: 'bg-accent-surface text-text-secondary-fg', icon: Lightbulb },
+  research: { box: 'bg-success-muted text-success', icon: Telescope },
 }
 
 /** De onde veio a ideia do card: "Inspiração · @fulano", "Reddit · r/x", "Ideia própria". */

@@ -87,8 +87,6 @@ export type RedditPostItem = {
   url: string | null
   subreddit: { name: string }
 }
-export type RedditPage = { items: RedditPostItem[]; total: number | null }
-export type RedditFilters = { subredditId?: string; period?: PeriodValue; minScore?: number }
 
 export const postsKey = (companyId: string) => ['posts', companyId] as const
 export const redditPostsKey = (companyId: string) => ['reddit-posts', companyId] as const
@@ -493,12 +491,15 @@ export function useReanalyzePosts(): UseMutationResult<{ jobIds: string[] }, Api
 /** Card da pipeline como a api devolve (Drizzle, camelCase); só o que as telas usam daqui. */
 export type ApiPipelineCard = { id: string; title: string; format: CardFormat; status: string }
 
+type CardSourceBase = { title: string; format: CardFormat; platform: Platform }
 export type CardSourceInput =
-  | { sourcePostId: string; sourceRedditPostId?: never; title: string; format: CardFormat; platform: Platform }
-  | { sourceRedditPostId: string; sourcePostId?: never; title: string; format: CardFormat; platform: Platform }
+  | (CardSourceBase & { sourcePostId: string; sourceRedditPostId?: never; sourceResearchIdeaId?: never })
+  | (CardSourceBase & { sourceRedditPostId: string; sourcePostId?: never; sourceResearchIdeaId?: never })
+  | (CardSourceBase & { sourceResearchIdeaId: string; sourcePostId?: never; sourceRedditPostId?: never })
 
 /**
- * Cria um card da pipeline a partir de um post (Instagram, LinkedIn ou Reddit; `platform` é a rede do card): `POST /v1/pipeline`.
+ * Cria um card da pipeline a partir de um post (Instagram, LinkedIn ou Reddit) ou de uma ideia da
+ * pesquisa do dia (`platform` é a rede do card): `POST /v1/pipeline`.
  * O core resolve o `source_type` pela fonte. `companyId` omitido = a company atuante.
  */
 export async function createCardFromSource(input: CardSourceInput, companyId?: string): Promise<ApiPipelineCard> {
@@ -517,61 +518,5 @@ export function useCreateCardFromSource(): UseMutationResult<ApiPipelineCard, Ap
   return useMutation<ApiPipelineCard, ApiError, CardSourceInput>({
     mutationFn: (input) => createCardFromSource(input, companyId),
     onSuccess: () => qc.invalidateQueries({ queryKey: pipelineKey(companyId) }),
-  })
-}
-
-async function fetchRedditPage(companyId: string, f: RedditFilters, page: number): Promise<RedditPage> {
-  let q = getSupabaseBrowser()
-    .from('reddit_post')
-    .select(
-      'id, subreddit_id, title, body, score, num_comments, posted_at, url, ' +
-        'subreddit:subreddit!reddit_post_company_id_subreddit_id_fkey!inner(name)',
-      { count: 'exact' },
-    )
-    .eq('company_id', companyId)
-  if (f.subredditId) q = q.eq('subreddit_id', f.subredditId)
-  if (f.minScore) q = q.gte('score', f.minScore)
-  if (f.period) {
-    const { from, to } = periodRange(f.period)
-    q = q.gte('posted_at', from.toISOString()).lt('posted_at', to.toISOString())
-  }
-  const start = page * PAGE_SIZE
-  const { data, error, count } = await q
-    .order('score', { ascending: false, nullsFirst: false })
-    .order('posted_at', { ascending: false, nullsFirst: false })
-    .order('id', { ascending: false })
-    .range(start, start + PAGE_SIZE - 1)
-  if (error) throw error
-  return { items: (data ?? []) as unknown as RedditPostItem[], total: count ?? null }
-}
-
-/** Posts do Reddit da company, por score, 40 por página. */
-export function useRedditPosts(companyId: string, f: RedditFilters): UseInfiniteQueryResult<InfiniteData<RedditPage>> {
-  return useInfiniteQuery({
-    queryKey: [...redditPostsKey(companyId), f],
-    queryFn: ({ pageParam }) => fetchRedditPage(companyId, f, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => (last.items.length === PAGE_SIZE ? pages.length : undefined),
-    enabled: Boolean(companyId),
-  })
-}
-
-/** Fim da última coleta do Reddit que deu certo ("Última coleta: hoje, 04:30"). */
-export function useLastRedditSync(companyId: string): UseQueryResult<string | null> {
-  return useQuery({
-    queryKey: ['jobs', 'last-reddit', companyId],
-    queryFn: async () => {
-      const { data, error } = await getSupabaseBrowser()
-        .from('job')
-        .select('finished_at')
-        .eq('company_id', companyId)
-        .eq('kind', 'sync_reddit')
-        .eq('status', 'succeeded')
-        .order('finished_at', { ascending: false, nullsFirst: false })
-        .limit(1)
-      if (error) throw error
-      return ((data ?? [])[0] as { finished_at: string | null } | undefined)?.finished_at ?? null
-    },
-    enabled: Boolean(companyId),
   })
 }

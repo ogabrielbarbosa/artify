@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "account": {
                   Row: {
-                    "avatar_path": string | null,"avatar_source_id": string | null,"bio": string | null,"category": string | null,"company_id": string,"created_at": string,"created_by": string | null,"creator_id": string | null,"display_name": string | null,"external_id": string | null,"external_url": string | null,"handle": string,"id": string,"is_business": boolean,"is_verified": boolean,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"platform_data": NonNullable<Json>,"status": Database["public"]['Enums']["account_status"]
+                    "avatar_path": string | null,"avatar_source_id": string | null,"bio": string | null,"category": string | null,"company_id": string,"created_at": string,"created_by": string | null,"creator_id": string | null,"display_name": string | null,"external_id": string | null,"external_url": string | null,"handle": string,"id": string,"is_business": boolean,"is_verified": boolean,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"platform_data": NonNullable<Json>,"social_profile_id": string | null,"status": Database["public"]['Enums']["account_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"avatar_source_id"?: string | null,"bio"?: string | null,"category"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"creator_id"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"external_url"?: string | null,"handle": string,"id"?: string,"is_business"?: boolean,"is_verified"?: boolean,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["account_status"]
+                    "avatar_path"?: string | null,"avatar_source_id"?: string | null,"bio"?: string | null,"category"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"creator_id"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"external_url"?: string | null,"handle": string,"id"?: string,"is_business"?: boolean,"is_verified"?: boolean,"kind": Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"social_profile_id"?: string | null,"status"?: Database["public"]['Enums']["account_status"]
                   }
                   Update: {
-                    "avatar_path"?: string | null,"avatar_source_id"?: string | null,"bio"?: string | null,"category"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"creator_id"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"external_url"?: string | null,"handle"?: string,"id"?: string,"is_business"?: boolean,"is_verified"?: boolean,"kind"?: Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["account_status"]
+                    "avatar_path"?: string | null,"avatar_source_id"?: string | null,"bio"?: string | null,"category"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"creator_id"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"external_url"?: string | null,"handle"?: string,"id"?: string,"is_business"?: boolean,"is_verified"?: boolean,"kind"?: Database["public"]['Enums']["account_kind"],"last_synced_at"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"social_profile_id"?: string | null,"status"?: Database["public"]['Enums']["account_status"]
                   }
                   Relationships: [
                     {
@@ -35,6 +35,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "creator"
       referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "account_social_profile_id_fkey"
+      columns: ["social_profile_id"]
+isOneToOne: false
+      referencedRelation: "social_profile"
+      referencedColumns: ["id"]
     }
                   ]
                 },"account_snapshot": {
@@ -215,14 +221,14 @@ isOneToOne: false
                   ]
                 },"pipeline_card": {
                   Row: {
-                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"published_post_id": string | null,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
+                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"published_post_id": string | null,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
+                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
+                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -267,6 +273,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profile"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pipeline_card_source_research_idea_fk"
+      columns: ["company_id","source_research_idea_id"]
+isOneToOne: false
+      referencedRelation: "research_idea"
+      referencedColumns: ["company_id","id"]
     }
                   ]
                 },"post": {
@@ -405,6 +417,104 @@ isOneToOne: false
       referencedColumns: ["company_id","id"]
     }
                   ]
+                },"research_idea": {
+                  Row: {
+                    "angle": string,"archetypes": (number)[],"company_id": string,"created_at": string,"decision": string,"id": string,"item_ids": (string)[],"rank": number,"run_id": string,"title": string,"why": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "angle": string,"archetypes": (number)[],"company_id": string,"created_at"?: string,"decision": string,"id"?: string,"item_ids": (string)[],"rank": number,"run_id": string,"title": string,"why": string
+                  }
+                  Update: {
+                    "angle"?: string,"archetypes"?: (number)[],"company_id"?: string,"created_at"?: string,"decision"?: string,"id"?: string,"item_ids"?: (string)[],"rank"?: number,"run_id"?: string,"title"?: string,"why"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "research_idea_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "research_idea_company_id_run_id_fkey"
+      columns: ["company_id","run_id"]
+isOneToOne: false
+      referencedRelation: "research_run"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"research_item": {
+                  Row: {
+                    "author": string | null,"body": string | null,"company_id": string,"created_at": string,"id": string,"metrics": NonNullable<Json>,"published_at": string | null,"run_id": string,"source": Database["public"]['Enums']["research_source"],"title": string | null,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author"?: string | null,"body"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"metrics"?: NonNullable<Json>,"published_at"?: string | null,"run_id": string,"source": Database["public"]['Enums']["research_source"],"title"?: string | null,"url": string
+                  }
+                  Update: {
+                    "author"?: string | null,"body"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"metrics"?: NonNullable<Json>,"published_at"?: string | null,"run_id"?: string,"source"?: Database["public"]['Enums']["research_source"],"title"?: string | null,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "research_item_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "research_item_company_id_run_id_fkey"
+      columns: ["company_id","run_id"]
+isOneToOne: false
+      referencedRelation: "research_run"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"research_run": {
+                  Row: {
+                    "also_noted": NonNullable<Json>,"company_id": string,"created_at": string,"created_by": string | null,"evaluated_count": number,"id": string,"job_id": string | null,"model": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"plan": NonNullable<Json>,"run_date": string,"skipped_repeats": number,"source_stats": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "also_noted"?: NonNullable<Json>,"company_id": string,"created_at"?: string,"created_by"?: string | null,"evaluated_count": number,"id"?: string,"job_id"?: string | null,"model": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"plan": NonNullable<Json>,"run_date": string,"skipped_repeats"?: number,"source_stats": NonNullable<Json>
+                  }
+                  Update: {
+                    "also_noted"?: NonNullable<Json>,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"evaluated_count"?: number,"id"?: string,"job_id"?: string | null,"model"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"plan"?: NonNullable<Json>,"run_date"?: string,"skipped_repeats"?: number,"source_stats"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "research_run_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "research_run_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "research_run_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "job"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"social_profile": {
+                  Row: {
+                    "avatar_path": string | null,"display_name": string | null,"external_id": string | null,"first_seen_at": string,"followers": number | null,"handle": string,"id": string,"last_seen_at": string,"platform": Database["public"]['Enums']["platform"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar_path"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"first_seen_at"?: string,"followers"?: number | null,"handle": string,"id"?: string,"last_seen_at"?: string,"platform": Database["public"]['Enums']["platform"]
+                  }
+                  Update: {
+                    "avatar_path"?: string | null,"display_name"?: string | null,"external_id"?: string | null,"first_seen_at"?: string,"followers"?: number | null,"handle"?: string,"id"?: string,"last_seen_at"?: string,"platform"?: Database["public"]['Enums']["platform"]
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"subreddit": {
                   Row: {
                     "company_id": string,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"name": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null
@@ -536,10 +646,15 @@ isOneToOne: false
 { Args: { "p_company_id": string,"p_embedding": string,"p_kind": Database["public"]['Enums']["account_kind"],"p_limit": number,"p_platform"?: Database["public"]['Enums']["platform"] }; Returns: {
               "post_id": string,"similarity": number
             }[]
+                           },
+"suggest_social_profiles":
+{ Args: { "p_company_id": string,"p_limit"?: number,"p_platform": Database["public"]['Enums']["platform"] }; Returns: {
+              "company_count": number,"display_name": string,"handle": string,"platform": Database["public"]['Enums']["platform"],"score": number,"social_profile_id": string
+            }[]
                            }
           }
           Enums: {
-            "account_kind": "own"|"rival"|"reference","account_status": "active"|"not_found"|"paused","analysis_status": "pending"|"done"|"failed","card_format": "reel"|"carousel"|"text"|"image"|"document"|"video","card_source": "own"|"rival"|"reference"|"reddit"|"free","card_status": "idea"|"script"|"ready"|"published","company_role": "owner"|"admin"|"member","creator_kind": "own"|"rival","job_status": "queued"|"running"|"succeeded"|"failed","origin": "web"|"mcp"|"automation"|"api","platform": "instagram"|"linkedin","post_format": "reel"|"carousel"|"image"|"text"|"document"|"video"
+            "account_kind": "own"|"rival"|"reference","account_status": "active"|"not_found"|"paused","analysis_status": "pending"|"done"|"failed","card_format": "reel"|"carousel"|"text"|"image"|"document"|"video","card_source": "own"|"rival"|"reference"|"reddit"|"free"|"research","card_status": "idea"|"script"|"ready"|"published","company_role": "owner"|"admin"|"member","creator_kind": "own"|"rival","job_status": "queued"|"running"|"succeeded"|"failed","origin": "web"|"mcp"|"automation"|"api","platform": "instagram"|"linkedin","post_format": "reel"|"carousel"|"image"|"text"|"document"|"video","research_source": "x"|"reddit"|"web"|"github"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -655,7 +770,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_kind": ["own", "rival", "reference"],"account_status": ["active", "not_found", "paused"],"analysis_status": ["pending", "done", "failed"],"card_format": ["reel", "carousel", "text", "image", "document", "video"],"card_source": ["own", "rival", "reference", "reddit", "free"],"card_status": ["idea", "script", "ready", "published"],"company_role": ["owner", "admin", "member"],"creator_kind": ["own", "rival"],"job_status": ["queued", "running", "succeeded", "failed"],"origin": ["web", "mcp", "automation", "api"],"platform": ["instagram", "linkedin"],"post_format": ["reel", "carousel", "image", "text", "document", "video"]
+            "account_kind": ["own", "rival", "reference"],"account_status": ["active", "not_found", "paused"],"analysis_status": ["pending", "done", "failed"],"card_format": ["reel", "carousel", "text", "image", "document", "video"],"card_source": ["own", "rival", "reference", "reddit", "free", "research"],"card_status": ["idea", "script", "ready", "published"],"company_role": ["owner", "admin", "member"],"creator_kind": ["own", "rival"],"job_status": ["queued", "running", "succeeded", "failed"],"origin": ["web", "mcp", "automation", "api"],"platform": ["instagram", "linkedin"],"post_format": ["reel", "carousel", "image", "text", "document", "video"],"research_source": ["x", "reddit", "web", "github"]
           }
         }
 } as const

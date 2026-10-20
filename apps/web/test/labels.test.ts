@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clientLabel } from '@repo/core/mcp-prompts'
-import { assistantLabel, LABELS, originLabel } from '../src/lib/labels'
+import { ARCHETYPE_NAMES } from '@repo/core'
+import { ARCHETYPE_LABELS, assistantLabel, LABELS, originLabel, researchErrorLabel } from '../src/lib/labels'
 
 describe('LABELS', () => {
   it('é exatamente a tabela do mapa de telas', () => {
@@ -35,7 +36,7 @@ describe('LABELS', () => {
         document: 'Documento',
         video: 'Vídeo',
       },
-      cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre' },
+      cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre', research: 'Pesquisa do dia' },
       jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou' },
       jobKind: {
         ingest_account: 'Coleta inicial',
@@ -44,7 +45,10 @@ describe('LABELS', () => {
         sync_reddit: 'Reddit',
         reanalyze_post: 'Reanálise',
         sync_profile: 'Atualização do perfil',
+        research_day: 'Pesquisa do dia',
       },
+      researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
+      researchDecision: { make: 'Fazer', maybe: 'Talvez' },
     })
   })
 
@@ -72,5 +76,17 @@ describe('assistantLabel', () => {
     expect(assistantLabel('claude-ai')).toBe('Claude')
     expect(assistantLabel('  ')).toBe('Assistente')
     expect(assistantLabel(null)).toBe('Assistente')
+  })
+})
+
+describe('pesquisa do dia', () => {
+  it('arquétipos com os mesmos nomes do core (e do MCP)', () => {
+    expect(ARCHETYPE_LABELS).toEqual(ARCHETYPE_NAMES)
+  })
+
+  it('erro do job em texto', () => {
+    expect(researchErrorLabel('retries_exhausted: all_sources_failed')).toBe('Nenhuma fonte respondeu. Tente de novo em alguns minutos.')
+    expect(researchErrorLabel('no_context')).toMatch(/nicho em Configurações/)
+    expect(researchErrorLabel('retries_exhausted: 503')).toMatch(/várias tentativas/)
   })
 })
