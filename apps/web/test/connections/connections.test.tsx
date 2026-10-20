@@ -2,11 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), search: '' }))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/conexoes',
   useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }))
 
 type Row = Record<string, unknown>
@@ -255,6 +255,7 @@ beforeEach(() => {
   db.filters = []
   nav.push.mockReset()
   nav.replace.mockReset()
+  nav.search = ''
 })
 
 afterEach(() => {
@@ -696,38 +697,145 @@ describe('Conexões por pessoa', () => {
     expect(within(card).queryByRole('button', { name: '+ LinkedIn' })).not.toBeInTheDocument()
   })
 
-  it('adicionar rival aceita nome e mais de um link: a primeira conta cria a pessoa, as outras entram nela', async () => {
+  it('não há mais o formulário inline', async () => {
     db.account.push(account('clinicasorriso', 'own'))
-    const user = await renderPage()
+    await renderPage()
 
-    await user.type(await screen.findByLabelText('Nome do perfil (opcional)'), 'Dra. Juliana')
-    await user.type(screen.getByLabelText('@ ou links do perfil'), '@dra.juliana linkedin.com/in/juliana-smile')
-    await user.click(screen.getByRole('button', { name: 'Adicionar perfil' }))
-
-    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
-    const [first, second] = callsTo('POST', '/v1/accounts').map(bodyOf)
-    expect(first).toEqual({ input: '@dra.juliana', kind: 'rival', displayName: 'Dra. Juliana' })
-    expect(second).toMatchObject({ input: 'linkedin.com/in/juliana-smile', kind: 'rival', creatorId: expect.any(String) })
-    expect(await screen.findByRole('article', { name: 'Dra. Juliana' })).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Perfis de inspiração' })
+    expect(screen.queryByLabelText('Nome do perfil (opcional)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('@ ou links do perfil')).not.toBeInTheDocument()
   })
 
-  it('reenviar o link que faltou entra na mesma pessoa, sem criar outra', async () => {
+  it('o botão Adicionar perfis abre o drawer, também no estado vazio', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     const user = await renderPage()
 
-    await user.type(await screen.findByLabelText('Nome do perfil (opcional)'), 'Dra. Juliana')
-    const links = screen.getByLabelText('@ ou links do perfil')
-    await user.type(links, '@dra.juliana linkedin.com/in/falha')
-    await user.click(screen.getByRole('button', { name: 'Adicionar perfil' }))
-    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
-    await waitFor(() => expect(links).toHaveValue('linkedin.com/in/falha'))
-    const created = (bodyOf(callsTo('POST', '/v1/accounts')[1]!) as { creatorId: string }).creatorId
+    // Sem rivais: o botão fica dentro do estado vazio.
+    const empty = (await screen.findByText('Adicione perfis de inspiração para comparar e achar ideias')).parentElement!
+    await user.click(within(empty).getByRole('button', { name: 'Adicionar perfis' }))
+    expect(await screen.findByRole('dialog', { name: 'Adicionar perfis de inspiração' })).toBeInTheDocument()
+  })
 
-    await user.clear(links)
-    await user.type(links, 'linkedin.com/in/juliana-smile')
-    await user.click(screen.getByRole('button', { name: 'Adicionar perfil' }))
-    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(3))
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[2]!)).toMatchObject({ input: 'linkedin.com/in/juliana-smile', creatorId: created })
+  it('o botão Adicionar perfis fica embaixo da lista quando há rivais', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.account.push(account('dra.julianasmile', 'rival', { display_name: 'Dra. Juliana' }))
+    const user = await renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Perfis de inspiração' })
+    const card = await within(section).findByRole('article', { name: 'Dra. Juliana' })
+    const button = within(section).getByRole('button', { name: 'Adicionar perfis' })
+    expect(card.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(button)
+    expect(await screen.findByRole('dialog', { name: 'Adicionar perfis de inspiração' })).toBeInTheDocument()
+  })
+
+  async function openDrawer() {
+    db.account.push(account('clinicasorriso', 'own'))
+    const user = await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Adicionar perfis' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar perfis de inspiração' })
+    return { user, dialog }
+  }
+  const linesOf = (dialog: HTMLElement) => within(dialog).getAllByLabelText(/^Perfil \d+$/) as HTMLInputElement[]
+
+  it('Enter cria linha nova focada; Backspace em linha vazia volta', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.click(within(dialog).getByLabelText('Perfil 1'))
+    await user.keyboard('@a{Enter}')
+    expect(linesOf(dialog)).toHaveLength(2)
+    expect(within(dialog).getByLabelText('Perfil 2')).toHaveFocus()
+
+    await user.keyboard('{Backspace}')
+    expect(linesOf(dialog)).toHaveLength(1)
+    expect(within(dialog).getByLabelText('Perfil 1')).toHaveFocus()
+    expect(within(dialog).getByLabelText('Perfil 1')).toHaveValue('@a')
+  })
+
+  it('colar uma lista vira uma linha por perfil', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.click(within(dialog).getByLabelText('Perfil 1'))
+    await user.paste('@a\n@b, @c')
+    expect(linesOf(dialog).map((i) => i.value)).toEqual(['@a', '@b', '@c', ''])
+  })
+
+  it('rede padrão vem do ?rede=', async () => {
+    nav.search = 'rede=linkedin'
+    const { dialog } = await openDrawer()
+
+    const group = within(dialog).getByRole('radiogroup', { name: 'Rede' })
+    expect(within(group).getByRole('radio', { name: 'LinkedIn' })).toBeChecked()
+    expect(within(dialog).getByLabelText('Perfil 1')).toHaveAttribute('placeholder', 'linkedin.com/in/nome')
+  })
+
+  it('envia uma por vez sem nome nem pessoa', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.click(within(dialog).getByLabelText('Perfil 1'))
+    await user.keyboard('@a{Enter}@b')
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar 2 perfis' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
+    expect(callsTo('POST', '/v1/accounts').map(bodyOf)).toEqual([
+      { input: '@a', kind: 'rival' },
+      { input: '@b', kind: 'rival' },
+    ])
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Adicionar perfis de inspiração' })).not.toBeInTheDocument())
+    expect((await screen.findAllByText('2 perfis adicionados. Coletando os posts.')).length).toBeGreaterThan(0)
+  })
+
+  it('no LinkedIn, identificador puro é enviado como link', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.click(within(dialog).getByRole('radio', { name: 'LinkedIn' }))
+    await user.type(within(dialog).getByLabelText('Perfil 1'), 'juliana-smile')
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar 1 perfil' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({
+      input: 'https://www.linkedin.com/in/juliana-smile',
+      kind: 'rival',
+    })
+  })
+
+  it('falha parcial mantém só as que falharam, com o erro da api', async () => {
+    db.account.push(account('b', 'rival'))
+    const { user, dialog } = await openDrawer()
+
+    await user.click(within(dialog).getByLabelText('Perfil 1'))
+    await user.keyboard('@a{Enter}@b')
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar 2 perfis' }))
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(2))
+    expect(await within(dialog).findByText('Essa conta já foi adicionada')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Adicionar perfis de inspiração' })).toBeInTheDocument()
+    expect(linesOf(dialog).map((i) => i.value)).toEqual(['@b', ''])
+    expect((await screen.findAllByText('1 perfil adicionado. Coletando os posts.')).length).toBeGreaterThan(0)
+  })
+
+  it('linha inválida bloqueia o envio e mostra o erro', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.type(within(dialog).getByLabelText('Perfil 1'), 'instagram.com/p/x')
+    await user.tab()
+    expect(await within(dialog).findByText('Não reconhecemos esse perfil')).toBeInTheDocument()
+    const submit = within(dialog).getByRole('button', { name: 'Adicionar 0 perfis' })
+    expect(submit).toBeDisabled()
+    await user.click(submit)
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
+  })
+
+  it('clicar duas vezes não duplica', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.type(within(dialog).getByLabelText('Perfil 1'), '@a')
+    const submit = within(dialog).getByRole('button', { name: 'Adicionar 1 perfil' })
+    await user.dblClick(submit)
+
+    await waitFor(() => expect(callsTo('POST', '/v1/accounts')).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Adicionar perfis de inspiração' })).not.toBeInTheDocument())
+    expect(callsTo('POST', '/v1/accounts')).toHaveLength(1)
   })
 
   it('remover a pessoa diz quantas contas e posts saem e chama DELETE /v1/creators/:id', async () => {

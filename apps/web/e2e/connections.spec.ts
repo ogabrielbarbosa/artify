@@ -72,3 +72,21 @@ test('Conexões: o perfil só analisado fica em Perfis de inspiração, com Acom
   await expect(analyzed.getByRole('button', { name: `@${f.reference}`, exact: true })).toBeVisible()
   await expect(analyzed.getByRole('button', { name: `Acompanhar @${f.reference}` })).toBeVisible()
 })
+
+test('Conexões: adicionar dois perfis de inspiração pelo drawer', async ({ page }) => {
+  await page.goto('/conexoes')
+  const section = page.getByRole('region', { name: 'Perfis de inspiração' })
+  await section.getByRole('button', { name: 'Adicionar perfis' }).click()
+
+  const drawer = page.getByRole('dialog', { name: 'Adicionar perfis de inspiração' })
+  await drawer.getByLabel('Perfil 1').click()
+  await page.keyboard.type('@e2e_drawer_a')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('@e2e_drawer_b')
+  await drawer.getByRole('button', { name: 'Adicionar 2 perfis' }).click()
+  await expect(drawer).toHaveCount(0)
+
+  // Sem workers os jobs ficam na fila, mas as contas já aparecem como cartões.
+  await expect(section.getByRole('article').filter({ hasText: '@e2e_drawer_a' })).toBeVisible()
+  await expect(section.getByRole('article').filter({ hasText: '@e2e_drawer_b' })).toBeVisible()
+})
