@@ -347,11 +347,10 @@ http://127.0.0.1:55323 ou o da nuvem),
 
 ### Pendente antes de produção (pesquisa do dia)
 
-- Aplicar na nuvem a migration `20261020000001` (`supabase db push`). Antes,
-  conferir que nenhum `pipeline_card` tem duas fontes preenchidas: o check
-  `pipeline_card_single_source` não é `NOT VALID`, então o push falha se houver.
-- Redeploy de api, mcp e web a partir deste branch junto com o push (os workers
-  antigos ainda agendam `daily_reddit`; as rotas/tools de subreddit saíram).
+- Migration `20261020000001` já aplicada na nuvem (2026-10-20). Ela só soma:
+  código antigo (`main`) contra a nuvem continua funcionando, mas os workers
+  dele seguem rodando `daily_reddit` até o api subir deste branch.
+- Deploy de api, mcp e web a partir deste branch.
 - Gravar fixtures reais de tweets e do HTML do GitHub Trending (`TWEET_QUERY`).
 - Rodar "Pesquisar agora" com chaves reais e conferir o Top 10 e os links.
 
