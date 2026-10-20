@@ -1,0 +1,150 @@
+[
+  {
+    "type": "tweet",
+    "id": "1980000000000000001",
+    "url": "https://x.com/devana/status/1980000000000000001",
+    "twitterUrl": "https://twitter.com/devana/status/1980000000000000001",
+    "text": "Alguém construiu um app inteiro com Claude Code em um fim de…",
+    "author": {
+      "userName": "devana",
+      "name": "Devana"
+    },
+    "likeCount": 5400,
+    "retweetCount": 820,
+    "replyCount": 143,
+    "bookmarkCount": 2100,
+    "quoteCount": 64,
+    "viewCount": 310000,
+    "createdAt": "Wed Oct 15 12:00:00 +0000 2026",
+    "isRetweet": false,
+    "searchTerm": "claude code min_faves:200",
+    "fullText": "Alguém construiu um app inteiro com Claude Code em um fim de semana e abriu o código. Thread com o passo a passo."
+  },
+  {
+    "type": "tweet",
+    "id": "1980000000000000002",
+    "url": "https://x.com/joaotech/status/1980000000000000002",
+    "twitterUrl": "https://twitter.com/joaotech/status/1980000000000000002",
+    "text": "Claude Code agora roda subagentes em paralelo. Testei em um …",
+    "author": {
+      "userName": "joaotech",
+      "name": "Joaotech"
+    },
+    "likeCount": 3100,
+    "retweetCount": 410,
+    "replyCount": 88,
+    "bookmarkCount": 950,
+    "quoteCount": 31,
+    "viewCount": 190000,
+    "createdAt": "Wed Oct 15 14:30:12 +0000 2026",
+    "isRetweet": false,
+    "searchTerm": "claude code min_faves:200",
+    "fullText": "Claude Code agora roda subagentes em paralelo. Testei em um monorepo grande."
+  },
+  {
+    "type": "tweet",
+    "id": "1980000000000000003",
+    "url": "https://x.com/mari_dev/status/1980000000000000003",
+    "twitterUrl": "https://twitter.com/mari_dev/status/1980000000000000003",
+    "text": "Dica: peça ao Claude Code para escrever o plano antes do código.",
+    "author": {
+      "userName": "mari_dev",
+      "name": "Mari_Dev"
+    },
+    "likeCount": 1200,
+    "retweetCount": 150,
+    "replyCount": 40,
+    "bookmarkCount": 600,
+    "quoteCount": 9,
+    "viewCount": null,
+    "createdAt": "Wed Oct 15 16:45:00 +0000 2026",
+    "isRetweet": false,
+    "searchTerm": "claude code min_faves:200"
+  },
+  {
+    "type": "tweet",
+    "id": "1980000000000000004",
+    "url": "https://x.com/oss_daily/status/1980000000000000004",
+    "twitterUrl": "https://twitter.com/oss_daily/status/1980000000000000004",
+    "text": "Ferramenta gratuita que transforma PDFs em perguntas e respo…",
+    "author": {
+      "userName": "oss_daily",
+      "name": "Oss_Daily"
+    },
+    "likeCount": 2600,
+    "retweetCount": 380,
+    "replyCount": 57,
+    "bookmarkCount": 1700,
+    "quoteCount": 22,
+    "viewCount": 98000,
+    "createdAt": "Wed Oct 15 09:10:45 +0000 2026",
+    "isRetweet": false,
+    "searchTerm": "open source ai tool min_faves:100",
+    "fullText": "Ferramenta gratuita que transforma PDFs em perguntas e respostas, 100% local."
+  },
+  {
+    "type": "tweet",
+    "id": "1980000000000000005",
+    "url": "https://x.com/labnews/status/1980000000000000005",
+    "twitterUrl": "https://twitter.com/labnews/status/1980000000000000005",
+    "text": "A empresa lançou um modelo aberto que roda no notebook. Benc…",
+    "author": {
+      "userName": "labnews",
+      "name": "Labnews"
+    },
+    "likeCount": 8800,
+    "retweetCount": 1900,
+    "replyCount": 420,
+    "bookmarkCount": 3200,
+    "quoteCount": 150,
+    "viewCount": 1200000,
+    "createdAt": "Wed Oct 15 11:20:30 +0000 2026",
+    "isRetweet": false,
+    "searchTerm": "open source ai tool min_faves:100",
+    "fullText": "A empresa lançou um modelo aberto que roda no notebook. Benchmarks abaixo."
+  },
+  {
+    "type": "tweet",
+    "id": "1980000000000000007",
+    "url": "https://x.com/amplifier/status/1980000000000000007",
+    "twitterUrl": "https://twitter.com/amplifier/status/1980000000000000007",
+    "text": "RT @labnews: A empresa lançou um modelo aberto que roda no notebook.",
+    "author": {
+      "userName": "amplifier",
+      "name": "Amplifier"
+    },
+    "likeCount": 0,
+    "retweetCount": 0,
+    "replyCount": 0,
+    "bookmarkCount": 0,
+    "quoteCount": 0,
+    "viewCount": 5000,
+    "createdAt": "Wed Oct 15 11:45:00 +0000 2026",
+    "isRetweet": true,
+    "searchTerm": "open source ai tool min_faves:100"
+  },
+  {
+    "type": "tweet",
+    "id": "1980000000000000006",
+    "url": "https://x.com/fun_bot/status/1980000000000000006",
+    "twitterUrl": "https://twitter.com/fun_bot/status/1980000000000000006",
+    "text": "Automação divertida: um script que responde e-mails com meme…",
+    "author": {
+      "userName": "fun_bot",
+      "name": "Fun_Bot"
+    },
+    "likeCount": 900,
+    "retweetCount": 70,
+    "replyCount": 12,
+    "bookmarkCount": 120,
+    "quoteCount": 3,
+    "viewCount": 24000,
+    "createdAt": "Wed Oct 15 18:05:59 +0000 2026",
+    "isRetweet": false,
+    "searchTerm": "open source ai tool min_faves:100",
+    "fullText": "Automação divertida: um script que responde e-mails com memes."
+  },
+  {
+    "noResults": true
+  }
+]
