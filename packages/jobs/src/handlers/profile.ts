@@ -83,7 +83,8 @@ export async function refreshProfile(
       status: dsql`case when ${schema.account.status} = 'not_found' then 'active'::account_status else ${schema.account.status} end`,
     })
     .where(where)
-  await catalogProfile(deps.sql, {
+  await nameCreatorFromProfile(db, a.accountId, account.handle, profile.displayName)
+  await catalogSafely(deps, {
     accountId: a.accountId,
     platform: account.platform,
     handle: account.handle,
@@ -92,4 +93,57 @@ export async function refreshProfile(
     seenAt: capturedAt,
   })
   return 'ok'
+}
+
+/**
+ * A pessoa nasce com o @ como nome (o drawer não pede nome): com o nome do
+ * perfil em mãos, troca. Só quando o nome atual ainda é o @, para nunca
+ * sobrescrever um nome dado à mão. Conta `reference` não tem pessoa.
+ */
+async function nameCreatorFromProfile(
+  db: ReturnType<typeof createServiceDb>,
+  accountId: string,
+  handle: string,
+  displayName: string | null,
+) {
+  const name = displayName?.trim()
+  if (!name) return
+  const creatorId = db
+    .select({ id: schema.account.creatorId })
+    .from(schema.account)
+    .where(eq(schema.account.id, accountId))
+  await db
+    .update(schema.creator)
+    .set({ displayName: name })
+    .where(and(eq(schema.creator.id, creatorId), eq(schema.creator.displayName, handle)))
+}
+
+/** Conflito de concorrência entre refreshes (mesmo @ ou mesmo external_id): vale uma nova tentativa. */
+const RETRYABLE = new Set(['23505', '40P01'])
+function pgCode(err: unknown): string | undefined {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null
+  const code = e?.code ?? e?.cause?.code
+  return typeof code === 'string' ? code : undefined
+}
+
+/**
+ * O catálogo é um efeito colateral da coleta: conflito tenta de novo uma vez;
+ * se ainda falhar, loga e segue (a conta e o snapshot já foram gravados, e a
+ * próxima coleta completa o catálogo).
+ */
+async function catalogSafely(deps: JobDeps, input: Parameters<typeof catalogProfile>[1]) {
+  try {
+    await catalogProfile(deps.sql, input)
+  } catch (err) {
+    if (RETRYABLE.has(pgCode(err) ?? '')) {
+      try {
+        await catalogProfile(deps.sql, input)
+        return
+      } catch (again) {
+        console.error(`catálogo de perfis da conta ${input.accountId}:`, again)
+        return
+      }
+    }
+    console.error(`catálogo de perfis da conta ${input.accountId}:`, err)
+  }
 }

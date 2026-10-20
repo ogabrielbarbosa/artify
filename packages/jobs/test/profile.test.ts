@@ -209,6 +209,44 @@ describe('refreshProfile', () => {
     expect((await getAccount(paused.accountId)).status).toBe('paused')
   })
 
+  it('pessoa com o @ como nome ganha o nome do perfil; renomeada à mão fica como está', async () => {
+    const u = await newCompany()
+    const byHandle = await insertAccount(u, { kind: 'rival', handle: 'dra.julianasmile' })
+    const renamed = await insertAccount(u, { kind: 'rival', handle: 'outra.clinica' })
+    const creatorOf = async (accountId: string) => (await getAccount(accountId)).creatorId!
+    await db()
+      .update(schema.creator)
+      .set({ displayName: 'dra.julianasmile' })
+      .where(eq(schema.creator.id, await creatorOf(byHandle)))
+    await db()
+      .update(schema.creator)
+      .set({ displayName: 'Clínica da Ana' })
+      .where(eq(schema.creator.id, await creatorOf(renamed)))
+    const deps = fakeDeps({ instagram: fakeInstagram({ profile: profile({ displayName: 'Dra. Juliana' }) }) })
+
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId: byHandle })).toBe('ok')
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId: renamed })).toBe('ok')
+
+    const nameOf = async (accountId: string) =>
+      (await db().select().from(schema.creator).where(eq(schema.creator.id, await creatorOf(accountId))))[0]!.displayName
+    expect(await nameOf(byHandle)).toBe('Dra. Juliana')
+    expect(await nameOf(renamed)).toBe('Clínica da Ana')
+  })
+
+  it('perfil sem nome não apaga o nome da pessoa; conta reference (sem pessoa) passa', async () => {
+    const u = await newCompany()
+    const rival = await insertAccount(u, { kind: 'rival', handle: 'semnome' })
+    const ref = await insertAccount(u, { kind: 'reference', handle: 'referencia' })
+    const creatorId = (await getAccount(rival)).creatorId!
+    await db().update(schema.creator).set({ displayName: 'semnome' }).where(eq(schema.creator.id, creatorId))
+    const deps = fakeDeps({ instagram: fakeInstagram({ profile: profile({ displayName: '' }) }) })
+
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId: rival })).toBe('ok')
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId: ref })).toBe('ok')
+    const [c] = await db().select().from(schema.creator).where(eq(schema.creator.id, creatorId))
+    expect(c!.displayName).toBe('semnome')
+  })
+
   it('conta removida → account_deleted', async () => {
     const u = await newCompany()
     const deps = fakeDeps()
