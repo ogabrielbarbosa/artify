@@ -1,0 +1,20 @@
+{
+  "text": "Resumo do dia: a OpenAI lançou um agente novo e o TechCrunch cobriu. Mais detalhes em https://inventado.com/materia.",
+  "candidates": [
+    {
+      "groundingMetadata": {
+        "webSearchQueries": ["novidades de IA hoje"],
+        "groundingChunks": [
+          { "web": { "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA", "title": "techcrunch.com" } },
+          { "web": { "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/BBB", "title": "theverge.com" } },
+          { "web": { "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/CCC", "title": "wired.com" } }
+        ],
+        "groundingSupports": [
+          { "segment": { "startIndex": 0, "endIndex": 40, "text": "A OpenAI lançou um agente novo." }, "groundingChunkIndices": [0, 1] },
+          { "segment": { "startIndex": 41, "endIndex": 80, "text": "O agente roda tarefas no navegador." }, "groundingChunkIndices": [0] },
+          { "segment": { "startIndex": 81, "endIndex": 120, "text": "A Wired comparou com concorrentes." }, "groundingChunkIndices": [2] }
+        ]
+      }
+    }
+  ]
+}

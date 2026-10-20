@@ -118,4 +118,12 @@ describe('createTrendsSource.fetchGithubTrending', () => {
     const src = createTrendsSource('t', { fetch: fetch as any })
     await expect(src.fetchGithubTrending([''])).rejects.toThrow(/429/)
   })
+
+  it('envia user-agent e signal de timeout', async () => {
+    const fetch = vi.fn().mockResolvedValue(ok(html))
+    await createTrendsSource('t', { fetch: fetch as any }).fetchGithubTrending([''])
+    const init = fetch.mock.calls[0]![1]
+    expect(init.headers['user-agent']).toBe('autor-ai-research')
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
 })

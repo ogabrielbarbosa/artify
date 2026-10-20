@@ -45,7 +45,10 @@ export function createTrendsSource(
       const seen = new Map<string, TrendingRepo>()
       for (const lang of languages) {
         const url = `https://github.com/trending${lang ? `/${encodeURIComponent(lang)}` : ''}?since=daily`
-        const res = await doFetch(url, { headers: { accept: 'text/html' } })
+        const res = await doFetch(url, {
+          headers: { accept: 'text/html', 'user-agent': 'autor-ai-research' },
+          signal: AbortSignal.timeout(15_000),
+        })
         if (!res.ok) throw new Error(`GitHub Trending respondeu ${res.status} (${url})`)
         for (const repo of parseGithubTrending(await res.text())) {
           if (!seen.has(repo.fullName)) seen.set(repo.fullName, repo)

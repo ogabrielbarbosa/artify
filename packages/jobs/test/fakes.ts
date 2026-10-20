@@ -106,7 +106,12 @@ export function fakeReddit(posts: RedditPost[] = fixtureRedditPosts()): RedditSo
 }
 
 export function fakeAI(
-  opts: { structured?: AI['structured']; embed?: AI['embed']; analysisModel?: string } = {},
+  opts: {
+    structured?: AI['structured']
+    embed?: AI['embed']
+    searchWeb?: AI['searchWeb']
+    analysisModel?: string
+  } = {},
 ): AI {
   return {
     analysisModel: opts.analysisModel ?? 'fake-model',
@@ -116,6 +121,11 @@ export function fakeAI(
         throw new Error('fakeAI.structured não configurado')
       }),
     embed: opts.embed ?? (async () => Array.from({ length: 1536 }, () => 0)),
+    searchWeb:
+      opts.searchWeb ??
+      (async () => {
+        throw new Error('fakeAI.searchWeb não configurado')
+      }),
   }
 }
 

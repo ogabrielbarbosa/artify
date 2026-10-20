@@ -34,7 +34,17 @@ export interface AI {
   }): Promise<T>
   /** Vetor de 1536 dimensões. */
   embed(text: string): Promise<number[]>
+  /**
+   * Busca na web com Google Search grounding. `summary` é o texto do modelo (pode citar
+   * qualquer coisa); `sources` vêm só da groundingMetadata, com a URL final já resolvida.
+   */
+  searchWeb(query: string): Promise<WebSearchResult>
   readonly analysisModel: string
+}
+
+export type WebSearchResult = {
+  summary: string
+  sources: { url: string; title: string | null; snippet: string | null }[]
 }
 
 export type GeminiOptions = {
@@ -44,6 +54,8 @@ export type GeminiOptions = {
   inlineMaxBytes?: number
   pollIntervalMs?: number
   uploadTimeoutMs?: number
+  /** Só para testes: resolve os redirects do grounding (padrão o `fetch` global). */
+  fetch?: typeof fetch
 }
 
 export function createGemini(opts: GeminiOptions): AI {
@@ -51,6 +63,17 @@ export function createGemini(opts: GeminiOptions): AI {
   const inlineMax = opts.inlineMaxBytes ?? GEMINI_INLINE_MAX_REQUEST_BYTES
   const pollMs = opts.pollIntervalMs ?? 2000
   const timeoutMs = opts.uploadTimeoutMs ?? 5 * 60_000
+  const doFetch = opts.fetch ?? fetch
+
+  /** A groundingMetadata traz um redirect da Google; o `Location` é o site de verdade. Falhou, fica o redirect. */
+  async function resolveRedirect(uri: string): Promise<string> {
+    try {
+      const res = await doFetch(uri, { redirect: 'manual', signal: AbortSignal.timeout(5_000) })
+      return res.headers.get('location') || uri
+    } catch {
+      return uri
+    }
+  }
 
   /** `uploaded` recebe o nome assim que o upload volta, para ser apagado mesmo se a espera falhar. */
   async function uploadAndWait(path: string, mimeType: string, uploaded: string[]): Promise<Part> {
@@ -135,6 +158,38 @@ export function createGemini(opts: GeminiOptions): AI {
         throw new Error(`Resposta do Gemini fora do schema: ${parsed.error.message}`)
       }
       return parsed.data
+    },
+
+    async searchWeb(query) {
+      // JSON mode não convive com a ferramenta googleSearch: o resumo é texto livre.
+      const res = await ai.models.generateContent({
+        model: opts.models.analysis,
+        contents: [{ role: 'user', parts: [{ text: query }] }],
+        config: { tools: [{ googleSearch: {} }] },
+      })
+      const meta = res.candidates?.[0]?.groundingMetadata
+      const chunks = meta?.groundingChunks ?? []
+      const snippets = new Map<number, string[]>()
+      for (const support of meta?.groundingSupports ?? []) {
+        const text = support.segment?.text
+        if (!text) continue
+        for (const i of support.groundingChunkIndices ?? []) {
+          snippets.set(i, [...(snippets.get(i) ?? []), text])
+        }
+      }
+      const resolved = await Promise.all(
+        chunks.map(async (chunk, i) => {
+          if (!chunk.web?.uri) return null
+          return {
+            url: await resolveRedirect(chunk.web.uri),
+            title: chunk.web.title ?? null,
+            snippet: snippets.get(i)?.join(' ') ?? null,
+          }
+        }),
+      )
+      const sources = new Map<string, WebSearchResult['sources'][number]>()
+      for (const s of resolved) if (s && !sources.has(s.url)) sources.set(s.url, s)
+      return { summary: res.text ?? '', sources: [...sources.values()] }
     },
 
     async embed(text) {
