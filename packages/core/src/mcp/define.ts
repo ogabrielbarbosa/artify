@@ -34,6 +34,13 @@ export type ToolDef<I extends z.ZodType, O extends z.ZodType> = {
   adminOnly?: boolean
   /** Dispara coleta (conta no limite por minuto). */
   collects?: boolean
+  /**
+   * Tool que não toca dados de company (ex.: `get_playbook`): `runTool` não resolve
+   * a company nem confere o limite de coleta, então `companyId` fica nulo na
+   * auditoria e o handler recebe `null` no lugar do `RequestContext` (não use `ctx`).
+   * O `company?` continua aceito na entrada, mas é ignorado.
+   */
+  companyFree?: boolean
   handler(ctx: RequestContext, args: z.infer<I>, tc: ToolContext): Promise<{ summary: string; data: z.infer<O> }>
 }
 
@@ -126,15 +133,18 @@ export async function runTool(
   const { company, ...args } = parsed.data as { company?: string } & Record<string, unknown>
 
   try {
-    const ctx = await resolveToolCompany(tc.deps.sql, {
-      userId: tc.userId,
-      isPlatformAdmin: tc.isPlatformAdmin,
-      ...(company !== undefined ? { company } : {}),
-      action: `mcp ${def.name}`,
-      originDetail: clientLabel(tc.clientName, tc.clientId),
-    })
-    companyId = ctx.companyId
-    if (def.collects) await checkCollectRate(tc.deps.sql, ctx)
+    let ctx: RequestContext = null as never
+    if (!def.companyFree) {
+      ctx = await resolveToolCompany(tc.deps.sql, {
+        userId: tc.userId,
+        isPlatformAdmin: tc.isPlatformAdmin,
+        ...(company !== undefined ? { company } : {}),
+        action: `mcp ${def.name}`,
+        originDetail: clientLabel(tc.clientName, tc.clientId),
+      })
+      companyId = ctx.companyId
+      if (def.collects) await checkCollectRate(tc.deps.sql, ctx)
+    }
 
     const { summary, data } = await def.handler(ctx, args, tc)
     const out = def.output.safeParse(data)

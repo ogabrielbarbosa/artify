@@ -57,6 +57,8 @@ export type ToolErrorCode =
   | 'forbidden'
   | 'rate_limited'
   | 'invalid_body'
+  | 'missing_argument'
+  | 'invalid_args'
   | 'not_configured'
   | 'internal'
 
@@ -78,6 +80,9 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   forbidden: 'Sem acesso a essa company. Informe o usuário.',
   rate_limited: 'Limite de 10 ações de coleta por minuto atingido. Espere 1 minuto antes de tentar de novo.',
   invalid_body: 'Os argumentos não seguem o schema da tool. Corrija o campo indicado e tente de novo.',
+  missing_argument:
+    'Falta um argumento obrigatório do playbook: chame `list_pipeline`, pergunte à pessoa qual card e chame de novo com `args.card_id` (ou o argumento indicado no detalhe).',
+  invalid_args: 'Um argumento do playbook está em formato inválido. Corrija `args` conforme o detalhe e chame de novo.',
   not_configured: 'Recurso não configurado neste servidor (busca semântica sem Gemini). Use `list_posts` com filtros.',
   internal: 'Erro interno ao executar a tool. Tente de novo em instantes; se persistir, informe o usuário.',
 }

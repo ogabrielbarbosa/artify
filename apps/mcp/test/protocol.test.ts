@@ -476,6 +476,7 @@ describe('apps/mcp — concessão revogada', () => {
 
 const READ_TOOLS = [
   'get_workspace',
+  'get_playbook',
   'list_accounts',
   'list_creators',
   'get_account_overview',
@@ -530,13 +531,13 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 29 tools (30 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 30 tools (31 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(29)
+    expect(tools).toHaveLength(30)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -549,7 +550,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(30)
+    expect(adminTools).toHaveLength(31)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })
@@ -591,6 +592,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
   it('todas as tools de leitura respondem com texto + structuredContent no tenant do seed', async () => {
     const args: Record<string, Record<string, unknown>> = {
       get_workspace: {},
+      get_playbook: { name: 'gerar_ideias' },
       list_accounts: {},
       get_account_overview: { account: `@${data.rivalHandle.toUpperCase()}` },
       list_posts: { account: data.ownHandle, limit: 5 },

@@ -14,6 +14,8 @@ const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   subreddit_exists: 409,
   not_found: 404,
   invalid_body: 400,
+  missing_argument: 400,
+  invalid_args: 400,
   invalid_content: 400,
   invalid_post: 400,
   conflict: 409,

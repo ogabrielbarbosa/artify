@@ -36,6 +36,8 @@ export type ActionErrorCode =
   | 'subreddit_exists'
   | 'not_found'
   | 'invalid_body'
+  | 'missing_argument'
+  | 'invalid_args'
   | 'invalid_content'
   | 'invalid_post'
   | 'conflict'
