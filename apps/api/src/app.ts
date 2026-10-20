@@ -13,6 +13,7 @@ import { creatorRoutes } from './routes/creators.js'
 import { meRoutes } from './routes/me.js'
 import { pipelineRoutes } from './routes/pipeline.js'
 import { postRoutes } from './routes/posts.js'
+import { researchRoutes } from './routes/research.js'
 import { workspaceRoutes } from './routes/workspace.js'
 
 /**
@@ -50,6 +51,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', creatorRoutes(actions))
   app.route('/v1', pipelineRoutes(actions))
   app.route('/v1', postRoutes(actions))
+  app.route('/v1', researchRoutes(actions))
   app.route('/v1', workspaceRoutes(actions))
   app.route('/v1', adminRoutes())
 
