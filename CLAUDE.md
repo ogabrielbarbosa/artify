@@ -75,6 +75,11 @@ Superpowers, abaixo.
   `current_company_ids()` (inclui todas se `profile.is_platform_admin`). O
   `core` acessa o banco **como o usuário**; só `packages/jobs` (workers e
   `enqueue*`) escreve com conexão privilegiada. Nenhuma tool usa service role.
+- **Exceção: catálogo global de perfis.** `social_profile` não tem `company_id`:
+  um perfil por `(platform, handle)`, ligado por `account.social_profile_id`
+  (trigger `security definer` no insert; o worker completa no `refreshProfile`).
+  RLS sem policies: só workers e `suggest_social_profiles` (só `service_role`)
+  leem; nenhuma company vê o que outra usa.
 - **Papéis no banco:** o `core` escreve como `app_user` (via `withUser`, com as
   claims do usuário); `authenticated` (PostgREST/web) só lê. Coluna nova
   editável precisa de `grant update (col) ... to app_user`; view nova precisa de
@@ -312,6 +317,8 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.
+- Aplicar na nuvem as migrations `20261019000001..0002` (`supabase db push`) e
+  conferir `select count(*) from account where social_profile_id is null` = 0.
 
 ## Processo de desenvolvimento (Superpowers)
 
