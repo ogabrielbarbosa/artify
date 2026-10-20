@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 **autor.ai** — SaaS que organiza a criação de conteúdo de um criador. Coleta e
-analisa três fontes de ideia (próprios posts, posts de rivais, Reddit em alta).
+analisa fontes de ideia (próprios posts, posts de rivais) e faz toda manhã a
+**pesquisa do dia** (X, Reddit, notícias e GitHub Trending → Top 10 de ideias).
 A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
 apagar e visualizar tudo) e o **servidor MCP** conectado ao próprio
 ChatGPT/Claude (as mesmas ações em conversa, e é lá que ideias e roteiros são
@@ -62,7 +63,7 @@ Superpowers, abaixo.
 | `apps/mcp/` | Servidor MCP (Streamable HTTP), OAuth 2.1 via Supabase Auth |
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
-| `packages/integrations/` | Apify (Instagram, Reddit) e Gemini; nomes de modelo vêm do env |
+| `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
 
@@ -89,7 +90,7 @@ Superpowers, abaixo.
   `security_invoker = true`. Policies: select `to authenticated, app_user`,
   escrita `to app_user`, e usam `public.current_profile_id()` (o `app_user` não
   enxerga o schema `auth`, então nada de `auth.uid()` direto).
-- **Origem em tudo que é criado:** `account`, `subreddit`, `pipeline_card` e
+- **Origem em tudo que é criado:** `account`, `pipeline_card`, `research_run` e
   `job` gravam `origin` (`web`/`mcp`/`automation`/`api`), `origin_detail` e
   `created_by`, vindos do `RequestContext`.
 - **Leitura pelo Supabase, ação pela API:** o `web` lê direto com o JWT; tudo
@@ -98,8 +99,10 @@ Superpowers, abaixo.
   `captured_at timestamptz` e nunca são sobrescritos; `post_analysis` é
   versionado por `model`.
 - **Drizzle descreve, Supabase CLI aplica.**
-- **IA é Gemini**, só para analisar posts (vídeo inteiro, slides, embeddings
-  de 1536 dimensões). Não há OpenAI, Mastra nem ffmpeg. Não trocar de provedor
+- **IA é Gemini**, para analisar posts (vídeo inteiro, slides, embeddings de
+  1536 dimensões) e, desde 2026-10-20 (decisão do Gabriel), para a pesquisa do
+  dia: planejar buscas, pesquisar notícias com Google Search (grounding) e
+  avaliar/ranquear ideias. Nunca gera roteiro. Não há OpenAI, Mastra nem ffmpeg. Não trocar de provedor
   sem decisão explícita do Gabriel.
 - **Ações em `packages/core/src/actions`**, recebendo `ActionDeps`; chegam à
   fila só pelo `JobsPort` (o `core` não importa `@repo/jobs`). O transporte liga
@@ -154,18 +157,33 @@ em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Pro
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
 | `WEB_ORIGIN` | Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (padrão `http://localhost:3000`) |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as cinco abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
-| `APIFY_TOKEN` | Apify (Instagram e Reddit) |
+| `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
 | `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
 | `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
+
+- **Pesquisa do dia** (`packages/jobs/src/research/`, spec
+  `docs/superpowers/specs/2026-10-20-pesquisa-do-dia-design.md`): cron
+  `daily_research` às 4h (`America/Sao_Paulo`, no lugar do `daily_reddit`) enfileira
+  `research_day` por company com nicho ou conta `own`. Gemini planeja as buscas
+  e os subreddits do dia (não há cadastro de subreddits; `subreddit` e
+  `reddit_post` ficam no banco só para leitura), coleta X, Reddit, notícias
+  (`deps.ai.searchWeb`) e GitHub (`deps.trends`), avalia e grava `research_run`,
+  `research_item` e `research_idea` (Top 10). `JobDeps.trends` sai de
+  `createTrendsSource(APIFY_TOKEN)` com `ENABLE_WORKERS=true`. Escrita só pelos
+  workers; "Pesquisar agora" é `POST /v1/research/run` / `run_daily_research`.
+  Ideia vira card por `pipeline_card.source_research_idea_id`.
 
 **Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são
 **sintéticas** (nomes de campo reais do actor). Para gravar reais (custa
 centavos no Apify):
 `APIFY_TOKEN=... IG_PRIVATE_HANDLE=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`.
 As do **LinkedIn** também são sintéticas; para gravar reais, o mesmo comando com
-`LI_HANDLE=<handle>`.
+`LI_HANDLE=<handle>`. As da **pesquisa do dia** (`tweets-search.json`,
+`github-trending.html`, `gemini-grounding.json`) também são sintéticas; para
+gravar tweets e o HTML do GitHub: `TWEET_QUERY="claude code min_faves:100"` no
+mesmo comando (só esse modo roda e termina).
 
 ### Web (`apps/web`)
 
@@ -194,7 +212,7 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
   sessão do próprio usuário (`auth.oauth.listGrants`/`revokeGrant`), sem chave
   de serviço; o último uso vem do `mcp_audit_log` filtrado por `profile_id`.
 - `pnpm seed:dev` apaga e recria `dev@teste.dev` (company com conta própria,
-  rivais, referência, subreddits e cards) e `dev-admin@teste.dev` (superadmin
+  rivais, referência, cards e uma pesquisa do dia) e `dev-admin@teste.dev` (superadmin
   com outra company), e grava `DEV_USER_EMAIL`/`DEV_USER_PASSWORD` (e as do
   admin) no `.env.local`, que é gitignored. O seed é `apps/web/e2e/seed.ts` e
   recusa rodar se o `DATABASE_URL` não for `127.0.0.1`/`localhost`.
@@ -203,7 +221,8 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
   salva as sessões em `apps/web/e2e/.auth/` (gitignored). Sem workers, jobs
   ficam na fila: o E2E confere o estado "na fila", não a coleta. Só roda na
   stack local (playwright e seed recusam `DATABASE_URL`/`SUPABASE_URL` fora de
-  `127.0.0.1`/`localhost`); sobe a própria api (8787, ou `E2E_API_PORT`) e o web
+  `127.0.0.1`/`localhost`); sobe a própria api (8787, ou `E2E_API_PORT`; com porta diferente de 8787, a
+  `NEXT_PUBLIC_API_URL` do ambiente também tem de apontar para ela) e o web
   (3000), que precisam estar livres, e não lê o `.env` da raiz.
 - **Seletor de rede:** global, via `?rede=` (`apps/web/src/lib/platform.ts`);
   sem o parâmetro = todas.
@@ -223,6 +242,10 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `MCP_PUBLIC_URL`, localhost/127.0.0.1 na porta local e os de
   `MCP_ALLOWED_HOSTS`) e corpo de no máximo 1 MB (acima → 413). Metadata OAuth
   (RFC 9728) em `/.well-known/oauth-protected-resource`; healthcheck em `/health`.
+- **Pesquisa do dia no MCP:** `get_daily_research` (`date` opcional) e
+  `run_daily_research`; `create_pipeline_card(s)` aceita
+  `source_research_idea_id`. Saíram `list_reddit_posts`, `add_subreddit`,
+  `remove_subreddit` e `sync_reddit`; `get_workspace` não lista subreddits.
 - **Plataforma no MCP:** as tools aceitam `platform`; `get_workspace` devolve
   `platforms`, `me.profiles` e os rivais agrupados por pessoa. Tools de pessoa
   e adaptação: `list_creators`, `link_account_to_creator`, `adapt_pipeline_card`.
@@ -320,6 +343,16 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.
+
+### Pendente antes de produção (pesquisa do dia)
+
+- Aplicar na nuvem a migration `20261020000001` (`supabase db push`). Antes,
+  conferir que nenhum `pipeline_card` tem duas fontes preenchidas: o check
+  `pipeline_card_single_source` não é `NOT VALID`, então o push falha se houver.
+- Redeploy de api, mcp e web a partir deste branch junto com o push (os workers
+  antigos ainda agendam `daily_reddit`; as rotas/tools de subreddit saíram).
+- Gravar fixtures reais de tweets e do HTML do GitHub Trending (`TWEET_QUERY`).
+- Rodar "Pesquisar agora" com chaves reais e conferir o Top 10 e os links.
 
 ## Processo de desenvolvimento (Superpowers)
 
