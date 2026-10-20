@@ -84,7 +84,15 @@ export type PipelineCardItem = {
   } | null
 }
 
-export type PipelineCardFull = PipelineCardItem & { content: CardContent }
+export type PipelineCardFull = PipelineCardItem & {
+  content: CardContent
+  /** Pesquisa do card (fatos, fontes, ângulo); `''` quando vazia. */
+  research: string
+  /** Card de que este é variação. */
+  parentCard: { id: string; title: string } | null
+  /** Quantas variações saíram deste card. */
+  childrenCount: number
+}
 
 export type PipelineColumns = Record<CardStatus, PipelineCardItem[]>
 
@@ -96,6 +104,8 @@ export type ApiCard = {
   platform: PlatformName
   status: CardStatus
   content: unknown
+  research: string
+  parentCardId: string | null
   publishedPostId: string | null
   createdAt: string
   updatedAt: string
@@ -116,6 +126,8 @@ const CARD_COLUMNS =
 type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceReddit' | 'publishedPost' | 'position' | 'siblings'> & {
   position: number | string
   content?: unknown
+  research?: string
+  parent_card_id?: string | null
   source_post: {
     id: string
     thumbnail_url: string | null
@@ -138,6 +150,8 @@ export function sourceLabelOf(type: CardSource, handle: string | null, subreddit
 function toItem(row: CardRow, siblings: Sibling[] = []): PipelineCardItem {
   const { source_post, source_reddit, published_post, position, ...rest } = row
   delete rest.content
+  delete rest.research
+  delete rest.parent_card_id
   const handle = source_post?.account?.handle ?? null
   const subreddit = source_reddit?.subreddit?.name ?? null
   return {
@@ -274,7 +288,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 async function fetchCard(companyId: string, id: string): Promise<PipelineCardFull | null> {
   const { data, error } = await getSupabaseBrowser()
     .from('pipeline_card')
-    .select(`${CARD_COLUMNS}, content`)
+    .select(`${CARD_COLUMNS}, content, research, parent_card_id`)
     .eq('company_id', companyId)
     .eq('id', id)
     .limit(1)
@@ -291,7 +305,23 @@ async function fetchCard(companyId: string, id: string): Promise<PipelineCardFul
     if (group.error) throw group.error
     siblings = siblingsOf(groupSiblings((group.data ?? []) as unknown as SiblingRow[]), row)
   }
-  return { ...toItem(row, siblings), content: normalizeContent(row.format, row.content) }
+  const supabase = getSupabaseBrowser()
+  const [parent, children] = await Promise.all([
+    row.parent_card_id
+      ? supabase.from('pipeline_card').select('id, title').eq('company_id', companyId).eq('id', row.parent_card_id).limit(1)
+      : null,
+    supabase.from('pipeline_card').select('id').eq('company_id', companyId).eq('parent_card_id', row.id),
+  ])
+  if (parent?.error) throw parent.error
+  if (children.error) throw children.error
+  const parentRow = ((parent?.data ?? []) as { id: string; title: string }[])[0]
+  return {
+    ...toItem(row, siblings),
+    content: normalizeContent(row.format, row.content),
+    research: row.research ?? '',
+    parentCard: parentRow ? { id: parentRow.id, title: parentRow.title } : null,
+    childrenCount: (children.data ?? []).length,
+  }
 }
 
 /** Um card com o conteúdo; `null` quando não existe (ou é de outra company). */
@@ -376,6 +406,7 @@ export type CreateCardInput = {
   format: CardFormat
   status?: CardStatus
   content?: Record<string, unknown>
+  research?: string
   sourcePostId?: string
   sourceRedditPostId?: string
 }
@@ -397,6 +428,8 @@ export type CardPatch = {
   status?: CardStatus
   /** Merge raso no servidor. */
   content?: Record<string, unknown>
+  /** Substitui a pesquisa inteira. */
+  research?: string
   publishedPostId?: string | null
   /** `updated_at` que o editor conhece; diferente do atual → 409 `conflict`. */
   expectedUpdatedAt?: string

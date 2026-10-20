@@ -117,6 +117,8 @@ function card(n: number, over: Row = {}): Row {
     source_post: null,
     source_reddit: null,
     published_post: null,
+    research: '',
+    parent_card_id: null,
     content: { spoken_hook: null, on_screen_hook: null, beats: [], cta: null, recording_notes: null },
     ...over,
   }
@@ -510,6 +512,81 @@ describe('Pipeline — editor', () => {
     expect(nav.replace).not.toHaveBeenCalledWith(`/pipeline?card=${id(99)}`, expect.anything())
     // O quadro recarrega e mostra o card.
     expect(await within(await findColumn('Ideia')).findByText('Ideia rápida')).toBeInTheDocument()
+  })
+})
+
+describe('Pipeline — pesquisa e variações', () => {
+  it('digitar na Pesquisa salva research após o debounce', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?', research: 'Fonte: CFO' }))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento dói?' })
+    const field = within(editor).getByLabelText('Pesquisa')
+    expect(field).toHaveValue('Fonte: CFO')
+    expect(field).toHaveAttribute('placeholder', 'Fatos, fontes, o que todo mundo está dizendo e o ângulo deste conteúdo.')
+
+    await user.type(field, ' e ADA')
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1), { timeout: 3000 })
+    const body = bodyOf(callsTo('PATCH', `/v1/pipeline/${id(1)}`)[0]!)
+    expect(body).toMatchObject({ research: 'Fonte: CFO e ADA', expectedUpdatedAt: CREATED })
+  })
+
+  it('editar o título depois da pesquisa manda os dois no mesmo PATCH', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Clareamento' }))
+    const user = await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Clareamento' })
+
+    await user.type(within(editor).getByLabelText('Pesquisa'), 'Dados do CFO')
+    await user.type(within(editor).getByLabelText('Título'), ' dói?')
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1), { timeout: 3000 })
+    expect(bodyOf(callsTo('PATCH', `/v1/pipeline/${id(1)}`)[0]!)).toMatchObject({
+      research: 'Dados do CFO',
+      title: 'Clareamento dói?',
+    })
+  })
+
+  it('card novo manda a pesquisa no POST quando ganha título', async () => {
+    const user = await renderPage('card=novo')
+    const editor = await screen.findByRole('dialog', { name: 'Novo card' })
+    expect(within(editor).getByLabelText('Pesquisa')).toHaveValue('')
+
+    await user.type(within(editor).getByLabelText('Pesquisa'), 'Todo mundo fala de X')
+    await new Promise((r) => setTimeout(r, 1000))
+    expect(callsTo('POST', '/v1/pipeline')).toHaveLength(0)
+
+    await user.type(within(editor).getByLabelText('Título'), 'Ideia com pesquisa')
+    await waitFor(() => expect(callsTo('POST', '/v1/pipeline')).toHaveLength(1), { timeout: 3000 })
+    expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toMatchObject({
+      title: 'Ideia com pesquisa',
+      research: 'Todo mundo fala de X',
+    })
+  })
+
+  it('variação mostra o card mãe e abre ao clicar; o mãe conta as variações', async () => {
+    db.tables.pipeline_card!.push(
+      card(1, { title: 'Ideia mãe' }),
+      card(2, { title: 'Variação A', parent_card_id: id(1) }),
+      card(3, { title: 'Variação B', parent_card_id: id(1) }),
+    )
+    const user = await renderPage(`card=${id(2)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Variação A' })
+    const link = await within(editor).findByRole('button', { name: 'Variação de: Ideia mãe' })
+    expect(db.filters).toContainEqual(['pipeline_card', 'parent_card_id', id(2)])
+    expect(within(editor).queryByText(/variaç(ão|ões)$/)).not.toBeInTheDocument()
+
+    await user.click(link)
+    expect(nav.replace).toHaveBeenCalledWith(`/pipeline?card=${id(1)}`, { scroll: false })
+  })
+
+  it('card com variações mostra a contagem', async () => {
+    db.tables.pipeline_card!.push(
+      card(1, { title: 'Ideia mãe' }),
+      card(2, { title: 'Variação A', parent_card_id: id(1) }),
+      card(4, { title: 'Outra', parent_card_id: id(9) }),
+    )
+    await renderPage(`card=${id(1)}`)
+    const editor = await screen.findByRole('dialog', { name: 'Ideia mãe' })
+    expect(await within(editor).findByText('1 variação')).toBeInTheDocument()
+    expect(within(editor).queryByText(/Variação de:/)).not.toBeInTheDocument()
   })
 })
 

@@ -8,6 +8,7 @@ import {
   Copy,
   Ellipsis,
   ExternalLink,
+  GitBranch,
   LoaderCircle,
   Lightbulb,
   Link2,
@@ -74,6 +75,7 @@ import { useCardSaver, type Draft, type SaveState } from './useCardSaver'
 import { STATUS_DOT } from './Column'
 import { PublishedPostPicker, type LinkedPost } from './PublishedPostPicker'
 import { ReelFields } from './ReelFields'
+import { ResearchField } from './ResearchField'
 
 /** O que abrir: um card existente (`cardId`) ou um novo (`null`, com a coluna de destino). */
 export type EditorTarget = {
@@ -257,6 +259,7 @@ function EditorBody({
   const [format, setFormat] = useState<CardFormat>(card?.format ?? CARD_FORMATS[platform][0]!)
   const [status, setStatus] = useState<CardStatus>(card?.status ?? initialStatus ?? 'idea')
   const [content, setContent] = useState<CardContent>(card?.content ?? emptyContent(format))
+  const [research, setResearch] = useState(card?.research ?? '')
   const [linked, setLinked] = useState<LinkedPost | null>(() => linkedOf(card))
   const [pickerOpen, setPickerOpen] = useState(Boolean(openPicker))
   const [confirmFormat, setConfirmFormat] = useState<CardFormat | null>(null)
@@ -267,14 +270,22 @@ function EditorBody({
   const [conflict, setConflict] = useState<PipelineCardFull | null>(null)
   const [reloading, setReloading] = useState(false)
   // Rascunho atual para o saver (os handlers mudam antes do re-render).
-  const draft = useRef<Draft>({ platform, title, format, status, content })
+  const draft = useRef<Draft>({ platform, title, format, status, content, research })
   // Status e post antes de ligar um post (volta se a api recusar).
   const beforeLink = useRef<{ status: CardStatus; linked: LinkedPost | null } | null>(null)
 
   const saver = useCardSaver(
     { id: card?.id ?? null, updatedAt: card?.updated_at ?? null },
     {
-      create: (d) => create.mutateAsync({ platform: d.platform, title: d.title, format: d.format, status: d.status, content: d.content }),
+      create: (d) =>
+        create.mutateAsync({
+          platform: d.platform,
+          title: d.title,
+          format: d.format,
+          status: d.status,
+          content: d.content,
+          ...(d.research.trim() ? { research: d.research } : {}),
+        }),
       update: (v) => update.mutateAsync(v),
       getDraft: () => draft.current,
       onCreated: (c) => {
@@ -314,6 +325,12 @@ function EditorBody({
     draft.current.content = next
     setContent(next)
     saver.queue({ content: next as unknown as Record<string, unknown> })
+  }
+
+  function changeResearch(value: string) {
+    setResearch(value)
+    draft.current.research = value
+    saver.queue({ research: value })
   }
 
   function applyFormat(next: CardFormat) {
@@ -475,6 +492,27 @@ function EditorBody({
           />
         )}
 
+        {card && (card.parentCard || card.childrenCount > 0) && (
+          <div className="-mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-text-secondary">
+            {card.parentCard && (
+              <button
+                type="button"
+                onClick={() => onOpenCard(card.parentCard!.id)}
+                className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-xs outline-none hover:text-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <GitBranch aria-hidden className="size-3.5 shrink-0" />
+                <span className="truncate">{`Variação de: ${card.parentCard.title}`}</span>
+              </button>
+            )}
+            {card.childrenCount > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <GitBranch aria-hidden className="size-3.5 shrink-0" />
+                {card.childrenCount === 1 ? '1 variação' : `${card.childrenCount} variações`}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-col gap-2">
           <label htmlFor="card-title" className="text-overline font-medium tracking-[0.8px] text-text-secondary uppercase">
             Título
@@ -576,6 +614,8 @@ function EditorBody({
         </dl>
 
         <hr className="border-border" />
+
+        <ResearchField value={research} onChange={changeResearch} />
 
         {format === 'reel' && <ReelFields content={content as ReelContent} onChange={changeContent} />}
         {format === 'video' && <ReelFields content={content as ReelContent} onChange={changeContent} title="Conteúdo do Vídeo" />}
