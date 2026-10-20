@@ -201,6 +201,18 @@ describe('getDailyResearch', () => {
     expect(noDate).toMatchObject({ date: d3, requested_date: today, next_date: null })
   })
 
+  it('date anterior à primeira run cai na próxima, com requested_date', async () => {
+    const u = await user()
+    const today = spToday()
+    const first = shift(today, -5)
+    const rFirst = await insertRun(u, first)
+    await insertRun(u, shift(today, -3))
+    const requested = shift(today, -20)
+    const res = (await getDailyResearch(fakeDeps().deps, ctxOf(u), { date: requested }))!
+    expect(res).toMatchObject({ date: first, requested_date: requested, previous_date: null, next_date: shift(today, -3) })
+    expect(res.run.id).toBe(rFirst)
+  })
+
   it('outra company não aparece', async () => {
     const a = await user()
     const b = await user()

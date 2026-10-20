@@ -549,7 +549,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await adminClient.close()
   })
 
-  it('anotações: leituras readOnlyHint, as 4 destrutivas destructiveHint', async () => {
+  it('anotações: leituras readOnlyHint, as 3 destrutivas destructiveHint', async () => {
     const client = await mcpClient(srv.url, adminToken)
     const { tools } = await client.listTools()
     const byName = new Map(tools.map((t) => [t.name, t]))
