@@ -28,7 +28,7 @@ import { REDDIT_COLUMNS, RedditPostSummary, redditLine, toRedditSummary, type Re
 const CardStatus = z.enum(['idea', 'script', 'ready', 'published'])
 const CardFormat = z.enum(['reel', 'carousel', 'text', 'image', 'document', 'video'])
 const CardPlatform = platformArg
-const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free'])
+const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free', 'research'])
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
 const STATUS_PT = { idea: 'ideia', script: 'roteiro', ready: 'pronto', published: 'publicado' } as const
 
