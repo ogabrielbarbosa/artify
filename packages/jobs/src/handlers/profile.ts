@@ -3,6 +3,7 @@ import { createServiceDb, schema } from '@repo/db'
 import type { Profile } from '@repo/integrations'
 import type { JobDeps } from '../deps.js'
 import { insertAccountSnapshot } from '../store/posts.js'
+import { catalogProfile } from '../store/social-profiles.js'
 
 type Avatar = { path: string | null; sourceId: string | null }
 
@@ -82,5 +83,13 @@ export async function refreshProfile(
       status: dsql`case when ${schema.account.status} = 'not_found' then 'active'::account_status else ${schema.account.status} end`,
     })
     .where(where)
+  await catalogProfile(deps.sql, {
+    accountId: a.accountId,
+    platform: account.platform,
+    handle: account.handle,
+    profile,
+    avatarPath: avatar.path,
+    seenAt: capturedAt,
+  })
   return 'ok'
 }
