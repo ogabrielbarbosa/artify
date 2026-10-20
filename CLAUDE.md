@@ -76,10 +76,13 @@ Superpowers, abaixo.
   `core` acessa o banco **como o usuário**; só `packages/jobs` (workers e
   `enqueue*`) escreve com conexão privilegiada. Nenhuma tool usa service role.
 - **Exceção: catálogo global de perfis.** `social_profile` não tem `company_id`:
-  um perfil por `(platform, handle)`, ligado por `account.social_profile_id`
-  (trigger `security definer` no insert; o worker completa no `refreshProfile`).
-  RLS sem policies: só workers e `suggest_social_profiles` (só `service_role`)
-  leem; nenhuma company vê o que outra usa.
+  um perfil por `(platform, handle)` e por `(platform, external_id)` quando
+  conhecido, ligado por `account.social_profile_id` (trigger `security definer`
+  no insert ou update de `handle`/`platform`; o worker completa no
+  `refreshProfile` e resolve troca de @). RLS sem policies: só workers e
+  `suggest_social_profiles` leem; nenhuma company vê o que outra usa. A função
+  só roda como `service_role`/`postgres`: quem chamar passa por `packages/jobs`
+  (o `core` é `app_user` e não executa) ou exige nova decisão.
 - **Papéis no banco:** o `core` escreve como `app_user` (via `withUser`, com as
   claims do usuário); `authenticated` (PostgREST/web) só lê. Coluna nova
   editável precisa de `grant update (col) ... to app_user`; view nova precisa de
