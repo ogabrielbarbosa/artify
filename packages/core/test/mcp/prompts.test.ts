@@ -13,8 +13,34 @@ import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.j
  */
 const ROTEIROS: Record<string, string[]> = {
   gerar_ideias: ['get_workspace', 'top_outliers', 'list_reddit_posts', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
-  escrever_roteiro_reel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
-  escrever_carrossel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
+  desenvolver_ideia: [
+    'get_workspace',
+    'list_pipeline',
+    'get_pipeline_card',
+    'get_post',
+    'search_posts',
+    'top_outliers',
+    'create_pipeline_cards',
+    'update_pipeline_card',
+  ],
+  escrever_roteiro_reel: [
+    'get_workspace',
+    'get_pipeline_card',
+    'get_post',
+    'top_outliers',
+    'search_posts',
+    'update_pipeline_card',
+    'create_pipeline_cards',
+  ],
+  escrever_carrossel: [
+    'get_workspace',
+    'get_pipeline_card',
+    'get_post',
+    'top_outliers',
+    'search_posts',
+    'update_pipeline_card',
+    'create_pipeline_cards',
+  ],
   escrever_post_linkedin: [
     'get_workspace',
     'get_pipeline_card',
@@ -40,7 +66,7 @@ const toolsInOrder = (text: string) => {
 }
 
 describe('prompts do MCP', () => {
-  it('prompts/list traz os 8 prompts com argumentos declarados', () => {
+  it('prompts/list traz os 9 prompts com argumentos declarados', () => {
     expect(PROMPTS.map((p) => p.name)).toEqual(Object.keys(ROTEIROS))
     const args = Object.fromEntries(PROMPTS.map((p) => [p.name, p.arguments.map((a) => [a.name, a.required])]))
     expect(args).toEqual({
@@ -48,6 +74,11 @@ describe('prompts do MCP', () => {
         ['fonte', false],
         ['quantidade', false],
         ['formato', false],
+        ['plataforma', false],
+      ],
+      desenvolver_ideia: [
+        ['card_id', false],
+        ['variacoes', false],
         ['plataforma', false],
       ],
       escrever_roteiro_reel: [['card_id', true]],
@@ -75,9 +106,11 @@ describe('prompts do MCP', () => {
         ['plataforma', false],
       ],
     })
+    expect(PROMPTS).toHaveLength(9)
     for (const p of PROMPTS) {
       expect(p.title.length).toBeGreaterThan(0)
       expect(p.description.length).toBeGreaterThan(20)
+      expect(p.whenToUse, p.name).toMatch(/^Use quando .{15,}\.$/)
       for (const a of p.arguments) expect(a.description.length).toBeGreaterThan(5)
     }
   })
@@ -146,6 +179,69 @@ describe('prompts do MCP', () => {
     expect(() => getPrompt('gerar_ideias')!.render({ fonte: 'tiktok' })).toThrow(/fonte/)
     expect(() => getPrompt('escrever_carrossel')!.render({ card_id: 'x', slides: '40' })).toThrow(/slides/)
     expect(getPrompt('nao_existe')).toBeUndefined()
+  })
+})
+
+describe('desenvolver_ideia e pesquisa nos roteiros', () => {
+  const p = () => getPrompt('desenvolver_ideia')!
+
+  it('sem card_id lista os cards `idea` e espera a escolha; com card_id usa o card e não chama list_pipeline', () => {
+    const sem = p().render({})
+    expect(sem).toMatch(/`list_pipeline` com `status` `idea`/)
+    expect(sem).toMatch(/[Ee]spere/)
+    const com = p().render({ card_id: 'card-42' })
+    expect(com).toContain('use o card `card-42`')
+    expect(com).not.toContain('list_pipeline')
+    expect(toolsInOrder(com)).toEqual(ROTEIROS.desenvolver_ideia!.filter((t) => t !== 'list_pipeline'))
+  })
+
+  it('variacoes: padrão 5, aceita de 3 a 5; fora disso → PromptArgumentError', () => {
+    expect(p().render({})).toMatch(/\b5 variações\b/)
+    expect(p().render({ variacoes: '3' })).toMatch(/\b3 variações\b/)
+    expect(() => p().render({ variacoes: '6' })).toThrow(PromptArgumentError)
+    expect(() => p().render({ variacoes: '6' })).toThrow(/variacoes/)
+    expect(() => p().render({ variacoes: '2' })).toThrow(/variacoes/)
+  })
+
+  it('cita parent_card_id, append_research, busca na web e não sobra placeholder em nenhuma combinação', () => {
+    for (const card_id of [undefined, 'c-1']) {
+      for (const variacoes of [undefined, '3', '4']) {
+        for (const plataforma of [undefined, 'instagram', 'linkedin']) {
+          const text = p().render({ card_id, variacoes, plataforma })
+          expect(text).not.toMatch(/\{\{|\}\}/)
+          expect(text).toContain('parent_card_id')
+          expect(text).toContain('append_research')
+          expect(text).toMatch(/busca na web/)
+          expect(text).toMatch(/[Nn]unca invente/)
+        }
+      }
+    }
+    expect(p().render({ plataforma: 'linkedin' })).toContain('platform: "linkedin"')
+    expect(p().render({ plataforma: 'linkedin' })).toContain('escrever_post_linkedin')
+    expect(p().render({ plataforma: 'instagram' })).toContain('escrever_roteiro_reel')
+    expect(() => p().render({ plataforma: 'tiktok' })).toThrow(/plataforma/)
+  })
+
+  it('vem logo depois de gerar_ideias, e gerar_ideias guarda research e sugere desenvolver_ideia', () => {
+    expect(PROMPTS.map((x) => x.name).slice(0, 2)).toEqual(['gerar_ideias', 'desenvolver_ideia'])
+    const ideias = getPrompt('gerar_ideias')!.render({})
+    expect(ideias).toContain('`research`')
+    expect(ideias).toContain('desenvolver_ideia')
+  })
+
+  it('escrever_roteiro_reel: 6 hooks (2 contrários), lê research do card e do pai, busca evidência na biblioteca', () => {
+    const reel = getPrompt('escrever_roteiro_reel')!.render({ card_id: 'c-7' })
+    expect(reel).toMatch(/6 opções de hook/)
+    expect(reel).toMatch(/2 contrárias/)
+    for (const s of ['`research`', '`top_outliers`', '`search_posts`', '`parent_card_id`', 'palpite']) expect(reel).toContain(s)
+    expect(reel).not.toMatch(/4 opções de hook/)
+  })
+
+  it('escrever_carrossel mantém 3 ganchos e lê research; escrever_post_linkedin com card lê research', () => {
+    const car = getPrompt('escrever_carrossel')!.render({ card_id: 'c-8' })
+    expect(car).toMatch(/3 opções para o slide 1/)
+    for (const s of ['`research`', '`top_outliers`', '`search_posts`', '`parent_card_id`']) expect(car).toContain(s)
+    expect(getPrompt('escrever_post_linkedin')!.render({ card_id: 'c-9' })).toContain('`research`')
   })
 })
 

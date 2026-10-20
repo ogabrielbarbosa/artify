@@ -266,11 +266,12 @@ describe('apps/mcp — protocolo', () => {
 })
 
 describe('apps/mcp — prompts e recursos', () => {
-  it('prompts/list traz os 8 prompts com os argumentos declarados', async () => {
+  it('prompts/list traz os 9 prompts com os argumentos declarados', async () => {
     const client = await connect(token.accessToken)
     const { prompts } = await client.listPrompts()
     expect(prompts.map((p) => p.name)).toEqual([
       'gerar_ideias',
+      'desenvolver_ideia',
       'escrever_roteiro_reel',
       'escrever_carrossel',
       'escrever_post_linkedin',
@@ -571,7 +572,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
   it('prompts/list e resources/list completos', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     const { prompts } = await client.listPrompts()
-    expect(prompts).toHaveLength(8)
+    expect(prompts).toHaveLength(9)
     for (const p of prompts) {
       expect(p.description, p.name).toBeTruthy()
       expect(p.title, p.name).toBeTruthy()
