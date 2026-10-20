@@ -190,8 +190,8 @@ const HOOK_LINKEDIN = [
 const FONTE = {
   meus: 'os posts da conta própria',
   rivais: 'os posts dos perfis de inspiração',
-  reddit: 'os posts em alta no Reddit',
-  todas: 'os posts da conta própria, dos perfis de inspiração e do Reddit',
+  pesquisa: 'as ideias da pesquisa do dia',
+  todas: 'os posts da conta própria, dos perfis de inspiração e a pesquisa do dia',
 } as const
 
 /** Os 8 prompts, na ordem do `prompts/list` (spec §4 e §7.3). */
@@ -200,14 +200,14 @@ export const PROMPTS: PromptDef[] = [
     name: 'gerar_ideias',
     title: 'Gerar ideias',
     description:
-      'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de perfis de inspiração) e do Reddit em alta, ' +
+      'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de perfis de inspiração) e da pesquisa do dia, ' +
       'com ângulo, hook sugerido, formato e origem, no Instagram ou no LinkedIn; cria na pipeline só as que você aprovar.',
     arguments: [
       {
         name: 'fonte',
-        description: 'De onde tirar as ideias: `meus`, `rivais` (perfis de inspiração), `reddit` ou `todas` (padrão).',
+        description: 'De onde tirar as ideias: `meus`, `rivais` (perfis de inspiração), `pesquisa` (pesquisa do dia) ou `todas` (padrão).',
         required: false,
-        parse: oneOf('meus', 'rivais', 'reddit', 'todas'),
+        parse: oneOf('meus', 'rivais', 'pesquisa', 'todas'),
       },
       { name: 'quantidade', description: 'Quantas ideias propor, de 1 a 10 (padrão 5).', required: false, parse: int(1, 10) },
       {
@@ -270,13 +270,13 @@ export const PROMPTS: PromptDef[] = [
           ambas: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel` (Instagram) ou `escrever_post_linkedin` (LinkedIn)',
         }),
         passo_outliers:
-          fonte === 'reddit'
-            ? 'A fonte é só o Reddit: pule `top_outliers`.'
+          fonte === 'pesquisa'
+            ? 'A fonte é só a pesquisa do dia: pule `top_outliers`.'
             : `Chame \`top_outliers\` com \`kind\` \`${kind}\` (padrão: 30 dias, a partir de \`hit\`) para ver os posts que mais passaram da mediana da própria conta.`,
-        passo_reddit:
+        passo_pesquisa:
           fonte === 'meus' || fonte === 'rivais'
-            ? 'A fonte não inclui o Reddit: pule `list_reddit_posts`.'
-            : 'Chame `list_reddit_posts` (padrão: últimas 24 horas) para ver o que está em alta nos subreddits da company; fique com o que é do nicho.',
+            ? 'A fonte não inclui a pesquisa do dia: pule `get_daily_research`.'
+            : 'Chame `get_daily_research` para ler as ideias da pesquisa do dia (fontes, porquê e ângulo já avaliados); fique com o que é do nicho e some aos candidatos. Se não houver pesquisa, siga sem ela e avise.',
       }
     },
   }),
@@ -383,7 +383,7 @@ export const PROMPTS: PromptDef[] = [
     name: 'pesquisa_do_dia',
     title: 'Pesquisa do dia',
     description:
-      'Lê o Reddit em alta nas últimas 24 horas, filtra pelo nicho e traz as 5 melhores pautas; oferece criar os cards na pipeline.',
+      'Apresenta o Top 10 da pesquisa do dia (X, Reddit, GitHub e notícias, já avaliado), pergunta quais números viram card e cria na pipeline só os que você aprovar.',
     arguments: [],
     vars: () => ({}),
   }),

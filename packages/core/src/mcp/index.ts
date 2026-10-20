@@ -28,6 +28,7 @@ import {
   searchPostsTool,
   topOutliersTool,
 } from './tools/posts.js'
+import { getDailyResearchTool, runDailyResearchTool } from './tools/research.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 
 export * from './define.js'
@@ -78,6 +79,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   searchPostsTool,
   topOutliersTool,
   postingTimePerformanceTool,
+  getDailyResearchTool,
   listPipelineTool,
   getPipelineCardTool,
   getJobTool,
@@ -85,6 +87,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   removeAccountTool,
   syncAccountTool,
   syncProfileTool,
+  runDailyResearchTool,
   linkAccountToCreatorTool,
   analyzePostUrlTool,
   reanalyzePostTool,

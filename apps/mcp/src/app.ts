@@ -83,7 +83,7 @@ const SERVER_INFO = { name: 'autor.ai', version: '0.1.0' }
 export function buildMcpServer(tc: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO, {
     instructions:
-      'Ferramentas do autor.ai: posts próprios, rivais, Reddit e a pipeline de conteúdo. ' +
+      'Ferramentas do autor.ai: posts próprios, perfis de inspiração, a pesquisa do dia e a pipeline de conteúdo. ' +
       'Comece por `get_workspace` para saber a company, as contas e o que está em andamento.',
   })
   const tools = TOOLS.filter((t) => !t.adminOnly || tc.isPlatformAdmin)

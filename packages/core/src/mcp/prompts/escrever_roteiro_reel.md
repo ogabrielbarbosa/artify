@@ -7,8 +7,8 @@ Você vai escrever o roteiro do reel do card `{{card_id}}` da pipeline: um cart�
 ## Roteiro
 
 1. Chame `get_workspace` para saber o nicho e o perfil do Instagram da pessoa (`me.profiles`).
-2. Chame `get_pipeline_card` com `card_id` `{{card_id}}`. Leia o título, o `content` que já existir e a origem (post do Instagram ou do Reddit).
-3. Se a origem for um post do Instagram, chame `get_post` com o `source_post_id` para ler o hook, a transcrição e a análise. Use os fatos, nomes e números dele, nunca placeholders genéricos. Se a origem for o Reddit, use o título e o trecho que vêm no card.
+2. Chame `get_pipeline_card` com `card_id` `{{card_id}}`. Leia o título, o `content` que já existir e a origem (post do Instagram, ideia da pesquisa do dia ou card antigo com post do Reddit).
+3. Se a origem for um post do Instagram, chame `get_post` com o `source_post_id` para ler o hook, a transcrição e a análise. Use os fatos, nomes e números dele, nunca placeholders genéricos. Se a origem for uma ideia da pesquisa do dia (ou, em cards antigos, um post do Reddit), use o título, o porquê, o ângulo e os links que vêm no card.
 4. Proponha 4 opções de hook falado, cada uma com uma estrutura diferente (pelo menos uma contrária), todas com menos de 15 palavras e seguindo a fórmula em 3 passos. Diga de onde veio cada uma (o post de origem, o @ e o multiplicador). Pergunte qual a pessoa prefere e espere.
 5. Com o hook escolhido, escreva o roteiro: 3 batidas (regra das 3 batidas), rehook se passar de 30 s, os 6 checkpoints cobertos e um CTA só. Cada batida é uma frase do que ela vai dizer, no tom dela; indique entre colchetes o que aparece na tela quando a imagem muda ([TELA: gravação do app], [B-ROLL: ...]).
 6. Rode o checklist abaixo e corrija o que falhar. Mostre o roteiro completo e pergunte se pode salvar.
