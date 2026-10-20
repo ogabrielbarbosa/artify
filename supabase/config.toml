@@ -420,8 +420,8 @@ enabled = true
 project_id = "nvswhfklyjhkyplpzlop"
 
 [remotes.autor-ai.auth]
-site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/redefinir-senha", "http://127.0.0.1:3000/redefinir-senha"]
+site_url = "https://autor-ai-umber.vercel.app"
+additional_redirect_urls = ["https://autor-ai-umber.vercel.app/redefinir-senha", "http://localhost:3100/redefinir-senha", "http://localhost:3000/redefinir-senha", "http://127.0.0.1:3000/redefinir-senha"]
 
 [remotes.autor-ai.auth.email]
 enable_confirmations = true
