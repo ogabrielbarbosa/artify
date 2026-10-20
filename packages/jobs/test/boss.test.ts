@@ -10,14 +10,14 @@ import {
   APIFY_QUEUE_EXPIRE_SECONDS,
   CRON_TZ,
   DAILY_PROFILES_CRON,
-  DAILY_REDDIT_CRON,
+  DAILY_RESEARCH_CRON,
   DAILY_SYNC_CRON,
   JOB_RETRY_LIMIT,
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
 } from '../src/config.js'
-import { enqueueIngest } from '../src/enqueue.js'
-import { endTestSql, fakeDeps, fakeInstagram, testSql } from './fakes.js'
+import { enqueueIngest, enqueueResearch } from '../src/enqueue.js'
+import { endTestSql, fakeAI, fakeDeps, fakeInstagram, testSql } from './fakes.js'
 import { created, getJob, insertAccount, newCompany } from './helpers.js'
 
 // Schema próprio por execução: não colide com o `pgboss` do dev nem com outra rodada.
@@ -65,7 +65,7 @@ describe('pg-boss', () => {
     expect(APIFY_ACTOR_TIMEOUT_SECS).toBeLessThan(APIFY_QUEUE_EXPIRE_SECONDS)
 
     const queues = new Map((await boss.getQueues()).map((q) => [q.name, q]))
-    for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile']) {
+    for (const name of ['ingest_account', 'sync_account', 'analyze_url', 'research_day', 'reanalyze_post', 'sync_profile']) {
       expect(queues.get(name)).toMatchObject({
         ...retries,
         deadLetter: 'job_failed',
@@ -80,7 +80,7 @@ describe('pg-boss', () => {
       heartbeatSeconds: ANALYZE_HEARTBEAT_SECONDS,
     })
     expect([ANALYZE_EXPIRE_SECONDS, ANALYZE_HEARTBEAT_SECONDS]).toEqual([900, 60])
-    for (const name of ['analyze_post_failed', 'job_failed', 'daily_sync', 'daily_reddit', 'daily_profiles']) {
+    for (const name of ['analyze_post_failed', 'job_failed', 'daily_sync', 'daily_research', 'daily_profiles']) {
       expect(queues.get(name)).toMatchObject(retries)
       expect(queues.get(name)!.deadLetter ?? null).toBeNull()
     }
@@ -122,11 +122,11 @@ describe('pg-boss', () => {
     const marker = `rollback-${Date.now()}`
     await testSql()
       .begin(async (tx) => {
-        await enqueue('sync_reddit', { companyId: u.companyId, jobId: marker }, { tx })
+        await enqueue('research_day', { companyId: u.companyId, jobId: marker }, { tx })
         throw new Error('volta')
       })
       .catch(() => {})
-    expect(await boss.findJobs('sync_reddit', { data: { jobId: marker } })).toHaveLength(0)
+    expect(await boss.findJobs('research_day', { data: { jobId: marker } })).toHaveLength(0)
   })
 
   it('opções com Date dentro da transação chegam ao banco como o mesmo instante', async () => {
@@ -138,9 +138,9 @@ describe('pg-boss', () => {
       const { rows } = await txDb(tx).executeSql('select $1::timestamptz as t', [startAfter])
       expect(new Date(rows[0].t).toISOString()).toBe(startAfter.toISOString())
       // ...e o pg-boss, que serializa as opções do job, também.
-      await boss.send('sync_reddit', { jobId: marker }, { db: txDb(tx), startAfter })
+      await boss.send('research_day', { jobId: marker }, { db: txDb(tx), startAfter })
     })
-    const [job] = await boss.findJobs('sync_reddit', { data: { jobId: marker } })
+    const [job] = await boss.findJobs('research_day', { data: { jobId: marker } })
     expect(new Date(job!.startAfter).toISOString()).toBe(startAfter.toISOString())
   })
 
@@ -184,14 +184,47 @@ describe('pg-boss', () => {
     expect(job.finishedAt).not.toBeNull()
   }, 45_000)
 
-  it('scheduleCrons registra daily_sync e daily_reddit no fuso de SP', async () => {
+  it('scheduleCrons agenda daily_research às 0 4 * * * em America/Sao_Paulo e não agenda daily_reddit', async () => {
     await createQueues(boss)
     await scheduleCrons(boss)
     const schedules = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
     expect(schedules.get('daily_sync')).toMatchObject({ cron: DAILY_SYNC_CRON, timezone: CRON_TZ })
-    expect(schedules.get('daily_reddit')).toMatchObject({ cron: DAILY_REDDIT_CRON, timezone: CRON_TZ })
+    expect(schedules.get('daily_research')).toMatchObject({ cron: '0 4 * * *', timezone: 'America/Sao_Paulo' })
+    expect(DAILY_RESEARCH_CRON).toBe('0 4 * * *')
+    expect(schedules.has('daily_reddit')).toBe(false)
     expect(schedules.get('daily_profiles')).toMatchObject({ cron: '0 3 * * *', timezone: 'America/Sao_Paulo' })
     expect(DAILY_PROFILES_CRON).toBe('0 3 * * *')
     expect(CRON_TZ).toBe('America/Sao_Paulo')
   })
+
+  it('scheduleCrons remove o agendamento antigo daily_reddit e tolera a ausência dele', async () => {
+    await boss.createQueue('daily_reddit')
+    await boss.schedule('daily_reddit', '30 4 * * *', null, { tz: CRON_TZ })
+    await scheduleCrons(boss)
+    expect((await boss.getSchedules()).some((s) => s.name === 'daily_reddit')).toBe(false)
+    await expect(scheduleCrons(boss)).resolves.toBeUndefined()
+  })
+
+  it('research_day que esgota as tentativas deixa o job failed (dead letter job_failed)', async () => {
+    const u = await newCompany()
+    const ai = fakeAI({ structured: (async () => { throw new Error('gemini fora do ar') }) as any })
+    const deps = fakeDeps({ ai, enqueue: bossEnqueue(boss) })
+    await adminSql`update public.company set niche = 'confeitaria' where id = ${u.companyId}`
+
+    await registerWorkers(boss, deps)
+    expect(await boss.getQueue('research_day')).toMatchObject({ deadLetter: 'job_failed' })
+    await boss.updateQueue('research_day', { retryLimit: 1, retryBackoff: false, retryDelay: 0 })
+
+    const { jobId } = await enqueueResearch(deps, {
+      companyId: u.companyId,
+      origin: 'web',
+      originDetail: null,
+      createdBy: u.userId,
+    })
+    const job = await waitFor(
+      () => getJob(jobId),
+      (j) => j.status === 'failed',
+    )
+    expect(job).toMatchObject({ status: 'failed', error: 'retries_exhausted: gemini fora do ar' })
+  }, 45_000)
 })

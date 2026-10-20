@@ -1,4 +1,7 @@
+import { and, eq, exists, or, sql as dsql } from 'drizzle-orm'
+import { createServiceDb, schema } from '@repo/db'
 import type { JobDeps, JobOrigin } from '../deps.js'
+import { enqueueResearch } from '../enqueue.js'
 import { evaluateResearch, type ResearchEvaluation } from '../research/evaluate.js'
 import { collectSources } from '../research/collect.js'
 import { loadResearchContext } from '../research/context.js'
@@ -49,4 +52,42 @@ export async function researchDay(deps: JobDeps, data: ResearchJobData): Promise
     createdBy: data.createdBy,
   })
   await finishJob(deps.sql, data.jobId)
+}
+
+const DAILY_RESEARCH_ORIGIN: JobOrigin = { origin: 'automation', originDetail: 'daily_research', createdBy: null }
+
+/**
+ * Um `research_day` por company com contexto: nicho preenchido ou conta `own`
+ * ativa. Cada company é enfileirada à parte (job + envio atômicos): uma que
+ * falha é registrada no log e não impede as outras.
+ */
+export async function dailyResearch(deps: JobDeps): Promise<void> {
+  const companies = await createServiceDb(deps.sql)
+    .select({ id: schema.company.id })
+    .from(schema.company)
+    .where(
+      or(
+        dsql`btrim(coalesce(${schema.company.niche}, '')) <> ''`,
+        exists(
+          createServiceDb(deps.sql)
+            .select({ one: dsql`1` })
+            .from(schema.account)
+            .where(
+              and(
+                eq(schema.account.companyId, schema.company.id),
+                eq(schema.account.kind, 'own'),
+                eq(schema.account.status, 'active'),
+              ),
+            ),
+        ),
+      ),
+    )
+
+  for (const c of companies) {
+    try {
+      await enqueueResearch(deps, { companyId: c.id, ...DAILY_RESEARCH_ORIGIN })
+    } catch (err) {
+      console.error(`dailyResearch: falhou ao enfileirar a company ${c.id}`, err)
+    }
+  }
 }

@@ -2,6 +2,7 @@ import type { Platform, TxSql } from '@repo/db'
 import type { JobDeps, JobOrigin } from './deps.js'
 import type { AccountJobData } from './handlers/ingest-account.js'
 import type { AnalyzeUrlData } from './handlers/analyze-url.js'
+import type { ResearchJobData } from './handlers/research.js'
 import type { ReanalyzePostData } from './handlers/reanalyze-post.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
@@ -90,8 +91,14 @@ export function enqueueAnalyzeUrl(
   }))
 }
 
-export function enqueueRedditSync(deps: EnqueueDeps, a: { companyId: string } & JobOrigin): Promise<{ jobId: string }> {
-  return enqueueJob(deps, { ...a, kind: 'sync_reddit' }, (jobId) => ({ companyId: a.companyId, jobId }))
+export function enqueueResearch(deps: EnqueueDeps, a: { companyId: string } & JobOrigin): Promise<{ jobId: string }> {
+  return enqueueJob(deps, { ...a, kind: 'research_day' }, (jobId): ResearchJobData => ({
+    companyId: a.companyId,
+    jobId,
+    origin: a.origin,
+    originDetail: a.originDetail,
+    createdBy: a.createdBy,
+  }))
 }
 
 /**
@@ -131,7 +138,11 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueSync: (a: Parameters<typeof enqueueSync>[1]) => enqueueSync(deps, a),
     enqueueSyncProfile: (a: Parameters<typeof enqueueSyncProfile>[1]) => enqueueSyncProfile(deps, a),
     enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
-    enqueueRedditSync: (a: Parameters<typeof enqueueRedditSync>[1]) => enqueueRedditSync(deps, a),
+    enqueueResearch: (a: Parameters<typeof enqueueResearch>[1]) => enqueueResearch(deps, a),
+    // Provisório: o `JobsPort` do core ainda pede isto; a Task 7 remove o port e este stub.
+    enqueueRedditSync: (_a: { companyId: string } & JobOrigin): Promise<{ jobId: string }> => {
+      throw new Error('sync_reddit removido')
+    },
     enqueueReanalyze: (a: Parameters<typeof enqueueReanalyze>[1]) => enqueueReanalyze(deps, a),
   }
 }

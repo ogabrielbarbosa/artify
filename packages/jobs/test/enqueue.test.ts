@@ -3,9 +3,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import type { Enqueue, QueueName } from '../src/deps.js'
-import { enqueueAnalyzeUrl, enqueueIngest, enqueueRedditSync, enqueueSync, enqueueSyncProfile } from '../src/enqueue.js'
+import { enqueueAnalyzeUrl, enqueueIngest, enqueueResearch, enqueueSync, enqueueSyncProfile } from '../src/enqueue.js'
 import { dailySync } from '../src/handlers/daily.js'
-import { dailyReddit } from '../src/handlers/reddit.js'
+import { dailyResearch } from '../src/handlers/research.js'
 import { endTestSql, fakeDeps, testSql } from './fakes.js'
 import { created, db, getJob, insertAccount, newCompany } from './helpers.js'
 
@@ -68,7 +68,7 @@ describe('enqueue*', () => {
     expect(await jobsOf(u.companyId)).toHaveLength(0)
   })
 
-  it('enqueueSync, enqueueAnalyzeUrl e enqueueRedditSync mandam o payload de cada handler', async () => {
+  it('enqueueSync e enqueueAnalyzeUrl mandam o payload de cada handler', async () => {
     const u = await newCompany()
     const accountId = await insertAccount(u)
     const { sent, enqueue } = recordingEnqueue()
@@ -78,16 +78,26 @@ describe('enqueue*', () => {
     const sync = await enqueueSync(deps, { companyId: u.companyId, accountId, ...origin })
     const url = 'https://www.instagram.com/p/ABC123/'
     const analyze = await enqueueAnalyzeUrl(deps, { companyId: u.companyId, platform: 'instagram', url, ...origin })
-    const reddit = await enqueueRedditSync(deps, { companyId: u.companyId, ...origin })
 
     expect(sent.map(({ queue, data }) => ({ queue, data }))).toEqual([
       { queue: 'sync_account', data: { accountId, companyId: u.companyId, jobId: sync.jobId } },
       { queue: 'analyze_url', data: { companyId: u.companyId, jobId: analyze.jobId, url, platform: 'instagram', ...origin } },
-      { queue: 'sync_reddit', data: { companyId: u.companyId, jobId: reddit.jobId } },
     ])
     expect(await getJob(sync.jobId)).toMatchObject({ kind: 'sync_account', accountId })
     expect(await getJob(analyze.jobId)).toMatchObject({ kind: 'analyze_url', accountId: null })
-    expect(await getJob(reddit.jobId)).toMatchObject({ kind: 'sync_reddit', accountId: null })
+  })
+})
+
+describe('enqueueResearch', () => {
+  it('grava job research_day queued e envia para research_day com origem', async () => {
+    const u = await newCompany()
+    const { sent, enqueue } = recordingEnqueue()
+    const origin = { origin: 'mcp' as const, originDetail: 'ChatGPT', createdBy: u.userId }
+    const r = await enqueueResearch({ sql: testSql(), enqueue }, { companyId: u.companyId, ...origin })
+    expect(sent).toEqual([
+      { queue: 'research_day', data: { companyId: u.companyId, jobId: r.jobId, ...origin }, inTx: true },
+    ])
+    expect(await getJob(r.jobId)).toMatchObject({ kind: 'research_day', status: 'queued', accountId: null, ...origin })
   })
 })
 
@@ -131,18 +141,40 @@ describe('rotinas diárias isolam falhas por item', () => {
     expect(logged).toBeGreaterThan(0)
   })
 
-  it('dailyReddit: uma company que falha não impede as outras', async () => {
+  it('dailyResearch enfileira só companies com contexto', async () => {
+    const withNiche = await newCompany()
+    const withOwn = await newCompany()
+    const empty = await newCompany()
+    const blankNiche = await newCompany()
+    await adminSql`update public.company set niche = 'confeitaria' where id = ${withNiche.companyId}`
+    await adminSql`update public.company set niche = '   ' where id = ${blankNiche.companyId}`
+    await insertAccount(withOwn, { kind: 'own', handle: 'minha' })
+    const { sent, enqueue } = recordingEnqueue()
+
+    await dailyResearch(fakeDeps({ enqueue }))
+
+    const mine = [withNiche, withOwn, empty, blankNiche]
+    const queued = sent.filter((s) => mine.some((c) => c.companyId === s.data.companyId))
+    expect(queued.map((s) => s.data.companyId).sort()).toEqual([withNiche.companyId, withOwn.companyId].sort())
+    for (const c of [withNiche, withOwn]) {
+      const [job] = await jobsOf(c.companyId)
+      expect(job).toMatchObject({ kind: 'research_day', origin: 'automation', originDetail: 'daily_research', createdBy: null })
+    }
+    expect(await jobsOf(empty.companyId)).toHaveLength(0)
+    expect(await jobsOf(blankNiche.companyId)).toHaveLength(0)
+    expect(queued.every((s) => s.queue === 'research_day' && s.inTx)).toBe(true)
+  })
+
+  it('dailyResearch: uma company que falha não impede as outras', async () => {
     const bad = await newCompany()
     const good = await newCompany()
-    for (const c of [bad, good]) {
-      await db().insert(schema.subreddit).values({ companyId: c.companyId, name: 'entrepreneur', origin: 'web' })
-    }
+    for (const c of [bad, good]) await adminSql`update public.company set niche = 'confeitaria' where id = ${c.companyId}`
     const { sent, enqueue } = recordingEnqueue((d) => d.companyId === bad.companyId)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     let logged = 0
     try {
-      await dailyReddit(fakeDeps({ enqueue }))
+      await dailyResearch(fakeDeps({ enqueue }))
       logged = log.mock.calls.length
     } finally {
       log.mockRestore()
@@ -150,10 +182,8 @@ describe('rotinas diárias isolam falhas por item', () => {
 
     expect(await jobsOf(bad.companyId)).toHaveLength(0)
     const [job] = await jobsOf(good.companyId)
-    expect(job).toMatchObject({ kind: 'sync_reddit', origin: 'automation', originDetail: 'daily_reddit' })
-    expect(sent.filter((s) => s.data.companyId === good.companyId)).toEqual([
-      { queue: 'sync_reddit', data: { companyId: good.companyId, jobId: job!.id }, inTx: true },
-    ])
+    expect(job).toMatchObject({ kind: 'research_day', originDetail: 'daily_research' })
+    expect(sent.filter((s) => s.data.companyId === good.companyId)).toHaveLength(1)
     expect(logged).toBeGreaterThan(0)
   })
 })
