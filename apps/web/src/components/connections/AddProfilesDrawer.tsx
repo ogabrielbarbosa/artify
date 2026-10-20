@@ -86,6 +86,8 @@ export function AddProfilesDrawer({ open, onOpenChange }: { open: boolean; onOpe
     const line = lines[index]!
     if (e.key === 'Enter') {
       e.preventDefault()
+      // Última linha já vazia: nada a abrir (sem empilhar linhas vazias).
+      if (!filled(line) && index === lines.length - 1) return
       const next = lines[index + 1]
       if (next && !filled(next)) {
         inputs.current.get(next.id)?.focus()
@@ -97,7 +99,7 @@ export function AddProfilesDrawer({ open, onOpenChange }: { open: boolean; onOpe
     } else if (e.key === 'Backspace' && line.value === '' && index > 0) {
       e.preventDefault()
       focusNext.current = lines[index - 1]!.id
-      setLines((prev) => prev.filter((l) => l.id !== line.id))
+      setLines((prev) => withTrailing(prev.filter((l) => l.id !== line.id)))
     }
   }
 
@@ -113,7 +115,8 @@ export function AddProfilesDrawer({ open, onOpenChange }: { open: boolean; onOpe
 
   function switchPlatform(p: Platform) {
     setPlatform(p)
-    setLines((prev) => validate(prev, p))
+    // O erro da api descrevia a linha na outra rede.
+    setLines((prev) => validate(prev.map((l) => ({ ...l, apiError: null })), p))
   }
 
   async function submit() {

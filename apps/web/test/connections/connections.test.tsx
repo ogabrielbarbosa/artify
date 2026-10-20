@@ -746,10 +746,19 @@ describe('Conexões por pessoa', () => {
     expect(linesOf(dialog)).toHaveLength(2)
     expect(within(dialog).getByLabelText('Perfil 2')).toHaveFocus()
 
+    // Sempre há uma linha vazia no fim: apagar a última vazia volta o foco e repõe uma só.
     await user.keyboard('{Backspace}')
-    expect(linesOf(dialog)).toHaveLength(1)
+    expect(linesOf(dialog).map((i) => i.value)).toEqual(['@a', ''])
     expect(within(dialog).getByLabelText('Perfil 1')).toHaveFocus()
-    expect(within(dialog).getByLabelText('Perfil 1')).toHaveValue('@a')
+  })
+
+  it('Enter na última linha já vazia não empilha linhas vazias', async () => {
+    const { user, dialog } = await openDrawer()
+
+    await user.click(within(dialog).getByLabelText('Perfil 1'))
+    await user.keyboard('@a{Enter}{Enter}{Enter}')
+    expect(linesOf(dialog).map((i) => i.value)).toEqual(['@a', ''])
+    expect(within(dialog).getByLabelText('Perfil 2')).toHaveFocus()
   })
 
   it('colar uma lista vira uma linha por perfil', async () => {
@@ -812,6 +821,20 @@ describe('Conexões por pessoa', () => {
     expect(screen.getByRole('dialog', { name: 'Adicionar perfis de inspiração' })).toBeInTheDocument()
     expect(linesOf(dialog).map((i) => i.value)).toEqual(['@b', ''])
     expect((await screen.findAllByText('1 perfil adicionado. Coletando os posts.')).length).toBeGreaterThan(0)
+  })
+
+  it('trocar de rede limpa o erro da api das linhas', async () => {
+    db.account.push(account('b', 'rival'))
+    const { user, dialog } = await openDrawer()
+
+    await user.type(within(dialog).getByLabelText('Perfil 1'), '@b')
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar 1 perfil' }))
+    expect(await within(dialog).findByText('Essa conta já foi adicionada')).toBeInTheDocument()
+
+    // Ida e volta: na volta a linha é válida de novo, então só o erro da api apareceria.
+    await user.click(within(dialog).getByRole('radio', { name: 'LinkedIn' }))
+    await user.click(within(dialog).getByRole('radio', { name: 'Instagram' }))
+    expect(within(dialog).queryByText('Essa conta já foi adicionada')).not.toBeInTheDocument()
   })
 
   it('linha inválida bloqueia o envio e mostra o erro', async () => {
