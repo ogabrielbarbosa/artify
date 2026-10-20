@@ -5,6 +5,7 @@ import { ActionError, type ActionDeps } from '../../actions/deps.js'
 import type { RequestContext } from '../../context.js'
 import { clientLabel, type ToolContext, type ToolDef } from '../define.js'
 import { resolveToolCompany, type CompanyOption } from '../company.js'
+import { PROMPTS } from '../prompts.js'
 import { WORKSPACE_URI } from '../resources.js'
 import { fmtNumber, platformArg, toSaoPauloIso } from '../format.js'
 
@@ -62,6 +63,9 @@ export const WorkspaceOutput = z.object({
     ready: z.number().int(),
     published: z.number().int(),
   }),
+  playbooks: z
+    .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
+    .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
 })
 export type Workspace = z.infer<typeof WorkspaceOutput>
 
@@ -208,6 +212,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
         created_at: toSaoPauloIso(j.createdAt)!,
       })),
       pipeline,
+      playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
     }
   })
 }
@@ -242,6 +247,7 @@ export function summarizeWorkspace(w: Workspace): string {
   lines.push(`Jobs em andamento: ${w.jobs_in_progress.length}.`)
   const p = w.pipeline
   lines.push(`Pipeline: ${p.idea} ideias, ${p.script} roteiros, ${p.ready} prontos, ${p.published} publicados.`)
+  lines.push(`Playbooks (chame \`get_playbook\`): ${w.playbooks.map((x) => x.name).join(', ')}`)
   return lines.join('\n')
 }
 

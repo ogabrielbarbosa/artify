@@ -535,7 +535,11 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
+    const instructions = client.getInstructions()
+    expect(instructions).toContain('get_playbook')
+    expect(instructions).toContain('desenvolver_ideia')
     const { tools } = await client.listTools()
+    expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
     expect(tools).toHaveLength(30)
     for (const t of tools) {

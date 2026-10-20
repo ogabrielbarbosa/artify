@@ -15,6 +15,7 @@ import type { ActionDeps, AiPort, JobsPort } from '@repo/core'
 import {
   clientLabel,
   getPrompt,
+  playbookCatalog,
   PromptArgumentError,
   PROMPTS,
   readFrameworkResource,
@@ -84,7 +85,10 @@ export function buildMcpServer(tc: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO, {
     instructions:
       'Ferramentas do autor.ai: posts próprios, rivais, Reddit e a pipeline de conteúdo. ' +
-      'Comece por `get_workspace` para saber a company, as contas e o que está em andamento.',
+      'Comece por `get_workspace` para saber a company, as contas e o que está em andamento. ' +
+      'Antes de gerar ideias, desenvolver uma ideia, escrever roteiro ou analisar conteúdo, chame `get_playbook` ' +
+      'com o nome certo e siga o passo a passo:\n' +
+      playbookCatalog(),
   })
   const tools = TOOLS.filter((t) => !t.adminOnly || tc.isPlatformAdmin)
 
