@@ -323,11 +323,23 @@ describe('integridade', () => {
     expect(Date.now() - (after!.updated_at as Date).getTime()).toBeLessThan(60_000)
   })
 
+  // social_profile é o catálogo global: RLS ligada e nenhuma policy de propósito
+  // (só o trigger e os workers, que ignoram a RLS, leem e escrevem).
+  const semPolicy = ['social_profile']
+
   it('toda tabela de public tem RLS ligada e ao menos uma policy', async () => {
     const rows = await adminSql`
       select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind in ('r', 'p')
-        and (not c.relrowsecurity or not exists (select 1 from pg_policy p where p.polrelid = c.oid))`
+        and (not c.relrowsecurity
+          or (c.relname <> all (${semPolicy}) and not exists (select 1 from pg_policy p where p.polrelid = c.oid)))`
+    expect(rows.map((r) => r.relname)).toEqual([])
+  })
+
+  it('tabelas sem policy de propósito continuam sem policy', async () => {
+    const rows = await adminSql`
+      select c.relname from pg_class c join pg_policy p on p.polrelid = c.oid
+      where c.relnamespace = 'public'::regnamespace and c.relname = any (${semPolicy})`
     expect(rows.map((r) => r.relname)).toEqual([])
   })
 })

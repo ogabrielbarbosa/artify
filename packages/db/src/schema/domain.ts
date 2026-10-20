@@ -69,6 +69,27 @@ export const creator = pgTable(
   ],
 )
 
+// Catálogo global de perfis (20261019000001_catalogo_perfis.sql): sem company_id,
+// RLS sem policy; só o trigger `link_social_profile` e os workers escrevem e leem.
+export const socialProfile = pgTable(
+  'social_profile',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    platform: platform('platform').notNull(),
+    handle: text('handle').notNull(),
+    externalId: text('external_id'),
+    displayName: text('display_name'),
+    avatarPath: text('avatar_path'),
+    followers: integer('followers'),
+    firstSeenAt: timestamp('first_seen_at', tz).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.platform, t.handle),
+    uniqueIndex('social_profile_external_id').on(t.platform, t.externalId).where(sql`external_id is not null`),
+  ],
+)
+
 export const account = pgTable(
   'account',
   {
@@ -89,6 +110,7 @@ export const account = pgTable(
     platformData: jsonb('platform_data').notNull().default({}),
     status: accountStatus('status').notNull().default('active'),
     lastSyncedAt: timestamp('last_synced_at', tz),
+    socialProfileId: uuid('social_profile_id').references(() => socialProfile.id, { onDelete: 'set null' }),
     ...originColumns(),
   },
   (t) => [
@@ -101,6 +123,7 @@ export const account = pgTable(
     uniqueIndex('account_one_own_per_platform').on(t.companyId, t.platform).where(sql`kind = 'own'`),
     uniqueIndex('account_one_per_creator_platform').on(t.creatorId, t.platform),
     index('account_creator_id_idx').on(t.creatorId),
+    index('account_social_profile_id').on(t.socialProfileId),
   ],
 )
 
