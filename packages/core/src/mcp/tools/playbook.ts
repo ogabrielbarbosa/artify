@@ -11,7 +11,7 @@ export const playbookCatalog = (): string => PROMPTS.map((p) => `- \`${p.name}\`
 const GetPlaybookInput = z.object({
   name: z.enum(names).describe('Nome do playbook (veja a lista na descrição da tool).'),
   args: z
-    .record(z.string(), z.string())
+    .record(z.string(), z.union([z.string(), z.number()]))
     .optional()
     .describe('Argumentos do playbook, quando ele pedir (ex.: `{ "card_id": "…" }`).'),
 })
@@ -30,7 +30,15 @@ export const getPlaybookTool: ToolDef<typeof GetPlaybookInput, typeof GetPlayboo
   companyFree: true,
   async handler(_ctx, { name, args }) {
     const def = PROMPTS.find((p) => p.name === name)!
-    const given = args ?? {}
+    const given: Record<string, string> = Object.fromEntries(
+      Object.entries(args ?? {}).map(([k, v]) => [k, String(v)]),
+    )
+    const valid = def.arguments.map((a) => a.name)
+    const unknown = Object.keys(given).filter((k) => !valid.includes(k))
+    if (unknown.length) {
+      const known = valid.length ? `argumentos válidos: ${valid.join(', ')}` : 'este playbook não recebe nenhum argumento'
+      throw new ActionError('invalid_args', `argumento desconhecido: ${unknown.join(', ')} (${known})`)
+    }
     for (const a of def.arguments) {
       if (a.required && !given[a.name]?.trim()) throw new ActionError('missing_argument', a.name)
     }

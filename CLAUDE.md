@@ -330,7 +330,7 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 http://127.0.0.1:55323 ou o da nuvem),
 `update public.profile set is_platform_admin = true where email = '...';`
 
-### Pendente antes de produção (multiplataforma)
+### Pendente antes de produção
 
 - Aplicar na nuvem as migrations `20261017000001..0006` (`supabase db push`).
 - Aplicar na nuvem a migration `20261020000001_card_research.sql`

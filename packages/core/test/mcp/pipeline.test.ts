@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import { account, makeCaller, type U } from './helpers.js'
+import { TOOLS } from '../../src/mcp/index.js'
 
 let sql: Sql
 let call: ReturnType<typeof makeCaller>
@@ -125,6 +126,23 @@ describe('get_pipeline_card', () => {
 })
 
 describe('pesquisa e variações', () => {
+  it('research só com espaços: has_research false no create, no get e no list; update_pipeline_card não é idempotentHint', async () => {
+    const mk = await call('create_pipeline_card', { title: 'Vazio', platform: 'instagram', format: 'reel', research: '   ' }, a)
+    expect(mk.structuredContent).toMatchObject({ has_research: false, research: '' })
+    const id = mk.structuredContent.id as string
+    const got = await call('get_pipeline_card', { card_id: id }, a)
+    expect(got.structuredContent).toMatchObject({ has_research: false })
+    const list = await call('list_pipeline', { limit: 50 }, a)
+    expect((list.structuredContent.cards as Record<string, any>[]).find((c) => c.id === id)).toMatchObject({ has_research: false })
+    // SQL: linha com espaços gravada por fora também conta como sem pesquisa
+    await adminSql`update public.pipeline_card set research = '  ' where id = ${id}`
+    const got2 = await call('get_pipeline_card', { card_id: id }, a)
+    expect(got2.structuredContent).toMatchObject({ has_research: false })
+    const list2 = await call('list_pipeline', { limit: 50 }, a)
+    expect((list2.structuredContent.cards as Record<string, any>[]).find((c) => c.id === id)).toMatchObject({ has_research: false })
+    expect(TOOLS.find((t) => t.name === 'update_pipeline_card')!.annotations.idempotentHint).toBeFalsy()
+  })
+
   it('create com research e parent_card_id; update só acrescenta com append_research', async () => {
     const parent = await call(
       'create_pipeline_card',

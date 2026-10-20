@@ -525,6 +525,22 @@ describe('research e parentCardId', () => {
     expect(two.research).toBe('a\n\n---\n\nb')
   })
 
+  it('appendResearch é idempotente: o mesmo texto duas vezes deixa uma cópia só', async () => {
+    const u = await user()
+    const c = await mk(u, { research: 'base' })
+    const one = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: ' novo ' })
+    expect(one.research).toBe('base\n\n---\n\nnovo')
+    const two = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: 'novo' })
+    expect(two.research).toBe('base\n\n---\n\nnovo')
+  })
+
+  it('research só com espaços vira vazio', async () => {
+    const u = await user()
+    const c = await mk(u, { research: 'a' })
+    const r = await updatePipelineCard(deps, ctxOf(u), c.id, { research: '   \n' })
+    expect(r.research).toBe('')
+  })
+
   it('appendResearch só com espaços não muda nada', async () => {
     const u = await user()
     const c = await mk(u, { research: 'a' })

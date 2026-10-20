@@ -133,7 +133,7 @@ async function insertCard(
       sourcePostId: a.sourcePostId ?? null,
       sourceRedditPostId: a.sourceRedditPostId ?? null,
       content: a.content,
-      research: a.research ?? '',
+      research: (a.research ?? '').trim(),
       parentCardId: a.parentCardId ?? null,
       position: position ?? (await topPosition(tx, ctx, a.status)),
       ...originOf(ctx),
@@ -267,12 +267,15 @@ export async function updatePipelineCard(
     }
 
     if (a.research !== undefined) {
-      patch.research = a.research
+      patch.research = a.research.trim()
     } else if (a.appendResearch !== undefined && a.appendResearch.trim() !== '') {
       const added = a.appendResearch.trim()
-      const joined = current.research === '' ? added : `${current.research}${RESEARCH_SEPARATOR}${added}`
-      assertResearchSize(joined)
-      patch.research = joined
+      // idempotente: um retry do mesmo texto não duplica a pesquisa
+      if (!current.research.trimEnd().endsWith(added)) {
+        const joined = current.research.trim() === '' ? added : `${current.research}${RESEARCH_SEPARATOR}${added}`
+        assertResearchSize(joined)
+        patch.research = joined
+      }
     }
 
     if (a.status !== undefined) patch.status = a.status

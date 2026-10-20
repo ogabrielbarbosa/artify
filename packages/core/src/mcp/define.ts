@@ -36,8 +36,8 @@ export type ToolDef<I extends z.ZodType, O extends z.ZodType> = {
   collects?: boolean
   /**
    * Tool que não toca dados de company (ex.: `get_playbook`): `runTool` não resolve
-   * a company nem confere o limite de coleta, então `companyId` fica nulo na
-   * auditoria e o handler recebe `null` no lugar do `RequestContext` (não use `ctx`).
+   * a company nem confere o limite de coleta (o `companyId` do resultado é nulo; a
+   * auditoria em `apps/mcp` `recordToolCall` cai na primeira company do usuário) e o handler recebe `null` no lugar do `RequestContext` (não use `ctx`).
    * O `company?` continua aceito na entrada, mas é ignorado.
    */
   companyFree?: boolean

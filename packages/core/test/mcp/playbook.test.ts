@@ -54,6 +54,28 @@ describe('get_playbook', () => {
     expect(res._meta.detail).toContain('quantidade')
   })
 
+  it('args numérico é aceito e convertido para texto', async () => {
+    const res = await call('get_playbook', { name: 'desenvolver_ideia', args: { variacoes: 4 } as never }, u)
+    expect(res.isError).toBeUndefined()
+    expect(res.structuredContent.text).toBe(getPrompt('desenvolver_ideia')!.render({ variacoes: '4' }))
+  })
+
+  it('chave desconhecida em args → invalid_args com o nome e as válidas', async () => {
+    const res = await call('get_playbook', { name: 'gerar_ideias', args: { platform: 'linkedin' } }, u)
+    expect(res.isError).toBe(true)
+    expect(res._meta.code).toBe('invalid_args')
+    expect(res._meta.detail).toContain('platform')
+    expect(res._meta.detail).toContain('plataforma')
+  })
+
+  it('chave em args para playbook sem argumentos → invalid_args', async () => {
+    const none = PROMPTS.find((p) => p.arguments.length === 0)
+    if (!none) return
+    const res = await call('get_playbook', { name: none.name, args: { x: '1' } }, u)
+    expect(res._meta.code).toBe('invalid_args')
+    expect(res._meta.detail).toContain('nenhum argumento')
+  })
+
   it('usuário com duas companies, sem company → sucesso', async () => {
     const two = await createTestUser({ companyName: 'Playbook A' })
     created.push(two.userId)

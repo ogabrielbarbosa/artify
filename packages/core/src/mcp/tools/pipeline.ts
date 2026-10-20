@@ -109,7 +109,7 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       const rows = [
         ...(await tx.execute<CardItemRow>(dsql`
           select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
-            (c.research <> '') as has_research, c.updated_at, c.updated_at::text as sort_t
+            (btrim(c.research) <> '') as has_research, c.updated_at, c.updated_at::text as sort_t
           from public.pipeline_card c
           where ${dsql.join(conds, dsql` and `)}
           order by c.updated_at desc, c.id desc
@@ -168,7 +168,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         }
       >(dsql`
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
-          (c.research <> '') as has_research, c.updated_at,
+          (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
           c.published_post_id
         from public.pipeline_card c
@@ -270,7 +270,7 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
   origin: r.origin,
   origin_detail: r.originDetail,
   parent_card_id: r.parentCardId,
-  has_research: r.research !== '',
+  has_research: r.research.trim() !== '',
   updated_at: toSaoPauloIso(r.updatedAt)!,
   content: (r.content ?? {}) as Record<string, unknown>,
   research: r.research,
@@ -391,7 +391,7 @@ export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof Card
     'separado por `---`; a pesquisa nunca é reescrita por aqui).',
   input: UpdateCardInput,
   output: CardOutput,
-  annotations: { idempotentHint: true },
+  annotations: {},
   async handler(ctx, args, tc) {
     const row = await updatePipelineCard(tc.deps, ctx, args.card_id, {
       ...(args.title !== undefined ? { title: args.title } : {}),
