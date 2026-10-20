@@ -87,10 +87,13 @@ Passos, na ordem da skill. Cada passo é uma função própria em
      O input exato é conferido com `fetch-actor-details` antes de gravar a
      fixture.
    - **Reddit:** `deps.reddit.fetchTop(subreddits, 15)` (já existe; `/top/?t=day`).
-   - **Notícias:** `deps.trends.searchNews(webQueries)` → Gemini com a tool
+   - **Notícias:** `deps.ai.searchWeb(query)` (uma por busca) → Gemini com a tool
      `googleSearch`; cada item vem de `groundingMetadata.groundingChunks`
      (`web.uri`, `web.title`) e o resumo do segmento suportado. **URL só da
-     metadata de grounding**, nunca do texto do modelo.
+     metadata de grounding**, nunca do texto do modelo. O `uri` de grounding é
+     um redirect (`vertexaisearch.cloud.google.com/grounding-api-redirect/…`):
+     resolve com `fetch(redirect: 'manual')` e usa o `Location`; falhou, fica o
+     redirect.
    - **GitHub:** `deps.trends.fetchGithubTrending(['', 'python', 'typescript'])`
      → `fetch` de `https://github.com/trending[/<lang>]?since=daily`, parse do
      HTML (`article.Box-row`): repo, descrição, linguagem, estrelas hoje,
@@ -98,7 +101,8 @@ Passos, na ordem da skill. Cada passo é uma função própria em
    - Fonte que falha: grava `{ count: 0, error: <mensagem curta> }` nas stats e
      segue. **Todas falharam** (zero itens) → job `failed`, `error =
      'all_sources_failed'`.
-   - Os itens são gravados em `research_item` antes da avaliação.
+   - Os itens ficam em memória; nada é gravado antes do passo 5 (um retry do
+     pg-boss não duplica run nem itens).
 4. **Avaliação** (`evaluateResearch`, Gemini `structured`): entra o contexto,
    a lista de temas dos últimos 2 dias e os itens (cada um com um `ref`
    curto, `x3`, `r12`, `w1`, `g7`; texto cortado em ~600 caracteres; métricas).
@@ -116,8 +120,8 @@ Passos, na ordem da skill. Cada passo é uma função própria em
    coletados → run `succeeded` com 0 ideias (a tela diz "nada que valha vídeo
    hoje").
 5. **Gravação:** `research_run` (com stats, plano, contagens, `also_noted`,
-   modelo) e `research_idea` (rank 1..n, `item_ids`) numa transação; job
-   `succeeded`.
+   modelo), `research_item` e `research_idea` (rank 1..n, `item_ids`) numa
+   transação só; job `succeeded`.
 
 Erros de Gemini no plano ou na avaliação → `throw` (retry do pg-boss, como a
 análise de post); a última tentativa marca o job `failed`.
@@ -179,10 +183,10 @@ null, `created_at`. Índice `(company_id, created_at desc)`.
 
 ## Integração (`packages/integrations/src/trends/`)
 
-- `createTrendsSource({ apifyToken, gemini, fetch?, runActor? })` →
-  `{ searchTweets, searchNews, fetchGithubTrending }`. `runActor` e `fetch`
-  injetáveis para teste, como no Reddit.
-- `searchNews` usa o cliente do Gemini (`models.generateContent` com
+- `createTrendsSource(apifyToken, { fetch?, runActor? })` →
+  `{ searchTweets, fetchGithubTrending }`. `runActor` e `fetch` injetáveis
+  para teste, como no Reddit.
+- O `AI` do Gemini ganha `searchWeb(query)` (`models.generateContent` com
   `tools: [{ googleSearch: {} }]`, modelo `GEMINI_MODEL_ANALYSIS`).
 - Fixtures novas (sintéticas, nomes de campo reais): `tweets-search.json`,
   `github-trending.html`, `gemini-grounding.json`. Reddit reaproveita
@@ -229,8 +233,8 @@ null, `created_at`. Índice `(company_id, created_at desc)`.
     skill), selo MAKE/MAYBE ("Fazer"/"Talvez"), "Por que é um vídeo",
     "Ângulo sugerido", fontes como links externos (ícone por fonte + métrica
     principal), botão "Criar card" (mesmo fluxo de plataforma/formato do
-    "Criar card" atual; título = título da ideia; `content` com notas
-    contendo porquê e ângulo onde o formato permite) → `/pipeline?card=…`.
+    "Criar card" atual; título = título da ideia; o editor do card mostra a
+    ideia de origem com porquê, ângulo e links) → `/pipeline?card=…`.
   - "Também notado" recolhido, com motivo.
   - Estados: sem nicho/contexto ("Preencha o nicho em Configurações"),
     nenhuma run ainda ("A primeira pesquisa sai amanhã às 4h — ou pesquise
@@ -268,7 +272,7 @@ null, `created_at`. Índice `(company_id, created_at desc)`.
 ## Custo (estimativa, não confirmada com preços atuais)
 
 Por company/dia: ~420 tweets (14 × 30) + ~90 posts de Reddit + 3–4 chamadas
-Gemini (uma com Google Search) ≈ US$0,20–0,30 → ~US$6–9/mês, no lugar dos
+Gemini (uma com Google Search) ≈ US$0,20–0,30 (tweets a US$0,0004 cada, ~US$0,17) → ~US$6–9/mês, no lugar dos
 ~US$6/mês do Reddit cru.
 
 ## Fora deste corte
