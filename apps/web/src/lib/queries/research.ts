@@ -203,6 +203,38 @@ export function useActiveResearchJob(companyId: string): UseQueryResult<Research
   })
 }
 
+/**
+ * A company tem de onde pesquisar sem nicho? Espelha o `loadResearchContext` dos
+ * jobs: conta `own` com bio ou post próprio já analisado com tema.
+ */
+export function useHasResearchContext(companyId: string): UseQueryResult<boolean> {
+  return useQuery({
+    queryKey: [...researchKey(companyId), 'context'],
+    queryFn: async () => {
+      const supabase = getSupabaseBrowser()
+      const { data: accounts, error } = await supabase
+        .from('account')
+        .select('id, bio')
+        .eq('company_id', companyId)
+        .eq('kind', 'own')
+      if (error) throw error
+      const own = accounts ?? []
+      if (own.some((a) => a.bio?.trim())) return true
+      if (own.length === 0) return false
+      const { data: posts, error: postsError } = await supabase
+        .from('post')
+        .select('id, analysis:post_analysis!post_analysis_company_id_post_id_fkey!inner(topic)')
+        .eq('company_id', companyId)
+        .in('account_id', own.map((a) => a.id))
+        .not('analysis.topic', 'is', null)
+        .limit(1)
+      if (postsError) throw postsError
+      return (posts ?? []).length > 0
+    },
+    enabled: Boolean(companyId),
+  })
+}
+
 /** "Pesquisar agora": `POST /v1/research/run`. Já com um na fila, a api devolve o mesmo job. */
 export function useRunResearch(): UseMutationResult<{ jobId: string; alreadyRunning: boolean }, Error, void> {
   const { companyId } = useWorkspace()

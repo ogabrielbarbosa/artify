@@ -141,28 +141,66 @@ describe('rotinas diárias isolam falhas por item', () => {
     expect(logged).toBeGreaterThan(0)
   })
 
-  it('dailyResearch enfileira só companies com contexto', async () => {
+  it('dailyResearch enfileira só companies com contexto (nicho, bio própria ou post próprio analisado)', async () => {
     const withNiche = await newCompany()
-    const withOwn = await newCompany()
+    const withBio = await newCompany()
+    const withTopic = await newCompany()
+    const bareOwn = await newCompany()
+    const rivalBio = await newCompany()
     const empty = await newCompany()
     const blankNiche = await newCompany()
     await adminSql`update public.company set niche = 'confeitaria' where id = ${withNiche.companyId}`
     await adminSql`update public.company set niche = '   ' where id = ${blankNiche.companyId}`
-    await insertAccount(withOwn, { kind: 'own', handle: 'minha' })
+    const bioAccount = await insertAccount(withBio, { kind: 'own', handle: 'minha' })
+    await adminSql`update public.account set bio = 'Bolos caseiros' where id = ${bioAccount}`
+    const topicAccount = await insertAccount(withTopic, { kind: 'own', handle: 'tema' })
+    const [post] = await db()
+      .insert(schema.post)
+      .values({ companyId: withTopic.companyId, accountId: topicAccount, externalId: 'p1', format: 'reel', postedAt: new Date() })
+      .returning({ id: schema.post.id })
+    await db()
+      .insert(schema.postAnalysis)
+      .values({ companyId: withTopic.companyId, postId: post!.id, model: 'm', topic: 'bolo de pote' })
+    await insertAccount(bareOwn, { kind: 'own', handle: 'sozinha' })
+    const rival = await insertAccount(rivalBio, { kind: 'rival', handle: 'rival' })
+    await adminSql`update public.account set bio = 'bio do rival' where id = ${rival}`
     const { sent, enqueue } = recordingEnqueue()
 
     await dailyResearch(fakeDeps({ enqueue }))
 
-    const mine = [withNiche, withOwn, empty, blankNiche]
+    const mine = [withNiche, withBio, withTopic, bareOwn, rivalBio, empty, blankNiche]
     const queued = sent.filter((s) => mine.some((c) => c.companyId === s.data.companyId))
-    expect(queued.map((s) => s.data.companyId).sort()).toEqual([withNiche.companyId, withOwn.companyId].sort())
-    for (const c of [withNiche, withOwn]) {
-      const [job] = await jobsOf(c.companyId)
+    const expected = [withNiche, withBio, withTopic].map((c) => c.companyId)
+    expect(queued.map((s) => s.data.companyId).sort()).toEqual(expected.sort())
+    for (const id of expected) {
+      const [job] = await jobsOf(id)
       expect(job).toMatchObject({ kind: 'research_day', origin: 'automation', originDetail: 'daily_research', createdBy: null })
     }
-    expect(await jobsOf(empty.companyId)).toHaveLength(0)
-    expect(await jobsOf(blankNiche.companyId)).toHaveLength(0)
+    for (const c of [bareOwn, rivalBio, empty, blankNiche]) expect(await jobsOf(c.companyId)).toHaveLength(0)
     expect(queued.every((s) => s.queue === 'research_day' && s.inTx)).toBe(true)
+  })
+
+  it.each(['queued', 'running'] as const)('dailyResearch pula a company que já tem research_day %s', async (status) => {
+    const busy = await newCompany()
+    const idle = await newCompany()
+    for (const c of [busy, idle]) await adminSql`update public.company set niche = 'confeitaria' where id = ${c.companyId}`
+    await adminSql`insert into public.job (company_id, kind, status, origin) values (${busy.companyId}, 'research_day', ${status}::job_status, 'web')`
+    const { sent, enqueue } = recordingEnqueue()
+
+    await dailyResearch(fakeDeps({ enqueue }))
+
+    expect(sent.some((s) => s.data.companyId === busy.companyId)).toBe(false)
+    expect(await jobsOf(busy.companyId)).toHaveLength(1)
+    expect(sent.filter((s) => s.data.companyId === idle.companyId)).toHaveLength(1)
+  })
+
+  it('dailyResearch enfileira de novo quando o research_day anterior já terminou', async () => {
+    const c = await newCompany()
+    await adminSql`update public.company set niche = 'confeitaria' where id = ${c.companyId}`
+    await adminSql`insert into public.job (company_id, kind, status, origin) values (${c.companyId}, 'research_day', 'succeeded', 'automation')`
+    const { sent, enqueue } = recordingEnqueue()
+    await dailyResearch(fakeDeps({ enqueue }))
+    expect(sent.filter((s) => s.data.companyId === c.companyId)).toHaveLength(1)
   })
 
   it('dailyResearch: uma company que falha não impede as outras', async () => {

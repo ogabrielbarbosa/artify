@@ -228,6 +228,35 @@ describe('collectSources', () => {
     expect(all.stats.web).toEqual({ count: 0, error: 'boom' })
   })
 
+  it('descarta itens cuja url não é http(s): javascript:, relativa, lixo', async () => {
+    const base = fixtureTweets()[0]!
+    const tweets = [
+      { ...base, externalId: 'ok', url: 'https://x.com/a/status/1', likes: 5 },
+      { ...base, externalId: 'js', url: 'javascript:alert(1)', likes: 900 },
+      { ...base, externalId: 'rel', url: '/a/status/2', likes: 800 },
+    ]
+    const redditPost = { ...fixtureRedditPosts()[0]!, url: 'javascript:void(0)' }
+    const searchWebBad = async () => ({
+      summary: 's',
+      sources: [
+        { url: 'javascript:alert(2)', title: 'ruim', snippet: null },
+        { url: '/relativa', title: 'ruim', snippet: null },
+        { url: 'http://boa.com/n', title: 'boa', snippet: null },
+      ],
+    })
+    const deps = fakeDeps({
+      trends: fakeTrends({ tweets }),
+      reddit: { fetchTop: async () => [redditPost, ...fixtureRedditPosts().slice(1)] },
+      ai: fakeAI({ searchWeb: searchWebBad }),
+    })
+    const { items } = await collectSources(deps, plan, '2026-10-20')
+    expect(items.filter((i) => i.source === 'x').map((i) => i.url)).toEqual(['https://x.com/a/status/1'])
+    expect(items.filter((i) => i.source === 'x').map((i) => i.ref)).toEqual(['x1'])
+    expect(items.filter((i) => i.source === 'web').map((i) => i.url)).toEqual(['http://boa.com/n'])
+    expect(items.some((i) => i.url === redditPost.url)).toBe(false)
+    expect(items.every((i) => /^https?:\/\//.test(i.url))).toBe(true)
+  })
+
   it('corte por fonte: 150 tweets → 120, os de maior engajamento', async () => {
     const tweets = Array.from({ length: 150 }, (_, i) => ({
       ...fixtureTweets()[0]!,

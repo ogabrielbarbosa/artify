@@ -174,7 +174,7 @@ export const job = pgTable(
     unique().on(t.companyId, t.id),
     check(
       'job_kind_check',
-      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile')`,
+      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day')`,
     ),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
       'set null',
@@ -324,6 +324,7 @@ export const researchRun = pgTable(
   (t) => [
     unique().on(t.companyId, t.id),
     index('research_run_company_date_idx').on(t.companyId, t.runDate.desc(), t.createdAt.desc()),
+    uniqueIndex('research_run_job_id_key').on(t.jobId).where(sql`${t.jobId} is not null`),
   ],
 )
 

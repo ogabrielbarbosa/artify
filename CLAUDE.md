@@ -102,8 +102,8 @@ Superpowers, abaixo.
 - **IA é Gemini**, para analisar posts (vídeo inteiro, slides, embeddings de
   1536 dimensões) e, desde 2026-10-20 (decisão do Gabriel), para a pesquisa do
   dia: planejar buscas, pesquisar notícias com Google Search (grounding) e
-  avaliar/ranquear ideias. Nunca gera roteiro. Não há OpenAI, Mastra nem ffmpeg. Não trocar de provedor
-  sem decisão explícita do Gabriel.
+  avaliar/ranquear ideias. Nunca gera roteiro. Não há OpenAI, Mastra nem
+  ffmpeg. Não trocar de provedor sem decisão explícita do Gabriel.
 - **Ações em `packages/core/src/actions`**, recebendo `ActionDeps`; chegam à
   fila só pelo `JobsPort` (o `core` não importa `@repo/jobs`). O transporte liga
   o port com `createJobsPort` do `@repo/jobs`.
@@ -166,10 +166,11 @@ em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Pro
 - **Pesquisa do dia** (`packages/jobs/src/research/`, spec
   `docs/superpowers/specs/2026-10-20-pesquisa-do-dia-design.md`): cron
   `daily_research` às 4h (`America/Sao_Paulo`, no lugar do `daily_reddit`) enfileira
-  `research_day` por company com nicho ou conta `own`. Gemini planeja as buscas
+  `research_day` por company com contexto (nicho, bio de conta `own` ou post próprio
+  analisado) e sem outro na fila. Gemini planeja as buscas
   e os subreddits do dia (não há cadastro de subreddits; `subreddit` e
-  `reddit_post` ficam no banco só para leitura), coleta X, Reddit, notícias
-  (`deps.ai.searchWeb`) e GitHub (`deps.trends`), avalia e grava `research_run`,
+  `reddit_post` ficam no banco, mas nenhuma ação escreve neles; os grants seguem), coleta X,
+  Reddit, notícias (`deps.ai.searchWeb`) e GitHub (`deps.trends`), avalia e grava `research_run`,
   `research_item` e `research_idea` (Top 10). `JobDeps.trends` sai de
   `createTrendsSource(APIFY_TOKEN)` com `ENABLE_WORKERS=true`. Escrita só pelos
   workers; "Pesquisar agora" é `POST /v1/research/run` / `run_daily_research`.

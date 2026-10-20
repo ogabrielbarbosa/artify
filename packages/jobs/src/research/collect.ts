@@ -18,8 +18,18 @@ function rank<T>(rows: T[], score: (r: T) => number, max: number): T[] {
   return [...rows].sort((a, b) => score(b) - score(a)).slice(0, max)
 }
 
+/** Só http(s): a URL vai para `<a href>`, então `javascript:` e caminho relativo ficam de fora. */
+function isHttpUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 const withRefs = (prefix: string, items: Omit<CollectedItem, 'ref'>[]): CollectedItem[] =>
-  items.map((it, i) => ({ ...it, ref: `${prefix}${i + 1}` }))
+  items.filter((it) => isHttpUrl(it.url)).map((it, i) => ({ ...it, ref: `${prefix}${i + 1}` }))
 
 async function collectX(deps: Pick<JobDeps, 'trends'>, plan: ResearchPlan, today: string): Promise<CollectedItem[]> {
   const queries = plan.x_queries.map((q) => q.query)
@@ -79,7 +89,7 @@ async function collectWeb(deps: Pick<JobDeps, 'ai'>, plan: ResearchPlan): Promis
   const byUrl = new Map<string, Omit<CollectedItem, 'ref'>>()
   for (const res of ok) {
     for (const s of res.sources) {
-      if (byUrl.has(s.url)) continue
+      if (byUrl.has(s.url) || !isHttpUrl(s.url)) continue
       byUrl.set(s.url, {
         source: 'web',
         url: s.url,

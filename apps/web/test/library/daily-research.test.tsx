@@ -25,6 +25,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
       lt: (col: string, v: string) => (preds.push((r) => String(r[col]) < v), b),
       gt: (col: string, v: string) => (preds.push((r) => String(r[col]) > v), b),
       is: () => b,
+      not: () => b,
       or: () => b,
       gte: () => b,
       range: () => b,
@@ -169,7 +170,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
   niche = 'Ferramentas de IA para criadores'
-  db.tables = { research_run: [], research_item: [], research_idea: [], job: [], post_with_score: [] }
+  db.tables = { research_run: [], research_item: [], research_idea: [], job: [], account: [], post: [], post_with_score: [] }
   nav.push.mockReset()
   nav.replace.mockReset()
 })
@@ -265,6 +266,30 @@ describe('Pesquisa do dia', () => {
     await renderPage()
     expect(await screen.findByText('Preencha o nicho em Configurações')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Configurações/ })).toHaveAttribute('href', '/configuracoes')
+  })
+
+  it('sem nicho mas com bio na conta própria: pode pesquisar agora', async () => {
+    niche = null
+    db.tables.account!.push({ id: 'a-own', company_id: 'c-1', kind: 'own', bio: 'Ensino IA para criadores' })
+    await renderPage()
+    expect(await screen.findByRole('button', { name: 'Pesquisar agora' })).toBeEnabled()
+    expect(screen.queryByText('Preencha o nicho em Configurações')).not.toBeInTheDocument()
+  })
+
+  it('sem nicho nem bio mas com post próprio analisado: pode pesquisar agora', async () => {
+    niche = null
+    db.tables.account!.push({ id: 'a-own', company_id: 'c-1', kind: 'own', bio: null })
+    db.tables.post!.push({ id: 'p-1', company_id: 'c-1', account_id: 'a-own' })
+    await renderPage()
+    expect(await screen.findByRole('button', { name: 'Pesquisar agora' })).toBeEnabled()
+  })
+
+  it('sem nicho, com conta própria sem bio e sem post analisado: pede o nicho', async () => {
+    niche = null
+    db.tables.account!.push({ id: 'a-own', company_id: 'c-1', kind: 'own', bio: '  ' })
+    await renderPage()
+    expect(await screen.findByText('Preencha o nicho em Configurações')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pesquisar agora' })).not.toBeInTheDocument()
   })
 
   it('sem run com nicho: a primeira pesquisa sai amanhã às 4h', async () => {

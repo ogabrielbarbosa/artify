@@ -150,6 +150,7 @@ export const runDailyResearchTool: ToolDef<typeof RunDailyInput, typeof RunDaily
   input: RunDailyInput,
   output: RunDailyOutput,
   annotations: {},
+  collects: true,
   async handler(ctx, _args, tc) {
     const { jobId, alreadyRunning } = await runDailyResearch(tc.deps, ctx)
     const lead = alreadyRunning ? 'A pesquisa do dia já está em andamento.' : 'Pesquisa do dia iniciada.'

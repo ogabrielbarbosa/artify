@@ -14,6 +14,7 @@ import {
   saoPauloToday,
   useActiveResearchJob,
   useDailyResearch,
+  useHasResearchContext,
   useResearchRealtime,
   useRunResearch,
   type ResearchJob,
@@ -200,19 +201,25 @@ export function DailyResearch({ day, onDay }: { day?: string; onDay: (day: strin
   useResearchRealtime(companyId)
   const research = useDailyResearch(companyId, day ?? null)
   const job = useActiveResearchJob(companyId)
+  const hasNiche = Boolean(niche?.trim())
+  // Sem nicho, o que libera a pesquisa é a bio da conta própria ou um post próprio analisado.
+  const context = useHasResearchContext(companyId)
   const [creating, setCreating] = useState<ResearchIdea | null>(null)
   const data = research.data
 
   // O erro só vale se o job que falhou é mais novo que a pesquisa na tela.
-  // Sem pesquisa e sem nicho o estado vazio já pede o nicho: o aviso do job `no_context` repetiria.
-  const needsNiche = !research.isPending && !research.isError && !data && !niche?.trim()
+  // Sem pesquisa e sem contexto o estado vazio já pede o nicho: o aviso do job `no_context` repetiria.
+  const noContextFailure = job.data?.status === 'failed' && job.data.error === 'no_context'
+  const contextPending = !hasNiche && context.isPending
+  const canResearch = hasNiche || (context.data === true && !noContextFailure)
+  const needsNiche = !research.isPending && !research.isError && !data && !contextPending && !canResearch
   const failed =
     !needsNiche && job.data?.status === 'failed' && (!data || new Date(job.data.created_at) > new Date(data.run.created_at))
       ? job.data
       : null
 
   let body
-  if (research.isPending) body = <Skeleton className="h-64 w-full rounded-lg" />
+  if (research.isPending || (!data && contextPending)) body = <Skeleton className="h-64 w-full rounded-lg" />
   else if (research.isError) {
     body = (
       <p role="alert" className="text-caption text-error">
@@ -220,7 +227,7 @@ export function DailyResearch({ day, onDay }: { day?: string; onDay: (day: strin
       </p>
     )
   } else if (!data) {
-    body = niche?.trim() ? (
+    body = canResearch ? (
       <EmptyState
         icon={Telescope}
         title="A primeira pesquisa sai amanhã às 4h — ou pesquise agora"

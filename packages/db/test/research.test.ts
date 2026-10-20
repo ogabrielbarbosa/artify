@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { sql as dsql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '../src/index.js'
@@ -146,5 +147,44 @@ describe('pesquisa do dia', () => {
       adminSql`insert into job (company_id, kind, origin) values (${a.companyId}, 'nope', 'automation')`,
     )
     expect(msg).toMatch(/job_kind_check/)
+  })
+
+  it('um job só grava uma run (job_id único), mas várias runs sem job convivem', async () => {
+    const [j] = await adminSql`
+      insert into job (company_id, kind, origin) values (${a.companyId}, 'research_day', 'automation') returning id`
+    const insertRun = (jobId: string | null) => adminSql`
+      insert into research_run (company_id, job_id, run_date, plan, source_stats, evaluated_count, model, origin)
+      values (${a.companyId}, ${jobId}, '2026-10-21', '{}', '{}', 0, 'gemini-teste', 'automation')`
+    await insertRun(j!.id)
+    expect(await pgErrorOf(insertRun(j!.id))).toMatch(/research_run_job_id_key/)
+    await insertRun(null)
+    await insertRun(null)
+  })
+
+  it('a migration fecha os sync_reddit em fila ou rodando, sem tocar nos outros', async () => {
+    const migration = readFileSync(
+      new URL('../../../supabase/migrations/20261020000001_pesquisa_do_dia.sql', import.meta.url),
+      'utf8',
+    )
+    const stmt = migration.match(/update public\.job[^;]*sync_reddit[^;]*;/)![0].replace(/;$/, '')
+    const [c] = await adminSql`select id from company where id = ${a.companyId}`
+    const ids: Record<string, string> = {}
+    for (const [kind, status] of [
+      ['sync_reddit', 'queued'],
+      ['sync_reddit', 'running'],
+      ['sync_reddit', 'succeeded'],
+      ['research_day', 'queued'],
+    ]) {
+      const [j] = await adminSql`
+        insert into job (company_id, kind, status, origin) values (${c!.id}, ${kind!}, ${status!}::job_status, 'automation') returning id`
+      ids[`${kind}/${status}`] = j!.id
+    }
+    await adminSql.unsafe(`${stmt} and company_id = '${a.companyId}'`)
+    const rows = await adminSql`select id, status, error from job where id in ${adminSql(Object.values(ids))}`
+    const by = (k: string) => rows.find((r) => r.id === ids[k])!
+    expect(by('sync_reddit/queued')).toMatchObject({ status: 'failed', error: 'sync_reddit removido' })
+    expect(by('sync_reddit/running')).toMatchObject({ status: 'failed', error: 'sync_reddit removido' })
+    expect(by('sync_reddit/succeeded').status).toBe('succeeded')
+    expect(by('research_day/queued').status).toBe('queued')
   })
 })

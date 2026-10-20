@@ -83,7 +83,7 @@ describe('anotações e descrições', () => {
       expect(byName[n]!.annotations.destructiveHint).toBe(true)
       expect(byName[n]!.description).toMatch(/confirm/i)
     }
-    for (const n of ['add_account', 'sync_account', 'sync_profile', 'analyze_post_url', 'reanalyze_post']) {
+    for (const n of ['add_account', 'sync_account', 'sync_profile', 'analyze_post_url', 'reanalyze_post', 'run_daily_research']) {
       expect(byName[n]!.collects).toBe(true)
     }
     for (const n of ['create_pipeline_card', 'create_pipeline_cards', 'update_pipeline_card']) {

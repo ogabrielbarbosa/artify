@@ -25,6 +25,10 @@ create table public.research_run (
 create index research_run_company_date_idx
   on public.research_run (company_id, run_date desc, created_at desc);
 
+-- Um job grava no máximo uma run (o store apaga por job_id antes de inserir).
+create unique index research_run_job_id_key
+  on public.research_run (job_id) where job_id is not null;
+
 create table public.research_item (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.company (id) on delete cascade,
@@ -101,3 +105,9 @@ create policy research_idea_select on public.research_idea
   for select to authenticated, app_user using (company_id in (select public.current_company_ids()));
 
 alter publication supabase_realtime add table public.research_run;
+
+-- Os workers de sync_reddit saem junto com este deploy: o que estiver na fila ou
+-- rodando não terá quem feche, e a UI o mostraria em andamento para sempre.
+update public.job
+  set status = 'failed', error = 'sync_reddit removido', finished_at = now()
+  where kind = 'sync_reddit' and status in ('queued', 'running');

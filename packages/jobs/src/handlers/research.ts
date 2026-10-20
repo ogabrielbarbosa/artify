@@ -1,4 +1,4 @@
-import { and, eq, exists, or, sql as dsql } from 'drizzle-orm'
+import { and, eq, inArray, notExists, or, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import type { JobDeps, JobOrigin } from '../deps.js'
 import { enqueueResearch } from '../enqueue.js'
@@ -57,8 +57,10 @@ export async function researchDay(deps: JobDeps, data: ResearchJobData): Promise
 const DAILY_RESEARCH_ORIGIN: JobOrigin = { origin: 'automation', originDetail: 'daily_research', createdBy: null }
 
 /**
- * Um `research_day` por company com contexto: nicho preenchido ou conta `own`
- * ativa. Cada company é enfileirada à parte (job + envio atômicos): uma que
+ * Um `research_day` por company com o que o `loadResearchContext` aceita (nicho,
+ * bio de conta `own` ou post próprio analisado com tema) e sem outro
+ * `research_day` na fila ou rodando (um "Pesquisar agora" perto das 4h não
+ * duplica). Cada company é enfileirada à parte (job + envio atômicos): uma que
  * falha é registrada no log e não impede as outras.
  */
 export async function dailyResearch(deps: JobDeps): Promise<void> {
@@ -66,17 +68,29 @@ export async function dailyResearch(deps: JobDeps): Promise<void> {
     .select({ id: schema.company.id })
     .from(schema.company)
     .where(
-      or(
-        dsql`btrim(coalesce(${schema.company.niche}, '')) <> ''`,
-        exists(
+      and(
+        or(
+          dsql`btrim(coalesce(${schema.company.niche}, '')) <> ''`,
+          dsql`exists (
+            select 1 from ${schema.account} a
+            where a.company_id = ${schema.company.id} and a.kind = 'own' and btrim(coalesce(a.bio, '')) <> ''
+          )`,
+          dsql`exists (
+            select 1 from ${schema.postAnalysis} pa
+            join ${schema.post} p on p.id = pa.post_id
+            join ${schema.account} a on a.id = p.account_id
+            where pa.company_id = ${schema.company.id} and a.kind = 'own' and pa.topic is not null
+          )`,
+        ),
+        notExists(
           createServiceDb(deps.sql)
             .select({ one: dsql`1` })
-            .from(schema.account)
+            .from(schema.job)
             .where(
               and(
-                eq(schema.account.companyId, schema.company.id),
-                eq(schema.account.kind, 'own'),
-                eq(schema.account.status, 'active'),
+                eq(schema.job.companyId, schema.company.id),
+                eq(schema.job.kind, 'research_day'),
+                inArray(schema.job.status, ['queued', 'running']),
               ),
             ),
         ),
