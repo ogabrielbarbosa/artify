@@ -189,25 +189,7 @@ describe('posts', () => {
   })
 })
 
-describe('reddit', () => {
-  it('POST /v1/subreddits → 201; repetido → 409; DELETE → 204', async () => {
-    const res = await call(a, 'POST', '/v1/subreddits', { name: '/r/Marketing' })
-    expect(res.status).toBe(201)
-    const row = await res.json()
-    expect(row).toMatchObject({ name: 'marketing', companyId: a.companyId, origin: 'web', isActive: true })
-
-    const dup = await call(a, 'POST', '/v1/subreddits', { name: 'marketing' })
-    expect(dup.status).toBe(409)
-    expect(await dup.json()).toEqual({ error: 'subreddit_exists' })
-
-    const bad = await call(a, 'POST', '/v1/subreddits', { name: 'meu sub' })
-    expect(bad.status).toBe(400)
-    expect(await bad.json()).toEqual({ error: 'invalid_subreddit' })
-
-    expect((await call(b, 'DELETE', `/v1/subreddits/${row.id}`)).status).toBe(404)
-    expect((await call(a, 'DELETE', `/v1/subreddits/${row.id}`)).status).toBe(204)
-  })
-
+describe('coleta', () => {
   it('POST /v1/accounts/:id/sync-profile → 202 { jobId }', async () => {
     const created = await (await call(a, 'POST', '/v1/accounts', { handle: 'perfilsync', kind: 'rival' })).json()
     const res = await call(a, 'POST', `/v1/accounts/${created.account.id}/sync-profile`)
@@ -250,12 +232,5 @@ describe('reddit', () => {
     const created = await (await call(b, 'POST', '/v1/accounts', { handle: 'recoletaalheia', kind: 'rival' })).json()
     const res = await call(a, 'POST', `/v1/accounts/${created.account.id}/ingest`)
     expect(res.status).toBe(404)
-  })
-
-  it('POST /v1/reddit/sync → 202', async () => {
-    const res = await call(a, 'POST', '/v1/reddit/sync')
-    expect(res.status).toBe(202)
-    const { jobId } = await res.json()
-    expect(await jobRow(jobId)).toMatchObject({ kind: 'sync_reddit', company_id: a.companyId, origin: 'web' })
   })
 })

@@ -4,7 +4,6 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import {
   ActionError,
-  setSubredditActive,
   updateCompany,
   updateProfile,
   type ActionDeps,
@@ -58,15 +57,6 @@ async function expectActionError(p: Promise<unknown>, code: ActionError['code'])
   expect((err as ActionError).code).toBe(code)
 }
 
-async function insertSubreddit(u: U): Promise<string> {
-  const [row] = await adminSql<{ id: string }[]>`
-    insert into public.subreddit (company_id, name, origin)
-    values (${u.companyId}, ${`sub${randomUUID().slice(0, 8)}`}, 'web')
-    returning id
-  `
-  return row!.id
-}
-
 describe('updateCompany', () => {
   it('updateCompany grava name e niche; name vazio → invalid_body', async () => {
     const u = await user({ companyName: 'Antes' })
@@ -109,21 +99,3 @@ describe('updateProfile', () => {
   })
 })
 
-describe('setSubredditActive', () => {
-  it('liga e desliga um subreddit da company', async () => {
-    const u = await user()
-    const id = await insertSubreddit(u)
-    expect(await setSubredditActive(deps, ctxOf(u), id, false)).toMatchObject({ id, isActive: false })
-    expect(await setSubredditActive(deps, ctxOf(u), id, true)).toMatchObject({ id, isActive: true })
-  })
-
-  it('setSubredditActive de outra company → not_found', async () => {
-    const a = await user()
-    const b = await user()
-    const theirs = await insertSubreddit(b)
-    await expectActionError(setSubredditActive(deps, ctxOf(a), theirs, false), 'not_found')
-    await expectActionError(setSubredditActive(deps, ctxOf(a), 'nao-e-uuid', false), 'not_found')
-    const [row] = await adminSql`select is_active from public.subreddit where id = ${theirs}`
-    expect(row!.is_active).toBe(true)
-  })
-})

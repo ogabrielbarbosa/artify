@@ -12,7 +12,7 @@ import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.j
  * para avisar o `not_found` em `descobrir_rivais`).
  */
 const ROTEIROS: Record<string, string[]> = {
-  gerar_ideias: ['get_workspace', 'top_outliers', 'list_reddit_posts', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
+  gerar_ideias: ['get_workspace', 'top_outliers', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
   escrever_roteiro_reel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
   escrever_carrossel: ['get_workspace', 'get_pipeline_card', 'get_post', 'update_pipeline_card'],
   escrever_post_linkedin: [
@@ -25,7 +25,7 @@ const ROTEIROS: Record<string, string[]> = {
   ],
   analisar_meu_conteudo: ['get_workspace', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
   analisar_rivais: ['get_workspace', 'list_accounts', 'top_outliers', 'get_post'],
-  pesquisa_do_dia: ['get_workspace', 'list_reddit_posts', 'create_pipeline_cards'],
+  pesquisa_do_dia: ['get_workspace', 'create_pipeline_cards'],
   descobrir_rivais: ['get_workspace', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
 }
 

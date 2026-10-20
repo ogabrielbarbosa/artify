@@ -18,12 +18,60 @@ import {
   cursorArg,
   decodeCursor,
   encodeCursor,
+  fmtNumber,
   limitArg,
+  metricFields,
+  metricWithReason,
   platformArg,
   toSaoPauloIso,
 } from '../format.js'
 import { PostSummary, postLine, selectPostSummaries } from './posts.js'
-import { REDDIT_COLUMNS, RedditPostSummary, redditLine, toRedditSummary, type RedditRow } from './reddit.js'
+
+// Post do Reddit que originou cards antigos (a coleta do Reddit saiu; o vínculo continua legível).
+const SNIPPET_CHARS = 300
+
+const RedditPostSummary = z.object({
+  id: z.string(),
+  subreddit: z.string(),
+  title: z.string(),
+  ...metricFields(['score', 'num_comments'] as const),
+  posted_at: z.string().nullable(),
+  url: z.string().nullable(),
+  snippet: z.string().nullable().describe(`Início do texto do post, até ${SNIPPET_CHARS} caracteres.`),
+})
+type RedditPostSummary = z.infer<typeof RedditPostSummary>
+
+type RedditRow = {
+  id: string
+  subreddit: string
+  title: string
+  score: number | null
+  num_comments: number | null
+  posted_at: Date | string | null
+  url: string | null
+  snippet: string | null
+}
+
+/** Colunas de `RedditRow` para um `select ... from public.reddit_post rp join public.subreddit s`. */
+const REDDIT_COLUMNS = dsql`
+  rp.id, s.name as subreddit, rp.title, rp.score, rp.num_comments, rp.posted_at, rp.url,
+  nullif(left(rp.body, ${SNIPPET_CHARS}), '') as snippet`
+
+function toRedditSummary(r: RedditRow): RedditPostSummary {
+  return {
+    id: r.id,
+    subreddit: r.subreddit,
+    title: r.title,
+    ...metricWithReason('score', r.score),
+    ...metricWithReason('num_comments', r.num_comments),
+    posted_at: toSaoPauloIso(r.posted_at),
+    url: r.url,
+    snippet: r.snippet,
+  }
+}
+
+const redditLine = (p: RedditPostSummary) =>
+  `- r/${p.subreddit}: ${p.title} (${fmtNumber(p.score)} pontos, ${fmtNumber(p.num_comments)} comentários, id ${p.id})`
 
 const CardStatus = z.enum(['idea', 'script', 'ready', 'published'])
 const CardFormat = z.enum(['reel', 'carousel', 'text', 'image', 'document', 'video'])

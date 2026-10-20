@@ -44,7 +44,6 @@ export const WorkspaceOutput = z.object({
     .describe('Você: a pessoa própria e o perfil de cada rede (no LinkedIn, com as experiências). Nulo sem conta própria.'),
   rivals: z.array(Person.extend({ accounts: z.array(accountRef) })).describe('Perfis de inspiração acompanhados, agrupados por pessoa.'),
   references: z.array(accountRef).describe('Perfis de inspiração só com posts analisados pelo link (sem coleta nem medição diária).'),
-  subreddits: z.array(z.object({ id: z.string(), name: z.string(), is_active: z.boolean() })),
   jobs_in_progress: z.array(
     z.object({
       id: z.string(),
@@ -126,12 +125,6 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       followersOf.set(own.id, snap?.followers ?? null)
     }
 
-    const subreddits = await tx
-      .select({ id: schema.subreddit.id, name: schema.subreddit.name, isActive: schema.subreddit.isActive })
-      .from(schema.subreddit)
-      .where(eq(schema.subreddit.companyId, cid))
-      .orderBy(schema.subreddit.name)
-
     const jobs = await tx
       .select({
         id: schema.job.id,
@@ -197,7 +190,6 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
           accounts: accounts.filter((a) => a.kind === 'rival' && a.creatorId === c.id).map(accountRefOf),
         })),
       references: accounts.filter((a) => a.kind === 'reference').map(accountRefOf),
-      subreddits: subreddits.map((s) => ({ id: s.id, name: s.name, is_active: s.isActive })),
       jobs_in_progress: jobs.map((j) => ({
         id: j.id,
         kind: j.kind,
@@ -236,9 +228,6 @@ export function summarizeWorkspace(w: Workspace): string {
   lines.push(`Perfis de inspiração acompanhados (${w.rivals.length}): ${w.rivals.length ? w.rivals.map(people).join('; ') : 'nenhum'}.`)
   const handles = (list: Workspace['references']) => list.map((a) => `@${a.handle} (${NETWORK_PT[a.platform]})`).join(', ')
   lines.push(`Perfis de inspiração só com posts analisados (${w.references.length}): ${w.references.length ? handles(w.references) : 'nenhuma'}.`)
-  lines.push(
-    `Subreddits (${w.subreddits.length}): ${w.subreddits.length ? w.subreddits.map((s) => `r/${s.name}`).join(', ') : 'nenhum'}.`,
-  )
   lines.push(`Jobs em andamento: ${w.jobs_in_progress.length}.`)
   const p = w.pipeline
   lines.push(`Pipeline: ${p.idea} ideias, ${p.script} roteiros, ${p.ready} prontos, ${p.published} publicados.`)
@@ -251,7 +240,7 @@ export const getWorkspaceTool: ToolDef<z.ZodObject<{}>, typeof WorkspaceOutput> 
   description:
     'Chame no início da conversa: devolve a company (nome e nicho), as redes em uso (`platforms`: Instagram e/ou ' +
     'LinkedIn), você (`me`: o perfil de cada rede com @, bio, seguidores e, no LinkedIn, as experiências), os ' +
-    'perfis de inspiração (os acompanhados, agrupados por pessoa, e os só com posts analisados pelo link), subreddits, jobs em andamento e a contagem da pipeline por ' +
+    'perfis de inspiração (os acompanhados, agrupados por pessoa, e os só com posts analisados pelo link), jobs em andamento e a contagem da pipeline por ' +
     'status. Quando o usuário falar de uma rede ("quero produzir conteúdo do meu LinkedIn"), use o perfil dela ' +
     'daqui e passe `platform` nas outras tools. Use também para conferir o estado antes de criar algo.',
   input: z.object({}),

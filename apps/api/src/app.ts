@@ -13,7 +13,6 @@ import { creatorRoutes } from './routes/creators.js'
 import { meRoutes } from './routes/me.js'
 import { pipelineRoutes } from './routes/pipeline.js'
 import { postRoutes } from './routes/posts.js'
-import { redditRoutes } from './routes/reddit.js'
 import { workspaceRoutes } from './routes/workspace.js'
 
 /**
@@ -49,7 +48,6 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', creatorRoutes(actions))
-  app.route('/v1', redditRoutes(actions))
   app.route('/v1', pipelineRoutes(actions))
   app.route('/v1', postRoutes(actions))
   app.route('/v1', workspaceRoutes(actions))

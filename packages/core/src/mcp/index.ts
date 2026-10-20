@@ -28,12 +28,11 @@ import {
   searchPostsTool,
   topOutliersTool,
 } from './tools/posts.js'
-import { addSubredditTool, listRedditPostsTool, removeSubredditTool, syncRedditTool } from './tools/reddit.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 
 export * from './define.js'
 export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
-export { resolveAccountRef, resolveCreatorRef, resolveSubredditRef } from './refs.js'
+export { resolveAccountRef, resolveCreatorRef } from './refs.js'
 export { resolveToolCompany, type CompanyOption } from './company.js'
 export {
   CONFIRM_FIRST,
@@ -79,7 +78,6 @@ export const TOOLS: ToolDef<any, any>[] = [
   searchPostsTool,
   topOutliersTool,
   postingTimePerformanceTool,
-  listRedditPostsTool,
   listPipelineTool,
   getPipelineCardTool,
   getJobTool,
@@ -91,9 +89,6 @@ export const TOOLS: ToolDef<any, any>[] = [
   analyzePostUrlTool,
   reanalyzePostTool,
   deletePostTool,
-  addSubredditTool,
-  removeSubredditTool,
-  syncRedditTool,
   createPipelineCardTool,
   createPipelineCardsTool,
   adaptPipelineCardTool,

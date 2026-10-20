@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, type ActionDeps } from './deps.js'
-import type { SubredditRow } from './reddit.js'
 
 export type CompanyRow = typeof schema.company.$inferSelect
 export type ProfileRow = typeof schema.profile.$inferSelect
@@ -43,26 +42,6 @@ export async function updateProfile(
   if (!name) throw new ActionError('invalid_body', 'name vazio')
   const [row] = await withUser(deps.sql, ctx.userId, (tx) =>
     tx.update(schema.profile).set({ name }).where(eq(schema.profile.id, ctx.userId)).returning(),
-  )
-  if (!row) throw new ActionError('not_found')
-  return row
-}
-
-/** Liga ou pausa a coleta de um subreddit da company do contexto. */
-export async function setSubredditActive(
-  deps: ActionDeps,
-  ctx: RequestContext,
-  subredditId: string,
-  isActive: boolean,
-): Promise<SubredditRow> {
-  if (!isUuid(subredditId)) throw new ActionError('not_found')
-  if (typeof isActive !== 'boolean') throw new ActionError('invalid_body', 'isActive tem de ser booleano')
-  const [row] = await withUser(deps.sql, ctx.userId, (tx) =>
-    tx
-      .update(schema.subreddit)
-      .set({ isActive })
-      .where(and(eq(schema.subreddit.id, subredditId), eq(schema.subreddit.companyId, ctx.companyId)))
-      .returning(),
   )
   if (!row) throw new ActionError('not_found')
   return row

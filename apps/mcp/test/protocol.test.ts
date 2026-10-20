@@ -483,12 +483,11 @@ const READ_TOOLS = [
   'search_posts',
   'top_outliers',
   'posting_time_performance',
-  'list_reddit_posts',
   'list_pipeline',
   'get_pipeline_card',
   'get_job',
 ]
-const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'remove_subreddit', 'delete_pipeline_card']
+const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card']
 const WRITE_TOOLS = [
   'add_account',
   'remove_account',
@@ -498,9 +497,6 @@ const WRITE_TOOLS = [
   'analyze_post_url',
   'reanalyze_post',
   'delete_post',
-  'add_subreddit',
-  'remove_subreddit',
-  'sync_reddit',
   'create_pipeline_card',
   'create_pipeline_cards',
   'adapt_pipeline_card',
@@ -529,13 +525,13 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 29 tools (30 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 25 tools (26 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(29)
+    expect(tools).toHaveLength(25)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -548,7 +544,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(30)
+    expect(adminTools).toHaveLength(26)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })
@@ -597,7 +593,6 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
       search_posts: { query: 'atrair pacientes' },
       top_outliers: { kind: 'all', min_tier: 'average' },
       posting_time_performance: {},
-      list_reddit_posts: { subreddit: `r/${data.subreddit}` },
       list_pipeline: {},
       get_pipeline_card: { card_id: data.cardId },
       get_job: { job_id: data.jobId },

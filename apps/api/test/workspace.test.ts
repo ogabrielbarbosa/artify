@@ -100,22 +100,3 @@ describe('PATCH /v1/profile', () => {
     expect(bad.status).toBe(400)
   })
 })
-
-describe('PATCH /v1/subreddits/:id', () => {
-  it('200 { subreddit } pausado; de outra company → 404', async () => {
-    const added = await call(a, 'POST', '/v1/subreddits', { name: 'r/ChatGPT' })
-    expect(added.status).toBe(201)
-    const { id } = await added.json()
-
-    const res = await call(a, 'PATCH', `/v1/subreddits/${id}`, { isActive: false })
-    expect(res.status).toBe(200)
-    expect((await res.json()).subreddit).toMatchObject({ id, isActive: false })
-
-    const alien = await call(b, 'PATCH', `/v1/subreddits/${id}`, { isActive: true })
-    expect(alien.status).toBe(404)
-    expect(await alien.json()).toEqual({ error: 'not_found' })
-
-    const bad = await call(a, 'PATCH', `/v1/subreddits/${id}`, { isActive: 'sim' })
-    expect(bad.status).toBe(400)
-  })
-})

@@ -84,7 +84,7 @@ describe('apps/mcp — isolamento entre companies', () => {
   })
 
   it('as listas de A só trazem A; pedir a company de B → forbidden (id) ou company_required só com as de A (nome)', async () => {
-    for (const name of ['list_accounts', 'list_posts', 'list_pipeline', 'top_outliers', 'list_reddit_posts']) {
+    for (const name of ['list_accounts', 'list_posts', 'list_pipeline', 'top_outliers']) {
       const res = (await clientA.callTool({ name, arguments: name === 'top_outliers' ? { min_tier: 'below_average' } : {} })) as Result
       expect(res.isError, name).toBeFalsy()
       expectNoTraceOfB(res)

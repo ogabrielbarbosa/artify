@@ -4,7 +4,7 @@ import { createSql, withUser, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } from '@repo/db/testing'
 import { ActionError, resolveRequestContext, type RequestContext } from '../../src/index.js'
 import { z } from 'zod'
-import { checkCollectRate, resolveAccountRef, resolveSubredditRef, runTool, type ToolDef } from '../../src/mcp/index.js'
+import { checkCollectRate, resolveAccountRef, runTool, type ToolDef } from '../../src/mcp/index.js'
 
 let sql: Sql
 let a: { userId: string; companyId: string }
@@ -12,8 +12,6 @@ let b: { userId: string; companyId: string }
 let ctxA: RequestContext
 let accountA: string
 let accountB: string
-let subA: string
-let subB: string
 const created: string[] = []
 
 async function code(p: Promise<unknown>): Promise<string> {
@@ -45,13 +43,6 @@ beforeAll(async () => {
     )[0]!.id
   accountA = await acc(a.companyId, 'fulano')
   accountB = await acc(b.companyId, 'ciclano')
-  const sub = async (companyId: string, name: string) =>
-    (
-      await adminSql<{ id: string }[]>`
-      insert into subreddit (company_id, name, origin) values (${companyId}, ${name}, 'web') returning id`
-    )[0]!.id
-  subA = await sub(a.companyId, 'marketing')
-  subB = await sub(b.companyId, 'secreto')
 })
 
 afterAll(async () => {
@@ -69,18 +60,6 @@ describe('resolveAccountRef', () => {
     // por id e por @ de B, nunca devolve dado de B
     for (const ref of [accountB, '@ciclano', 'ciclano', randomUUID(), '@@@', '']) {
       expect(await code(withUser(sql, a.userId, (tx) => resolveAccountRef(tx, ctxA, ref)))).toBe('not_found')
-    }
-  })
-})
-
-describe('resolveSubredditRef', () => {
-  it('aceita id, "r/Marketing" e "marketing"; subreddit de outra company → not_found', async () => {
-    for (const ref of [subA, 'r/Marketing', 'marketing', '/r/marketing']) {
-      const row = await withUser(sql, a.userId, (tx) => resolveSubredditRef(tx, ctxA, ref))
-      expect(row.id).toBe(subA)
-    }
-    for (const ref of [subB, 'secreto', 'r/secreto', randomUUID(), '']) {
-      expect(await code(withUser(sql, a.userId, (tx) => resolveSubredditRef(tx, ctxA, ref)))).toBe('not_found')
     }
   })
 })

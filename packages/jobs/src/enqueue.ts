@@ -139,10 +139,6 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueSyncProfile: (a: Parameters<typeof enqueueSyncProfile>[1]) => enqueueSyncProfile(deps, a),
     enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
     enqueueResearch: (a: Parameters<typeof enqueueResearch>[1]) => enqueueResearch(deps, a),
-    // Provisório: o `JobsPort` do core ainda pede isto; a Task 7 remove o port e este stub.
-    enqueueRedditSync: (_a: { companyId: string } & JobOrigin): Promise<{ jobId: string }> => {
-      throw new Error('sync_reddit removido')
-    },
     enqueueReanalyze: (a: Parameters<typeof enqueueReanalyze>[1]) => enqueueReanalyze(deps, a),
   }
 }

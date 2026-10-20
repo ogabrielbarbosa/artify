@@ -13,7 +13,8 @@ export type JobsPort = {
   enqueueIngest(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
   enqueueSync(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
   enqueueAnalyzeUrl(a: { companyId: string; platform: Platform; url: string } & JobOrigin): Promise<{ jobId: string }>
-  enqueueRedditSync(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
+  /** Cria o job `research_day` (pesquisa do dia da company). */
+  enqueueResearch(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
   /** Marca o post `pending` e cria o job `reanalyze_post` na mesma transação. */
   enqueueReanalyze(a: { companyId: string; postId: string } & JobOrigin): Promise<{ jobId: string }>
   /** Cria o job `sync_profile` (atualiza só o perfil da conta: bio, foto, seguidores). */
@@ -28,12 +29,10 @@ export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort }
 export type ActionErrorCode =
   | 'invalid_handle'
   | 'invalid_url'
-  | 'invalid_subreddit'
   | 'account_exists'
   | 'own_exists'
   | 'unsupported_platform'
   | 'invalid_format'
-  | 'subreddit_exists'
   | 'not_found'
   | 'invalid_body'
   | 'invalid_content'

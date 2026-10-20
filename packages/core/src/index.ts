@@ -10,7 +10,6 @@ export {
 } from './actions/deps.js'
 export { addAccount, analyzePostUrl, ingestAccountNow, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from './actions/accounts.js'
 export { createCreator, getOrCreateOwnCreator, linkAccountToCreator, removeCreator, updateCreator, type CreatorRow } from './actions/creators.js'
-export { addSubreddit, removeSubreddit, syncRedditNow, type SubredditRow } from './actions/reddit.js'
 export {
   CARD_FORMATS,
   CarouselContent,
@@ -33,9 +32,10 @@ export {
   type CardStatus,
   type PipelineCardRow,
 } from './actions/pipeline.js'
+export { getDailyResearch, runDailyResearch, type DailyResearch, type DailyResearchSource } from './actions/research.js'
+export { ARCHETYPE_NAMES } from './research.js'
 export { deletePosts, reanalyzePosts, searchPosts, type PostSearchHit } from './actions/posts.js'
 export {
-  setSubredditActive,
   updateCompany,
   updateProfile,
   type CompanyRow,

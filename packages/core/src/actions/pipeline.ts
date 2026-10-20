@@ -32,6 +32,15 @@ async function sourceOfPost(tx: Tx, ctx: RequestContext, postId: string): Promis
   return row.kind
 }
 
+async function assertResearchIdea(tx: Tx, ctx: RequestContext, ideaId: string): Promise<void> {
+  if (!isUuid(ideaId)) throw new ActionError('not_found')
+  const [row] = await tx
+    .select({ id: schema.researchIdea.id })
+    .from(schema.researchIdea)
+    .where(and(eq(schema.researchIdea.id, ideaId), eq(schema.researchIdea.companyId, ctx.companyId)))
+  if (!row) throw new ActionError('not_found')
+}
+
 async function assertRedditPost(tx: Tx, ctx: RequestContext, redditPostId: string): Promise<void> {
   if (!isUuid(redditPostId)) throw new ActionError('not_found')
   const [row] = await tx
@@ -71,13 +80,16 @@ export type NewPipelineCard = {
   status?: CardStatus
   sourcePostId?: string
   sourceRedditPostId?: string
+  /** Ideia da pesquisa do dia que originou o card (`source_type` `research`). */
+  sourceResearchIdeaId?: string
   content?: unknown
 }
 
 /** Validação que não precisa do banco: uma origem só, título e `content` do formato. */
 function prepareCard(a: NewPipelineCard) {
-  if (a.sourcePostId !== undefined && a.sourceRedditPostId !== undefined) {
-    throw new ActionError('invalid_body', 'use só uma origem: sourcePostId ou sourceRedditPostId')
+  const origins = [a.sourcePostId, a.sourceRedditPostId, a.sourceResearchIdeaId].filter((x) => x !== undefined)
+  if (origins.length > 1) {
+    throw new ActionError('invalid_body', 'use só uma origem: sourcePostId, sourceRedditPostId ou sourceResearchIdeaId')
   }
   assertFormat(a.platform, a.format)
   return { ...a, title: cleanTitle(a.title), content: parseContent(a.format, a.content ?? {}), status: a.status ?? 'idea' }
@@ -96,6 +108,9 @@ async function insertCard(
   } else if (a.sourceRedditPostId !== undefined) {
     await assertRedditPost(tx, ctx, a.sourceRedditPostId)
     sourceType = 'reddit'
+  } else if (a.sourceResearchIdeaId !== undefined) {
+    await assertResearchIdea(tx, ctx, a.sourceResearchIdeaId)
+    sourceType = 'research'
   }
   const [row] = await tx
     .insert(card)
@@ -109,6 +124,7 @@ async function insertCard(
       sourceType,
       sourcePostId: a.sourcePostId ?? null,
       sourceRedditPostId: a.sourceRedditPostId ?? null,
+      sourceResearchIdeaId: a.sourceResearchIdeaId ?? null,
       content: a.content,
       position: position ?? (await topPosition(tx, ctx, a.status)),
       ...originOf(ctx),
@@ -119,8 +135,8 @@ async function insertCard(
 
 /**
  * Cria um card no topo da coluna (`status`, padrão `idea`). A origem é um post
- * do Instagram (`source_type` = kind da conta), um post do Reddit ou nenhuma
- * (`free`); as duas juntas são `invalid_body`. O `content` é validado pelo
+ * do Instagram (`source_type` = kind da conta), um post do Reddit, uma ideia da pesquisa do dia ou nenhuma
+ * (`free`); duas origens juntas são `invalid_body`. O `content` é validado pelo
  * schema do formato e completado com os defaults.
  */
 export async function createPipelineCard(

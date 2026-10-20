@@ -13,7 +13,7 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueIngest: 'ingest_account',
   enqueueSync: 'sync_account',
   enqueueAnalyzeUrl: 'analyze_url',
-  enqueueRedditSync: 'sync_reddit',
+  enqueueResearch: 'research_day',
   enqueueReanalyze: 'reanalyze_post',
   enqueueSyncProfile: 'sync_profile',
 }
@@ -79,14 +79,14 @@ afterAll(async () => {
 describe('anotações e descrições', () => {
   it('as destrutivas levam destructiveHint e pedem confirmação; as de coleta contam no limite', () => {
     const byName = Object.fromEntries(TOOLS.map((t) => [t.name, t]))
-    for (const n of ['remove_account', 'delete_post', 'remove_subreddit', 'delete_pipeline_card']) {
+    for (const n of ['remove_account', 'delete_post', 'delete_pipeline_card']) {
       expect(byName[n]!.annotations.destructiveHint).toBe(true)
       expect(byName[n]!.description).toMatch(/confirm/i)
     }
-    for (const n of ['add_account', 'sync_account', 'sync_profile', 'analyze_post_url', 'reanalyze_post', 'sync_reddit']) {
+    for (const n of ['add_account', 'sync_account', 'sync_profile', 'analyze_post_url', 'reanalyze_post']) {
       expect(byName[n]!.collects).toBe(true)
     }
-    for (const n of ['add_subreddit', 'create_pipeline_card', 'create_pipeline_cards', 'update_pipeline_card']) {
+    for (const n of ['create_pipeline_card', 'create_pipeline_cards', 'update_pipeline_card']) {
       expect(byName[n]).toBeDefined()
       expect(byName[n]!.collects).toBeFalsy()
     }
@@ -165,7 +165,7 @@ describe('contas', () => {
       const ok = await call('sync_account', { account: 'loop' }, r)
       expect(ok.isError).toBeUndefined()
     }
-    const res = await call('sync_reddit', {}, r)
+    const res = await call('sync_account', { account: 'loop' }, r)
     expect(res.isError).toBe(true)
     expect(res._meta?.code).toBe('rate_limited')
     expect(calls).toHaveLength(10)
@@ -261,23 +261,6 @@ describe('posts', () => {
     const ok = await call('delete_post', { post_id: mine }, a)
     expect(ok.structuredContent).toMatchObject({ post_id: mine, deleted: true })
     expect(await adminSql`select id from public.post where id = ${mine}`).toHaveLength(0)
-  })
-})
-
-describe('reddit', () => {
-  it('add_subreddit, remove_subreddit por nome e sync_reddit', async () => {
-    const add = await call('add_subreddit', { name: 'r/Marketing' }, a)
-    expect(add.isError).toBeUndefined()
-    expect(add.structuredContent.subreddit).toMatchObject({ name: 'marketing', origin: 'mcp', origin_detail: 'Claude' })
-    expect((await call('add_subreddit', { name: 'marketing' }, a))._meta?.code).toBe('subreddit_exists')
-
-    const sync = await call('sync_reddit', {}, a)
-    expect(sync.structuredContent.job_id).toBeTruthy()
-    expect(sync.content[0].text.trimEnd().endsWith(FOLLOW)).toBe(true)
-
-    const del = await call('remove_subreddit', { subreddit: 'r/MARKETING' }, a)
-    expect(del.structuredContent).toMatchObject({ name: 'marketing', deleted: true })
-    expect((await call('remove_subreddit', { subreddit: 'marketing' }, a))._meta?.code).toBe('not_found')
   })
 })
 
