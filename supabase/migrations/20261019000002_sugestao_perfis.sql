@@ -3,7 +3,8 @@
 -- perfis. Candidato = perfil das vizinhas que a company ainda não tem (em nenhum
 -- kind); score = soma dos pesos. Anonimato: só perfis usados por >= 2 vizinhas e
 -- a saída nunca traz company. reference conta só como "já tem", nunca como sinal.
--- Só service_role (e postgres, dono) executa; o core chama por aqui, sem tela ainda.
+-- Só service_role (e postgres, dono) executa: sem tela ainda; quem chamar passa
+-- por packages/jobs (o core roda como app_user e não executa).
 
 create function public.suggest_social_profiles(
   p_company_id uuid,
@@ -21,7 +22,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   with mine as (
     select distinct a.social_profile_id

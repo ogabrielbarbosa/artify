@@ -30,15 +30,16 @@ create index account_social_profile_id on public.account (social_profile_id);
 
 -- ---------------------------------------------------------------------------
 -- Backfill (antes do trigger). Um perfil por (platform, coalesce(external_id, handle)),
--- com os dados da conta sincronizada mais recentemente do grupo. Os grupos com
--- external_id entram primeiro: se um grupo sem external_id cair no mesmo
--- (platform, handle), ele é absorvido pelo com external_id.
+-- com external_id vazio ('') tratado como nulo e os dados da conta sincronizada
+-- mais recentemente do grupo. Os grupos com external_id entram primeiro: se um
+-- grupo sem external_id cair no mesmo (platform, handle), ele é absorvido pelo
+-- com external_id.
 -- ---------------------------------------------------------------------------
 with ranked as (
   select
-    a.platform, a.handle, a.external_id, a.display_name, a.avatar_path,
+    a.platform, a.handle, nullif(a.external_id, '') as external_id, a.display_name, a.avatar_path,
     row_number() over (
-      partition by a.platform, a.external_id is not null, coalesce(a.external_id, a.handle)
+      partition by a.platform, nullif(a.external_id, '') is not null, coalesce(nullif(a.external_id, ''), a.handle)
       order by a.last_synced_at desc nulls last, a.created_at desc
     ) as rn
   from public.account a
@@ -53,7 +54,7 @@ on conflict (platform, handle) do nothing;
 update public.account a
 set social_profile_id = coalesce(
   (select sp.id from public.social_profile sp
-    where sp.platform = a.platform and sp.external_id = a.external_id),
+    where sp.platform = a.platform and sp.external_id = nullif(a.external_id, '')),
   (select sp.id from public.social_profile sp
     where sp.platform = a.platform and sp.handle = a.handle)
 );
@@ -67,7 +68,7 @@ create function public.link_social_profile()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.social_profile (platform, handle)
