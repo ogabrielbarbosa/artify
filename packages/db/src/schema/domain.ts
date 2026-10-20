@@ -316,6 +316,8 @@ export const pipelineCard = pgTable(
     sourcePostId: uuid('source_post_id'),
     sourceRedditPostId: uuid('source_reddit_post_id'),
     content: jsonb('content').notNull().default({}),
+    research: text('research').notNull().default(''),
+    parentCardId: uuid('parent_card_id'),
     publishedPostId: uuid('published_post_id'),
     position: doublePrecision('position').notNull().default(0),
     updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
@@ -333,6 +335,11 @@ export const pipelineCard = pgTable(
     foreignKey({ columns: [t.companyId, t.publishedPostId], foreignColumns: [post.companyId, post.id] }).onDelete(
       'set null',
     ),
+    foreignKey({ columns: [t.companyId, t.parentCardId], foreignColumns: [t.companyId, t.id] }).onDelete(
+      'set null',
+    ),
+    index('pipeline_card_parent_card_id_idx').on(t.parentCardId),
+    check('pipeline_card_parent_not_self', sql`parent_card_id <> id`),
     index('pipeline_card_source_post_id_idx').on(t.sourcePostId),
     index('pipeline_card_source_reddit_post_id_idx').on(t.sourceRedditPostId),
     index('pipeline_card_published_post_id_idx').on(t.publishedPostId),
