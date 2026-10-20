@@ -195,6 +195,36 @@ describe('desenvolver_ideia e pesquisa nos roteiros', () => {
     expect(toolsInOrder(com)).toEqual(ROTEIROS.desenvolver_ideia!.filter((t) => t !== 'list_pipeline'))
   })
 
+  it('com card_id e sem plataforma, a rede é a do card: não pergunta e cria as variações no platform do original', () => {
+    const text = p().render({ card_id: 'card-42' })
+    expect(text).toMatch(/A rede é a do card `card-42`: leia o `platform` dele/)
+    expect(text).not.toMatch(/Instagram ou LinkedIn\?/)
+    expect(text).not.toMatch(/pergunte "Instagram/)
+    expect(text).toContain('o mesmo `platform` do card original')
+    expect(text).not.toContain('platform: "')
+    const comRede = p().render({ card_id: 'card-42', plataforma: 'linkedin' })
+    expect(comRede).toContain('platform: "linkedin"')
+    expect(comRede).not.toMatch(/A rede é a do card/)
+    const semCard = p().render({})
+    expect(semCard).toMatch(/Instagram ou LinkedIn\?/)
+    expect(semCard).not.toMatch(/A rede é a do card/)
+  })
+
+  it('o exemplo de evidência segue a rede', () => {
+    expect(p().render({ plataforma: 'linkedin' })).toMatch(/mediana de engajamento/)
+    expect(p().render({ plataforma: 'linkedin' })).not.toMatch(/tutorial com tela/)
+    expect(p().render({ plataforma: 'instagram' })).toMatch(/mediana de views/)
+  })
+
+  it('reel e carrossel: cards extras herdam a platform do card e o aviso de placeholder aparece uma vez', () => {
+    for (const name of ['escrever_roteiro_reel', 'escrever_carrossel']) {
+      const text = getPrompt(name)!.render({ card_id: 'c-1' })
+      expect(text, name).toContain('a mesma `platform` deste card')
+      expect(text, name).not.toContain('`platform` `instagram`')
+      expect(text.match(/nunca placeholders genéricos/g), name).toHaveLength(1)
+    }
+  })
+
   it('variacoes: padrão 5, aceita de 3 a 5; fora disso → PromptArgumentError', () => {
     expect(p().render({})).toMatch(/\b5 variações\b/)
     expect(p().render({ variacoes: '3' })).toMatch(/\b3 variações\b/)

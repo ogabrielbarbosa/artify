@@ -89,6 +89,16 @@ function blocoRede(p?: Plataforma): string {
   )
 }
 
+/** Com o card dado e sem `plataforma`, a rede é a do card: nada de perguntar. */
+function blocoRedeDoCard(card: string): string {
+  return (
+    `## Rede\n\nA rede é a do card \`${card}\`: leia o \`platform\` dele no \`get_pipeline_card\` e trabalhe nessa rede, sem perguntar. ` +
+    'Passe esse `platform` em todas as tools que aceitam (outliers, busca, pipeline) e confira em `platforms`, no `get_workspace`, que a rede está conectada; ' +
+    'se não estiver, avise e pare.\n\n' +
+    secoesRede()
+  )
+}
+
 const porRede = <T>(p: Plataforma | undefined, v: { instagram: T; linkedin: T; ambas: T }): T => (p ? v[p] : v.ambas)
 
 function redeVars(a: Parsed) {
@@ -310,7 +320,14 @@ export const PROMPTS: PromptDef[] = [
       return {
         variacoes: a.variacoes ?? 5,
         ...redeVars(a),
+        ...(card && !p ? { rede: blocoRedeDoCard(card) } : {}),
         ...ideiaVars(p),
+        exemplo_evidencia: porRede(p, {
+          instagram: '"tutorial com tela, @voce, 5,1× a mediana de views"',
+          linkedin: '"caso real com número, @voce, 3,4× a mediana de engajamento"',
+          ambas:
+            '"tutorial com tela, @voce, 5,1× a mediana de views" no Instagram; "caso real com número, @voce, 3,4× a mediana de engajamento" no LinkedIn',
+        }),
         alvo: card ? `a ideia do card \`${card}\`` : 'uma ou mais ideias',
         passo_escolha: card
           ? `A pessoa já escolheu a ideia: use o card \`${card}\`. Siga direto para o passo 3.`
