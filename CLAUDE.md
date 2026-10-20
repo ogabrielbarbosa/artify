@@ -297,7 +297,7 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o
   link de recuperar senha cai no lugar errado.
 - **Supabase nuvem, pesquisa nos cards:** a migration
-  `20261020000001_card_research.sql` (`pipeline_card.research` e `parent_card_id`)
+  `20261020000002_card_research.sql` (`pipeline_card.research` e `parent_card_id`)
   sobe com `supabase db push` antes ou junto do redeploy de api, mcp e web. O
   código antigo ignora as colunas novas, então o push pode vir primeiro.
 - **Supabase nuvem, OAuth do MCP:** em Auth → OAuth Server, ligar o servidor,
@@ -333,7 +333,7 @@ http://127.0.0.1:55323 ou o da nuvem),
 ### Pendente antes de produção
 
 - Aplicar na nuvem as migrations `20261017000001..0006` (`supabase db push`).
-- Aplicar na nuvem a migration `20261020000001_card_research.sql`
+- Aplicar na nuvem a migration `20261020000002_card_research.sql`
   (`supabase db push`), antes ou junto do redeploy de api, mcp e web.
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
