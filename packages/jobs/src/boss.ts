@@ -31,12 +31,19 @@ export { QUEUES, type QueueName }
  * `max` é o tamanho do pool do pg-boss (env `BOSS_POOL_MAX` na api). A URL tem
  * de ser conexão direta ou session pooler: o pg-boss usa LISTEN/NOTIFY e
  * advisory locks, que o transaction pooler não mantém.
+ * `sendOnly` é para quem só enfileira em função serverless (Vercel): sem
+ * manutenção, sem agendamento e sem migração do schema, que ficam com o
+ * processo dos workers.
  */
-export function createBoss(databaseUrl: string, opts: { schema?: string; max?: number } = {}): PgBoss {
+export function createBoss(
+  databaseUrl: string,
+  opts: { schema?: string; max?: number; sendOnly?: boolean } = {},
+): PgBoss {
   return new PgBoss({
     connectionString: databaseUrl,
     schema: opts.schema ?? 'pgboss',
     ...(opts.max === undefined ? {} : { max: opts.max }),
+    ...(opts.sendOnly ? { supervise: false, schedule: false, migrate: false } : {}),
   })
 }
 
