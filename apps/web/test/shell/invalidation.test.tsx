@@ -22,7 +22,7 @@ vi.mock('../../src/lib/api', async (orig) => ({
   apiFetch: api.fetch,
 }))
 
-import { useRemoveAccount, useRemoveSubreddit } from '../../src/lib/queries/connections'
+import { useRemoveAccount } from '../../src/lib/queries/connections'
 import { useCreateCardFromSource, useDeletePosts, usePostsRealtime } from '../../src/lib/queries/posts'
 
 let qc: QueryClient
@@ -51,20 +51,6 @@ describe('invalidação entre telas', () => {
       expect.arrayContaining([
         ['accounts', 'c-1'],
         ['posts', 'c-1'],
-        ['pipeline', 'c-1'],
-      ]),
-    )
-  })
-
-  it('remover subreddit recarrega os posts do Reddit e a Pipeline', async () => {
-    api.fetch.mockResolvedValue(undefined)
-    const spy = vi.spyOn(qc, 'invalidateQueries')
-    const { result } = renderHook(() => useRemoveSubreddit(), { wrapper })
-    await act(() => result.current.mutateAsync({ id: 's-1' }))
-    expect(invalidated(spy)).toEqual(
-      expect.arrayContaining([
-        ['subreddits', 'c-1'],
-        ['reddit-posts', 'c-1'],
         ['pipeline', 'c-1'],
       ]),
     )

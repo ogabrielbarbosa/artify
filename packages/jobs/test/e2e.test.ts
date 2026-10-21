@@ -71,6 +71,7 @@ const deps = fakeDeps({
     },
     structured: (a) => ai.structured(a),
     embed: (t) => ai.embed(t),
+    searchWeb: (q) => ai.searchWeb(q),
   },
 })
 Object.assign(deps.platforms.instagram, {

@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -214,5 +215,75 @@ describe('embed', () => {
     await expect(ai().embed('x')).rejects.toThrow(/1536/)
     m.embedContent.mockResolvedValue({ embeddings: [] })
     await expect(ai().embed('x')).rejects.toThrow(/1536|vazi/)
+  })
+})
+
+describe('searchWeb', () => {
+  const grounding = JSON.parse(
+    readFileSync(new URL('../fixtures/gemini-grounding.json', import.meta.url), 'utf8'),
+  )
+  const redirect = (u: string) => `https://vertexaisearch.cloud.google.com/grounding-api-redirect/${u}`
+  // Resolve cada redirect para um destino previsível.
+  const okFetch = () =>
+    vi.fn(async (url: string | URL | Request) => {
+      const key = String(url).split('/').pop()
+      return new Response(null, { status: 302, headers: { location: `https://site-${key}.com/x` } })
+    })
+
+  it('chama generateContent com tools googleSearch e o modelo de análise', async () => {
+    m.generateContent.mockResolvedValue(grounding)
+    await ai({ fetch: okFetch() }).searchWeb('novidades de IA')
+    const req = m.generateContent.mock.calls[0]![0]
+    expect(req.model).toBe('analysis-model')
+    expect(req.config.tools).toEqual([{ googleSearch: {} }])
+    expect(req.config.responseMimeType).toBeUndefined()
+    expect(JSON.stringify(req.contents)).toContain('novidades de IA')
+  })
+
+  it('fontes vêm só da groundingMetadata, com o snippet dos supports', async () => {
+    m.generateContent.mockResolvedValue(grounding)
+    const out = await ai({ fetch: okFetch() }).searchWeb('q')
+    expect(out.summary).toContain('inventado.com')
+    expect(out.sources.map((s) => s.url)).toEqual([
+      'https://site-AAA.com/x',
+      'https://site-BBB.com/x',
+      'https://site-CCC.com/x',
+    ])
+    expect(out.sources.some((s) => s.url.includes('inventado.com'))).toBe(false)
+    expect(out.sources[0]).toEqual({
+      url: 'https://site-AAA.com/x',
+      title: 'techcrunch.com',
+      snippet: 'A OpenAI lançou um agente novo. O agente roda tarefas no navegador.',
+    })
+    expect(out.sources[1]!.snippet).toBe('A OpenAI lançou um agente novo.')
+  })
+
+  it('redirect resolvido pelo Location', async () => {
+    m.generateContent.mockResolvedValue(grounding)
+    const f = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        new Response(null, { status: 302, headers: { location: 'https://techcrunch.com/x' } }),
+    )
+    const out = await ai({ fetch: f }).searchWeb('q')
+    expect(f.mock.calls[0]![0]).toBe(redirect('AAA'))
+    expect(f.mock.calls[0]![1]?.redirect).toBe('manual')
+    // As três fontes caem na mesma URL final: dedup.
+    expect(out.sources).toHaveLength(1)
+    expect(out.sources[0]!.url).toBe('https://techcrunch.com/x')
+  })
+
+  it('falha ao resolver mantém o redirect', async () => {
+    m.generateContent.mockResolvedValue(grounding)
+    const f = vi.fn(async () => {
+      throw new Error('rede')
+    })
+    const out = await ai({ fetch: f }).searchWeb('q')
+    expect(out.sources.map((s) => s.url)).toEqual([redirect('AAA'), redirect('BBB'), redirect('CCC')])
+  })
+
+  it('sem groundingMetadata devolve sources vazio, sem lançar', async () => {
+    m.generateContent.mockResolvedValue({ text: 'sem busca', candidates: [{}] })
+    const out = await ai({ fetch: okFetch() }).searchWeb('q')
+    expect(out).toEqual({ summary: 'sem busca', sources: [] })
   })
 })

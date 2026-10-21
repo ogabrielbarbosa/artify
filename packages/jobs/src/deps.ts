@@ -1,5 +1,5 @@
 import type { Origin, Sql, TxSql } from '@repo/db'
-import type { AI, Platforms, Post, RedditSource } from '@repo/integrations'
+import type { AI, Platforms, Post, RedditSource, TrendsSource } from '@repo/integrations'
 import type { AvatarStore } from './avatars.js'
 import type { QueueName } from './queues.js'
 
@@ -24,6 +24,8 @@ export type JobDeps = {
   /** Registro de adaptadores por rede; os handlers escolhem por `account.platform`. */
   platforms: Platforms
   reddit: RedditSource
+  /** Tweets e GitHub Trending da pesquisa do dia. */
+  trends: TrendsSource
   ai: AI
   /** Foto de perfil no Storage (bucket `avatars`); em produção, `createAvatarStore`. */
   avatars: AvatarStore

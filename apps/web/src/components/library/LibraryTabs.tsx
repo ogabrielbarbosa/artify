@@ -4,9 +4,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui'
 import type { LibraryTab } from '@/lib/library-url'
 
 const TABS: { value: LibraryTab; label: string }[] = [
+  { value: 'pesquisa', label: 'Pesquisa do dia' },
   { value: 'meus', label: 'Meus posts' },
   { value: 'inspiracao', label: 'Perfis de inspiração' },
-  { value: 'reddit', label: 'Reddit' },
 ]
 
 export const tabLabel = (tab: LibraryTab) => TABS.find((t) => t.value === tab)!.label

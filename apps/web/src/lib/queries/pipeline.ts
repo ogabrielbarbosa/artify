@@ -61,6 +61,7 @@ export type PipelineCardItem = {
   updated_at: string
   source_post_id: string | null
   source_reddit_post_id: string | null
+  source_research_idea_id: string | null
   published_post_id: string | null
   sibling_group_id: string | null
   /** Os outros cards do mesmo grupo (adaptações em outras redes). */
@@ -116,7 +117,7 @@ const boardKey = (companyId: string) => [...pipelineKey(companyId), 'board'] as 
 
 const CARD_COLUMNS =
   'id, title, format, platform, sibling_group_id, status, position, source_type, origin, origin_detail, created_at, updated_at, ' +
-  'source_post_id, source_reddit_post_id, published_post_id, ' +
+  'source_post_id, source_reddit_post_id, source_research_idea_id, published_post_id, ' +
   'source_post:post_with_score!pipeline_card_company_id_source_post_id_fkey(id, thumbnail_url, outlier_tier, outlier_score, ' +
   'account:account!post_company_id_account_id_fkey(handle)), ' +
   'source_reddit:reddit_post!pipeline_card_company_id_source_reddit_post_id_fkey(id, url, ' +

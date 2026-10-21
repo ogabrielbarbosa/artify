@@ -1,0 +1,9 @@
+{
+  "subreddits": ["entrepreneur", "chatgpt"],
+  "x_queries": [
+    { "archetype": 1, "query": "\"I built\" confeitaria" },
+    { "archetype": 2, "query": "\"just dropped\" confeitaria" }
+  ],
+  "web_queries": ["confeitaria novidades hoje", "confeitaria lançamento hoje"],
+  "language_note": "pt e en"
+}

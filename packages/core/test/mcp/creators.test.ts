@@ -18,7 +18,7 @@ const jobs: JobsPort = {
   enqueueIngest: async (a) => (queued.push({ kind: 'ingest', arg: a }), { jobId: randomUUID() }),
   enqueueSync: async () => ({ jobId: randomUUID() }),
   enqueueAnalyzeUrl: async (a) => (queued.push({ kind: 'analyze', arg: a }), { jobId: randomUUID() }),
-  enqueueRedditSync: async () => ({ jobId: randomUUID() }),
+  enqueueResearch: async () => ({ jobId: randomUUID() }),
   enqueueReanalyze: async () => ({ jobId: randomUUID() }),
   enqueueSyncProfile: async () => ({ jobId: randomUUID() }),
 }

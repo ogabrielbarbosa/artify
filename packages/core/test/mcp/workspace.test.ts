@@ -161,7 +161,7 @@ describe('clientLabel', () => {
 })
 
 describe('get_workspace', () => {
-  it('devolve company, contas, subreddits, jobs em andamento e contagem da pipeline', async () => {
+  it('devolve company, contas, jobs em andamento e contagem da pipeline', async () => {
     const u = await user('Workspace Completo')
     await adminSql`update public.company set niche = 'marketing para dentistas' where id = ${u.companyId}`
     const own = await addAccount(u.companyId, 'own', 'minhaconta')
@@ -171,7 +171,6 @@ describe('get_workspace', () => {
     `
     const rival = await addAccount(u.companyId, 'rival', 'rival1', 'not_found')
     await addAccount(u.companyId, 'reference', 'referencia1')
-    await adminSql`insert into public.subreddit (company_id, name, origin) values (${u.companyId}, 'dentistry', 'web')`
     await adminSql`
       insert into public.job (company_id, kind, status, progress, total, account_id, origin)
       values (${u.companyId}, 'sync_account', 'running', 3, 10, ${rival}, 'web'),
@@ -196,7 +195,7 @@ describe('get_workspace', () => {
       expect.objectContaining({ accounts: [{ id: rival, platform: 'instagram', handle: 'rival1', status: 'not_found' }] }),
     ])
     expect(data.references).toHaveLength(1)
-    expect(data.subreddits).toEqual([expect.objectContaining({ name: 'dentistry', is_active: true })])
+    expect(data.subreddits).toBeUndefined()
     expect(data.jobs_in_progress).toEqual([
       expect.objectContaining({ kind: 'sync_account', status: 'running', progress: 3, total: 10, account_handle: 'rival1' }),
     ])

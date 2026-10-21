@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean,
   check,
+  date,
   doublePrecision,
   foreignKey,
   index,
@@ -10,6 +11,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   unique,
@@ -30,12 +32,12 @@ export const accountStatus = pgEnum('account_status', ['active', 'not_found', 'p
 export const postFormat = pgEnum('post_format', ['reel', 'carousel', 'image', 'text', 'document', 'video'])
 export const cardStatus = pgEnum('card_status', ['idea', 'script', 'ready', 'published'])
 export const cardFormat = pgEnum('card_format', ['reel', 'carousel', 'text', 'image', 'document', 'video'])
-export const cardSource = pgEnum('card_source', ['own', 'rival', 'reference', 'reddit', 'free'])
+export const cardSource = pgEnum('card_source', ['own', 'rival', 'reference', 'reddit', 'free', 'research'])
 export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded', 'failed'])
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
 export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
 
-export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile'] as const
+export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day'] as const
 
 const tz = { withTimezone: true } as const
 
@@ -172,7 +174,7 @@ export const job = pgTable(
     unique().on(t.companyId, t.id),
     check(
       'job_kind_check',
-      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile')`,
+      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day')`,
     ),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
       'set null',
@@ -303,6 +305,76 @@ export const redditPost = pgTable(
   ],
 )
 
+export const researchSource = pgEnum('research_source', ['x', 'reddit', 'web', 'github'])
+
+export const researchRun = pgTable(
+  'research_run',
+  {
+    ...common(),
+    jobId: uuid('job_id').references(() => job.id, { onDelete: 'set null' }),
+    runDate: date('run_date').notNull(),
+    plan: jsonb('plan').notNull(),
+    sourceStats: jsonb('source_stats').notNull(),
+    evaluatedCount: integer('evaluated_count').notNull(),
+    skippedRepeats: integer('skipped_repeats').notNull().default(0),
+    alsoNoted: jsonb('also_noted').notNull().default([]),
+    model: text('model').notNull(),
+    ...originColumns(),
+  },
+  (t) => [
+    unique().on(t.companyId, t.id),
+    index('research_run_company_date_idx').on(t.companyId, t.runDate.desc(), t.createdAt.desc()),
+    uniqueIndex('research_run_job_id_key').on(t.jobId).where(sql`${t.jobId} is not null`),
+  ],
+)
+
+export const researchItem = pgTable(
+  'research_item',
+  {
+    ...common(),
+    runId: uuid('run_id').notNull(),
+    source: researchSource('source').notNull(),
+    url: text('url').notNull(),
+    title: text('title'),
+    body: text('body'),
+    author: text('author'),
+    metrics: jsonb('metrics').notNull().default({}),
+    publishedAt: timestamp('published_at', tz),
+  },
+  (t) => [
+    unique().on(t.companyId, t.id),
+    foreignKey({ columns: [t.companyId, t.runId], foreignColumns: [researchRun.companyId, researchRun.id] }).onDelete(
+      'cascade',
+    ),
+    index('research_item_run_id_idx').on(t.runId),
+  ],
+)
+
+export const researchIdea = pgTable(
+  'research_idea',
+  {
+    ...common(),
+    runId: uuid('run_id').notNull(),
+    rank: smallint('rank').notNull(),
+    title: text('title').notNull(),
+    archetypes: smallint('archetypes').array().notNull(),
+    decision: text('decision', { enum: ['make', 'maybe'] }).notNull(),
+    why: text('why').notNull(),
+    angle: text('angle').notNull(),
+    itemIds: uuid('item_ids').array().notNull(),
+  },
+  (t) => [
+    unique().on(t.companyId, t.id),
+    unique().on(t.runId, t.rank),
+    foreignKey({ columns: [t.companyId, t.runId], foreignColumns: [researchRun.companyId, researchRun.id] }).onDelete(
+      'cascade',
+    ),
+    check('research_idea_rank_check', sql`rank between 1 and 10`),
+    check('research_idea_decision_check', sql`decision in ('make', 'maybe')`),
+    index('research_idea_company_created_idx').on(t.companyId, t.createdAt.desc()),
+  ],
+)
+
 export const pipelineCard = pgTable(
   'pipeline_card',
   {
@@ -315,6 +387,7 @@ export const pipelineCard = pgTable(
     sourceType: cardSource('source_type').notNull().default('free'),
     sourcePostId: uuid('source_post_id'),
     sourceRedditPostId: uuid('source_reddit_post_id'),
+    sourceResearchIdeaId: uuid('source_research_idea_id'),
     content: jsonb('content').notNull().default({}),
     research: text('research').notNull().default(''),
     parentCardId: uuid('parent_card_id'),
@@ -332,8 +405,17 @@ export const pipelineCard = pgTable(
       columns: [t.companyId, t.sourceRedditPostId],
       foreignColumns: [redditPost.companyId, redditPost.id],
     }).onDelete('set null'),
+    foreignKey({
+      columns: [t.companyId, t.sourceResearchIdeaId],
+      foreignColumns: [researchIdea.companyId, researchIdea.id],
+    }).onDelete('set null'),
     foreignKey({ columns: [t.companyId, t.publishedPostId], foreignColumns: [post.companyId, post.id] }).onDelete(
       'set null',
+    ),
+    index('pipeline_card_source_research_idea_id_idx').on(t.sourceResearchIdeaId),
+    check(
+      'pipeline_card_single_source',
+      sql`num_nonnulls(source_post_id, source_reddit_post_id, source_research_idea_id) <= 1`,
     ),
     foreignKey({ columns: [t.companyId, t.parentCardId], foreignColumns: [t.companyId, t.id] }).onDelete(
       'set null',

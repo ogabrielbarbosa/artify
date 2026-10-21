@@ -52,3 +52,14 @@ Não confirmados: o campo de vídeo (a fixture usa `postVideo.videoUrl`; o parse
 aceita `video` e `url`/`streamUrl`) e a forma do manifest (a fixture usa
 `{ perResolutions: [{ width, height, imageUrls }] }`; o parser aceita também `pages[]` e lista
 de `{ imageUrls }`). Regravar: `APIFY_TOKEN=... LI_HANDLE=<handle> pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`.
+
+## Tendências: X e GitHub Trending (sintético)
+
+| Arquivo | Conteúdo |
+|---|---|
+| `tweets-search.json` | saída do `apidojo/tweet-scraper` (`type`, `id`, `url`, `twitterUrl`, `text`, `fullText`, `author.userName`, `likeCount`, `retweetCount`, `replyCount`, `bookmarkCount`, `quoteCount`, `viewCount`, `createdAt` no formato do Twitter, `isRetweet`, `searchTerm`): 6 tweets em 2 `searchTerm` (um sem `fullText` nem `viewCount`), 1 retweet e 1 placeholder `{ noResults: true }` |
+| `github-trending.html` | recorte da estrutura `article.Box-row` de `github.com/trending`: 4 repos, um sem descrição e um sem linguagem |
+
+Dados inventados; só os nomes de campo e a estrutura do HTML seguem os reais. Regravar:
+`APIFY_TOKEN=... TWEET_QUERY="claude code min_faves:100" pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`
+(grava `tweets-search.json` e `github-trending.html` e termina).

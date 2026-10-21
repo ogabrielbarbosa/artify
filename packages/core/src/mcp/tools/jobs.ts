@@ -90,7 +90,7 @@ export function createGetJobTool(opts: GetJobOptions = {}): ToolDef<typeof GetJo
     title: 'Acompanhar um job',
     description:
       'Use para acompanhar uma coleta ou análise em andamento (o `job_id` vem de `add_account`, `sync_account`, ' +
-      '`analyze_post_url`, `reanalyze_post` ou `sync_reddit`): status, progresso, total, erro e conta. Com ' +
+      '`analyze_post_url` ou `reanalyze_post`): status, progresso, total, erro e conta. Com ' +
       '`wait_seconds` (0–60) a resposta só volta quando o job termina ou o tempo acaba (o servidor espera no ' +
       'máximo 45 s), então prefira `wait_seconds: 60` a chamar em loop; se ainda estiver em andamento, chame de novo.',
     input: GetJobInput,

@@ -2,9 +2,9 @@
 
 export const INGEST_POST_LIMIT = 50
 export const SYNC_WINDOW_DAYS = 30
-export const REDDIT_POSTS_PER_SUBREDDIT = 10
 export const DAILY_SYNC_CRON = '0 4 * * *'
-export const DAILY_REDDIT_CRON = '30 4 * * *'
+/** Pesquisa do dia de todas as companies com contexto. */
+export const DAILY_RESEARCH_CRON = '0 4 * * *'
 /** Perfis de todas as contas ativas, antes do sync de posts das 4h. */
 export const DAILY_PROFILES_CRON = '0 3 * * *'
 export const CRON_TZ = 'America/Sao_Paulo'
@@ -16,7 +16,7 @@ export const RETRY_DELAY_SECONDS = 60
 export const RETRY_DELAY_MAX_SECONDS = 15 * 60
 /**
  * Tempo máximo `active` das filas que chamam o Apify (ingest_account,
- * sync_account, sync_profile, analyze_url, sync_reddit). O run do actor tem timeout
+ * sync_account, sync_profile, analyze_url, research_day). O run do actor tem timeout
  * `APIFY_ACTOR_TIMEOUT_SECS` (25 min), abaixo disso. A ingestão faz dois
  * runs em sequência (perfil e posts): só os dois no limite estourariam a fila.
  * O sync de posts e o de perfil fazem um run cada.
@@ -35,3 +35,17 @@ export const DOWNLOAD_TIMEOUT_MS = 120_000
  * (`JobDeps.downloadMaxBytes`).
  */
 export const DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024
+
+// Pesquisa do dia
+export const RESEARCH_TWEETS_PER_QUERY = 30
+export const RESEARCH_REDDIT_PER_SUBREDDIT = 15
+export const RESEARCH_GITHUB_LANGUAGES = ['', 'python', 'typescript']
+/** Ideias dos N dias anteriores (dia de São Paulo) entram no prompt para não repetir. */
+export const RESEARCH_DEDUP_DAYS = 2
+/** Corte por engajamento antes da avaliação. */
+export const RESEARCH_MAX_ITEMS = { x: 120, reddit: 90, web: 20, github: 35 }
+/** Teto do plano do Gemini (ele às vezes passa do pedido). */
+export const RESEARCH_PLAN_MAX = { xQueries: 14, webQueries: 3, subreddits: 6 }
+/** Ideias por pesquisa e tamanho do texto de cada item enviado à avaliação. */
+export const RESEARCH_MAX_IDEAS = 10
+export const RESEARCH_EVAL_BODY_MAX = 600

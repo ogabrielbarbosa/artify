@@ -6,12 +6,10 @@ import type { z } from 'zod'
 const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   invalid_handle: 400,
   invalid_url: 400,
-  invalid_subreddit: 400,
   account_exists: 409,
   own_exists: 409,
   unsupported_platform: 400,
   invalid_format: 400,
-  subreddit_exists: 409,
   not_found: 404,
   invalid_body: 400,
   missing_argument: 400,

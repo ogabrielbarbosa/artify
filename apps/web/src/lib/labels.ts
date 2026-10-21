@@ -14,6 +14,9 @@ export type CardSource = Enums['card_source']
 export type JobStatus = Enums['job_status']
 export type Origin = Enums['origin']
 export type PlatformName = Enums['platform']
+export type ResearchSource = Enums['research_source']
+/** `research_idea.decision` é texto com check (`make|maybe`). */
+export type ResearchDecision = 'make' | 'maybe'
 /** `post_with_score.score_metric`: o que o score do outlier mede em cada rede. */
 export type ScoreMetricName = 'views' | 'engagement'
 /** `post_with_score.outlier_tier` é texto na view; nulo (sem base) é a chave `none`. */
@@ -26,6 +29,7 @@ export type JobKind =
   | 'sync_reddit'
   | 'reanalyze_post'
   | 'sync_profile'
+  | 'research_day'
 
 export const LABELS = {
   platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
@@ -58,7 +62,7 @@ export const LABELS = {
     document: 'Documento',
     video: 'Vídeo',
   },
-  cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre' },
+  cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre', research: 'Pesquisa do dia' },
   jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou' },
   jobKind: {
     ingest_account: 'Coleta inicial',
@@ -67,7 +71,10 @@ export const LABELS = {
     sync_reddit: 'Reddit',
     reanalyze_post: 'Reanálise',
     sync_profile: 'Atualização do perfil',
+    research_day: 'Pesquisa do dia',
   },
+  researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
+  researchDecision: { make: 'Fazer', maybe: 'Talvez' },
 } as const satisfies {
   platform: Record<PlatformName, string>
   scoreMetric: Record<ScoreMetricName, string>
@@ -81,6 +88,33 @@ export const LABELS = {
   cardSource: Record<CardSource, string>
   jobStatus: Record<JobStatus, string>
   jobKind: Record<JobKind, string>
+  researchSource: Record<ResearchSource, string>
+  researchDecision: Record<ResearchDecision, string>
+}
+
+/**
+ * Arquétipos da pesquisa do dia (1–8). Mesmos nomes do `ARCHETYPE_NAMES` do `core` e do MCP;
+ * cópia aqui porque o web não importa a raiz do `core`.
+ */
+export const ARCHETYPE_LABELS: Record<number, string> = {
+  1: 'Alguém construiu X',
+  2: 'Empresa lançou X',
+  3: 'Ferramenta gratuita',
+  4: 'Correção contrária',
+  5: 'X vs Y',
+  6: 'Nova capacidade',
+  7: 'Choque da indústria',
+  8: 'Automação divertida',
+}
+
+/**
+ * `job.error` de uma pesquisa do dia que falhou (`no_context`, `retries_exhausted: all_sources_failed`,
+ * `retries_exhausted: <erro do Gemini>`) em texto para a pessoa.
+ */
+export function researchErrorLabel(error: string | null): string {
+  if (error === 'no_context') return 'Falta contexto para pesquisar: preencha o nicho em Configurações.'
+  if (error?.includes('all_sources_failed')) return 'Nenhuma fonte respondeu. Tente de novo em alguns minutos.'
+  return 'A pesquisa falhou depois de várias tentativas. Tente de novo em alguns minutos.'
 }
 
 /**

@@ -90,3 +90,10 @@ test('Conexões: adicionar dois perfis de inspiração pelo drawer', async ({ pa
   await expect(section.getByRole('article').filter({ hasText: '@e2e_drawer_a' })).toBeVisible()
   await expect(section.getByRole('article').filter({ hasText: '@e2e_drawer_b' })).toBeVisible()
 })
+
+test('Conexões: não tem mais a seção de Subreddits', async ({ page }) => {
+  await page.goto('/conexoes')
+  await expect(page.getByRole('heading', { name: 'Conexões', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Perfis de inspiração' })).toBeVisible()
+  await expect(page.getByText(/subreddit/i)).toHaveCount(0)
+})

@@ -1,27 +1,24 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
-import { Clock, RefreshCw, Sparkles, Users, X } from 'lucide-react'
+import { Sparkles, Users, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AnalyzeLinkField } from '@/components/library/AnalyzeLinkField'
+import { DailyResearch } from '@/components/library/DailyResearch'
 import { LibraryTabs } from '@/components/library/LibraryTabs'
 import { PostFilterControls } from '@/components/library/PostFilters'
 import { PostsView } from '@/components/library/PostsView'
-import { RedditList } from '@/components/library/RedditList'
 import type { PendingLink } from '@/components/library/PostCard'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { Button, Input, useToast, ViewToggle } from '@/components/ui'
-import { formatDayTime } from '@/lib/format'
 import { formatsFor, libraryQueryString, parseLibraryState, rememberLibraryQuery, TAB_KINDS, type LibraryState, type LibraryTab } from '@/lib/library-url'
-import { subredditsKey, useSyncReddit } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
-import { redditPostsKey, useLastRedditSync, usePostsRealtime } from '@/lib/queries/posts'
+import { usePostsRealtime } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
 import { readPlatform, withPlatform, type PlatformFilter } from '@/lib/platform'
 
-/** Biblioteca (mapa §4): abas de posts (grade/tabela, filtros, seleção) e Reddit. Estado na URL. */
+/** Biblioteca (mapa §4): Pesquisa do dia e abas de posts (grade/tabela, filtros, seleção). Estado na URL. */
 export default function BibliotecaPage() {
   return (
     // useSearchParams numa página estática pede um limite de Suspense.
@@ -51,7 +48,6 @@ function Biblioteca() {
   const [pending, setPending] = useState<PendingLink[]>([])
   const [searchUnavailable, setSearchUnavailable] = useState(false)
   usePostsRealtime(companyId)
-  useRefreshRedditOnSync(companyId, jobs)
   // O detalhe do post volta para esta aba com estes filtros.
   useEffect(() => rememberLibraryQuery(withPlatform(`?${libraryQueryString(state)}`, platform).slice(1)), [state, platform])
 
@@ -62,8 +58,8 @@ function Biblioteca() {
     },
     [router, state, platform],
   )
-  // A conta e a busca são da aba; o resto dos filtros vai junto.
-  const changeTab = (tab: LibraryTab) => update({ tab, accountId: undefined, q: undefined })
+  // A conta, a busca e o dia são da aba; o resto dos filtros vai junto.
+  const changeTab = (tab: LibraryTab) => update({ tab, accountId: undefined, q: undefined, day: undefined })
 
   const removePending = useCallback((jobId: string) => setPending((list) => list.filter((l) => l.jobId !== jobId)), [])
   const onFound = useCallback(
@@ -79,17 +75,16 @@ function Biblioteca() {
     update({ q: undefined })
   }, [update])
 
-  const isReddit = state.tab === 'reddit'
-  const kinds = state.tab === 'reddit' ? null : TAB_KINDS[state.tab]
+  const kinds = state.tab === 'pesquisa' ? null : TAB_KINDS[state.tab]
 
   return (
     <>
-      <PageHeader title="Biblioteca" actions={isReddit ? <RedditHeaderActions /> : <ManageRivals />} />
+      <PageHeader title="Biblioteca" actions={kinds === null ? undefined : <ManageRivals />} />
       <div className="flex flex-col gap-5 px-4 pb-12 md:px-8">
         <LibraryTabs value={state.tab} onChange={changeTab} />
 
         {kinds === null ? (
-          <RedditList state={state} onChange={update} />
+          <DailyResearch day={state.day} onDay={(day) => update({ day })} />
         ) : (
           <>
             {/*
@@ -145,37 +140,6 @@ function ManageRivals() {
   )
 }
 
-function RedditHeaderActions() {
-  const { companyId } = useWorkspace()
-  const { toast } = useToast()
-  const last = useLastRedditSync(companyId)
-  const sync = useSyncReddit()
-  return (
-    <>
-      {last.data && (
-        <span className="inline-flex items-center gap-1.5 text-caption text-text-tertiary">
-          <Clock aria-hidden className="size-3.5" />
-          Última coleta: {formatDayTime(last.data)}
-        </span>
-      )}
-      <Button
-        variant="outline"
-        icon={RefreshCw}
-        loading={sync.isPending}
-        onClick={() =>
-          sync.mutate(undefined, {
-            onSuccess: () => toast({ title: 'Coleta do Reddit iniciada', tone: 'success' }),
-            onError: () =>
-              toast({ title: 'Não deu para atualizar agora', description: 'Tente de novo em instantes.', tone: 'error' }),
-          })
-        }
-      >
-        Atualizar agora
-      </Button>
-    </>
-  )
-}
-
 /** Busca semântica: Enter aplica (vai para a URL); sem Gemini no servidor fica desabilitada. */
 function SearchField({
   value,
@@ -218,24 +182,4 @@ function SearchField({
       />
     </form>
   )
-}
-
-/** Quando uma coleta do Reddit termina, recarrega os posts, os subreddits e a "última coleta". */
-function useRefreshRedditOnSync(companyId: string, jobs: { id: string; kind: string }[]) {
-  const qc = useQueryClient()
-  const previous = useRef<Set<string>>(new Set())
-  const ids = jobs
-    .filter((j) => j.kind === 'sync_reddit')
-    .map((j) => j.id)
-    .sort()
-    .join(',')
-  useEffect(() => {
-    const current = new Set(ids ? ids.split(',') : [])
-    const finished = [...previous.current].some((id) => !current.has(id))
-    previous.current = current
-    if (!finished) return
-    void qc.invalidateQueries({ queryKey: redditPostsKey(companyId) })
-    void qc.invalidateQueries({ queryKey: subredditsKey(companyId) })
-    void qc.invalidateQueries({ queryKey: ['jobs', 'last-reddit', companyId] })
-  }, [ids, companyId, qc])
 }

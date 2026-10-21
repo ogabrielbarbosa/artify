@@ -3,6 +3,12 @@
 **Data:** 2026-10-12 (revisado em 2026-10-14: MCP no lugar do chat interno; Gemini no lugar de OpenAI)
 **Status:** em revisão
 
+> **Nota (2026-10-20):** o [spec da pesquisa do dia](2026-10-20-pesquisa-do-dia-design.md)
+> revoga daqui o "feed automático de ideias fora do MVP" e o cadastro de
+> subreddits (o Reddit passa a ser pesquisado todo dia, sem cadastro), e amplia
+> o uso do Gemini (também pesquisa e avalia ideias). Onde este documento
+> divergir dele, vale o spec novo.
+
 ## 1. Objetivo
 
 O autor.ai organiza a criação de conteúdo de um criador. O backend coleta e

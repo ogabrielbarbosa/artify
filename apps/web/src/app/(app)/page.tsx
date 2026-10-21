@@ -11,7 +11,7 @@ import { periodTexts } from '@/components/dashboard/Panel'
 import { PostingHeatmap } from '@/components/dashboard/PostingHeatmap'
 import { PostsPerformanceChart } from '@/components/dashboard/PostsPerformanceChart'
 import { RecentOutliers } from '@/components/dashboard/RecentOutliers'
-import { RedditToday } from '@/components/dashboard/RedditToday'
+import { ResearchToday } from '@/components/dashboard/ResearchToday'
 import { RivalsSummary } from '@/components/dashboard/RivalsSummary'
 import { TopPosts } from '@/components/dashboard/TopPosts'
 import { PageHeader } from '@/components/shell/PageHeader'
@@ -31,12 +31,12 @@ import {
   usePostingHeatmap,
   usePostsPerformance,
   useRecentOutliers,
-  useRedditToday,
   useRivalsSummary,
   useTopPosts,
 } from '@/lib/queries/dashboard'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { usePostsRealtime } from '@/lib/queries/posts'
+import { useDailyResearch } from '@/lib/queries/research'
 import { useWorkspace } from '@/lib/workspace'
 
 const libraryHref = (s: Partial<LibraryState> & Pick<LibraryState, 'tab'>) =>
@@ -166,7 +166,7 @@ function Dashboard({
   const outliers = useRecentOutliers(companyId, platform)
   const heatmap = usePostingHeatmap(companyId, accountId, range, platform)
   const rivalsSummary = useRivalsSummary(companyId, range, platform)
-  const reddit = useRedditToday(companyId)
+  const research = useDailyResearch(companyId, null)
   const followerDays = new Set((followers.data ?? []).map((p) => p.day)).size
 
   // LinkedIn não tem views: o ranking é o do score de engajamento (mesmo critério da Biblioteca "outlier").
@@ -248,7 +248,7 @@ function Dashboard({
             onSelect={selectRival}
             showPlatform={showPlatform}
           />
-          <RedditToday posts={reddit.data} loading={reddit.isPending} />
+          <ResearchToday research={research.data} loading={research.isPending} />
         </div>
       </div>
     </>

@@ -39,6 +39,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
       is: () => b,
       gte: () => b,
       lt: () => b,
+      gt: () => b,
       order: () => b,
       range: () => b,
       limit: () => b,
@@ -71,6 +72,7 @@ import DashboardPage from '../../src/app/(app)/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
 import { variation } from '../../src/lib/queries/dashboard'
+import { saoPauloToday } from '../../src/lib/queries/research'
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (status: number, body: unknown) =>
@@ -141,7 +143,9 @@ beforeEach(() => {
     account: [account('a-own', 'clinicasorriso', 'own'), account('a-rival', 'dra.marina', 'rival')],
     job: [],
     post_with_score: [],
-    reddit_post: [],
+    research_run: [],
+    research_idea: [],
+    research_item: [],
   }
   db.rpc = { dashboard_summary: () => [summary()] }
   db.rpcCalls = []
@@ -166,6 +170,33 @@ async function renderPage() {
 }
 
 const kpi = (label: string) => screen.findByRole('group', { name: label })
+
+const seedRun = (date = saoPauloToday()) => {
+  db.tables.research_run!.push({
+    id: 'r-1',
+    company_id: 'c-1',
+    run_date: date,
+    created_at: `${date}T07:05:00Z`,
+    source_stats: {},
+    evaluated_count: 10,
+    skipped_repeats: 0,
+    also_noted: [],
+  })
+  db.tables.research_idea!.push(
+    ...[1, 2, 3, 4].map((rank) => ({
+      id: `i-${rank}`,
+      company_id: 'c-1',
+      run_id: 'r-1',
+      rank,
+      title: `Ideia ${rank}`,
+      archetypes: [3],
+      decision: 'make',
+      why: `Porquê ${rank}`,
+      angle: `Ângulo ${rank}`,
+      item_ids: [],
+    })),
+  )
+}
 
 describe('variation', () => {
   it('(cur - prev) / prev em pontos percentuais; nula sem base', () => {
@@ -289,14 +320,43 @@ describe('Dashboard', () => {
   })
 
   it('toda leitura de tabela filtra pela company do workspace', async () => {
+    seedRun()
     await renderPage()
     await screen.findByRole('heading', { name: 'Desempenho dos posts' })
     await waitFor(() => {
-      for (const table of ['post_with_score', 'reddit_post', 'account', 'job']) {
+      for (const table of ['post_with_score', 'research_run', 'research_idea', 'account', 'job']) {
         expect(db.filters).toContainEqual([table, 'company_id', 'c-1'])
       }
     })
     expect(db.filters.filter(([, col]) => col === 'company_id').every(([, , v]) => v === 'c-1')).toBe(true)
+  })
+
+  describe('Pesquisa do dia', () => {
+    it('mostra as 3 primeiras ideias de hoje e leva à aba da Biblioteca', async () => {
+      seedRun()
+      await renderPage()
+      const panel = await screen.findByRole('region', { name: 'Pesquisa do dia' })
+      expect(await within(panel).findByText('Ideia 1')).toBeInTheDocument()
+      expect(within(panel).getByText('Ideia 2')).toBeInTheDocument()
+      expect(within(panel).getByText('Ideia 3')).toBeInTheDocument()
+      expect(within(panel).queryByText('Ideia 4')).not.toBeInTheDocument()
+      expect(within(panel).getByRole('link', { name: /Ver todos/ })).toHaveAttribute('href', '/biblioteca?aba=pesquisa')
+      expect(screen.queryByRole('region', { name: 'Reddit hoje' })).not.toBeInTheDocument()
+    })
+
+    it('sem pesquisa: estado vazio', async () => {
+      await renderPage()
+      const panel = await screen.findByRole('region', { name: 'Pesquisa do dia' })
+      expect(await within(panel).findByText('Nenhuma pesquisa ainda')).toBeInTheDocument()
+    })
+
+    it('sem a de hoje, diz de qual dia são as ideias', async () => {
+      seedRun('2026-10-01')
+      await renderPage()
+      const panel = await screen.findByRole('region', { name: 'Pesquisa do dia' })
+      expect(await within(panel).findByText('Ideia 1')).toBeInTheDocument()
+      expect(within(panel).getByText(/Ainda não há pesquisa de hoje/)).toBeInTheDocument()
+    })
   })
 
   describe('por rede', () => {

@@ -21,7 +21,7 @@ test('superadmin entra como outra company, vê só os dados dela e sai pelo bann
   await expect(page.getByRole('group', { name: 'Seguidores · Instagram' })).toContainText('12,4 mil')
 
   // Biblioteca: só os 30 posts do criador, nada da company do admin.
-  await page.goto('/biblioteca')
+  await page.goto('/biblioteca?aba=meus')
   await expect(page.getByText(/de 30 posts$/)).toBeVisible()
   await expect(page.getByRole('link', { name: `@${f.own}` }).first()).toBeVisible()
   await expect(page.getByRole('link', { name: `@${f.otherOwn}` })).toHaveCount(0)

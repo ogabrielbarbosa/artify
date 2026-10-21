@@ -15,7 +15,7 @@ export {
 export { syncAccount } from './handlers/sync-account.js'
 export { syncProfile } from './handlers/sync-profile.js'
 export { dailyProfiles, dailySync } from './handlers/daily.js'
-export { dailyReddit, syncReddit } from './handlers/reddit.js'
+export { dailyResearch, researchDay, type ResearchJobData } from './handlers/research.js'
 export { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
 export { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
 export { DownloadError, downloadToTemp } from './media.js'
@@ -29,7 +29,7 @@ export {
   enqueueIngest,
   enqueueJob,
   enqueueReanalyze,
-  enqueueRedditSync,
+  enqueueResearch,
   enqueueSync,
   enqueueSyncProfile,
   type EnqueueDeps,

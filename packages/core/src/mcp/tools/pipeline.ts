@@ -1,6 +1,6 @@
 import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { withUser } from '@repo/db'
+import { withUser, type Tx } from '@repo/db'
 import { ActionError, isUuid } from '../../actions/deps.js'
 import {
   createPipelineCard,
@@ -18,17 +18,118 @@ import {
   cursorArg,
   decodeCursor,
   encodeCursor,
+  fmtNumber,
   limitArg,
+  metricFields,
+  metricWithReason,
   platformArg,
   toSaoPauloIso,
 } from '../format.js'
 import { PostSummary, postLine, selectPostSummaries } from './posts.js'
-import { REDDIT_COLUMNS, RedditPostSummary, redditLine, toRedditSummary, type RedditRow } from './reddit.js'
+import { ARCHETYPE_NAMES } from '../../research.js'
+import { ResearchSourceSchema, researchSourceLine } from './research.js'
+
+// Post do Reddit que originou cards antigos (a coleta do Reddit saiu; o vínculo continua legível).
+const SNIPPET_CHARS = 300
+
+const RedditPostSummary = z.object({
+  id: z.string(),
+  subreddit: z.string(),
+  title: z.string(),
+  ...metricFields(['score', 'num_comments'] as const),
+  posted_at: z.string().nullable(),
+  url: z.string().nullable(),
+  snippet: z.string().nullable().describe(`Início do texto do post, até ${SNIPPET_CHARS} caracteres.`),
+})
+type RedditPostSummary = z.infer<typeof RedditPostSummary>
+
+type RedditRow = {
+  id: string
+  subreddit: string
+  title: string
+  score: number | null
+  num_comments: number | null
+  posted_at: Date | string | null
+  url: string | null
+  snippet: string | null
+}
+
+/** Colunas de `RedditRow` para um `select ... from public.reddit_post rp join public.subreddit s`. */
+const REDDIT_COLUMNS = dsql`
+  rp.id, s.name as subreddit, rp.title, rp.score, rp.num_comments, rp.posted_at, rp.url,
+  nullif(left(rp.body, ${SNIPPET_CHARS}), '') as snippet`
+
+function toRedditSummary(r: RedditRow): RedditPostSummary {
+  return {
+    id: r.id,
+    subreddit: r.subreddit,
+    title: r.title,
+    ...metricWithReason('score', r.score),
+    ...metricWithReason('num_comments', r.num_comments),
+    posted_at: toSaoPauloIso(r.posted_at),
+    url: r.url,
+    snippet: r.snippet,
+  }
+}
+
+const redditLine = (p: RedditPostSummary) =>
+  `- r/${p.subreddit}: ${p.title} (${fmtNumber(p.score)} pontos, ${fmtNumber(p.num_comments)} comentários, id ${p.id})`
+
+// Ideia da pesquisa do dia que originou o card: o porquê, o ângulo e os links ficam legíveis no card.
+const ResearchIdeaSummary = z.object({
+  id: z.string(),
+  title: z.string(),
+  rank: z.number().int(),
+  run_date: z.string(),
+  archetypes: z.array(z.number().int()),
+  why: z.string(),
+  angle: z.string(),
+  sources: z.array(ResearchSourceSchema),
+})
+type ResearchIdeaSummary = z.infer<typeof ResearchIdeaSummary>
+
+async function loadResearchIdea(tx: Tx, companyId: string, ideaId: string): Promise<ResearchIdeaSummary | null> {
+  const [i] = await tx.execute<{
+    id: string
+    title: string
+    rank: number
+    run_date: string
+    archetypes: number[]
+    why: string
+    angle: string
+    item_ids: string[]
+  }>(dsql`
+    select i.id, i.title, i.rank, r.run_date::text as run_date, i.archetypes, i.why, i.angle, i.item_ids
+    from public.research_idea i
+    join public.research_run r on r.id = i.run_id and r.company_id = i.company_id
+    where i.id = ${ideaId}::uuid and i.company_id = ${companyId}::uuid`)
+  if (!i) return null
+  const items = i.item_ids.length
+    ? await tx.execute<{ id: string; source: 'x' | 'reddit' | 'web' | 'github'; url: string; title: string | null; author: string | null; metrics: Record<string, number> }>(dsql`
+        select id, source, url, title, author, metrics
+        from public.research_item
+        where company_id = ${companyId}::uuid and id in (${dsql.join(i.item_ids.map((id) => dsql`${id}::uuid`), dsql`, `)})`)
+    : []
+  const byId = new Map(items.map((x) => [x.id, x]))
+  const sources = i.item_ids.flatMap((id) => {
+    const x = byId.get(id)
+    return x ? [{ source: x.source, url: x.url, title: x.title, author: x.author, metrics: x.metrics }] : []
+  })
+  return { id: i.id, title: i.title, rank: i.rank, run_date: i.run_date, archetypes: i.archetypes, why: i.why, angle: i.angle, sources }
+}
+
+const researchIdeaLines = (i: ResearchIdeaSummary) => [
+  `Ideia da pesquisa de origem (${i.run_date}, nº ${i.rank}): ${i.title}`,
+  `Arquétipo: ${i.archetypes.map((n) => ARCHETYPE_NAMES[n] ?? `#${n}`).join(', ')}`,
+  `Por que é um vídeo: ${i.why}`,
+  `Ângulo sugerido: ${i.angle}`,
+  ...i.sources.map((s) => `- ${researchSourceLine(s)}`),
+]
 
 const CardStatus = z.enum(['idea', 'script', 'ready', 'published'])
 const CardFormat = z.enum(['reel', 'carousel', 'text', 'image', 'document', 'video'])
 const CardPlatform = platformArg
-const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free'])
+const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free', 'research'])
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
 const STATUS_PT = { idea: 'ideia', script: 'roteiro', ready: 'pronto', published: 'publicado' } as const
 
@@ -140,9 +241,11 @@ const GetCardOutput = CardItem.extend({
   created_at: z.string(),
   source_post_id: z.string().nullable(),
   source_reddit_post_id: z.string().nullable(),
+  source_research_idea_id: z.string().nullable(),
   published_post_id: z.string().nullable(),
   source_post: PostSummary.nullable().describe('Resumo do post que originou o card, se houver.'),
   source_reddit_post: RedditPostSummary.nullable().describe('Resumo do post do Reddit que originou o card, se houver.'),
+  source_research_idea: ResearchIdeaSummary.nullable().describe('Ideia da pesquisa do dia que originou o card, com porquê, ângulo e links, se houver.'),
 })
 
 export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOutput> = {
@@ -150,7 +253,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
   title: 'Ver um card da pipeline',
   description:
     'Use para ler um card inteiro antes de escrever ou revisar o roteiro: o `content` completo e o resumo do post ' +
-    '(ou do post do Reddit) que o originou. Para a análise completa do post de origem use `get_post`.',
+    '(ou do post do Reddit, ou a ideia da pesquisa do dia, com porquê, ângulo e links) que o originou. Para a análise ' +
+    'completa do post de origem use `get_post`.',
   input: GetCardInput,
   output: GetCardOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -164,13 +268,14 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           created_at: Date | string
           source_post_id: string | null
           source_reddit_post_id: string | null
+          source_research_idea_id: string | null
           published_post_id: string | null
         }
       >(dsql`
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
-          c.published_post_id
+          c.source_research_idea_id, c.published_post_id
         from public.pipeline_card c
         where c.id = ${args.card_id.toLowerCase()}::uuid and c.company_id = ${ctx.companyId}::uuid`)
       if (!c) throw new ActionError('not_found')
@@ -205,8 +310,20 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           where rp.id = ${c.source_reddit_post_id}::uuid and rp.company_id = ${ctx.companyId}::uuid`)
         if (row) source_reddit_post = toRedditSummary(row)
       }
+      const source_research_idea = c.source_research_idea_id
+        ? await loadResearchIdea(tx, ctx.companyId, c.source_research_idea_id)
+        : null
 
-      const { content, research, created_at, source_post_id, source_reddit_post_id, published_post_id, ...rest } = c
+      const {
+        content,
+        research,
+        created_at,
+        source_post_id,
+        source_reddit_post_id,
+        source_research_idea_id,
+        published_post_id,
+        ...rest
+      } = c
       const item = toItem(rest)
       const lines = [
         cardLine(item),
@@ -216,7 +333,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...children.map((k) => `- [${STATUS_PT[k.status]}] ${k.title} (id ${k.id})`),
         ...(source_post ? ['Post de origem:', postLine(source_post)] : []),
         ...(source_reddit_post ? ['Post do Reddit de origem:', redditLine(source_reddit_post)] : []),
-        ...(!source_post && !source_reddit_post ? ['Sem post de origem.'] : []),
+        ...(source_research_idea ? researchIdeaLines(source_research_idea) : []),
+        ...(!source_post && !source_reddit_post && !source_research_idea ? ['Sem post de origem.'] : []),
       ]
       return {
         summary: lines.join('\n'),
@@ -228,9 +346,11 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           created_at: toSaoPauloIso(created_at)!,
           source_post_id,
           source_reddit_post_id,
+          source_research_idea_id,
           published_post_id,
           source_post,
           source_reddit_post,
+          source_research_idea,
         },
       }
     })
@@ -256,6 +376,7 @@ const CardOutput = CardItem.extend({
   created_at: z.string(),
   source_post_id: z.string().nullable(),
   source_reddit_post_id: z.string().nullable(),
+  source_research_idea_id: z.string().nullable(),
   published_post_id: z.string().nullable(),
 })
 type CardOutput = z.infer<typeof CardOutput>
@@ -277,6 +398,7 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
   created_at: toSaoPauloIso(r.createdAt)!,
   source_post_id: r.sourcePostId,
   source_reddit_post_id: r.sourceRedditPostId,
+  source_research_idea_id: r.sourceResearchIdeaId,
   published_post_id: r.publishedPostId,
 })
 
@@ -292,11 +414,11 @@ const NewCardInput = z.object({
     .min(1)
     .optional()
     .describe('Post (Instagram ou LinkedIn) que inspirou o card; a fonte (`own`, `rival` ou `reference`, os dois últimos perfis de inspiração) é deduzida dele.'),
-  source_reddit_post_id: z
+  source_research_idea_id: z
     .string()
     .min(1)
     .optional()
-    .describe('Post do Reddit que inspirou o card (não use junto com `source_post_id`).'),
+    .describe('Ideia da pesquisa do dia (o `id` que `get_daily_research` devolve) que originou o card; a fonte do card vira `research`. Não use junto com `source_post_id`.'),
   content: contentArg.optional(),
   research: z
     .string()
@@ -312,7 +434,7 @@ const toNewCard = (c: NewCardInput) => ({
   format: c.format,
   ...(c.status !== undefined ? { status: c.status } : {}),
   ...(c.source_post_id !== undefined ? { sourcePostId: c.source_post_id } : {}),
-  ...(c.source_reddit_post_id !== undefined ? { sourceRedditPostId: c.source_reddit_post_id } : {}),
+  ...(c.source_research_idea_id !== undefined ? { sourceResearchIdeaId: c.source_research_idea_id } : {}),
   ...(c.content !== undefined ? { content: c.content } : {}),
   ...(c.research !== undefined ? { research: c.research } : {}),
   ...(c.parent_card_id !== undefined ? { parentCardId: c.parent_card_id } : {}),
@@ -324,7 +446,7 @@ export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOut
   description:
     'Use para guardar uma ideia ou roteiro aprovado pelo usuário na pipeline (entra no topo da coluna). Passe ' +
     '`platform` (a rede do conteúdo, sempre obrigatório) e um `format` dessa rede. Ligue ao ' +
-    'post (`source_post_id`) ou ao post do Reddit (`source_reddit_post_id`) que inspirou; sem nenhum, a fonte é ' +
+    'post (`source_post_id`) ou à ideia da pesquisa do dia (`source_research_idea_id`) que inspirou; sem nenhum, a fonte é ' +
     `livre. Guarde a pesquisa em \`research\` (markdown) e, se o card é uma variação de outro, passe o card de origem em \`parent_card_id\`. ${CONTENT_SHAPES} Para várias ideias de uma vez use \`create_pipeline_cards\`.`,
   input: NewCardInput,
   output: CardOutput,

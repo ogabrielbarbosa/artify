@@ -129,7 +129,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
   seq = 0
-  db.tables = { post_with_score: [], reddit_post: [], subreddit: [], job: [], account: [] }
+  db.tables = { post_with_score: [], job: [], account: [] }
   db.filters = []
   nav.push.mockReset()
   nav.replace.mockReset()
@@ -332,9 +332,9 @@ describe('Biblioteca', () => {
     expect(await screen.findByText('Adicione um perfil de inspiração em Conexões')).toBeInTheDocument()
   })
 
-  it('abas: Meus posts, Perfis de inspiração e Reddit', async () => {
+  it('abas: Pesquisa do dia, Meus posts e Perfis de inspiração', async () => {
     await renderPage('aba=meus')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Meus posts', 'Perfis de inspiração', 'Reddit'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pesquisa do dia', 'Meus posts', 'Perfis de inspiração'])
   })
 
   it('aba de inspiração mostra posts de rival e de reference, não os próprios', async () => {
@@ -390,33 +390,5 @@ describe('Biblioteca', () => {
     const items = (await screen.findAllByRole('menuitemradio')).map((i) => i.textContent)
     expect(items).toEqual(expect.arrayContaining(['Todas', '@dra.marina', '@avulso.perfil']))
     expect(items.join(' ')).not.toContain('clinicasorriso')
-  })
-
-  it('criar card a partir de post do Reddit navega para a pipeline com o card', async () => {
-    db.tables.subreddit!.push({ id: 's-1', name: 'odontologia', is_active: true, origin: 'web', origin_detail: null, created_at: '2026-10-01T00:00:00Z', posts: [{ count: 1 }] })
-    db.tables.reddit_post!.push({
-      id: 'r-1',
-      subreddit_id: 's-1',
-      title: 'Por que implante dentário é tão caro no Brasil?',
-      body: 'Recebi um orçamento de R$ 4.500 por dente.',
-      score: 2400,
-      num_comments: 1032,
-      posted_at: '2026-10-14T20:00:00Z',
-      url: 'https://www.reddit.com/r/odontologia/comments/abc/',
-      subreddit: { name: 'odontologia' },
-    })
-    const user = await renderPage('aba=reddit')
-
-    const item = await screen.findByRole('article', { name: /Por que implante dentário/ })
-    await user.click(within(item).getByRole('button', { name: 'Criar card' }))
-
-    await waitFor(() => expect(callsTo('POST', '/v1/pipeline')).toHaveLength(1))
-    expect(bodyOf(callsTo('POST', '/v1/pipeline')[0]!)).toEqual({
-      sourceRedditPostId: 'r-1',
-      title: 'Por que implante dentário é tão caro no Brasil?',
-      platform: 'instagram',
-      format: 'reel',
-    })
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/pipeline?card=card-1'))
   })
 })

@@ -7,11 +7,9 @@ import { getSupabaseBrowser } from '../supabase-browser'
 import {
   postsKey,
   postsQuery,
-  redditPostsKey,
   toItem,
   type PostListItem,
   type PostQueryRow,
-  type RedditPostItem,
 } from './posts'
 
 /** Intervalo `[from, to)` do seletor de período (memoize: as chaves de cache usam as datas). */
@@ -332,29 +330,5 @@ export function useRivalsSummary(
       }))
     },
     enabled: Boolean(companyId),
-  })
-}
-
-/** Os 5 posts do Reddit com maior score publicados nas últimas 24 h. */
-export function useRedditToday(companyId: string): UseQueryResult<RedditPostItem[]> {
-  return useQuery({
-    queryKey: [...redditPostsKey(companyId), 'dashboard'],
-    queryFn: async () => {
-      const since = sinceNow(DAY_MS)
-      const { data, error } = await getSupabaseBrowser()
-        .from('reddit_post')
-        .select(
-          'id, subreddit_id, title, body, score, num_comments, posted_at, url, ' +
-            'subreddit:subreddit!reddit_post_company_id_subreddit_id_fkey!inner(name)',
-        )
-        .eq('company_id', companyId)
-        .gte('posted_at', since)
-        .order('score', { ascending: false, nullsFirst: false })
-        .limit(TOP_LIMIT)
-      if (error) throw error
-      return (data ?? []) as unknown as RedditPostItem[]
-    },
-    enabled: Boolean(companyId),
-    refetchOnWindowFocus: true,
   })
 }

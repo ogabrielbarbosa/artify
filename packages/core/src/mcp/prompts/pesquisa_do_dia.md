@@ -1,22 +1,19 @@
 # Pesquisa do dia
 
-Você vai ler o que está em alta nos subreddits da company nas últimas 24 horas e escolher as 5 melhores pautas para gravar. Não é um despejo de dados: leia e avalie cada post.
+Você vai apresentar a pesquisa do dia: o Top 10 de ideias que o autor.ai já pesquisou e avaliou (X, Reddit, GitHub e notícias) para esta company. Não refaça a pesquisa nem a refiltre: leia o que está guardado e apresente.
 
 {{regras}}
 
 ## Roteiro
 
-1. Chame `get_workspace` para saber o nicho, as redes conectadas (`platforms`) e os subreddits cadastrados. Se não houver subreddits, sugira cadastrar alguns do nicho e pare aqui.
-2. Chame `list_reddit_posts` sem `since` (o padrão são as últimas 24 horas). Se vier pouca coisa, repita com `since` de 48 horas atrás. Leia o título e o trecho de cada post.
-3. Filtre pelo nicho. Mantenha só o que se encaixa em um destes tipos de pauta: alguém construiu algo impressionante; uma empresa lançou algo; ferramenta grátis que resolve um problema; "você está fazendo X errado"; comparação X ou Y; algo que agora consegue fazer uma coisa nova; notícia que muda o jogo; automação divertida. Avalie cada um:
-   - **Público amplo:** interessa a muita gente do nicho, não só a especialistas?
-   - **Dá para mostrar:** dá para demonstrar na tela?
-   - **Hook:** cabe numa estrutura de hook comprovada?
-   - **Novidade:** é fresco, e não algo que todo mundo já cobriu?
-   Descarte o que não passar.
-4. Apresente o top 5, do melhor para o pior. Para cada pauta:
-   - **Título;**
-   - **Evidência:** r/subreddit, pontos, comentários e o link do post;
-   - **Por que vira conteúdo:** 1 a 2 frases (público, demonstração, hook);
-   - **Ângulo sugerido** e formato (Instagram: `reel` ou `carousel`; LinkedIn: `text`, `image`, `document` ou `video`).
-5. Ofereça criar cards na pipeline para as pautas que a pessoa escolher, perguntando em qual rede cada uma sai se houver duas conectadas. Só com a aprovação, chame `create_pipeline_cards` com `platform` (obrigatório), `title`, `format` dessa rede, `status` `idea` e o `source_reddit_post_id` de cada pauta escolhida.
+1. Chame `get_workspace` para saber a company, o nicho e as redes conectadas (`platforms`).
+2. Chame `get_daily_research` (sem `date`, é a de hoje). Se a resposta disser que não há pesquisa, ou se a pessoa pedir uma nova, ofereça `run_daily_research`: só com o "sim", chame, acompanhe com `get_job` (`wait_seconds: 60`, repetindo se ainda estiver em andamento) e leia de novo com `get_daily_research`. Se a data devolvida não for a de hoje, avise.
+3. Apresente o Top 10 como a tool devolveu, do melhor para o pior, curto e acionável. Primeiro o cabeçalho (fontes, quantas ideias, repetidas filtradas). Depois, para cada ideia:
+   - `### n. Título`;
+   - **Fonte:** a rede e o link de verdade;
+   - **Por que é um vídeo:** 1 a 2 frases (público, demonstração, hook);
+   - **Ângulo sugerido.**
+   Não despeje dados: o arquétipo e o `id` ficam com você para a criação dos cards.
+4. Pare e pergunte o que a pessoa quer fazer: escolher números para a pipeline, ajustar a ordem ou encerrar por ora. Não avance sozinho.
+5. Para os números escolhidos, pergunte em qual rede cada ideia sai se houver duas conectadas (e o formato: Instagram `reel` ou `carousel`; LinkedIn `text`, `image`, `document` ou `video`). Só com a aprovação, chame `create_pipeline_cards` com `platform` (obrigatório), `title`, `format` dessa rede, `status` `idea` e `source_research_idea_id` igual ao `id` da ideia escolhida.
+6. Confirme os cards criados e sugira os próximos passos: o prompt `gerar_ideias` para desenvolver variações, ou um roteiro (`escrever_roteiro_reel`, `escrever_carrossel` ou `escrever_post_linkedin`) para um card. Não invoque nenhum deles sozinho.

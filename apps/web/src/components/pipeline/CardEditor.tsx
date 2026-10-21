@@ -66,7 +66,9 @@ import {
   type ReelContent,
   type TextContent,
 } from '@/lib/queries/pipeline'
+import { useResearchIdea } from '@/lib/queries/research'
 import { useWorkspace } from '@/lib/workspace'
+import { SourceLink } from '@/components/library/ResearchIdeaCard'
 import { AdaptDialog } from './AdaptDialog'
 import { CarouselFields, DocumentFields } from './CarouselFields'
 import { ImageFields } from './ImageFields'
@@ -752,7 +754,36 @@ function StatusMenu({ value, onChange }: { value: CardStatus; onChange: (s: Card
   )
 }
 
-/** Selo da fonte + link para o post de origem (com capa e outlier) ou para o Reddit. */
+/** A ideia da pesquisa do dia que originou o card: título, porquê, ângulo e os links das fontes. */
+function ResearchIdeaSource({ ideaId }: { ideaId: string }) {
+  const { companyId } = useWorkspace()
+  const idea = useResearchIdea(companyId, ideaId).data
+  if (!idea) return null
+  return (
+    <div className="flex basis-full flex-col gap-2 rounded-md border border-border bg-muted p-3">
+      <span className="text-sm font-medium text-text-primary">{idea.title}</span>
+      <dl className="grid gap-2 text-sm leading-normal md:grid-cols-2 md:gap-4">
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-caption font-medium text-text-tertiary">Por que é um vídeo</dt>
+          <dd className="text-text-secondary">{idea.why}</dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-caption font-medium text-text-tertiary">Ângulo sugerido</dt>
+          <dd className="text-text-secondary">{idea.angle}</dd>
+        </div>
+      </dl>
+      {idea.sources.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {idea.sources.map((s, i) => (
+            <SourceLink key={`${s.url}-${i}`} source={s} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Selo da fonte + link para o post de origem (com capa e outlier), a ideia da pesquisa ou o Reddit. */
 function SourceDetails({ card }: { card: PipelineCardFull }) {
   const post = card.sourcePost
   const reddit = card.sourceReddit
@@ -781,6 +812,7 @@ function SourceDetails({ card }: { card: PipelineCardFull }) {
           <OutlierBadge tier={post.outlier_tier ?? 'none'} score={post.outlier_score} size="sm" />
         </>
       )}
+      {card.source_research_idea_id && <ResearchIdeaSource ideaId={card.source_research_idea_id} />}
       {reddit?.url && (
         <a
           href={reddit.url}

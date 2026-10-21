@@ -20,7 +20,31 @@ describe('aba de perfis de inspiração', () => {
 })
 
 describe('aba desconhecida', () => {
-  it.each(['constructor', 'toString', 'xyz'])('aba=%s cai em meus', (aba) => {
-    expect(parseLibraryState(new URLSearchParams(`aba=${aba}`)).tab).toBe('meus')
+  it.each(['constructor', 'toString', 'xyz'])('aba=%s cai na pesquisa do dia', (aba) => {
+    expect(parseLibraryState(new URLSearchParams(`aba=${aba}`)).tab).toBe('pesquisa')
+  })
+})
+
+describe('aba Pesquisa do dia', () => {
+  it('é a padrão: sem aba → pesquisa', () => {
+    expect(parseLibraryState(new URLSearchParams('')).tab).toBe('pesquisa')
+  })
+
+  it('aba=reddit (links antigos) vira pesquisa', () => {
+    const s = parseLibraryState(new URLSearchParams('aba=reddit'))
+    expect(s.tab).toBe('pesquisa')
+    expect(libraryQueryString(s)).toBe('aba=pesquisa')
+  })
+
+  it('dia válido passa e volta para a URL', () => {
+    const s = parseLibraryState(new URLSearchParams('aba=pesquisa&dia=2026-10-18'))
+    expect(s.day).toBe('2026-10-18')
+    expect(libraryQueryString(s)).toBe('aba=pesquisa&dia=2026-10-18')
+  })
+
+  it.each(['ontem', '2026-13-01', '2026-02-30', '18-10-2026', ''])('dia inválido (%s) some', (dia) => {
+    const s = parseLibraryState(new URLSearchParams(`aba=pesquisa&dia=${dia}`))
+    expect(s.day).toBeUndefined()
+    expect(libraryQueryString(s)).toBe('aba=pesquisa')
   })
 })

@@ -6,14 +6,13 @@ import { Suspense, useEffect, useState } from 'react'
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell'
 import { StepOwnAccount } from '@/components/onboarding/StepOwnAccount'
 import { StepRivals } from '@/components/onboarding/StepRivals'
-import { StepSubreddits } from '@/components/onboarding/StepSubreddits'
 import { AppProviders } from '@/components/shell/AppShell'
 import { Button } from '@/components/ui'
 import { useWorkspace } from '@/lib/workspace'
 
 const OWN_FORM_ID = 'onboarding-own-account'
 
-/** Onboarding em 3 passos (mapa §2), fora do shell: sem barra lateral. */
+/** Onboarding em 2 passos (mapa §2), fora do shell: sem barra lateral. */
 export default function OnboardingPage() {
   return (
     <AppProviders>
@@ -25,10 +24,10 @@ export default function OnboardingPage() {
   )
 }
 
-/** `?passo=N` → 1..3 (padrão 1). */
+/** `?passo=N` → 1..2 (padrão 1). */
 function stepFrom(param: string | null): number {
   const n = Math.trunc(Number(param))
-  return Number.isFinite(n) ? Math.min(3, Math.max(1, n || 1)) : 1
+  return Number.isFinite(n) ? Math.min(2, Math.max(1, n || 1)) : 1
 }
 
 function OnboardingFlow() {
@@ -71,27 +70,12 @@ function OnboardingFlow() {
     )
   }
 
-  if (step === 2) {
-    return (
-      <OnboardingShell
-        step={2}
-        title="Seus perfis de inspiração"
-        subtitle="Perfis do seu nicho que você quer acompanhar. Os posts deles entram na sua biblioteca, já marcados quando performam acima da média."
-        onBack={() => setStep(1)}
-        onSkip={() => setStep(3)}
-        primary={<Button onClick={() => setStep(3)}>Continuar</Button>}
-      >
-        <StepRivals />
-      </OnboardingShell>
-    )
-  }
-
   return (
     <OnboardingShell
-      step={3}
-      title="Subreddits"
-      subtitle="Comunidades onde seu público tira dúvidas e reclama. Os tópicos mais quentes viram ideias de pauta."
-      onBack={() => setStep(2)}
+      step={2}
+      title="Seus perfis de inspiração"
+      subtitle="Perfis do seu nicho que você quer acompanhar. Os posts deles entram na sua biblioteca, já marcados quando performam acima da média."
+      onBack={() => setStep(1)}
       onSkip={finish}
       primary={
         <Button icon={Check} onClick={finish}>
@@ -99,7 +83,7 @@ function OnboardingFlow() {
         </Button>
       }
     >
-      <StepSubreddits />
+      <StepRivals />
     </OnboardingShell>
   )
 }

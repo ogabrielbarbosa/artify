@@ -13,7 +13,6 @@ type Row = Record<string, unknown>
 /** "Banco" lido pelo Supabase falso; a api falsa (fetch) escreve nele. */
 const db = vi.hoisted(() => ({
   account: [] as Row[],
-  subreddit: [] as Row[],
   job: [] as Row[],
   filters: [] as [string, string, unknown][],
   /** `kind` de conta cuja leitura falha (simula erro do PostgREST). */
@@ -57,7 +56,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
         if (table === 'account' && db.failKind && eqs.some(([c, v]) => c === 'kind' && v === db.failKind)) {
           return Promise.resolve({ data: null, error: new Error('falhou') }).then(resolve)
         }
-        const source: Row[] = table === 'creator' ? creatorsFromAccounts() : (db[table as 'account' | 'subreddit' | 'job'] ?? [])
+        const source: Row[] = table === 'creator' ? creatorsFromAccounts() : (db[table as 'account' | 'job'] ?? [])
         const rows = source.filter(
           (r) =>
             eqs.every(([col, v]) => col === 'company_id' || r[col] === v) &&
@@ -121,20 +120,6 @@ function account(handle: string, kind: string, over: Row = {}): Row {
     snapshots: [{ followers: 12_400, following: 310, post_count: 48, captured_at: '2026-10-15T10:00:00Z' }],
     jobs: [],
     posts: [{ count: 0 }],
-    ...over,
-  }
-}
-
-function subreddit(name: string, over: Row = {}): Row {
-  seq += 1
-  return {
-    id: `s-${seq}`,
-    name,
-    is_active: true,
-    origin: 'web',
-    origin_detail: null,
-    created_at: new Date(2026, 9, 1, 11, seq).toISOString(),
-    posts: [{ count: 1284 }],
     ...over,
   }
 }
@@ -224,13 +209,6 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
   if (method === 'POST' && /^\/v1\/accounts\/[^/]+\/sync-profile$/.test(url.pathname)) {
     return json(202, { jobId: 'j-profile' })
   }
-  if (method === 'PATCH' && url.pathname.startsWith('/v1/subreddits/')) {
-    const id = url.pathname.split('/').pop()
-    const sub = db.subreddit.find((s) => s.id === id)!
-    sub.is_active = body.isActive
-    return json(200, { subreddit: { id, name: sub.name, isActive: body.isActive, companyId: 'c-1' } })
-  }
-  if (route === 'POST /v1/reddit/sync') return json(202, { jobId: 'j-reddit' })
   return json(404, { error: 'not_found' })
 }
 
@@ -250,7 +228,6 @@ beforeEach(() => {
   failOwnExists = false
   db.account = []
   db.failKind = null
-  db.subreddit = []
   db.job = []
   db.filters = []
   nav.push.mockReset()
@@ -616,17 +593,12 @@ describe('Conexões', () => {
     expect(screen.queryByRole('heading', { name: 'Só posts analisados' })).not.toBeInTheDocument()
   })
 
-  it('switch do subreddit chama setSubredditActive', async () => {
+  it('não tem a seção de Subreddits', async () => {
     db.account.push(account('clinicasorriso', 'own'))
-    db.subreddit.push(subreddit('Dentistry'))
-    const user = await renderPage()
-
-    expect(await screen.findByText('1.284 posts coletados')).toBeInTheDocument()
-    await user.click(screen.getByRole('switch', { name: 'Ativo' }))
-
-    await waitFor(() => expect(callsTo('PATCH', '/v1/subreddits/s-2')).toHaveLength(1))
-    expect(bodyOf(callsTo('PATCH', '/v1/subreddits/s-2')[0]!)).toEqual({ isActive: false })
-    expect(await screen.findByRole('switch', { name: 'Pausado' })).not.toBeChecked()
+    await renderPage()
+    await screen.findByText('Adicione perfis de inspiração para comparar e achar ideias')
+    expect(screen.queryByText(/subreddit/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Subreddits' })).not.toBeInTheDocument()
   })
 
   it('histórico mostra origem "Automático" para automation', async () => {

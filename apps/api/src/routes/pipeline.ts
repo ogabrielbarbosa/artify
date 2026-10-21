@@ -24,6 +24,7 @@ const CreateBody = z.object({
   status: Status.optional(),
   sourcePostId: z.string().optional(),
   sourceRedditPostId: z.string().optional(),
+  sourceResearchIdeaId: z.string().optional(),
   content: z.unknown().optional(),
   research: z.string().optional(),
   parentCardId: z.string().optional(),

@@ -5,14 +5,11 @@ import { adminSql, createTestUser, databaseUrl, deleteTestUsers, creatorFor } fr
 import {
   ActionError,
   addAccount,
-  addSubreddit,
   analyzePostUrl,
   ingestAccountNow,
   removeAccount,
-  removeSubreddit,
   syncAccountNow,
   syncProfileNow,
-  syncRedditNow,
   type ActionDeps,
   type JobsPort,
   type RequestContext,
@@ -63,7 +60,7 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
     enqueueIngest: record('enqueueIngest'),
     enqueueSync: record('enqueueSync'),
     enqueueAnalyzeUrl: record('enqueueAnalyzeUrl'),
-    enqueueRedditSync: record('enqueueRedditSync'),
+    enqueueResearch: record('enqueueResearch'),
     enqueueReanalyze: record('enqueueReanalyze'),
     enqueueSyncProfile: record('enqueueSyncProfile'),
   }
@@ -596,52 +593,6 @@ describe('analyzePostUrl', () => {
           originDetail: null,
           createdBy: u.userId,
         },
-      },
-    ])
-  })
-})
-
-describe('subreddits', () => {
-  it('addSubreddit normaliza e grava a origem', async () => {
-    const u = await user()
-    const { deps } = fakeDeps()
-    const row = await addSubreddit(deps, ctxOf(u, 'mcp', 'ChatGPT'), '/r/Marketing')
-    expect(row).toMatchObject({
-      companyId: u.companyId,
-      name: 'marketing',
-      isActive: true,
-      origin: 'mcp',
-      originDetail: 'ChatGPT',
-      createdBy: u.userId,
-    })
-  })
-
-  it('repetido → subreddit_exists; inválido → invalid_subreddit', async () => {
-    const u = await user()
-    const { deps } = fakeDeps()
-    await addSubreddit(deps, ctxOf(u), 'entrepreneur')
-    await expectActionError(addSubreddit(deps, ctxOf(u), 'r/Entrepreneur'), 'subreddit_exists')
-    await expectActionError(addSubreddit(deps, ctxOf(u), 'meu sub'), 'invalid_subreddit')
-  })
-
-  it('removeSubreddit de outra company → not_found; da própria apaga', async () => {
-    const a = await user()
-    const b = await user()
-    const { deps } = fakeDeps()
-    const theirs = await addSubreddit(deps, ctxOf(b), 'marketing')
-    await expectActionError(removeSubreddit(deps, ctxOf(a), theirs.id), 'not_found')
-    await removeSubreddit(deps, ctxOf(b), theirs.id)
-    expect(await adminSql`select id from public.subreddit where id = ${theirs.id}`).toHaveLength(0)
-  })
-
-  it('syncRedditNow enfileira com a origem do ctx', async () => {
-    const u = await user()
-    const { deps, calls } = fakeDeps()
-    await syncRedditNow(deps, ctxOf(u, 'mcp', 'ChatGPT'))
-    expect(calls).toEqual([
-      {
-        method: 'enqueueRedditSync',
-        args: { companyId: u.companyId, origin: 'mcp', originDetail: 'ChatGPT', createdBy: u.userId },
       },
     ])
   })

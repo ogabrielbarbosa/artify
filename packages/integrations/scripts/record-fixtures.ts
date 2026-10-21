@@ -9,6 +9,27 @@ import { runActor } from '../src/apify/client.js'
 const token = process.env.APIFY_TOKEN
 if (!token) throw new Error('APIFY_TOKEN é obrigatório')
 
+// Modo tendências: TWEET_QUERY="claude code min_faves:100" grava tweets-search.json e github-trending.html e termina.
+const TWEET_QUERY = process.env.TWEET_QUERY
+if (TWEET_QUERY) {
+  const tOut = new URL('../fixtures/', import.meta.url)
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const tweets = await runActor(token, 'apidojo/tweet-scraper', {
+    searchTerms: [TWEET_QUERY],
+    maxItems: 10,
+    sort: 'Top',
+    start: day(-1),
+    end: day(0),
+    includeSearchTerms: true,
+  })
+  writeFileSync(new URL('tweets-search.json', tOut), JSON.stringify(tweets, null, 2) + '\n')
+  const res = await fetch('https://github.com/trending?since=daily', { headers: { accept: 'text/html' } })
+  if (!res.ok) throw new Error(`GitHub Trending respondeu ${res.status}`)
+  writeFileSync(new URL('github-trending.html', tOut), await res.text())
+  console.log('gravado tweets-search e github-trending')
+  process.exit(0)
+}
+
 // Modo LinkedIn: LI_HANDLE=maria-silva grava li-profile, li-posts, li-post-single e li-document-manifest e termina.
 const LI_HANDLE = process.env.LI_HANDLE
 if (LI_HANDLE) {

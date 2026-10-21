@@ -102,6 +102,23 @@ describe('pipeline', () => {
     })
   })
 
+  it('sourceResearchIdeaId cria card com source_type research', async () => {
+    const [run] = await adminSql<{ id: string }[]>`
+      insert into public.research_run (company_id, run_date, plan, source_stats, evaluated_count, model, origin)
+      values (${a.companyId}, current_date, '{}'::jsonb, '{}'::jsonb, 1, 'm', 'automation') returning id`
+    const [idea] = await adminSql<{ id: string }[]>`
+      insert into public.research_idea (company_id, run_id, rank, title, archetypes, decision, why, angle, item_ids)
+      values (${a.companyId}, ${run!.id}, 1, 'Ideia', ${[1]}, 'make', 'porquê', 'ângulo', ${[]}) returning id`
+    const res = await call(a, 'POST', '/v1/pipeline', {
+      title: 'De pesquisa',
+      platform: 'instagram',
+      format: 'reel',
+      sourceResearchIdeaId: idea!.id,
+    })
+    expect(res.status).toBe(201)
+    expect((await res.json()).card).toMatchObject({ sourceType: 'research' })
+  })
+
   it('content inválido → 400 invalid_content', async () => {
     const res = await call(a, 'POST', '/v1/pipeline', { platform: 'instagram', title: 'X', format: 'reel', content: { slides: [] } })
     expect(res.status).toBe(400)

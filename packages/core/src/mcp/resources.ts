@@ -33,7 +33,7 @@ export const RESOURCES: ResourceDef[] = [
     name: 'workspace',
     title: 'Workspace',
     description:
-      'O mesmo conteúdo de `get_workspace`: company, redes conectadas, perfis da pessoa por rede, perfis de inspiração (acompanhados por pessoa e só analisados), subreddits, jobs em andamento e pipeline.',
+      'O mesmo conteúdo de `get_workspace`: company, redes conectadas, perfis da pessoa por rede, perfis de inspiração (acompanhados por pessoa e só analisados), jobs em andamento e pipeline.',
     mimeType: 'application/json',
   },
   ...FRAMEWORK_NAMES.map((name) => ({

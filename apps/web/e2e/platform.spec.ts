@@ -24,6 +24,8 @@ test('seletor de rede: Todas mostra um cartão de audiência por rede; LinkedIn 
 
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Biblioteca' }).click()
   await expect(page).toHaveURL(/\/biblioteca\?.*rede=linkedin/)
+  // A Biblioteca abre na Pesquisa do dia; a rede segue na URL ao ir para os posts.
+  await page.getByRole('tab', { name: 'Meus posts' }).click()
   // Na Biblioteca a rede é um filtro do popover: aparece como etiqueta aplicada.
   await expect(page.getByRole('list', { name: 'Filtros aplicados' }).getByText('LinkedIn')).toBeVisible()
 
