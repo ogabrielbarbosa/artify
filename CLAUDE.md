@@ -311,11 +311,14 @@ repo, branch `main`, Node 22:
   `DATABASE_URL` (session pooler 5432), `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
   `GEMINI_*`, `DB_POOL_MAX=2`, `BOSS_POOL_MAX=1`; a api com `WEB_ORIGIN` = o
   domínio do web; o mcp com `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`.
-- **Workers ainda não têm casa na nuvem.** Precisam de processo contínuo (pg-boss,
-  rotinas diárias, download e análise de vídeo): `pnpm --filter @repo/api start`
-  com `ENABLE_WORKERS=true` num servidor (Railway/Render/Fly). Enquanto isso,
-  quem processa a fila é a api do `pnpm dev` no Mac, que já aponta para a nuvem
-  com workers ligados; com o Mac desligado, as coletas ficam na fila.
+- **Workers ainda não têm casa na nuvem** (esperando o Railway voltar). Precisam
+  de processo contínuo (pg-boss, rotinas diárias, download e análise de vídeo):
+  um serviço no Railway com `deploy/workers/Dockerfile` (`pnpm --filter
+  @repo/api start`, `ENABLE_WORKERS=true`, `DB_POOL_MAX=3`, `BOSS_POOL_MAX=2`).
+  Até lá, coletas e análises ficam na fila. O session pooler aceita só 15
+  clientes: api e mcp na Vercel disputam com os workers; o ideal é a api (com
+  workers) e o mcp num processo contínuo, ou as funções no transaction pooler
+  (6543, `prepare: false`).
 - **Supabase Auth da nuvem:** Site URL e redirects do web e OAuth Server ligados,
   via `[remotes.autor-ai]` do `config.toml` + `supabase config push`.
 
