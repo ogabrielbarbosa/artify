@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin, creatorFor } from '@repo/db/testing'
 import { ActionError, type ActionDeps, type JobsPort } from '../../src/index.js'
-import { clientLabel, getWorkspace, resolveToolCompany, runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
+import { clientLabel, getWorkspace, resolveToolCompany, summarizeWorkspace, runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
 
 type U = { userId: string; companyId: string }
 
@@ -262,5 +262,21 @@ describe('get_workspace', () => {
       originDetail: null,
     })
     expect(data.company.name).toBe('Direto')
+  })
+
+  it('devolve os 9 playbooks e o resumo aponta para get_playbook', async () => {
+    const u = await user('Playbooks')
+    const data = await getWorkspace(deps, {
+      userId: u.userId,
+      companyId: u.companyId,
+      isPlatformAdmin: false,
+      actingAsAdmin: false,
+      origin: 'mcp',
+      originDetail: null,
+    })
+    expect(data.playbooks).toHaveLength(9)
+    expect(data.playbooks.map((p) => p.name)).toContain('desenvolver_ideia')
+    expect(data.playbooks[0]).toEqual({ name: expect.any(String), title: expect.any(String), when_to_use: expect.any(String) })
+    expect(summarizeWorkspace(data)).toContain('Playbooks (chame `get_playbook`): ')
   })
 })

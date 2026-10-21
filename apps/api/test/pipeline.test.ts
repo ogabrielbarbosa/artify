@@ -226,4 +226,27 @@ describe('pipeline', () => {
     const other = await call(b, 'POST', `/v1/pipeline/${card.id}/adapt`, { platform: 'linkedin', format: 'text' })
     expect(other.status).toBe(404)
   })
+
+  it('PATCH com research grava e devolve research; appendResearch é ignorado', async () => {
+    const card = await createCard(a, { platform: 'instagram', title: 'Pesq', format: 'reel', research: 'inicial' })
+    expect(card.research).toBe('inicial')
+    expect(card.parentCardId).toBeNull()
+    const res = await call(a, 'PATCH', `/v1/pipeline/${card.id}`, { research: 'nova pesquisa', appendResearch: 'x' })
+    expect(res.status).toBe(200)
+    expect((await res.json()).card).toMatchObject({ research: 'nova pesquisa' })
+  })
+
+  it('POST com parentCardId válido devolve parentCardId; de outra company → 404 not_found', async () => {
+    const parent = await createCard(a, { platform: 'instagram', title: 'Pai', format: 'reel' })
+    const child = await createCard(a, { platform: 'instagram', title: 'Filho', format: 'reel', parentCardId: parent.id })
+    expect(child.parentCardId).toBe(parent.id)
+    const res = await call(b, 'POST', '/v1/pipeline', {
+      platform: 'instagram',
+      title: 'Intruso',
+      format: 'reel',
+      parentCardId: parent.id,
+    })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ error: 'not_found' })
+  })
 })

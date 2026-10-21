@@ -26,6 +26,8 @@ const CreateBody = z.object({
   sourceRedditPostId: z.string().optional(),
   sourceResearchIdeaId: z.string().optional(),
   content: z.unknown().optional(),
+  research: z.string().optional(),
+  parentCardId: z.string().optional(),
 })
 const AdaptBody = z.object({ platform: Platform, format: Format })
 const UpdateBody = z.object({
@@ -33,6 +35,8 @@ const UpdateBody = z.object({
   format: Format.optional(),
   status: Status.optional(),
   content: z.record(z.string(), z.unknown()).optional(),
+  // Sem `appendResearch`: o acréscimo é só do MCP. O limite de tamanho é validado no core.
+  research: z.string().optional(),
   publishedPostId: z.string().nullable().optional(),
   expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
 })

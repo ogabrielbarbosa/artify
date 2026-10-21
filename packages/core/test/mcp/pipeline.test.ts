@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import { account, makeCaller, type U } from './helpers.js'
+import { TOOLS } from '../../src/mcp/index.js'
 
 let sql: Sql
 let call: ReturnType<typeof makeCaller>
@@ -121,5 +122,81 @@ describe('get_pipeline_card', () => {
     expect((await call('get_pipeline_card', { card_id: cards.b }, a))._meta?.code).toBe('not_found')
     expect((await call('get_pipeline_card', { card_id: 'nao-uuid' }, a))._meta?.code).toBe('not_found')
     expect((await call('get_pipeline_card', { card_id: randomUUID() }, a))._meta?.code).toBe('not_found')
+  })
+})
+
+describe('pesquisa e variações', () => {
+  it('research só com espaços: has_research false no create, no get e no list; update_pipeline_card não é idempotentHint', async () => {
+    const mk = await call('create_pipeline_card', { title: 'Vazio', platform: 'instagram', format: 'reel', research: '   ' }, a)
+    expect(mk.structuredContent).toMatchObject({ has_research: false, research: '' })
+    const id = mk.structuredContent.id as string
+    const got = await call('get_pipeline_card', { card_id: id }, a)
+    expect(got.structuredContent).toMatchObject({ has_research: false })
+    const list = await call('list_pipeline', { limit: 50 }, a)
+    expect((list.structuredContent.cards as Record<string, any>[]).find((c) => c.id === id)).toMatchObject({ has_research: false })
+    // SQL: linha com espaços gravada por fora também conta como sem pesquisa
+    await adminSql`update public.pipeline_card set research = '  ' where id = ${id}`
+    const got2 = await call('get_pipeline_card', { card_id: id }, a)
+    expect(got2.structuredContent).toMatchObject({ has_research: false })
+    const list2 = await call('list_pipeline', { limit: 50 }, a)
+    expect((list2.structuredContent.cards as Record<string, any>[]).find((c) => c.id === id)).toMatchObject({ has_research: false })
+    expect(TOOLS.find((t) => t.name === 'update_pipeline_card')!.annotations.idempotentHint).toBeFalsy()
+  })
+
+  it('create com research e parent_card_id; update só acrescenta com append_research', async () => {
+    const parent = await call(
+      'create_pipeline_card',
+      { title: 'Pai', platform: 'instagram', format: 'reel', research: '## Fatos\n- a' },
+      a,
+    )
+    expect(parent.isError).toBeUndefined()
+    expect(parent.structuredContent).toMatchObject({ research: '## Fatos\n- a', parent_card_id: null, has_research: true })
+    const pid = parent.structuredContent.id as string
+
+    const child = await call(
+      'create_pipeline_card',
+      { title: 'Variação', platform: 'instagram', format: 'reel', parent_card_id: pid },
+      a,
+    )
+    expect(child.structuredContent).toMatchObject({ research: '', parent_card_id: pid, has_research: false })
+    const cid = child.structuredContent.id as string
+
+    const u1 = await call('update_pipeline_card', { card_id: cid, append_research: 'um' }, a)
+    expect(u1.structuredContent.research).toBe('um')
+    const u2 = await call('update_pipeline_card', { card_id: cid, append_research: 'dois' }, a)
+    expect(u2.structuredContent.research).toBe('um\n\n---\n\ndois')
+
+    // o MCP não aceita `research` no update: o campo nem existe no schema (é descartado)
+    const upd = await call('update_pipeline_card', { card_id: cid, research: 'x' } as never, a)
+    expect(upd.structuredContent?.research ?? '').toBe('um\n\n---\n\ndois')
+    expect((await call('get_pipeline_card', { card_id: cid }, a)).structuredContent.research).toBe('um\n\n---\n\ndois')
+
+    const got = await call('get_pipeline_card', { card_id: pid }, a)
+    const d = got.structuredContent as Record<string, any>
+    expect(d.research).toBe('## Fatos\n- a')
+    expect(d.children).toEqual([{ id: cid, title: 'Variação', status: 'idea' }])
+    expect(got.content[0].text).toContain('## Fatos')
+    expect(got.content[0].text).toContain('Variações: 1')
+
+    const gotChild = await call('get_pipeline_card', { card_id: cid }, a)
+    expect(gotChild.structuredContent).toMatchObject({ parent_card_id: pid, children: [] })
+    const noRes = await call('get_pipeline_card', { card_id: cards.idea1 }, a)
+    expect(noRes.content[0].text).toContain('Sem pesquisa.')
+    expect(noRes.content[0].text).toContain('Variações: 0')
+
+    const list = await call('list_pipeline', { limit: 50 }, a)
+    const items = list.structuredContent.cards as Record<string, any>[]
+    expect(items.find((c) => c.id === pid)).toMatchObject({ has_research: true, parent_card_id: null })
+    expect(items.find((c) => c.id === cid)).toMatchObject({ has_research: true, parent_card_id: pid })
+    expect(items.find((c) => c.id === cards.idea1)).toMatchObject({ has_research: false })
+  })
+
+  it('parent_card_id de outra company → not_found', async () => {
+    const res = await call(
+      'create_pipeline_card',
+      { title: 'X', platform: 'instagram', format: 'reel', parent_card_id: cards.b },
+      a,
+    )
+    expect(res._meta?.code).toBe('not_found')
   })
 })

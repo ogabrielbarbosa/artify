@@ -221,14 +221,14 @@ isOneToOne: false
                   ]
                 },"pipeline_card": {
                   Row: {
-                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"published_post_id": string | null,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
+                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"parent_card_id": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"published_post_id": string | null,"research": string,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
+                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
+                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -237,6 +237,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "company"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pipeline_card_company_id_parent_card_id_fkey"
+      columns: ["company_id","parent_card_id"]
+isOneToOne: false
+      referencedRelation: "pipeline_card"
+      referencedColumns: ["company_id","id"]
     },{
       foreignKeyName: "pipeline_card_company_id_published_post_id_fkey"
       columns: ["company_id","published_post_id"]

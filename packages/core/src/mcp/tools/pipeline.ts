@@ -142,6 +142,8 @@ const CardItem = z.object({
   source_type: CardSource,
   origin: Origin,
   origin_detail: z.string().nullable(),
+  parent_card_id: z.string().nullable().describe('Card do qual esta variação saiu, se houver.'),
+  has_research: z.boolean().describe('Se o card tem pesquisa (veja com `get_pipeline_card`).'),
   updated_at: z.string(),
 })
 type CardItemRow = {
@@ -153,6 +155,8 @@ type CardItemRow = {
   source_type: z.infer<typeof CardSource>
   origin: z.infer<typeof Origin>
   origin_detail: string | null
+  parent_card_id: string | null
+  has_research: boolean
   updated_at: Date | string
   sort_t: string
 }
@@ -205,8 +209,8 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       if (after) conds.push(dsql`(c.updated_at, c.id) < (${after.t}::timestamptz, ${after.id}::uuid)`)
       const rows = [
         ...(await tx.execute<CardItemRow>(dsql`
-          select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.updated_at,
-            c.updated_at::text as sort_t
+          select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
+            (btrim(c.research) <> '') as has_research, c.updated_at, c.updated_at::text as sort_t
           from public.pipeline_card c
           where ${dsql.join(conds, dsql` and `)}
           order by c.updated_at desc, c.id desc
@@ -230,6 +234,10 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
 const GetCardInput = z.object({ card_id: z.string().min(1).describe('Id do card (de `list_pipeline`).') })
 const GetCardOutput = CardItem.extend({
   content: z.record(z.string(), z.unknown()).describe('Roteiro do card, conforme a rede e o `format`.'),
+  research: z.string().describe('Pesquisa do card em markdown; vazio se não houver.'),
+  children: z
+    .array(z.object({ id: z.string(), title: z.string(), status: CardStatus }))
+    .describe('Variações deste card (cards cujo `parent_card_id` é ele), da mais antiga à mais nova.'),
   created_at: z.string(),
   source_post_id: z.string().nullable(),
   source_reddit_post_id: z.string().nullable(),
@@ -256,6 +264,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
       const [c] = await tx.execute<
         CardItemRow & {
           content: Record<string, unknown>
+          research: string
           created_at: Date | string
           source_post_id: string | null
           source_reddit_post_id: string | null
@@ -263,12 +272,21 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           published_post_id: string | null
         }
       >(dsql`
-        select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.updated_at,
-          c.updated_at::text as sort_t, c.content, c.created_at, c.source_post_id, c.source_reddit_post_id,
+        select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
+          (btrim(c.research) <> '') as has_research, c.updated_at,
+          c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
           c.source_research_idea_id, c.published_post_id
         from public.pipeline_card c
         where c.id = ${args.card_id.toLowerCase()}::uuid and c.company_id = ${ctx.companyId}::uuid`)
       if (!c) throw new ActionError('not_found')
+
+      const children = [
+        ...(await tx.execute<{ id: string; title: string; status: z.infer<typeof CardStatus> }>(dsql`
+          select c.id, c.title, c.status
+          from public.pipeline_card c
+          where c.parent_card_id = ${c.id}::uuid and c.company_id = ${ctx.companyId}::uuid
+          order by c.created_at, c.id`)),
+      ].map(({ id, title, status }) => ({ id, title, status }))
 
       let source_post: PostSummary | null = null
       if (c.source_post_id) {
@@ -296,11 +314,23 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ? await loadResearchIdea(tx, ctx.companyId, c.source_research_idea_id)
         : null
 
-      const { content, created_at, source_post_id, source_reddit_post_id, source_research_idea_id, published_post_id, ...rest } = c
+      const {
+        content,
+        research,
+        created_at,
+        source_post_id,
+        source_reddit_post_id,
+        source_research_idea_id,
+        published_post_id,
+        ...rest
+      } = c
       const item = toItem(rest)
       const lines = [
         cardLine(item),
         `Conteúdo: ${Object.keys(content).length ? JSON.stringify(content) : 'vazio'}`,
+        research.trim() ? `Pesquisa:\n${research}` : 'Sem pesquisa.',
+        `Variações: ${children.length}`,
+        ...children.map((k) => `- [${STATUS_PT[k.status]}] ${k.title} (id ${k.id})`),
         ...(source_post ? ['Post de origem:', postLine(source_post)] : []),
         ...(source_reddit_post ? ['Post do Reddit de origem:', redditLine(source_reddit_post)] : []),
         ...(source_research_idea ? researchIdeaLines(source_research_idea) : []),
@@ -311,6 +341,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         data: {
           ...item,
           content,
+          research,
+          children,
           created_at: toSaoPauloIso(created_at)!,
           source_post_id,
           source_reddit_post_id,
@@ -340,6 +372,7 @@ const contentArg = z.record(z.string(), z.unknown()).describe(`Roteiro do card. 
 
 const CardOutput = CardItem.extend({
   content: z.record(z.string(), z.unknown()),
+  research: z.string(),
   created_at: z.string(),
   source_post_id: z.string().nullable(),
   source_reddit_post_id: z.string().nullable(),
@@ -357,8 +390,11 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
   source_type: r.sourceType,
   origin: r.origin,
   origin_detail: r.originDetail,
+  parent_card_id: r.parentCardId,
+  has_research: r.research.trim() !== '',
   updated_at: toSaoPauloIso(r.updatedAt)!,
   content: (r.content ?? {}) as Record<string, unknown>,
+  research: r.research,
   created_at: toSaoPauloIso(r.createdAt)!,
   source_post_id: r.sourcePostId,
   source_reddit_post_id: r.sourceRedditPostId,
@@ -384,6 +420,11 @@ const NewCardInput = z.object({
     .optional()
     .describe('Ideia da pesquisa do dia (o `id` que `get_daily_research` devolve) que originou o card; a fonte do card vira `research`. Não use junto com `source_post_id`.'),
   content: contentArg.optional(),
+  research: z
+    .string()
+    .optional()
+    .describe('Pesquisa em markdown: fatos com fonte, o que todo mundo diz, o que ninguém destaca, dá para mostrar.'),
+  parent_card_id: z.string().min(1).optional().describe('Card do qual esta variação saiu.'),
 })
 type NewCardInput = z.infer<typeof NewCardInput>
 
@@ -395,6 +436,8 @@ const toNewCard = (c: NewCardInput) => ({
   ...(c.source_post_id !== undefined ? { sourcePostId: c.source_post_id } : {}),
   ...(c.source_research_idea_id !== undefined ? { sourceResearchIdeaId: c.source_research_idea_id } : {}),
   ...(c.content !== undefined ? { content: c.content } : {}),
+  ...(c.research !== undefined ? { research: c.research } : {}),
+  ...(c.parent_card_id !== undefined ? { parentCardId: c.parent_card_id } : {}),
 })
 
 export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOutput> = {
@@ -404,7 +447,7 @@ export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOut
     'Use para guardar uma ideia ou roteiro aprovado pelo usuário na pipeline (entra no topo da coluna). Passe ' +
     '`platform` (a rede do conteúdo, sempre obrigatório) e um `format` dessa rede. Ligue ao ' +
     'post (`source_post_id`) ou à ideia da pesquisa do dia (`source_research_idea_id`) que inspirou; sem nenhum, a fonte é ' +
-    `livre. ${CONTENT_SHAPES} Para várias ideias de uma vez use \`create_pipeline_cards\`.`,
+    `livre. Guarde a pesquisa em \`research\` (markdown) e, se o card é uma variação de outro, passe o card de origem em \`parent_card_id\`. ${CONTENT_SHAPES} Para várias ideias de uma vez use \`create_pipeline_cards\`.`,
   input: NewCardInput,
   output: CardOutput,
   annotations: {},
@@ -454,6 +497,10 @@ const UpdateCardInput = z.object({
     .nullable()
     .optional()
     .describe('Post da conta própria em que o card virou conteúdo; move o card para `published`. `null` desliga.'),
+  append_research: z
+    .string()
+    .optional()
+    .describe('Acrescenta ao fim da pesquisa, separado por `---`; nunca reescreve.'),
 })
 
 export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof CardOutput> = {
@@ -462,16 +509,18 @@ export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof Card
   description:
     'Use para escrever ou revisar o roteiro de um card, mudar o título ou movê-lo de coluna, depois que o usuário ' +
     'aprovar. O `content` faz merge raso (mande só as chaves que mudam). Quando o conteúdo for publicado, passe ' +
-    '`published_post_id` com o post da conta própria.',
+    '`published_post_id` com o post da conta própria. Para somar à pesquisa do card use `append_research` (acrescenta ao fim, ' +
+    'separado por `---`; a pesquisa nunca é reescrita por aqui).',
   input: UpdateCardInput,
   output: CardOutput,
-  annotations: { idempotentHint: true },
+  annotations: {},
   async handler(ctx, args, tc) {
     const row = await updatePipelineCard(tc.deps, ctx, args.card_id, {
       ...(args.title !== undefined ? { title: args.title } : {}),
       ...(args.status !== undefined ? { status: args.status } : {}),
       ...(args.content !== undefined ? { content: args.content } : {}),
       ...(args.published_post_id !== undefined ? { publishedPostId: args.published_post_id } : {}),
+      ...(args.append_research !== undefined ? { appendResearch: args.append_research } : {}),
     })
     const c = toCard(row)
     return { summary: `Card atualizado: ${cardLine(c).slice(2)}`, data: c }

@@ -251,6 +251,18 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `platforms`, `me.profiles` e os rivais agrupados por pessoa. Tools de pessoa
   e adaptação: `list_creators`, `link_account_to_creator`, `adapt_pipeline_card`.
   Os prompts recebem `plataforma`; há o `escrever_post_linkedin`.
+- **Playbooks:** a tool `get_playbook` devolve o método passo a passo de
+  qualquer um dos 9 prompts (inclui `desenvolver_ideia`, o ideador: desenvolve
+  um card de ideia, via pesquisa, em N cards de variação). É o caminho para o
+  assistente da pessoa, ChatGPT inclusive, achar o método sem depender de
+  prompts MCP; as `instructions` do servidor e o `playbooks` do `get_workspace`
+  listam todos. É `companyFree`: não exige nem resolve company.
+- **Pesquisa e variações:** `pipeline_card.research` (markdown, até 50 000
+  caracteres) e `parent_card_id` (card de origem da variação). As tools de
+  criar card aceitam os dois; `update_pipeline_card` aceita só
+  `append_research` (nunca `research`). `get_pipeline_card` devolve `research`,
+  `parent_card_id` e `children`. Códigos novos: `missing_argument` e
+  `invalid_args`.
 - **Erros de tool** voltam com `isError: true`, texto `[código] orientação` (e
   as opções, no `company_required`) e `_meta: { code, detail?, options? }`,
   **sem** `structuredContent`: o client do SDK valida o `structuredContent`
@@ -308,6 +320,10 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   Configuration: **Site URL** = domínio do web e, em **Redirect URLs**,
   `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o
   link de recuperar senha cai no lugar errado.
+- **Supabase nuvem, pesquisa nos cards:** a migration
+  `20261020000002_card_research.sql` (`pipeline_card.research` e `parent_card_id`)
+  sobe com `supabase db push` antes ou junto do redeploy de api, mcp e web. O
+  código antigo ignora as colunas novas, então o push pode vir primeiro.
 - **Supabase nuvem, OAuth do MCP:** em Auth → OAuth Server, ligar o servidor,
   ligar o **registro dinâmico de clientes** e apontar a tela de consentimento
   para `https://<web>/oauth/consentimento` (Authorization Path
@@ -338,9 +354,11 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 http://127.0.0.1:55323 ou o da nuvem),
 `update public.profile set is_platform_admin = true where email = '...';`
 
-### Pendente antes de produção (multiplataforma)
+### Pendente antes de produção
 
 - Aplicar na nuvem as migrations `20261017000001..0006` (`supabase db push`).
+- Aplicar na nuvem a migration `20261020000002_card_research.sql`
+  (`supabase db push`), antes ou junto do redeploy de api, mcp e web.
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.

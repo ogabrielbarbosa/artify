@@ -29,6 +29,7 @@ import {
   topOutliersTool,
 } from './tools/posts.js'
 import { getDailyResearchTool, runDailyResearchTool } from './tools/research.js'
+import { getPlaybookTool } from './tools/playbook.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 
 export * from './define.js'
@@ -65,11 +66,13 @@ export {
   type FrameworkName,
   type ResourceDef,
 } from './resources.js'
+export { playbookCatalog } from './tools/playbook.js'
 export { getPrompt, PromptArgumentError, PROMPTS, type PromptArgument, type PromptDef } from './prompts.js'
 
 /** Todas as tools do MCP, na ordem do `tools/list`. */
 export const TOOLS: ToolDef<any, any>[] = [
   getWorkspaceTool,
+  getPlaybookTool,
   listCompaniesTool,
   listAccountsTool,
   listCreatorsTool,

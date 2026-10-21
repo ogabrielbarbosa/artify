@@ -491,3 +491,90 @@ describe('cards por rede e irmãos', () => {
     expect(merged.content).toMatchObject({ hook: 'h', hashtags: ['a'], image_brief: null })
   })
 })
+
+describe('research e parentCardId', () => {
+  const mk = (u: U, extra: Record<string, unknown> = {}) =>
+    createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'C', format: 'reel', ...extra })
+
+  it('cria com research e parentCardId', async () => {
+    const u = await user()
+    const parent = await mk(u)
+    const child = await mk(u, { research: 'pesquisa', parentCardId: parent.id })
+    expect(child).toMatchObject({ research: 'pesquisa', parentCardId: parent.id })
+    expect(parent.research).toBe('')
+    expect(parent.parentCardId).toBeNull()
+  })
+
+  it('parentCardId de outra company ou inexistente → not_found (detail parent_card_id)', async () => {
+    const u = await user()
+    const other = await user()
+    const foreign = await mk(other)
+    for (const id of [foreign.id, randomUUID()]) {
+      const err = await mk(u, { parentCardId: id }).then(() => null, (e: unknown) => e)
+      expect(err).toBeInstanceOf(ActionError)
+      expect(err).toMatchObject({ code: 'not_found', detail: 'parent_card_id' })
+    }
+  })
+
+  it('appendResearch sobre vazio grava só o texto; sobre "a" junta com separador', async () => {
+    const u = await user()
+    const c = await mk(u)
+    const one = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: 'a' })
+    expect(one.research).toBe('a')
+    const two = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: 'b' })
+    expect(two.research).toBe('a\n\n---\n\nb')
+  })
+
+  it('appendResearch é idempotente: o mesmo texto duas vezes deixa uma cópia só', async () => {
+    const u = await user()
+    const c = await mk(u, { research: 'base' })
+    const one = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: ' novo ' })
+    expect(one.research).toBe('base\n\n---\n\nnovo')
+    const two = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: 'novo' })
+    expect(two.research).toBe('base\n\n---\n\nnovo')
+  })
+
+  it('research só com espaços vira vazio', async () => {
+    const u = await user()
+    const c = await mk(u, { research: 'a' })
+    const r = await updatePipelineCard(deps, ctxOf(u), c.id, { research: '   \n' })
+    expect(r.research).toBe('')
+  })
+
+  it('appendResearch só com espaços não muda nada', async () => {
+    const u = await user()
+    const c = await mk(u, { research: 'a' })
+    const same = await updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: '  \n ' })
+    expect(same.research).toBe('a')
+  })
+
+  it('research substitui; research + appendResearch → invalid_body; acima de 50 000 → invalid_body', async () => {
+    const u = await user()
+    const c = await mk(u, { research: 'velha' })
+    const r = await updatePipelineCard(deps, ctxOf(u), c.id, { research: 'nova' })
+    expect(r.research).toBe('nova')
+    await expectActionError(updatePipelineCard(deps, ctxOf(u), c.id, { research: 'x', appendResearch: 'y' }), 'invalid_body')
+    await expectActionError(updatePipelineCard(deps, ctxOf(u), c.id, { research: 'x'.repeat(50_001) }), 'invalid_body')
+    await expectActionError(mk(u, { research: 'x'.repeat(50_001) }), 'invalid_body')
+    await expectActionError(updatePipelineCard(deps, ctxOf(u), c.id, { research: 'x'.repeat(49_999) }).then(() =>
+      updatePipelineCard(deps, ctxOf(u), c.id, { appendResearch: 'yy' })), 'invalid_body')
+    const ok = await updatePipelineCard(deps, ctxOf(u), c.id, { research: 'x'.repeat(50_000) })
+    expect(ok.research).toHaveLength(50_000)
+  })
+
+  it('adaptPipelineCard copia research', async () => {
+    const u = await user()
+    const orig = await mk(u, { research: 'base' })
+    const sib = await adaptPipelineCard(deps, ctxOf(u), { cardId: orig.id, platform: 'linkedin', format: 'text' })
+    expect(sib.research).toBe('base')
+  })
+
+  it('apagar o pai deixa o filho com parentCardId null', async () => {
+    const u = await user()
+    const parent = await mk(u)
+    const child = await mk(u, { parentCardId: parent.id })
+    await deletePipelineCard(deps, ctxOf(u), parent.id)
+    const [row] = await adminSql<{ parent_card_id: string | null }[]>`select parent_card_id from public.pipeline_card where id = ${child.id}`
+    expect(row!.parent_card_id).toBeNull()
+  })
+})

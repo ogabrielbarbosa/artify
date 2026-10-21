@@ -13,6 +13,16 @@ type CardPatch = Partial<typeof schema.pipelineCard.$inferInsert>
 const card = schema.pipelineCard
 /** Máximo de cards por `createPipelineCards` (o schema da tool usa o mesmo). */
 export const MAX_BATCH = 10
+/** Máximo de caracteres de `research` (também vale para o texto após um append). */
+export const MAX_RESEARCH = 50_000
+/** Separador entre blocos de pesquisa acrescentados por `appendResearch`. */
+const RESEARCH_SEPARATOR = '\n\n---\n\n'
+
+function assertResearchSize(text: string): void {
+  if (text.length > MAX_RESEARCH) {
+    throw new ActionError('invalid_body', `research: no máximo ${MAX_RESEARCH} caracteres`)
+  }
+}
 
 function cleanTitle(title: string): string {
   const t = title.trim()
@@ -83,6 +93,9 @@ export type NewPipelineCard = {
   /** Ideia da pesquisa do dia que originou o card (`source_type` `research`). */
   sourceResearchIdeaId?: string
   content?: unknown
+  research?: string
+  /** Card pai (mesma company); inexistente ou de outra company → `not_found` (`parent_card_id`). */
+  parentCardId?: string
 }
 
 /** Validação que não precisa do banco: uma origem só, título e `content` do formato. */
@@ -92,6 +105,7 @@ function prepareCard(a: NewPipelineCard) {
     throw new ActionError('invalid_body', 'use só uma origem: sourcePostId, sourceRedditPostId ou sourceResearchIdeaId')
   }
   assertFormat(a.platform, a.format)
+  if (a.research !== undefined) assertResearchSize(a.research)
   return { ...a, title: cleanTitle(a.title), content: parseContent(a.format, a.content ?? {}), status: a.status ?? 'idea' }
 }
 
@@ -112,6 +126,15 @@ async function insertCard(
     await assertResearchIdea(tx, ctx, a.sourceResearchIdeaId)
     sourceType = 'research'
   }
+  if (a.parentCardId !== undefined) {
+    const found = isUuid(a.parentCardId)
+      ? await tx
+          .select({ id: card.id })
+          .from(card)
+          .where(and(eq(card.id, a.parentCardId), eq(card.companyId, ctx.companyId)))
+      : []
+    if (found.length === 0) throw new ActionError('not_found', 'parent_card_id')
+  }
   const [row] = await tx
     .insert(card)
     .values({
@@ -126,6 +149,8 @@ async function insertCard(
       sourceRedditPostId: a.sourceRedditPostId ?? null,
       sourceResearchIdeaId: a.sourceResearchIdeaId ?? null,
       content: a.content,
+      research: (a.research ?? '').trim(),
+      parentCardId: a.parentCardId ?? null,
       position: position ?? (await topPosition(tx, ctx, a.status)),
       ...originOf(ctx),
     })
@@ -221,6 +246,10 @@ export async function updatePipelineCard(
     format?: CardFormat
     status?: CardStatus
     content?: Record<string, unknown>
+    /** Substitui a pesquisa. Não combina com `appendResearch`. */
+    research?: string
+    /** Acrescenta à pesquisa, separado por `---`; só espaços = no-op. */
+    appendResearch?: string
     publishedPostId?: string | null
     expectedUpdatedAt?: string
   },
@@ -229,6 +258,10 @@ export async function updatePipelineCard(
   if (expected !== undefined && Number.isNaN(expected)) {
     throw new ActionError('invalid_body', 'expectedUpdatedAt não é uma data ISO')
   }
+  if (a.research !== undefined && a.appendResearch !== undefined) {
+    throw new ActionError('invalid_body', 'use só research ou appendResearch')
+  }
+  if (a.research !== undefined) assertResearchSize(a.research)
   if (a.content !== undefined && (a.content === null || typeof a.content !== 'object' || Array.isArray(a.content))) {
     throw new ActionError('invalid_content', '(content): esperado um objeto')
   }
@@ -247,6 +280,18 @@ export async function updatePipelineCard(
     } else if (a.content !== undefined) {
       const base = current.content && typeof current.content === 'object' ? current.content : {}
       patch.content = parseContent(current.format, { ...base, ...a.content })
+    }
+
+    if (a.research !== undefined) {
+      patch.research = a.research.trim()
+    } else if (a.appendResearch !== undefined && a.appendResearch.trim() !== '') {
+      const added = a.appendResearch.trim()
+      // idempotente: um retry do mesmo texto não duplica a pesquisa
+      if (!current.research.trimEnd().endsWith(added)) {
+        const joined = current.research.trim() === '' ? added : `${current.research}${RESEARCH_SEPARATOR}${added}`
+        assertResearchSize(joined)
+        patch.research = joined
+      }
     }
 
     if (a.status !== undefined) patch.status = a.status
@@ -346,7 +391,7 @@ export async function reorderPipelineCard(
 
 /**
  * Cria, em `idea`, o irmão de um card em outra rede: mesmo `title`, `content`
- * vazio do formato. Mesma rede do original ou formato fora da rede →
+ * vazio do formato e `research` copiada. Mesma rede do original ou formato fora da rede →
  * `invalid_format`. Os dois ficam no mesmo `sibling_group_id` (criado aqui se o
  * original ainda não tinha), na mesma transação.
  */
@@ -368,7 +413,7 @@ export async function adaptPipelineCard(
         .set({ siblingGroupId: groupId })
         .where(and(eq(card.id, original.id), eq(card.companyId, ctx.companyId)))
     }
-    const prepared = prepareCard({ title: original.title, platform: a.platform, format: a.format })
+    const prepared = prepareCard({ title: original.title, platform: a.platform, format: a.format, research: original.research })
     return insertCard(tx, ctx, { ...prepared, siblingGroupId: groupId })
   })
 }

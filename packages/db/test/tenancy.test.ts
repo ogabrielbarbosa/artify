@@ -259,6 +259,44 @@ describe('papéis: web lê, core escreve', () => {
   })
 })
 
+describe('pipeline_card: pesquisa e card de origem', () => {
+  async function newCard(title: string, parentId?: string) {
+    const [r] = await adminSql<{ id: string }[]>`
+      insert into pipeline_card (company_id, title, parent_card_id, origin)
+      values (${a.companyId}, ${title}, ${parentId ?? null}, 'api') returning id`
+    return r!.id
+  }
+
+  it('app_user atualiza research e parent_card_id; authenticated não', async () => {
+    const parent = await newCard('pai')
+    const child = await newCard('filho')
+    await withUser(sql, a.userId, (tx) =>
+      tx.execute(dsql`update pipeline_card set research = 'x', parent_card_id = ${parent} where id = ${child}`),
+    )
+    const [row] = await adminSql`select research, parent_card_id from pipeline_card where id = ${child}`
+    expect(row).toEqual({ research: 'x', parent_card_id: parent })
+    const msg = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) => tx`update pipeline_card set research = 'y' where id = ${child}`),
+    )
+    expect(msg).toMatch(/permission denied/)
+  })
+
+  it('apagar o pai zera parent_card_id do filho', async () => {
+    const parent = await newCard('pai2')
+    const child = await newCard('filho2', parent)
+    await adminSql`delete from pipeline_card where id = ${parent}`
+    const [row] = await adminSql`select parent_card_id, company_id from pipeline_card where id = ${child}`
+    expect(row!.parent_card_id).toBeNull()
+    expect(row!.company_id).toBe(a.companyId)
+  })
+
+  it('card não pode ser pai de si mesmo', async () => {
+    const id = await newCard('solo')
+    const msg = await pgErrorOf(adminSql`update pipeline_card set parent_card_id = id where id = ${id}`)
+    expect(msg).toMatch(/pipeline_card_parent_not_self/)
+  })
+})
+
 describe('createSql e createServiceDb', () => {
   it('createSql repassa opções do postgres.js (prepare, max)', async () => {
     const s = createSql(databaseUrl, { prepare: false, max: 1 })

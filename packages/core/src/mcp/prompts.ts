@@ -22,6 +22,8 @@ export type PromptDef = {
   name: string
   title: string
   description: string
+  /** Uma frase "Use quando…": em que situação o assistente deve seguir este playbook. */
+  whenToUse: string
   arguments: PromptArgument[]
   /**
    * Texto do prompt com os argumentos aplicados. Opcional ausente → o padrão;
@@ -87,6 +89,16 @@ function blocoRede(p?: Plataforma): string {
   )
 }
 
+/** Com o card dado e sem `plataforma`, a rede é a do card: nada de perguntar. */
+function blocoRedeDoCard(card: string): string {
+  return (
+    `## Rede\n\nA rede é a do card \`${card}\`: leia o \`platform\` dele no \`get_pipeline_card\` e trabalhe nessa rede, sem perguntar. ` +
+    'Passe esse `platform` em todas as tools que aceitam (outliers, busca, pipeline) e confira em `platforms`, no `get_workspace`, que a rede está conectada; ' +
+    'se não estiver, avise e pare.\n\n' +
+    secoesRede()
+  )
+}
+
 const porRede = <T>(p: Plataforma | undefined, v: { instagram: T; linkedin: T; ambas: T }): T => (p ? v[p] : v.ambas)
 
 function redeVars(a: Parsed) {
@@ -113,6 +125,7 @@ function definePrompt(p: {
   name: string
   title: string
   description: string
+  whenToUse: string
   arguments: ArgSpec[]
   vars(a: Parsed): Record<string, string | number>
 }): PromptDef {
@@ -120,6 +133,7 @@ function definePrompt(p: {
     name: p.name,
     title: p.title,
     description: p.description,
+    whenToUse: p.whenToUse,
     arguments: p.arguments.map(({ name, description, required }) => ({ name, description, required })),
     render(args = {}) {
       const parsed: Parsed = {}
@@ -194,11 +208,39 @@ const FONTE = {
   todas: 'os posts da conta própria, dos perfis de inspiração e a pesquisa do dia',
 } as const
 
-/** Os 8 prompts, na ordem do `prompts/list` (spec §4 e §7.3). */
+/** Textos por rede que `gerar_ideias` e `desenvolver_ideia` compartilham. */
+const ideiaVars = (p: Plataforma | undefined) => ({
+  formato_opcoes: porRede(p, {
+    instagram: '`reel` ou `carousel`',
+    linkedin: '`text`, `image`, `document` ou `video`',
+    ambas: '`reel` ou `carousel` (Instagram); `text`, `image`, `document` ou `video` (LinkedIn)',
+  }),
+  enquadramentos: porRede(p, {
+    instagram: 'demonstração ("olha o que isso faz"), tutorial ("vou te ensinar a... em 30 segundos")',
+    linkedin: 'caso real ("o que aconteceu quando fiz X"), tutorial ("como fazer X em 3 passos")',
+    ambas:
+      'demonstração ("olha o que isso faz") ou caso real ("o que aconteceu quando fiz X", no LinkedIn), ' +
+      'tutorial ("vou te ensinar a... em 30 segundos" no Instagram; "como fazer X em 3 passos" no LinkedIn)',
+  }),
+  dica_demo: porRede(p, {
+    instagram: 'Mostrar algo na tela rende mais que só opinar.',
+    linkedin: 'Experiência real e número concreto rendem mais que só opinar.',
+    ambas: 'No Instagram, mostrar algo na tela rende mais que só opinar; no LinkedIn, experiência real e número concreto.',
+  }),
+  proximo_prompt: porRede(p, {
+    instagram: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel`',
+    linkedin: 'o prompt `escrever_post_linkedin`',
+    ambas: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel` (Instagram) ou `escrever_post_linkedin` (LinkedIn)',
+  }),
+})
+
+/** Os 9 prompts, na ordem do `prompts/list` (spec §4 e §7.3; `desenvolver_ideia` no spec dos playbooks). */
 export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'gerar_ideias',
     title: 'Gerar ideias',
+    whenToUse:
+      'Use quando a pessoa quer ideias novas de conteúdo a partir do que já funcionou: os posts dela, os dos perfis de inspiração ou o Reddit em alta.',
     description:
       'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de perfis de inspiração) e da pesquisa do dia, ' +
       'com ângulo, hook sugerido, formato e origem, no Instagram ou no LinkedIn; cria na pipeline só as que você aprovar.',
@@ -235,11 +277,7 @@ export const PROMPTS: PromptDef[] = [
               linkedin: 'texto, imagem, documento ou vídeo, o que combinar com cada ideia',
               ambas: 'o que combinar com a rede e com cada ideia',
             }),
-        formato_opcoes: porRede(plataforma, {
-          instagram: '`reel` ou `carousel`',
-          linkedin: '`text`, `image`, `document` ou `video`',
-          ambas: '`reel` ou `carousel` (Instagram); `text`, `image`, `document` ou `video` (LinkedIn)',
-        }),
+        ...ideiaVars(plataforma),
         hook_regra: porRede(plataforma, {
           instagram: 'menos de 15 palavras, seguindo a fórmula abaixo;',
           linkedin:
@@ -247,27 +285,10 @@ export const PROMPTS: PromptDef[] = [
           ambas:
             "menos de 15 palavras no Instagram; no LinkedIn, as 2 primeiras linhas inteiras antes do 'ver mais' (até 210 caracteres ou 3 quebras de linha). Siga a fórmula abaixo;",
         }),
-        enquadramentos: porRede(plataforma, {
-          instagram: 'demonstração ("olha o que isso faz"), tutorial ("vou te ensinar a... em 30 segundos")',
-          linkedin: 'caso real ("o que aconteceu quando fiz X"), tutorial ("como fazer X em 3 passos")',
-          ambas:
-            'demonstração ("olha o que isso faz") ou caso real ("o que aconteceu quando fiz X", no LinkedIn), ' +
-            'tutorial ("vou te ensinar a... em 30 segundos" no Instagram; "como fazer X em 3 passos" no LinkedIn)',
-        }),
-        dica_demo: porRede(plataforma, {
-          instagram: 'Mostrar algo na tela rende mais que só opinar.',
-          linkedin: 'Experiência real e número concreto rendem mais que só opinar.',
-          ambas: 'No Instagram, mostrar algo na tela rende mais que só opinar; no LinkedIn, experiência real e número concreto.',
-        }),
         hook_framework: porRede(plataforma, {
           instagram: readFramework('hook'),
           linkedin: HOOK_LINKEDIN,
           ambas: `### Instagram\n\n${readFramework('hook')}\n\n### LinkedIn\n\n${HOOK_LINKEDIN}`,
-        }),
-        proximo_prompt: porRede(plataforma, {
-          instagram: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel`',
-          linkedin: 'o prompt `escrever_post_linkedin`',
-          ambas: 'o prompt `escrever_roteiro_reel` ou `escrever_carrossel` (Instagram) ou `escrever_post_linkedin` (LinkedIn)',
         }),
         passo_outliers:
           fonte === 'pesquisa'
@@ -281,8 +302,52 @@ export const PROMPTS: PromptDef[] = [
     },
   }),
   definePrompt({
+    name: 'desenvolver_ideia',
+    title: 'Desenvolver ideia',
+    whenToUse:
+      'Use quando a pessoa já tem uma ideia na pipeline e quer pesquisá-la a fundo e desdobrá-la em várias variações, cada uma no seu card.',
+    description:
+      'Pesquisa a fundo uma ideia da pipeline (na web, se o assistente tiver busca, e na sua biblioteca de posts) e a desdobra ' +
+      'em 3 a 5 variações com enquadramentos diferentes; cria um card por variação aprovada, ligado ao card original.',
+    arguments: [
+      { name: 'card_id', description: 'Id do card da ideia (de `list_pipeline`); sem ele, o assistente lista as ideias para você escolher.', required: false },
+      { name: 'variacoes', description: 'Quantas variações propor por ideia, de 3 a 5 (padrão 5).', required: false, parse: int(3, 5) },
+      plataformaArg,
+    ],
+    vars(a) {
+      const p = a.plataforma as Plataforma | undefined
+      const card = a.card_id as string | undefined
+      return {
+        variacoes: a.variacoes ?? 5,
+        ...redeVars(a),
+        ...(card && !p ? { rede: blocoRedeDoCard(card) } : {}),
+        ...ideiaVars(p),
+        exemplo_evidencia: porRede(p, {
+          instagram: '"tutorial com tela, @voce, 5,1× a mediana de views"',
+          linkedin: '"caso real com número, @voce, 3,4× a mediana de engajamento"',
+          ambas:
+            '"tutorial com tela, @voce, 5,1× a mediana de views" no Instagram; "caso real com número, @voce, 3,4× a mediana de engajamento" no LinkedIn',
+        }),
+        alvo: card ? `a ideia do card \`${card}\`` : 'uma ou mais ideias',
+        passo_escolha: card
+          ? `A pessoa já escolheu a ideia: use o card \`${card}\`. Siga direto para o passo 3.`
+          : 'Chame `list_pipeline` com `status` `idea` (e `platform`, com a rede definida). Mostre as ideias numa lista numerada: ' +
+            'título, origem (`source_type`), data (`updated_at`) e se já tem pesquisa (`has_research`); marque as que já são variação ' +
+            'de outro card (`parent_card_id`). Pergunte quais a pessoa quer desenvolver (uma ou mais) e espere a resposta.',
+        tamanho: porRede(p, {
+          instagram: '**Duração ou tamanho alvo:** segundos, no reel; número de slides, no carrossel;',
+          linkedin: '**Tamanho alvo:** caracteres, no texto e na imagem; número de slides, no documento; segundos, no vídeo;',
+          ambas:
+            '**Duração ou tamanho alvo:** segundos (reel ou vídeo), número de slides (carrossel ou documento) ou caracteres (texto do LinkedIn);',
+        }),
+      }
+    },
+  }),
+  definePrompt({
     name: 'escrever_roteiro_reel',
     title: 'Escrever roteiro de reel',
+    whenToUse:
+      'Use quando a pessoa quer escrever ou revisar o roteiro de um reel que já está na pipeline.',
     description:
       'Escreve o roteiro de um reel da pipeline com a fórmula de hook em 3 passos, a regra das 3 batidas e os 6 ' +
       'checkpoints; salva no card (status `script`) depois da sua aprovação.',
@@ -292,6 +357,8 @@ export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'escrever_carrossel',
     title: 'Escrever carrossel',
+    whenToUse:
+      'Use quando a pessoa quer escrever ou revisar um carrossel do Instagram que já está na pipeline.',
     description:
       'Escreve um carrossel da pipeline slide a slide (gancho, valor, CTA); salva no card (status `script`) depois da sua aprovação.',
     arguments: [
@@ -303,6 +370,8 @@ export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'escrever_post_linkedin',
     title: 'Escrever post de LinkedIn',
+    whenToUse:
+      'Use quando a pessoa quer escrever um post ou um documento do LinkedIn, a partir de um tema ou de um card da pipeline.',
     description:
       'Escreve um post de LinkedIn (texto ou documento) com o gancho inteiro antes do \'ver mais\', parágrafos curtos e CTA, ' +
       'usando o seu perfil como autoridade; salva na pipeline (status `script`) depois da sua aprovação.',
@@ -330,7 +399,7 @@ export const PROMPTS: PromptDef[] = [
         formato_texto: formatoTexto,
         passo_entrada:
           `Entrada: ${card ? `o card \`${card}\`` : 'nenhum card informado'}. Com card, chame \`get_pipeline_card\` com o \`card_id\`: leia o título, ` +
-          'o `content` que já existir e a origem. Se a origem for um post, chame `get_post` com o `source_post_id` para ler o texto e a análise ' +
+          'o `content` que já existir, a origem e a `research` (a pesquisa do card: use os fatos dela). Se a origem for um post, chame `get_post` com o `source_post_id` para ler o texto e a análise ' +
           'e use os fatos dele, nunca placeholders. ' +
           chavesDoCard +
           'Se o card for de outra rede (ex.: um reel), ofereça `adapt_pipeline_card` com `platform` ' +
@@ -347,6 +416,8 @@ export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'analisar_meu_conteudo',
     title: 'Analisar meu conteúdo',
+    whenToUse:
+      'Use quando a pessoa quer saber como a própria conta está indo: o que funciona, o que não funciona e quando postar.',
     description:
       'Diagnóstico da conta própria (Instagram ou LinkedIn) no período: visão geral, o que funciona e o que não, melhores horários e 3 recomendações com evidência.',
     arguments: [periodoDias, plataformaArg],
@@ -358,6 +429,8 @@ export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'analisar_rivais',
     title: 'Analisar perfis de inspiração',
+    whenToUse:
+      'Use quando a pessoa quer entender o que funciona para os perfis de inspiração e o que dá para adaptar na conta dela.',
     description:
       'Mostra o que funciona para os perfis de inspiração, compara com a conta própria e aponta as lacunas e os hooks para adaptar.',
     arguments: [
@@ -382,6 +455,8 @@ export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'pesquisa_do_dia',
     title: 'Pesquisa do dia',
+    whenToUse:
+      'Use quando a pessoa quer pautas do dia a partir do que está em alta no Reddit do nicho.',
     description:
       'Apresenta o Top 10 da pesquisa do dia (X, Reddit, GitHub e notícias, já avaliado), pergunta quais números viram card e cria na pipeline só os que você aprovar.',
     arguments: [],
@@ -390,6 +465,8 @@ export const PROMPTS: PromptDef[] = [
   definePrompt({
     name: 'descobrir_rivais',
     title: 'Descobrir perfis de inspiração',
+    whenToUse:
+      'Use quando a pessoa quer encontrar perfis do nicho para acompanhar como inspiração.',
     description:
       'Sugere perfis do Instagram ou do LinkedIn do mesmo nicho para acompanhar como perfis de inspiração e cadastra os que você aprovar.',
     arguments: [

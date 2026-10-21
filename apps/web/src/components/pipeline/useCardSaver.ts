@@ -9,7 +9,14 @@ export const SAVE_DEBOUNCE_MS = 800
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
 export type Patch = Omit<CardPatch, 'expectedUpdatedAt'>
-export type Draft = { platform: PlatformName; title: string; format: CardFormat; status: CardStatus; content: CardContent }
+export type Draft = {
+  platform: PlatformName
+  title: string
+  format: CardFormat
+  status: CardStatus
+  content: CardContent
+  research: string
+}
 
 const isEmpty = (p: Patch) => Object.keys(p).length === 0
 
