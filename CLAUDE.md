@@ -268,7 +268,34 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   Só dá depois do deploy (precisa de URL pública e das contas do Gabriel); o
   e2e local cobre o fluxo, não as manias de cada cliente.
 
-### Deploy (checklist)
+### Deploy (como está hoje)
+
+Três projetos na Vercel (time `ogabrielbarbosa's projects`), todos do mesmo
+repo, branch `main`, Node 22:
+
+| Projeto | Root Directory | URL |
+|---|---|---|
+| `autor-ai` (web) | `apps/web` | https://autor-ai-umber.vercel.app |
+| `autor-ai-api` | `apps/api` | https://autor-ai-api.vercel.app |
+| `autor-ai-mcp` | `apps/mcp` | https://autor-ai-mcp.vercel.app/mcp |
+
+- **api e mcp são funções da Vercel:** `api/index.js` + `vercel.json` (rewrite
+  de tudo para a função) chamam o app Hono de `src/vercel.ts`, compilado em
+  `dist/`. Build: `cd ../.. && pnpm turbo run build --filter=@repo/<app>...`.
+  O pg-boss sobe `sendOnly` (sem manutenção, agendamento nem migração): **só
+  enfileiram**. A api na Vercel força `ENABLE_WORKERS=false`. Env de cada uma:
+  `DATABASE_URL` (session pooler 5432), `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+  `GEMINI_*`, `DB_POOL_MAX=2`, `BOSS_POOL_MAX=1`; a api com `WEB_ORIGIN` = o
+  domínio do web; o mcp com `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`.
+- **Workers ainda não têm casa na nuvem.** Precisam de processo contínuo (pg-boss,
+  rotinas diárias, download e análise de vídeo): `pnpm --filter @repo/api start`
+  com `ENABLE_WORKERS=true` num servidor (Railway/Render/Fly). Enquanto isso,
+  quem processa a fila é a api do `pnpm dev` no Mac, que já aponta para a nuvem
+  com workers ligados; com o Mac desligado, as coletas ficam na fila.
+- **Supabase Auth da nuvem:** Site URL e redirects do web e OAuth Server ligados,
+  via `[remotes.autor-ai]` do `config.toml` + `supabase config push`.
+
+### Deploy (checklist original, servidor contínuo)
 
 - **Vercel (web):** Root Directory `apps/web`; Build Command
   `cd ../.. && pnpm turbo run build --filter=web` (não o `next build` padrão: a
