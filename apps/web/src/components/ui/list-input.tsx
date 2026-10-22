@@ -82,6 +82,10 @@ export function ListInput({
             add(draft)
             setDraft('')
           }}
+          onBlur={() => {
+            add(draft)
+            setDraft('')
+          }}
           className={cn(fieldControl, 'h-10')}
         />
       </div>

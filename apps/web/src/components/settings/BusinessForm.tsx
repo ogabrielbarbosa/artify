@@ -61,7 +61,7 @@ function Editor({ initial }: { initial: BusinessProfile }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
-      {failed && <Alert tone="error" title="Não foi possível salvar o perfil" description="Tente de novo em instantes." />}
+      {failed && <Alert tone="error" title="Não foi possível salvar o perfil de negócio" description="Tente de novo em instantes." />}
       <Block title="Seu negócio">
         <BusinessStep value={draft} onChange={onChange} />
       </Block>

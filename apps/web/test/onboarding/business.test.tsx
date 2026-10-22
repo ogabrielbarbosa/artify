@@ -51,6 +51,7 @@ import OnboardingPage from '../../src/app/onboarding/page'
 import { BusinessProfileBanner } from '../../src/components/home/BusinessProfileBanner'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
+import { useBusinessProfile } from '../../src/lib/queries/business-profile'
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (status: number, body: unknown) =>
@@ -103,6 +104,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   fetchMock.mockReset()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -184,10 +186,16 @@ describe('Onboarding: perfil de negócio', () => {
 
 describe('BusinessProfileBanner', () => {
   const TITLE = 'Complete seu perfil de negócio'
+  /** Mesmo cache do banner: aparece quando a query do perfil terminou de carregar. */
+  function ProfileLoaded() {
+    const profile = useBusinessProfile()
+    return profile.data ? <span data-testid="profile-loaded" /> : null
+  }
   function renderBanner() {
     return render(
       <AppProviders>
         <BusinessProfileBanner />
+        <ProfileLoaded />
       </AppProviders>,
     )
   }
@@ -208,16 +216,14 @@ describe('BusinessProfileBanner', () => {
 
     // Fechado continua fechado.
     renderBanner()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    await new Promise((r) => setTimeout(r, 50))
+    await screen.findByTestId('profile-loaded')
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
   })
 
   it('banner hides when the profile is filled', async () => {
     db.row = { ...EMPTY_BUSINESS_PROFILE, what_you_do: 'Ajudo dentistas', audience: 'Dentistas' }
     renderBanner()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    await new Promise((r) => setTimeout(r, 50))
+    await screen.findByTestId('profile-loaded')
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
   })
 
@@ -232,6 +238,5 @@ describe('BusinessProfileBanner', () => {
     renderBanner()
     await user.click(await screen.findByRole('button', { name: 'Fechar' }))
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
-    vi.restoreAllMocks()
   })
 })

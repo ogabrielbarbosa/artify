@@ -131,7 +131,7 @@ describe('Meu negócio', () => {
     renderForm()
     await user.type(await screen.findByLabelText('O que você faz'), 'x')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(await screen.findByText('Não foi possível salvar o perfil')).toBeInTheDocument()
+    expect(await screen.findByText('Não foi possível salvar o perfil de negócio')).toBeInTheDocument()
     expect(screen.getByText('Tente de novo em instantes.')).toBeInTheDocument()
   })
 })

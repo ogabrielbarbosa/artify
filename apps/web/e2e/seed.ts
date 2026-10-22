@@ -246,10 +246,10 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
     ) values (
       ${c}, 'Estúdio de design que ajuda marcas pequenas a terem identidade visual própria.', 'b2b',
       ${['Identidade visual', 'Mentoria de marca']}, 'dm_keyword', 'MARCA',
-      ${['instagram', 'linkedin']}, 'Donos de pequenos negócios que querem uma marca profissional.',
+      ${['Instagram', 'LinkedIn']}, 'Donos de pequenos negócios que querem uma marca profissional.',
       ${['Marca genérica', 'Não sabe por onde começar']}, ${['Ser reconhecido', 'Cobrar mais caro']},
-      ${['Branding', 'Bastidores', 'Casos de clientes']}, ${['didático', 'direto']},
-      ${['Gerar leads', 'Autoridade']}, ${['Mostrar antes e depois']}, ${['Falar de preço no vídeo']},
+      ${['Branding', 'Bastidores', 'Casos de clientes']}, ${['Didático', 'Direto']},
+      ${['Leads', 'Autoridade']}, ${['Mostrar antes e depois']}, ${['Falar de preço no vídeo']},
       'growing', '2-3', 'Publica pouco e sem constância.', 'Começou como freelancer e abriu o estúdio em 2022.',
       ${u.id}
     )`

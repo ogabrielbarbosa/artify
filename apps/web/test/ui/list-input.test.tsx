@@ -26,6 +26,15 @@ describe('ListInput', () => {
     expect(onChange).toHaveBeenCalledWith(['a', 'b'])
   })
 
+  it('adds the typed draft on blur', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.type(screen.getByRole('textbox'), 'tempo')
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Remover tempo' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveValue('')
+  })
+
   it('ignores empty and case-insensitive duplicates', async () => {
     const onChange = vi.fn()
     const user = userEvent.setup()

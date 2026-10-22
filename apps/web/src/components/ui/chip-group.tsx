@@ -1,7 +1,7 @@
 'use client'
 
 import { X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { focusRing } from './button'
 import { fieldControl } from './field'
@@ -47,24 +47,29 @@ export function ChipGroup({
   const id = useId()
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState('')
+  /** Escape descarta: o blur que vem quando o campo some não pode gravar o rascunho. */
+  const cancelled = useRef(false)
   const opts: Option[] = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
-  const custom = value.filter((v) => !opts.some((o) => o.value === v))
+  const isOn = (v: string) => value.some((x) => sameText(x, v))
+  const custom = value.filter((v) => !opts.some((o) => sameText(o.value, v)))
   const atMax = multiple && max !== undefined && value.length >= max
 
   function toggle(v: string) {
-    if (value.includes(v)) onChange(value.filter((x) => x !== v))
+    if (isOn(v)) onChange(value.filter((x) => !sameText(x, v)))
     else if (!multiple) onChange([v])
     else if (!atMax) onChange([...value, v])
   }
 
-  function addOther() {
+  /** Grava o rascunho; texto igual a uma opção (ignorando caixa) escolhe a opção. Devolve se gravou. */
+  function addOther(): boolean {
     const text = draft.trim()
-    if (!text) return
-    const dup = [...opts.map((o) => o.value), ...opts.map((o) => o.label), ...value].some((x) => sameText(x, text))
     setDraft('')
-    if (dup || atMax) return
-    onChange(multiple ? [...value, text] : [text])
-    setAdding(false)
+    if (!text) return false
+    const option = opts.find((o) => sameText(o.value, text) || sameText(o.label, text))
+    const v = option?.value ?? text
+    if (isOn(v) || atMax) return false
+    onChange(multiple ? [...value, v] : [v])
+    return true
   }
 
   const description = error ?? (atMax ? `Até ${max}` : helper)
@@ -81,7 +86,7 @@ export function ChipGroup({
         className="flex flex-wrap gap-2"
       >
         {opts.map((o) => {
-          const on = value.includes(o.value)
+          const on = isOn(o.value)
           return (
             <button
               key={o.value}
@@ -113,19 +118,30 @@ export function ChipGroup({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
-                  addOther()
+                  if (addOther()) setAdding(false)
                 } else if (e.key === 'Escape') {
+                  cancelled.current = true
                   setDraft('')
                   setAdding(false)
                 }
               }}
               onBlur={() => {
-                if (!draft.trim()) setAdding(false)
+                if (!cancelled.current) addOther()
+                cancelled.current = false
+                setAdding(false)
               }}
               className={cn(fieldControl, 'h-8 min-w-40 flex-none rounded-pill border border-input-border bg-input px-3 text-sm focus:border-ring')}
             />
           ) : (
-            <button type="button" disabled={atMax} onClick={() => setAdding(true)} className={chipClass}>
+            <button
+              type="button"
+              disabled={atMax}
+              onClick={() => {
+                cancelled.current = false
+                setAdding(true)
+              }}
+              className={chipClass}
+            >
               + outro
             </button>
           ))}

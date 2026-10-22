@@ -61,6 +61,44 @@ describe('ChipGroup', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('matches options case-insensitively', async () => {
+    const onChange = vi.fn()
+    render(<ChipGroup label="Tom" options={['Direto', 'Didático']} value={['direto']} allowOther onChange={onChange} />)
+    expect(screen.getByRole('button', { name: 'Direto' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button')).toHaveLength(3)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Direto' }))
+    expect(onChange).toHaveBeenCalledWith([])
+  })
+
+  it('"+ outro" with an existing option selects the option', async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    render(<ChipGroup label="Ferramentas" options={tools} value={['Figma']} allowOther onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: '+ outro' }))
+    await user.type(screen.getByPlaceholderText('Digite e aperte Enter'), 'notion{Enter}')
+    expect(onChange).toHaveBeenCalledWith(['Figma', 'Notion'])
+  })
+
+  it('"+ outro" commits the draft on blur', async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    render(<ChipGroup label="Ferramentas" options={tools} value={[]} allowOther onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: '+ outro' }))
+    await user.type(screen.getByPlaceholderText('Digite e aperte Enter'), 'Miro')
+    await user.tab()
+    expect(onChange).toHaveBeenCalledWith(['Miro'])
+  })
+
+  it('"+ outro" Escape discards the draft', async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    render(<ChipGroup label="Ferramentas" options={tools} value={[]} allowOther onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: '+ outro' }))
+    await user.type(screen.getByPlaceholderText('Digite e aperte Enter'), 'Miro{Escape}')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '+ outro' })).toBeInTheDocument()
+  })
+
   it('values outside options are removable chips', async () => {
     const onChange = vi.fn()
     render(<ChipGroup label="Ferramentas" options={tools} value={['Miro']} onChange={onChange} />)
