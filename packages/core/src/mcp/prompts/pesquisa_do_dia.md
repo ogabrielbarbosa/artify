@@ -12,9 +12,9 @@ Você vai apresentar a pesquisa do dia: o Top 10 de ideias que o autor.ai já pe
 3. Apresente o Top 10 como a tool devolveu, do melhor para o pior, curto e acionável. Primeiro o cabeçalho (fontes, quantas ideias, repetidas filtradas). Depois, para cada ideia:
    - `### n. Título`;
    - **Fonte:** a rede e o link de verdade;
-   - **Por que é um vídeo:** 1 a 2 frases (público, demonstração, hook);
+   - **Por que funciona:** 1 a 2 frases (público, demonstração, hook; no LinkedIn, a experiência real que a pessoa pode contar);
    - **Ângulo sugerido.**
    Não despeje dados: o arquétipo e o `id` ficam com você para a criação dos cards.
 4. Pare e pergunte o que a pessoa quer fazer: escolher números para a pipeline, ajustar a ordem ou encerrar por ora. Não avance sozinho.
-5. Para os números escolhidos, pergunte em qual rede cada ideia sai se houver duas conectadas (e o formato: Instagram `reel` ou `carousel`; LinkedIn `text`, `image`, `document` ou `video`). Só com a aprovação, chame `create_pipeline_cards` com `platform` (obrigatório), `title`, `format` dessa rede, `status` `idea` e `source_research_idea_id` igual ao `id` da ideia escolhida.
-6. Confirme os cards criados e sugira os próximos passos: o prompt `gerar_ideias` para desenvolver variações, ou um roteiro (`escrever_roteiro_reel`, `escrever_carrossel` ou `escrever_post_linkedin`) para um card. Não invoque nenhum deles sozinho.
+5. Para os números escolhidos, pergunte em qual rede cada ideia sai se houver duas conectadas (e o formato: Instagram `reel` ou `carousel`; LinkedIn `text`, `image`, `document` ou `video`). Só com a aprovação, chame `create_pipeline_cards` com `platform` (obrigatório), `title`, `format` dessa rede, `status` `idea`, `source_research_idea_id` igual ao `id` da ideia escolhida e `research` em markdown com o porquê, o ângulo sugerido e os links das fontes (é o ponto de partida do roteiro).
+6. Confirme os cards criados e sugira os próximos passos: o prompt `desenvolver_ideia` para pesquisar a ideia a fundo e desdobrá-la em variações, ou um roteiro (`escrever_roteiro_reel`, `escrever_carrossel` ou `escrever_post_linkedin`) para um card. Não invoque nenhum deles sozinho.

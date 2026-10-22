@@ -17,6 +17,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
    - **Título** curto;
    - **Ângulo:** o que este conteúdo diz de diferente do óbvio que todo mundo vai dizer;
    - **Hook sugerido:** {{hook_regra}}
+   - **Estrutura do hook:** a que o enquadramento puxa (lista → `Educational`, foco único → `Secret Reveal`, demonstração → `Raw Shock`, comparação → `Comparison`, contrária → `Contrarian`, caso real → `Experimentation`);
    - **Formato:** {{formato_opcoes}};
    - **Origem:** o post ou a ideia da pesquisa do dia que inspirou (id, @ e o multiplicador; no LinkedIn, o multiplicador de engajamento; na pesquisa, o link da fonte).
 6. Pergunte quais ideias a pessoa aprova (ex.: "1, 3 e 5") ou se quer repensar alguma. Espere a resposta.

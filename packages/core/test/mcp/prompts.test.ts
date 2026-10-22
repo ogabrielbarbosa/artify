@@ -46,6 +46,8 @@ const ROTEIROS: Record<string, string[]> = {
     'get_pipeline_card',
     'get_post',
     'adapt_pipeline_card',
+    'top_outliers',
+    'search_posts',
     'create_pipeline_card',
     'update_pipeline_card',
   ],

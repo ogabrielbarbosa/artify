@@ -25,7 +25,8 @@ Você vai pegar {{alvo}} da pipeline, pesquisar o tema a fundo e desdobrar cada 
    - **Dá para mostrar?** sim ou não e, se sim, como seria a demonstração.
 6. Gere {{variacoes}} variações para cada ideia. Cada variação usa a mesma pesquisa com um enquadramento diferente, e cada uma se sustenta sozinha como conteúdo próprio, não é o mesmo conteúdo com outras palavras. Enquadramentos: lista ("3 ferramentas para..."), foco único ("a única coisa que..."), contrária ("pare de fazer X"), vitrine ("isso acabou de acontecer e muda tudo"), {{enquadramentos}}, comparação ("X ou Y?"), emocional. Pelo menos uma contrária e uma tutorial. {{dica_demo}} Use os padrões dos outliers da conta própria como evidência quando houver (ex.: {{exemplo_evidencia}}). Para cada variação:
    - **Título** curto;
-   - **Enquadramento:** qual dos acima e por que ele cabe neste tema;
+   - **Enquadramento:** qual dos acima, por que ele cabe neste tema e a estrutura de hook que ele puxa (lista → `Educational`, foco único → `Secret Reveal`, vitrine → `Raw Shock`, comparação → `Comparison`, contrária → `Contrarian`);
+   - **Tipo:** demonstração, tutorial ou opinião/notícia/reação (decide as batidas do roteiro) e, no Instagram, o formato visual (selfie, tela dividida, gravação de tela, B-roll com texto);
    - **Formato:** {{formato_opcoes}};
    - {{tamanho}}
    - **O que é:** uma frase que diz o que este conteúdo é.

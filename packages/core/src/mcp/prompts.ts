@@ -394,6 +394,7 @@ export const PROMPTS: PromptDef[] = [
       const formatoTexto = document ? '`document` (slides em PDF)' : '`text`'
       return {
         rede: secoesRede('linkedin'),
+        hook_linkedin: HOOK_LINKEDIN,
         o_que: document ? 'um documento (carrossel em PDF)' : 'um post',
         tema_texto: tema ? `"${tema}"` : 'o assunto que o card ou a pessoa indicar',
         formato_texto: formatoTexto,
