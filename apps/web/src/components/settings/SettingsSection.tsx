@@ -3,11 +3,14 @@ import { cn } from '@/lib/cn'
 
 /** Seção de Configurações em 2 colunas: intro (280) | campos (até 616), borda embaixo. */
 export function SettingsSection({
+  id,
   title,
   description,
   children,
   className,
 }: {
+  /** Âncora da seção (ex.: `/configuracoes#meu-negocio`). */
+  id?: string
   title: string
   description: string
   children: ReactNode
@@ -15,6 +18,7 @@ export function SettingsSection({
 }) {
   return (
     <section
+      id={id}
       aria-label={title}
       className={cn(
         'grid gap-5 border-b border-border py-8 last:border-b-0 md:grid-cols-[280px_minmax(0,616px)] md:gap-16',
