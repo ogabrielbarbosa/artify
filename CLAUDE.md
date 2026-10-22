@@ -59,7 +59,7 @@ Superpowers, abaixo.
 | Caminho | O que é |
 |---|---|
 | `apps/web/` | Next.js (App Router) + Supabase Auth + Realtime |
-| `apps/api/` | Hono, servidor contínuo (Railway): `/v1` para o web, workers pg-boss |
+| `apps/api/` | Hono, servidor contínuo (Fly.io): `/v1` para o web, workers pg-boss |
 | `apps/mcp/` | Servidor MCP (Streamable HTTP), OAuth 2.1 via Supabase Auth |
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
@@ -148,7 +148,7 @@ pnpm --filter web dev                          # só o web em :3100 (WEB_PORT=..
 ```
 
 Em dev, a api e o mcp carregam o `.env` da raiz (gerado do `.env.cloud`; modelo
-em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Produção: `pnpm build && pnpm --filter @repo/api start`
+em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly secrets`. Produção: `pnpm build && pnpm --filter @repo/api start`
 (`node dist/server.js`).
 
 | Variável | O que é |
@@ -294,31 +294,32 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 
 ### Deploy (como está hoje)
 
-Três projetos na Vercel (time `ogabrielbarbosa's projects`), todos do mesmo
-repo, branch `main`, Node 22:
-
-| Projeto | Root Directory | URL |
+| Onde | O quê | URL |
 |---|---|---|
-| `autor-ai` (web) | `apps/web` | https://autor-ai-umber.vercel.app |
-| `autor-ai-api` | `apps/api` | https://autor-ai-api.vercel.app |
-| `autor-ai-mcp` | `apps/mcp` | https://autor-ai-mcp.vercel.app/mcp |
+| Vercel `autor-ai` (Root `apps/web`) | web | https://autor-ai-umber.vercel.app |
+| Fly.io `autor-ai-api` (região `gru`) | api `/v1` + workers + rotinas diárias | https://autor-ai-api.fly.dev |
+| Vercel `autor-ai-mcp` (Root `apps/mcp`) | MCP | https://autor-ai-mcp.vercel.app/mcp |
 
-- **api e mcp são funções da Vercel:** `api/index.js` + `vercel.json` (rewrite
-  de tudo para a função) chamam o app Hono de `src/vercel.ts`, compilado em
-  `dist/`. Build: `cd ../.. && pnpm turbo run build --filter=@repo/<app>...`.
-  O pg-boss sobe `sendOnly` (sem manutenção, agendamento nem migração): **só
-  enfileiram**. A api na Vercel força `ENABLE_WORKERS=false`. Env de cada uma:
-  `DATABASE_URL` (session pooler 5432), `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-  `GEMINI_*`, `DB_POOL_MAX=2`, `BOSS_POOL_MAX=1`; a api com `WEB_ORIGIN` = o
-  domínio do web; o mcp com `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`.
-- **Workers ainda não têm casa na nuvem** (esperando o Railway voltar). Precisam
-  de processo contínuo (pg-boss, rotinas diárias, download e análise de vídeo):
-  um serviço no Railway com `deploy/workers/Dockerfile` (`pnpm --filter
-  @repo/api start`, `ENABLE_WORKERS=true`, `DB_POOL_MAX=3`, `BOSS_POOL_MAX=2`).
-  Até lá, coletas e análises ficam na fila. O session pooler aceita só 15
-  clientes: api e mcp na Vercel disputam com os workers; o ideal é a api (com
-  workers) e o mcp num processo contínuo, ou as funções no transaction pooler
-  (6543, `prepare: false`).
+- **api + workers no Fly.io:** `fly.toml` na raiz, imagem de
+  `deploy/workers/Dockerfile` (contexto = raiz, `.dockerignore` tira `.env*` e
+  `node_modules`). Uma máquina `shared-cpu-1x` de 1 GB que nunca dorme
+  (`auto_stop_machines = "off"`), healthcheck em `/v1/health`. Variáveis
+  públicas no `[env]` do `fly.toml` (`ENABLE_WORKERS=true`, `DB_POOL_MAX=3`,
+  `BOSS_POOL_MAX=2`, `WEB_ORIGIN`); segredos (`DATABASE_URL` do session pooler,
+  `SUPABASE_*`, `APIFY_TOKEN`, `GEMINI_*`) por `fly secrets`. Deploy:
+  `fly deploy --remote-only` (manual, não há deploy automático por push).
+  Logs: `fly logs -a autor-ai-api`.
+- **mcp é função da Vercel:** `api/index.js` + `vercel.json` (rewrite de tudo
+  para a função) chamam o app Hono de `src/vercel.ts`, compilado em `dist/`.
+  Build: `cd ../.. && pnpm turbo run build --filter=@repo/mcp...`. O pg-boss
+  sobe `sendOnly` (sem manutenção, agendamento nem migração): **só enfileira**.
+  Env: `DATABASE_URL` (session pooler 5432), `SUPABASE_URL`,
+  `SUPABASE_ANON_KEY`, `GEMINI_*`, `DB_POOL_MAX=1`, `BOSS_POOL_MAX=1`,
+  `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`.
+- O `apps/api` também tem entrada Vercel (`src/vercel.ts`, `ENABLE_WORKERS`
+  forçado `false`); o projeto Vercel `autor-ai-api` ficou sem uso depois da ida
+  ao Fly. O session pooler aceita só 15 clientes: cada instância de função
+  soma conexões, por isso a api fica num processo contínuo só.
 - **Supabase Auth da nuvem:** Site URL e redirects do web e OAuth Server ligados,
   via `[remotes.autor-ai]` do `config.toml` + `supabase config push`.
 

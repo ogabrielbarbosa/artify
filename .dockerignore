@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+.git
+.superpowers
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+apps/web/e2e/.auth
+supabase/.temp
+docs
