@@ -100,3 +100,17 @@ describe('PATCH /v1/profile', () => {
     expect(bad.status).toBe(400)
   })
 })
+
+describe('PATCH /v1/business-profile', () => {
+  it('200 { business_profile } com o campo gravado', async () => {
+    const res = await call(a, 'PATCH', '/v1/business-profile', { what_you_do: 'X' })
+    expect(res.status).toBe(200)
+    expect((await res.json()).business_profile.what_you_do).toBe('X')
+  })
+
+  it('patch inválido → 400 invalid_body', async () => {
+    const res = await call(a, 'PATCH', '/v1/business-profile', { tones: 'Direto' })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ error: 'invalid_body' })
+  })
+})
