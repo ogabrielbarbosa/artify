@@ -113,6 +113,13 @@ export function ReelFields({
         onChange={(e) => onChange({ recording_notes: e.target.value })}
         rows={3}
       />
+      <Textarea
+        label="Legenda"
+        placeholder="O texto do post, pronto para colar ao publicar"
+        value={content.caption ?? ''}
+        onChange={(e) => onChange({ caption: e.target.value })}
+        rows={3}
+      />
     </section>
   )
 }

@@ -115,6 +115,7 @@ function card(n: number, over: Row = {}): Row {
     source_reddit_post_id: null,
     source_research_idea_id: null,
     published_post_id: null,
+    planned_for: null,
     source_post: null,
     source_reddit: null,
     published_post: null,
@@ -319,6 +320,19 @@ describe('Pipeline — post publicado por rede', () => {
 })
 
 describe('Pipeline — editor', () => {
+  it('card com data planejada mostra "para dd/mm hh:mm"; o editor grava e tira a data', async () => {
+    db.tables.pipeline_card!.push(card(1, { title: 'Agendado', planned_for: '2026-10-27T21:00:00.000Z' }))
+    const user = await renderPage(`card=${id(1)}`)
+    expect(await screen.findByText('para 27/10 18:00')).toBeInTheDocument()
+    const editor = await screen.findByRole('dialog', { name: 'Agendado' })
+    const input = within(editor).getByLabelText('Publicar em') as HTMLInputElement
+    expect(input.value).toBe('2026-10-27T18:00')
+
+    await user.click(within(editor).getByRole('button', { name: 'Tirar do calendário' }))
+    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`)).toHaveLength(1))
+    expect(bodyOf(callsTo('PATCH', `/v1/pipeline/${id(1)}`)[0]!)).toMatchObject({ plannedFor: null })
+  })
+
   it('editar hook falado salva após o debounce com expectedUpdatedAt', async () => {
     db.tables.pipeline_card!.push(card(1, { title: 'Clareamento dói?' }))
     const user = await renderPage(`card=${id(1)}`)

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatCompact,
+  fromSaoPauloLocal,
+  toSaoPauloLocal,
   formatDateTime,
   formatDay,
   formatDayTime,
@@ -129,5 +131,13 @@ describe('mediaKind', () => {
     expect(mediaKind('linkedin', 'document')).toBe('slides')
     expect(mediaKind('linkedin', 'image')).toBe('slides')
     expect(mediaKind('linkedin', 'text')).toBe('text')
+  })
+})
+
+describe('toSaoPauloLocal / fromSaoPauloLocal', () => {
+  it('mostra o horário de São Paulo e grava com o fuso −03:00', () => {
+    expect(toSaoPauloLocal('2026-10-27T21:00:00.000Z')).toBe('2026-10-27T18:00')
+    expect(toSaoPauloLocal(null)).toBe('')
+    expect(fromSaoPauloLocal('2026-10-27T18:00')).toBe('2026-10-27T18:00:00-03:00')
   })
 })

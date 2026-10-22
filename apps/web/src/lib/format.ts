@@ -127,3 +127,29 @@ export function formatElapsed(seconds: number | null): string {
   const m = minutes % 60
   return m > 0 ? `${h} h ${m} min` : `${h} h`
 }
+
+/** ISO → valor de `<input type="datetime-local">` no horário de São Paulo (`2026-10-27T18:00`); vazio sem data. */
+export function toSaoPauloLocal(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  ) as Record<string, string>
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+
+/** Valor de `datetime-local` lido como horário de São Paulo (UTC−3, sem horário de verão) → ISO com fuso. */
+export function fromSaoPauloLocal(local: string): string {
+  return `${local.slice(0, 16)}:00-03:00`
+}

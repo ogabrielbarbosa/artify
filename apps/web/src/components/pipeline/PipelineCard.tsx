@@ -6,14 +6,18 @@ import { Eye } from 'lucide-react'
 import { useId, type KeyboardEvent } from 'react'
 import { FORMAT_ICONS, Metric, OriginBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { formatRelative } from '@/lib/format'
+import { formatRelative, toSaoPauloLocal } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
 import type { PipelineCardItem, Sibling } from '@/lib/queries/pipeline'
 
-/** "criado há 2 h" (nunca editado) · "atualizado há 20 min" · "publicado há 2 d" (com post ligado). */
+/** "criado há 2 h" (nunca editado) · "atualizado há 20 min" · "publicado há 2 d" (com post ligado) · "para 27/10 18:00" (no calendário). */
 export function cardDateText(card: PipelineCardItem): string {
   if (card.status === 'published' && card.publishedPost?.posted_at) {
     return `publicado ${formatRelative(card.publishedPost.posted_at)}`
+  }
+  if (card.status !== 'published' && card.planned_for) {
+    const local = toSaoPauloLocal(card.planned_for)
+    return `para ${local.slice(8, 10)}/${local.slice(5, 7)} ${local.slice(11, 16)}`
   }
   const edited = Date.parse(card.updated_at) - Date.parse(card.created_at) >= 60_000
   return edited ? `atualizado ${formatRelative(card.updated_at)}` : `criado ${formatRelative(card.created_at)}`

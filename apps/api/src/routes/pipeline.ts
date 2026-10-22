@@ -28,6 +28,7 @@ const CreateBody = z.object({
   content: z.unknown().optional(),
   research: z.string().optional(),
   parentCardId: z.string().optional(),
+  plannedFor: z.string().nullable().optional(),
 })
 const AdaptBody = z.object({ platform: Platform, format: Format })
 const UpdateBody = z.object({
@@ -38,6 +39,7 @@ const UpdateBody = z.object({
   // Sem `appendResearch`: o acréscimo é só do MCP. O limite de tamanho é validado no core.
   research: z.string().optional(),
   publishedPostId: z.string().nullable().optional(),
+  plannedFor: z.string().nullable().optional(),
   expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
 })
 const MoveBody = z.object({

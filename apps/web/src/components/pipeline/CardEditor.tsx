@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  CalendarClock,
   ChevronDown,
   CircleDashed,
   CloudAlert,
@@ -42,10 +43,11 @@ import {
   Segmented,
   Skeleton,
   SourceBadge,
+  Textarea,
   useToast,
 } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { formatRelative } from '@/lib/format'
+import { formatRelative, fromSaoPauloLocal, toSaoPauloLocal } from '@/lib/format'
 import { CARD_FORMATS, LABELS, originLabel, type CardFormat, type CardStatus, type PlatformName } from '@/lib/labels'
 import { PLATFORMS } from '@/lib/platform'
 import {
@@ -260,6 +262,7 @@ function EditorBody({
   const [platform, setPlatform] = useState<PlatformName>(card?.platform ?? initialPlatform ?? 'instagram')
   const [format, setFormat] = useState<CardFormat>(card?.format ?? CARD_FORMATS[platform][0]!)
   const [status, setStatus] = useState<CardStatus>(card?.status ?? initialStatus ?? 'idea')
+  const [plannedFor, setPlannedFor] = useState(() => toSaoPauloLocal(card?.planned_for ?? null))
   const [content, setContent] = useState<CardContent>(card?.content ?? emptyContent(format))
   const [research, setResearch] = useState(card?.research ?? '')
   const [linked, setLinked] = useState<LinkedPost | null>(() => linkedOf(card))
@@ -361,6 +364,11 @@ function EditorBody({
     if (next === draft.current.format) return
     if (hasContent(draft.current.content)) setConfirmFormat(next)
     else applyFormat(next)
+  }
+
+  function changePlannedFor(local: string) {
+    setPlannedFor(local)
+    saver.queue({ plannedFor: local ? fromSaoPauloLocal(local) : null }, true)
   }
 
   function changeStatus(next: CardStatus) {
@@ -598,6 +606,27 @@ function EditorBody({
             </>
           )}
 
+          <PropLabel icon={CalendarClock}>Publicar em</PropLabel>
+          <dd className="flex min-w-0 items-center gap-2">
+            <input
+              type="datetime-local"
+              aria-label="Publicar em"
+              value={plannedFor}
+              disabled={!savedId || Boolean(conflict)}
+              onChange={(e) => changePlannedFor(e.target.value)}
+              className="h-9 rounded-md border border-input-border bg-input px-2 text-body text-text-primary outline-none focus-visible:border-ring disabled:opacity-50"
+            />
+            {plannedFor && savedId && (
+              <button
+                type="button"
+                onClick={() => changePlannedFor('')}
+                className="cursor-pointer text-caption text-text-secondary underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Tirar do calendário
+              </button>
+            )}
+          </dd>
+
           <PropLabel icon={Link2}>Post publicado</PropLabel>
           <dd className="flex min-w-0 flex-col items-start gap-1">
             <PublishedPostPicker
@@ -621,7 +650,17 @@ function EditorBody({
 
         {format === 'reel' && <ReelFields content={content as ReelContent} onChange={changeContent} />}
         {format === 'video' && <ReelFields content={content as ReelContent} onChange={changeContent} title="Conteúdo do Vídeo" />}
-        {format === 'carousel' && <CarouselFields content={content as CarouselContent} onChange={changeContent} />}
+        {format === 'carousel' && (
+          <CarouselFields content={content as CarouselContent} onChange={changeContent}>
+            <Textarea
+              label="Legenda"
+              placeholder="O texto do post, pronto para colar ao publicar"
+              value={(content as CarouselContent).caption ?? ''}
+              onChange={(e) => changeContent({ caption: e.target.value })}
+              rows={3}
+            />
+          </CarouselFields>
+        )}
         {format === 'document' && <DocumentFields content={content as DocumentContent} onChange={changeContent} />}
         {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
         {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}

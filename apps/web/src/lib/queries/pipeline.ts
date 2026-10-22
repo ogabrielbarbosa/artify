@@ -31,13 +31,15 @@ export type ReelContent = {
   beats: string[]
   cta: string | null
   recording_notes: string | null
+  /** Legenda do post, pronta para colar. */
+  caption: string | null
 }
 export type CarouselSlide = { title: string; body: string }
-export type CarouselContent = { slides: CarouselSlide[]; cta: string | null }
+export type CarouselContent = { slides: CarouselSlide[]; cta: string | null; caption: string | null }
 /** `text` do LinkedIn: o gancho abre o post, o corpo continua. */
 export type TextContent = { hook: string | null; body: string | null; cta: string | null; hashtags: string[] }
 export type ImageContent = TextContent & { image_brief: string | null }
-export type DocumentContent = CarouselContent & { caption: string | null }
+export type DocumentContent = CarouselContent
 export type CardContent = ReelContent | CarouselContent | TextContent | ImageContent | DocumentContent
 
 /** `platform` vem da URL (`?rede=`); `null`/ausente = todas. */
@@ -63,6 +65,8 @@ export type PipelineCardItem = {
   source_reddit_post_id: string | null
   source_research_idea_id: string | null
   published_post_id: string | null
+  /** Quando a pessoa pretende publicar (calendário); `null` fora dele. */
+  planned_for: string | null
   sibling_group_id: string | null
   /** Os outros cards do mesmo grupo (adaptações em outras redes). */
   siblings: Sibling[]
@@ -117,7 +121,7 @@ const boardKey = (companyId: string) => [...pipelineKey(companyId), 'board'] as 
 
 const CARD_COLUMNS =
   'id, title, format, platform, sibling_group_id, status, position, source_type, origin, origin_detail, created_at, updated_at, ' +
-  'source_post_id, source_reddit_post_id, source_research_idea_id, published_post_id, ' +
+  'source_post_id, source_reddit_post_id, source_research_idea_id, published_post_id, planned_for, ' +
   'source_post:post_with_score!pipeline_card_company_id_source_post_id_fkey(id, thumbnail_url, outlier_tier, outlier_score, ' +
   'account:account!post_company_id_account_id_fkey(handle)), ' +
   'source_reddit:reddit_post!pipeline_card_company_id_source_reddit_post_id_fkey(id, url, ' +
@@ -190,8 +194,7 @@ function slidesOf(c: Record<string, unknown>): CarouselSlide[] {
 /** `content` do banco no formato do card, com os defaults do core para chave ausente. */
 export function normalizeContent(format: CardFormat, raw: unknown): CardContent {
   const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
-  if (format === 'carousel') return { slides: slidesOf(c), cta: text(c.cta) }
-  if (format === 'document') return { slides: slidesOf(c), cta: text(c.cta), caption: text(c.caption) }
+  if (format === 'carousel' || format === 'document') return { slides: slidesOf(c), cta: text(c.cta), caption: text(c.caption) }
   if (format === 'text' || format === 'image') {
     const base = { hook: text(c.hook), body: text(c.body), cta: text(c.cta), hashtags: strings(c.hashtags) }
     return format === 'image' ? { ...base, image_brief: text(c.image_brief) } : base
@@ -203,6 +206,7 @@ export function normalizeContent(format: CardFormat, raw: unknown): CardContent 
     beats: strings(c.beats),
     cta: text(c.cta),
     recording_notes: text(c.recording_notes),
+    caption: text(c.caption),
   }
 }
 
@@ -432,6 +436,8 @@ export type CardPatch = {
   /** Substitui a pesquisa inteira. */
   research?: string
   publishedPostId?: string | null
+  /** Data planejada (ISO 8601 com fuso); `null` tira do calendário. */
+  plannedFor?: string | null
   /** `updated_at` que o editor conhece; diferente do atual → 409 `conflict`. */
   expectedUpdatedAt?: string
 }

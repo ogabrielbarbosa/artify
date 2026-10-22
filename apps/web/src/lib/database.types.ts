@@ -161,6 +161,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"content_brief": {
+                  Row: {
+                    "body": string,"company_id": string,"created_at": string,"created_by": string | null,"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"period_days": number | null,"platform": Database["public"]['Enums']["platform"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"company_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"period_days"?: number | null,"platform": Database["public"]['Enums']["platform"]
+                  }
+                  Update: {
+                    "body"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"period_days"?: number | null,"platform"?: Database["public"]['Enums']["platform"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "content_brief_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "content_brief_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"creator": {
                   Row: {
                     "company_id": string,"created_at": string,"created_by": string | null,"display_name": string,"id": string,"kind": Database["public"]['Enums']["creator_kind"],"notes": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"updated_at": string
@@ -186,6 +212,20 @@ isOneToOne: false
       referencedRelation: "profile"
       referencedColumns: ["id"]
     }
+                  ]
+                },"hook_library": {
+                  Row: {
+                    "audio_hook_structure": string | null,"content_structure": string | null,"content_type": string | null,"created_at": string,"duration_seconds": number | null,"embedding": string | null,"framework": string | null,"hook_structure": string,"id": string,"niche": string | null,"performance_rank": number | null,"raw_structure": string | null,"source": string,"spoken_hook": string,"text_hook": string | null,"topic": string | null,"topic_summary": string | null,"url": string | null,"views": number | null,"visual_format": string | null,"visual_hook_graphic": string | null,"visual_hook_layout": string | null,"visual_hook_movement": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audio_hook_structure"?: string | null,"content_structure"?: string | null,"content_type"?: string | null,"created_at"?: string,"duration_seconds"?: number | null,"embedding"?: string | null,"framework"?: string | null,"hook_structure": string,"id"?: string,"niche"?: string | null,"performance_rank"?: number | null,"raw_structure"?: string | null,"source": string,"spoken_hook": string,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"url"?: string | null,"views"?: number | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null
+                  }
+                  Update: {
+                    "audio_hook_structure"?: string | null,"content_structure"?: string | null,"content_type"?: string | null,"created_at"?: string,"duration_seconds"?: number | null,"embedding"?: string | null,"framework"?: string | null,"hook_structure"?: string,"id"?: string,"niche"?: string | null,"performance_rank"?: number | null,"raw_structure"?: string | null,"source"?: string,"spoken_hook"?: string,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"url"?: string | null,"views"?: number | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null
+                  }
+                  Relationships: [
+                    
                   ]
                 },"job": {
                   Row: {
@@ -247,14 +287,14 @@ isOneToOne: false
                   ]
                 },"pipeline_card": {
                   Row: {
-                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"parent_card_id": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"published_post_id": string | null,"research": string,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
+                    "company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"parent_card_id": string | null,"planned_for": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"published_post_id": string | null,"research": string,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
+                    "company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"planned_for"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
+                    "company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"planned_for"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"published_post_id"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -347,14 +387,14 @@ isOneToOne: false
                   ]
                 },"post_analysis": {
                   Row: {
-                    "audio_hook_specifics": string | null,"audio_hook_structure": string | null,"company_id": string,"content_structure": string | null,"created_at": string,"cta": string | null,"embedding": string | null,"hook_framework": string | null,"hook_structure": string | null,"id": string,"model": string,"post_id": string,"slides": Json | null,"spoken_hook": string | null,"text_hook": string | null,"topic": string | null,"topic_summary": string | null,"transcript": string | null,"visual_format": string | null,"visual_hook_graphic": string | null,"visual_hook_layout": string | null,"visual_hook_movement": string | null
+                    "audio_hook_specifics": string | null,"audio_hook_structure": string | null,"company_id": string,"content_structure": string | null,"content_type": string | null,"created_at": string,"cta": string | null,"cuts_first_10s": number | null,"embedding": string | null,"energy": string | null,"hook_framework": string | null,"hook_score": number | null,"hook_structure": string | null,"id": string,"model": string,"post_id": string,"slides": Json | null,"spoken_hook": string | null,"strengths": (string)[] | null,"text_hook": string | null,"topic": string | null,"topic_summary": string | null,"transcript": string | null,"visual_format": string | null,"visual_hook_graphic": string | null,"visual_hook_layout": string | null,"visual_hook_movement": string | null,"weaknesses": (string)[] | null,"words_per_minute": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audio_hook_specifics"?: string | null,"audio_hook_structure"?: string | null,"company_id": string,"content_structure"?: string | null,"created_at"?: string,"cta"?: string | null,"embedding"?: string | null,"hook_framework"?: string | null,"hook_structure"?: string | null,"id"?: string,"model": string,"post_id": string,"slides"?: Json | null,"spoken_hook"?: string | null,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"transcript"?: string | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null
+                    "audio_hook_specifics"?: string | null,"audio_hook_structure"?: string | null,"company_id": string,"content_structure"?: string | null,"content_type"?: string | null,"created_at"?: string,"cta"?: string | null,"cuts_first_10s"?: number | null,"embedding"?: string | null,"energy"?: string | null,"hook_framework"?: string | null,"hook_score"?: number | null,"hook_structure"?: string | null,"id"?: string,"model": string,"post_id": string,"slides"?: Json | null,"spoken_hook"?: string | null,"strengths"?: (string)[] | null,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"transcript"?: string | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null,"weaknesses"?: (string)[] | null,"words_per_minute"?: number | null
                   }
                   Update: {
-                    "audio_hook_specifics"?: string | null,"audio_hook_structure"?: string | null,"company_id"?: string,"content_structure"?: string | null,"created_at"?: string,"cta"?: string | null,"embedding"?: string | null,"hook_framework"?: string | null,"hook_structure"?: string | null,"id"?: string,"model"?: string,"post_id"?: string,"slides"?: Json | null,"spoken_hook"?: string | null,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"transcript"?: string | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null
+                    "audio_hook_specifics"?: string | null,"audio_hook_structure"?: string | null,"company_id"?: string,"content_structure"?: string | null,"content_type"?: string | null,"created_at"?: string,"cta"?: string | null,"cuts_first_10s"?: number | null,"embedding"?: string | null,"energy"?: string | null,"hook_framework"?: string | null,"hook_score"?: number | null,"hook_structure"?: string | null,"id"?: string,"model"?: string,"post_id"?: string,"slides"?: Json | null,"spoken_hook"?: string | null,"strengths"?: (string)[] | null,"text_hook"?: string | null,"topic"?: string | null,"topic_summary"?: string | null,"transcript"?: string | null,"visual_format"?: string | null,"visual_hook_graphic"?: string | null,"visual_hook_layout"?: string | null,"visual_hook_movement"?: string | null,"weaknesses"?: (string)[] | null,"words_per_minute"?: number | null
                   }
                   Relationships: [
                     {
@@ -672,6 +712,11 @@ isOneToOne: false
 "rivals_summary":
 { Args: { "p_company_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
               "account_id": string,"avatar_path": string,"display_name": string,"followers": number,"followers_growth": number,"handle": string,"median_score_metric": number,"median_views": number,"platform": Database["public"]['Enums']["platform"],"posts": number,"score_metric": string
+            }[]
+                           },
+"search_hooks":
+{ Args: { "p_embedding": string,"p_limit": number,"p_source": string,"p_structure": string }; Returns: {
+              "hook_id": string,"similarity": number
             }[]
                            },
 "search_posts":
