@@ -6,6 +6,7 @@ Você vai apresentar a pesquisa do dia: o Top 10 de ideias que o autor.ai já pe
 
 ## Roteiro
 
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. Ao apresentar as ideias, diga como cada uma conversa com o público e a oferta da pessoa.
 1. Chame `get_workspace` para saber a company, o nicho e as redes conectadas (`platforms`).
 2. Chame `get_daily_research` (sem `date`, é a de hoje). Se a resposta disser que não há pesquisa, ou se a pessoa pedir uma nova, ofereça `run_daily_research`: só com o "sim", chame, acompanhe com `get_job` (`wait_seconds: 60`, repetindo se ainda estiver em andamento) e leia de novo com `get_daily_research`. Se a data devolvida não for a de hoje, avise.
 3. Apresente o Top 10 como a tool devolveu, do melhor para o pior, curto e acionável. Primeiro o cabeçalho (fontes, quantas ideias, repetidas filtradas). Depois, para cada ideia:

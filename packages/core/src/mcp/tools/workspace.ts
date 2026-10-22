@@ -8,6 +8,7 @@ import { resolveToolCompany, type CompanyOption } from '../company.js'
 import { PROMPTS } from '../prompts.js'
 import { WORKSPACE_URI } from '../resources.js'
 import { fmtNumber, platformArg, toSaoPauloIso } from '../format.js'
+import { businessProfileToText, EMPTY_BUSINESS_PROFILE, isBusinessProfileFilled, type BusinessProfile } from '../../business-profile.js'
 
 const accountStatus = z.enum(['active', 'not_found', 'paused'])
 const accountRef = z.object({ id: z.string(), platform: platformArg, handle: z.string(), status: accountStatus })
@@ -62,6 +63,12 @@ export const WorkspaceOutput = z.object({
     ready: z.number().int(),
     published: z.number().int(),
   }),
+  business_profile: z
+    .object({
+      filled: z.boolean().describe('O essencial está preenchido (o que a pessoa faz e o público).'),
+      summary: z.string().nullable().describe('O perfil de negócio em markdown; nulo se nada foi preenchido.'),
+    })
+    .describe('Perfil de negócio: leia inteiro com `get_business_profile` antes de criar ideias ou roteiros.'),
   playbooks: z
     .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
     .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
@@ -81,6 +88,38 @@ function readExperience(platformData: unknown): z.infer<typeof Experience>[] {
     end_date: str(e.endDate),
     description: str(e.description),
   }))
+}
+
+/**
+ * `business_profile` do workspace a partir da linha (sem o nicho, que já sai na
+ * company): `summary` só quando algum campo do negócio estiver preenchido.
+ */
+function summarizeBusinessProfile(row: typeof schema.businessProfile.$inferSelect | undefined): Workspace['business_profile'] {
+  if (!row) return { filled: false, summary: null }
+  const p: BusinessProfile = {
+    ...EMPTY_BUSINESS_PROFILE,
+    what_you_do: row.whatYouDo,
+    market: row.market as BusinessProfile['market'],
+    offers: row.offers,
+    cta_kind: row.ctaKind as BusinessProfile['cta_kind'],
+    cta_detail: row.ctaDetail,
+    publish_platforms: row.publishPlatforms,
+    tools: row.tools,
+    audience: row.audience,
+    pains: row.pains,
+    desires: row.desires,
+    pillars: row.pillars,
+    tones: row.tones,
+    goals: row.goals,
+    always_do: row.alwaysDo,
+    never_do: row.neverDo,
+    stage: row.stage as BusinessProfile['stage'],
+    weekly_videos: row.weeklyVideos as BusinessProfile['weekly_videos'],
+    current_situation: row.currentSituation,
+    story: row.story,
+  }
+  const any = Object.entries(p).some(([, v]) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v.trim() !== ''))
+  return { filled: isBusinessProfileFilled(p), summary: any ? businessProfileToText(p) : null }
 }
 
 /** Contexto da company do `ctx`: o que o modelo precisa saber no começo da conversa. */
@@ -152,6 +191,12 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     const pipeline = { idea: 0, script: 0, ready: 0, published: 0 }
     for (const c of counts) pipeline[c.status] = c.n
 
+    const [bpRow] = await tx
+      .select()
+      .from(schema.businessProfile)
+      .where(eq(schema.businessProfile.companyId, cid))
+    const business_profile = summarizeBusinessProfile(bpRow)
+
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
     const ownPerson = creators.find((c) => c.kind === 'own')
     const me = ownPerson
@@ -204,6 +249,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
         created_at: toSaoPauloIso(j.createdAt)!,
       })),
       pipeline,
+      business_profile,
       playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
     }
   })
@@ -236,6 +282,11 @@ export function summarizeWorkspace(w: Workspace): string {
   lines.push(`Jobs em andamento: ${w.jobs_in_progress.length}.`)
   const p = w.pipeline
   lines.push(`Pipeline: ${p.idea} ideias, ${p.script} roteiros, ${p.ready} prontos, ${p.published} publicados.`)
+  lines.push(
+    w.business_profile.filled
+      ? 'Perfil de negócio: preenchido — chame `get_business_profile` antes de criar ideias ou roteiros.'
+      : 'Perfil de negócio: não preenchido (peça à pessoa ou use `update_business_profile`).',
+  )
   lines.push(`Playbooks (chame \`get_playbook\`): ${w.playbooks.map((x) => x.name).join(', ')}`)
   return lines.join('\n')
 }

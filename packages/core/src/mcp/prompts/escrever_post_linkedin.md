@@ -8,6 +8,7 @@ Você vai escrever {{o_que}} de LinkedIn sobre {{tema_texto}}, no formato {{form
 
 ## Roteiro
 
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. Escreva no tom dela, respeite o sempre/nunca fazer e use a oferta e a história dela como autoridade; se o perfil não estiver preenchido, siga só com o que o perfil do LinkedIn e a conversa dizem.
 1. Chame `get_workspace`. Confirme que `linkedin` está em `platforms`; se não estiver, avise que a pessoa ainda não conectou o LinkedIn e pare aqui. Leia o perfil do LinkedIn em `me.profiles`: título profissional (`category`), bio e `experience`. É daí que vem a autoridade do post; nunca invente experiência, cargo, número ou cliente que não esteja no perfil ou que a pessoa não tenha dito nesta conversa.
 2. {{passo_entrada}}
 3. Proponha 3 ganchos, cada um com uma estrutura diferente (pelo menos um contrário): a promessa ou a tensão nas 2 primeiras linhas, tudo antes do 'ver mais' (até 210 caracteres ou 3 quebras de linha). Nada de "Hoje quero falar sobre" nem de abrir com hashtag. Diga a origem de cada um (o post, o @ e o multiplicador de engajamento, ou "palpite"). Pergunte qual a pessoa prefere e espere.

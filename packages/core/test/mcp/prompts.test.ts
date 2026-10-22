@@ -12,9 +12,9 @@ import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.j
  * para avisar o `not_found` em `descobrir_rivais`).
  */
 const ROTEIROS: Record<string, string[]> = {
-  gerar_ideias: ['get_workspace', 'top_outliers', 'get_daily_research', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
+  gerar_ideias: ['get_workspace', 'get_business_profile', 'top_outliers', 'get_daily_research', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
   desenvolver_ideia: [
-    'get_workspace',
+    'get_workspace', 'get_business_profile',
     'list_pipeline',
     'get_pipeline_card',
     'get_post',
@@ -24,7 +24,7 @@ const ROTEIROS: Record<string, string[]> = {
     'update_pipeline_card',
   ],
   escrever_roteiro_reel: [
-    'get_workspace',
+    'get_workspace', 'get_business_profile',
     'get_pipeline_card',
     'get_post',
     'top_outliers',
@@ -33,7 +33,7 @@ const ROTEIROS: Record<string, string[]> = {
     'create_pipeline_cards',
   ],
   escrever_carrossel: [
-    'get_workspace',
+    'get_workspace', 'get_business_profile',
     'get_pipeline_card',
     'get_post',
     'top_outliers',
@@ -42,17 +42,17 @@ const ROTEIROS: Record<string, string[]> = {
     'create_pipeline_cards',
   ],
   escrever_post_linkedin: [
-    'get_workspace',
+    'get_workspace', 'get_business_profile',
     'get_pipeline_card',
     'get_post',
     'adapt_pipeline_card',
     'create_pipeline_card',
     'update_pipeline_card',
   ],
-  analisar_meu_conteudo: ['get_workspace', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
-  analisar_rivais: ['get_workspace', 'list_accounts', 'top_outliers', 'get_post'],
-  pesquisa_do_dia: ['get_workspace', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
-  descobrir_rivais: ['get_workspace', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
+  analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
+  analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post'],
+  pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
+  descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
 }
 
 const TOOL_NAMES = TOOLS.map((t) => t.name)

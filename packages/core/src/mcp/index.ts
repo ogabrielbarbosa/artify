@@ -31,6 +31,7 @@ import {
 import { getDailyResearchTool, runDailyResearchTool } from './tools/research.js'
 import { getPlaybookTool } from './tools/playbook.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
+import { BusinessProfileOutput, getBusinessProfileTool, updateBusinessProfileTool } from './tools/business-profile.js'
 
 export * from './define.js'
 export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
@@ -67,11 +68,14 @@ export {
   type ResourceDef,
 } from './resources.js'
 export { playbookCatalog } from './tools/playbook.js'
+export { BusinessProfileOutput }
 export { getPrompt, PromptArgumentError, PROMPTS, type PromptArgument, type PromptDef } from './prompts.js'
 
 /** Todas as tools do MCP, na ordem do `tools/list`. */
 export const TOOLS: ToolDef<any, any>[] = [
   getWorkspaceTool,
+  getBusinessProfileTool,
+  updateBusinessProfileTool,
   getPlaybookTool,
   listCompaniesTool,
   listAccountsTool,

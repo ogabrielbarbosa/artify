@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, type Sql } from '@repo/db'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { EMPTY_BUSINESS_PROFILE } from '../../src/business-profile.js'
+import { PROMPTS, getPrompt } from '../../src/mcp/prompts.js'
+import { makeCaller, type U } from './helpers.js'
+
+let sql: Sql
+let call: ReturnType<typeof makeCaller>
+const created: string[] = []
+
+beforeAll(() => {
+  sql = createSql(databaseUrl)
+  call = makeCaller(sql)
+})
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await sql.end()
+  await adminSql.end()
+})
+
+async function user(companyName: string): Promise<U> {
+  const u = await createTestUser({ companyName })
+  created.push(u.userId)
+  return u
+}
+
+describe('get_business_profile / update_business_profile', () => {
+  it('get_business_profile returns empty profile when no row', async () => {
+    const a = await user('Perfil Vazio')
+    await adminSql`update public.company set niche = 'odontologia' where id = ${a.companyId}`
+    const res = await call('get_business_profile', {}, a)
+    expect(res.isError).toBeFalsy()
+    expect(res.structuredContent).toEqual({ ...EMPTY_BUSINESS_PROFILE, niche: 'odontologia' })
+    expect(res.content[0].text).toContain('Nicho: odontologia')
+  })
+
+  it('update_business_profile saves and is isolated', async () => {
+    const a = await user('Perfil A')
+    const b = await user('Perfil B')
+    const res = await call('update_business_profile', { what_you_do: 'Mentoria para dentistas', tones: ['Direto'] }, a)
+    expect(res.isError).toBeFalsy()
+    expect(res.structuredContent).toMatchObject({ what_you_do: 'Mentoria para dentistas', tones: ['Direto'] })
+    expect(res.content[0].text).toContain('Mentoria para dentistas')
+
+    const again = await call('get_business_profile', {}, a)
+    expect(again.structuredContent).toMatchObject({ what_you_do: 'Mentoria para dentistas', tones: ['Direto'] })
+    const other = await call('get_business_profile', {}, b)
+    expect(other.structuredContent).toMatchObject({ what_you_do: null, tones: [], updated_at: null })
+  })
+
+  it('update_business_profile rejects over-limit', async () => {
+    const a = await user('Perfil Limite')
+    const res = await call('update_business_profile', { tones: ['a', 'b', 'c', 'd'] }, a)
+    expect(res.isError).toBe(true)
+    expect(res._meta.code).toBe('invalid_body')
+    expect(res.content[0].text).toContain('tones')
+  })
+
+  it('update_business_profile with empty patch → invalid_body', async () => {
+    const a = await user('Perfil Patch Vazio')
+    const res = await call('update_business_profile', {}, a)
+    expect(res.isError).toBe(true)
+    expect(res._meta.code).toBe('invalid_body')
+  })
+})
+
+describe('get_workspace com perfil de negócio', () => {
+  it('get_workspace includes business profile summary', async () => {
+    const a = await user('Workspace Perfil')
+    const before = await call('get_workspace', {}, a)
+    expect(before.structuredContent.business_profile).toEqual({ filled: false, summary: null })
+    expect(before.content[0].text).toContain('Perfil de negócio: não preenchido')
+
+    await call('update_business_profile', { tones: ['Direto'] }, a)
+    const partial = await call('get_workspace', {}, a)
+    expect(partial.structuredContent.business_profile).toMatchObject({ filled: false })
+    expect((partial.structuredContent.business_profile as { summary: string }).summary).toContain('Tom: Direto')
+
+    await call('update_business_profile', { what_you_do: 'Mentoria', audience: 'Dentistas recém-formados' }, a)
+    const after = await call('get_workspace', {}, a)
+    const bp = after.structuredContent.business_profile as { filled: boolean; summary: string }
+    expect(bp.filled).toBe(true)
+    expect(bp.summary).toContain('Dentistas recém-formados')
+    expect(after.content[0].text).toContain(
+      'Perfil de negócio: preenchido — chame `get_business_profile` antes de criar ideias ou roteiros.',
+    )
+  })
+})
+
+describe('prompts e o perfil de negócio', () => {
+  const COM_PERFIL = [
+    'gerar_ideias',
+    'desenvolver_ideia',
+    'escrever_roteiro_reel',
+    'escrever_carrossel',
+    'escrever_post_linkedin',
+    'pesquisa_do_dia',
+  ]
+
+  it('prompts mention get_business_profile', () => {
+    for (const name of COM_PERFIL) {
+      const text = getPrompt(name)!.render({})
+      const roteiro = text.slice(text.indexOf('## Roteiro'))
+      expect(roteiro, name).toMatch(/0\. Leia o perfil: .*`get_business_profile`/)
+    }
+    for (const p of PROMPTS) expect(p.render({}), p.name).toContain('Antes de gerar ideias, roteiros ou posts, chame `get_business_profile`')
+  })
+})
