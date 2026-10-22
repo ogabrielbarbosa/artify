@@ -287,9 +287,9 @@ describe('pipeline', () => {
     const id = await card(a.companyId, full)
     const res = await call('update_pipeline_card', { card_id: id, content: { cta: 'novo cta' } }, a)
     expect(res.isError).toBeUndefined()
-    expect(res.structuredContent.content).toEqual({ ...full, cta: 'novo cta' })
+    expect(res.structuredContent.content).toEqual({ caption: null, ...full, cta: 'novo cta' })
     const [row] = await adminSql`select content from public.pipeline_card where id = ${id}`
-    expect(row!.content).toEqual({ ...full, cta: 'novo cta' })
+    expect(row!.content).toEqual({ caption: null, ...full, cta: 'novo cta' })
   })
 
   it('update_pipeline_card com content inválido → invalid_content com o caminho do erro', async () => {

@@ -25,7 +25,7 @@ import {
   platformArg,
   toSaoPauloIso,
 } from '../format.js'
-import { PostSummary, postLine, selectPostSummaries } from './posts.js'
+import { PostSummary, asTimestamp, dateArg, postLine, selectPostSummaries } from './posts.js'
 import { ARCHETYPE_NAMES } from '../../research.js'
 import { ResearchSourceSchema, researchSourceLine } from './research.js'
 
@@ -144,6 +144,7 @@ const CardItem = z.object({
   origin_detail: z.string().nullable(),
   parent_card_id: z.string().nullable().describe('Card do qual esta variação saiu, se houver.'),
   has_research: z.boolean().describe('Se o card tem pesquisa (veja com `get_pipeline_card`).'),
+  planned_for: z.string().nullable().describe('Quando a pessoa pretende publicar (horário de São Paulo); nulo fora do calendário.'),
   updated_at: z.string(),
 })
 type CardItemRow = {
@@ -157,13 +158,21 @@ type CardItemRow = {
   origin_detail: string | null
   parent_card_id: string | null
   has_research: boolean
+  planned_for: Date | string | null
   updated_at: Date | string
   sort_t: string
 }
-const toItem = ({ sort_t: _s, updated_at, ...r }: CardItemRow) => ({ ...r, updated_at: toSaoPauloIso(updated_at)! })
+const toItem = ({ sort_t: _s, updated_at, planned_for, ...r }: CardItemRow) => ({
+  ...r,
+  planned_for: toSaoPauloIso(planned_for),
+  updated_at: toSaoPauloIso(updated_at)!,
+})
+
+/** "03/03 09:00" a partir do ISO de São Paulo. */
+const plannedLabel = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`
 
 const cardLine = (c: z.infer<typeof CardItem>) =>
-  `- [${STATUS_PT[c.status]}] ${c.title} (${c.platform}/${c.format}, fonte ${c.source_type}, id ${c.id})`
+  `- [${STATUS_PT[c.status]}]${c.planned_for ? ` ${plannedLabel(c.planned_for)}` : ''} ${c.title} (${c.platform}/${c.format}, fonte ${c.source_type}, id ${c.id})`
 
 // ---------------------------------------------------------------------------
 // list_pipeline
@@ -173,6 +182,8 @@ const ListPipelineInput = z.object({
   status: CardStatus.optional().describe('Só cards neste status: `idea`, `script`, `ready` ou `published`.'),
   platform: CardPlatform.optional().describe('Só cards desta rede: `instagram` ou `linkedin`.'),
   format: CardFormat.optional().describe('Só cards deste formato: `reel`, `carousel`, `text`, `image`, `document` ou `video`.'),
+  planned_from: dateArg('Calendário: só cards planejados a partir de'),
+  planned_to: dateArg('Calendário: só cards planejados antes de'),
   limit: limitArg,
   cursor: cursorArg,
 })
@@ -186,7 +197,8 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
   title: 'Listar a pipeline',
   description:
     'Use para ver os cards da pipeline de conteúdo (ideia → roteiro → pronto → publicado): título, status, rede, formato, ' +
-    'fonte e origem, do atualizado mais recentemente ao mais antigo. Não traz o `content`; para ele use ' +
+    'fonte, origem e data planejada (`planned_for`), do atualizado mais recentemente ao mais antigo. Com `planned_from`/`planned_to` ' +
+    'vira o calendário: só os cards planejados no período, em ordem de data (sem paginação). Não traz o `content`; para ele use ' +
     '`get_pipeline_card`. Passe `platform` para ver só os cards do Instagram ou do LinkedIn. Pagina com `cursor`.',
   input: ListPipelineInput,
   output: ListPipelineOutput,
@@ -201,8 +213,13 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       }
       after = { t, id }
     }
+    const calendar = args.planned_from !== undefined || args.planned_to !== undefined
+    if (calendar && args.cursor) throw new ActionError('invalid_body', 'o calendário (planned_from/planned_to) não pagina: aumente `limit`')
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
       const conds: SQL[] = [dsql`c.company_id = ${ctx.companyId}::uuid`]
+      if (calendar) conds.push(dsql`c.planned_for is not null`)
+      if (args.planned_from) conds.push(dsql`c.planned_for >= ${asTimestamp(args.planned_from)}::timestamptz`)
+      if (args.planned_to) conds.push(dsql`c.planned_for < ${asTimestamp(args.planned_to)}::timestamptz`)
       if (args.status) conds.push(dsql`c.status = ${args.status}::public.card_status`)
       if (args.platform) conds.push(dsql`c.platform = ${args.platform}::public.platform`)
       if (args.format) conds.push(dsql`c.format = ${args.format}::public.card_format`)
@@ -210,10 +227,10 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       const rows = [
         ...(await tx.execute<CardItemRow>(dsql`
           select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
-            (btrim(c.research) <> '') as has_research, c.updated_at, c.updated_at::text as sort_t
+            (btrim(c.research) <> '') as has_research, c.planned_for, c.updated_at, c.updated_at::text as sort_t
           from public.pipeline_card c
           where ${dsql.join(conds, dsql` and `)}
-          order by c.updated_at desc, c.id desc
+          order by ${calendar ? dsql`c.planned_for asc, c.id asc` : dsql`c.updated_at desc, c.id desc`}
           limit ${limit + 1}`)),
       ]
       const page = rows.slice(0, limit)
@@ -362,8 +379,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
 // ---------------------------------------------------------------------------
 
 const CONTENT_SHAPES =
-  'Instagram. Reel: `{ spoken_hook, on_screen_hook, beats: string[], cta, recording_notes }`; ' +
-  'carrossel: `{ slides: [{ title, body }], cta }`. LinkedIn. Texto: `{ hook, body, cta, hashtags: string[] }`; ' +
+  'Instagram. Reel: `{ spoken_hook, on_screen_hook, beats: string[], cta, recording_notes, caption }`; ' +
+  'carrossel: `{ slides: [{ title, body }], cta, caption }` (`caption` é a legenda do post, pronta para colar). LinkedIn. Texto: `{ hook, body, cta, hashtags: string[] }`; ' +
   'imagem: o mesmo do texto mais `image_brief`; documento (carrossel de PDF, até 20 slides): ' +
   '`{ slides: [{ title, body }], cta, caption }`; vídeo: o mesmo do reel. ' +
   'Chaves de outro formato são recusadas (`invalid_content`).'
@@ -392,6 +409,7 @@ const toCard = (r: PipelineCardRow): CardOutput => ({
   origin_detail: r.originDetail,
   parent_card_id: r.parentCardId,
   has_research: r.research.trim() !== '',
+  planned_for: toSaoPauloIso(r.plannedFor),
   updated_at: toSaoPauloIso(r.updatedAt)!,
   content: (r.content ?? {}) as Record<string, unknown>,
   research: r.research,
@@ -425,6 +443,10 @@ const NewCardInput = z.object({
     .optional()
     .describe('Pesquisa em markdown: fatos com fonte, o que todo mundo diz, o que ninguém destaca, dá para mostrar.'),
   parent_card_id: z.string().min(1).optional().describe('Card do qual esta variação saiu.'),
+  planned_for: z
+    .string()
+    .optional()
+    .describe('Quando publicar (ISO 8601 com fuso, ex. `2026-10-27T18:00:00-03:00`); põe o card no calendário.'),
 })
 type NewCardInput = z.infer<typeof NewCardInput>
 
@@ -438,6 +460,7 @@ const toNewCard = (c: NewCardInput) => ({
   ...(c.content !== undefined ? { content: c.content } : {}),
   ...(c.research !== undefined ? { research: c.research } : {}),
   ...(c.parent_card_id !== undefined ? { parentCardId: c.parent_card_id } : {}),
+  ...(c.planned_for !== undefined ? { plannedFor: c.planned_for } : {}),
 })
 
 export const createPipelineCardTool: ToolDef<typeof NewCardInput, typeof CardOutput> = {
@@ -501,6 +524,11 @@ const UpdateCardInput = z.object({
     .string()
     .optional()
     .describe('Acrescenta ao fim da pesquisa, separado por `---`; nunca reescreve.'),
+  planned_for: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Quando publicar (ISO 8601 com fuso); `null` tira o card do calendário.'),
 })
 
 export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof CardOutput> = {
@@ -521,6 +549,7 @@ export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof Card
       ...(args.content !== undefined ? { content: args.content } : {}),
       ...(args.published_post_id !== undefined ? { publishedPostId: args.published_post_id } : {}),
       ...(args.append_research !== undefined ? { appendResearch: args.append_research } : {}),
+      ...(args.planned_for !== undefined ? { plannedFor: args.planned_for } : {}),
     })
     const c = toCard(row)
     return { summary: `Card atualizado: ${cardLine(c).slice(2)}`, data: c }

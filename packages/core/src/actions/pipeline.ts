@@ -96,6 +96,17 @@ export type NewPipelineCard = {
   research?: string
   /** Card pai (mesma company); inexistente ou de outra company → `not_found` (`parent_card_id`). */
   parentCardId?: string
+  /** Quando a pessoa pretende publicar (ISO 8601 com fuso); calendário. */
+  plannedFor?: string | null
+}
+
+/** Data planejada: ISO 8601 com data e hora (ou só data); outra coisa → `invalid_body`. */
+function parsePlannedFor(v: string | null | undefined): Date | null | undefined {
+  if (v === undefined || v === null) return v
+  const ok = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/.test(v)
+  const d = new Date(v.length === 10 ? `${v}T09:00:00-03:00` : v)
+  if (!ok || Number.isNaN(d.getTime())) throw new ActionError('invalid_body', 'planned_for: use ISO 8601, ex. 2026-10-27T18:00:00-03:00')
+  return d
 }
 
 /** Validação que não precisa do banco: uma origem só, título e `content` do formato. */
@@ -106,7 +117,13 @@ function prepareCard(a: NewPipelineCard) {
   }
   assertFormat(a.platform, a.format)
   if (a.research !== undefined) assertResearchSize(a.research)
-  return { ...a, title: cleanTitle(a.title), content: parseContent(a.format, a.content ?? {}), status: a.status ?? 'idea' }
+  return {
+    ...a,
+    title: cleanTitle(a.title),
+    content: parseContent(a.format, a.content ?? {}),
+    status: a.status ?? 'idea',
+    plannedFor: parsePlannedFor(a.plannedFor) ?? null,
+  }
 }
 
 /** Grava o card; `siblingGroupId` liga a um grupo de irmãos; sem `position`, entra no topo da coluna. */
@@ -151,6 +168,7 @@ async function insertCard(
       content: a.content,
       research: (a.research ?? '').trim(),
       parentCardId: a.parentCardId ?? null,
+      plannedFor: a.plannedFor,
       position: position ?? (await topPosition(tx, ctx, a.status)),
       ...originOf(ctx),
     })
@@ -251,6 +269,8 @@ export async function updatePipelineCard(
     /** Acrescenta à pesquisa, separado por `---`; só espaços = no-op. */
     appendResearch?: string
     publishedPostId?: string | null
+    /** Data planejada (ISO 8601); `null` tira do calendário. */
+    plannedFor?: string | null
     expectedUpdatedAt?: string
   },
 ): Promise<PipelineCardRow> {
@@ -262,6 +282,7 @@ export async function updatePipelineCard(
     throw new ActionError('invalid_body', 'use só research ou appendResearch')
   }
   if (a.research !== undefined) assertResearchSize(a.research)
+  const plannedFor = parsePlannedFor(a.plannedFor)
   if (a.content !== undefined && (a.content === null || typeof a.content !== 'object' || Array.isArray(a.content))) {
     throw new ActionError('invalid_content', '(content): esperado um objeto')
   }
@@ -295,6 +316,7 @@ export async function updatePipelineCard(
     }
 
     if (a.status !== undefined) patch.status = a.status
+    if (plannedFor !== undefined) patch.plannedFor = plannedFor
 
     if (a.publishedPostId === null) {
       patch.publishedPostId = null

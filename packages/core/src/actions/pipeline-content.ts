@@ -12,6 +12,8 @@ export const ReelContent = z
     beats: z.array(z.string()).default([]),
     cta: z.string().nullable().default(null),
     recording_notes: z.string().nullable().default(null),
+    /** Legenda do post, pronta para colar ao publicar. */
+    caption: z.string().nullable().default(null),
   })
   .strict()
 export type ReelContent = z.infer<typeof ReelContent>
@@ -20,6 +22,7 @@ export const CarouselContent = z
   .object({
     slides: z.array(z.object({ title: z.string(), body: z.string() })).default([]),
     cta: z.string().nullable().default(null),
+    caption: z.string().nullable().default(null),
   })
   .strict()
 export type CarouselContent = z.infer<typeof CarouselContent>

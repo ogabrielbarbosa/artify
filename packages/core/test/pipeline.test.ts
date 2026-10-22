@@ -92,8 +92,9 @@ describe('parseContent', () => {
       beats: [],
       cta: null,
       recording_notes: null,
+      caption: null,
     })
-    expect(parseContent('carousel', {})).toEqual({ slides: [], cta: null })
+    expect(parseContent('carousel', {})).toEqual({ slides: [], cta: null, caption: null })
   })
 
   it('chave de outro formato → invalid_content', () => {
@@ -127,11 +128,11 @@ describe('createPipelineCard', () => {
       origin: 'web',
       originDetail: null,
       createdBy: u.userId,
-      content: { spoken_hook: null, on_screen_hook: null, beats: [], cta: null, recording_notes: null },
+      content: { spoken_hook: null, on_screen_hook: null, beats: [], cta: null, recording_notes: null, caption: null },
     })
     const second = await createPipelineCard(deps, ctxOf(u, 'mcp', 'ChatGPT'), { platform: 'instagram', title: 'Segunda', format: 'carousel' })
     expect(second.position).toBeLessThan(first.position)
-    expect(second).toMatchObject({ origin: 'mcp', originDetail: 'ChatGPT', content: { slides: [], cta: null } })
+    expect(second).toMatchObject({ origin: 'mcp', originDetail: 'ChatGPT', content: { slides: [], cta: null, caption: null } })
 
     // Outra coluna começa do zero.
     const script = await createPipelineCard(deps, ctxOf(u), { platform: 'instagram', title: 'Roteiro', format: 'reel', status: 'script' })
@@ -217,6 +218,7 @@ describe('updatePipelineCard', () => {
       beats: ['um'],
       cta: 'Comenta EU',
       recording_notes: null,
+      caption: null,
     })
     await expectActionError(
       updatePipelineCard(deps, ctxOf(u), card.id, { content: { slides: [] } }),
@@ -233,7 +235,7 @@ describe('updatePipelineCard', () => {
       content: { spoken_hook: 'gancho' },
     })
     const toCarousel = await updatePipelineCard(deps, ctxOf(u), card.id, { format: 'carousel', title: 'Carrossel' })
-    expect(toCarousel).toMatchObject({ format: 'carousel', title: 'Carrossel', content: { slides: [], cta: null } })
+    expect(toCarousel).toMatchObject({ format: 'carousel', title: 'Carrossel', content: { slides: [], cta: null, caption: null } })
 
     const back = await updatePipelineCard(deps, ctxOf(u), card.id, { format: 'reel', content: { cta: 'segue' } })
     expect(back.content).toEqual({
@@ -242,6 +244,7 @@ describe('updatePipelineCard', () => {
       beats: [],
       cta: 'segue',
       recording_notes: null,
+      caption: null,
     })
   })
 

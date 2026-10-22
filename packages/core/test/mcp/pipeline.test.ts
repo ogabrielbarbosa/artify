@@ -98,6 +98,39 @@ describe('list_pipeline', () => {
   })
 })
 
+describe('calendário (planned_for)', () => {
+  it('create e update gravam planned_for; list_pipeline filtra pelo período em ordem de data', async () => {
+    const mk = async (title: string, planned?: string) =>
+      (await call('create_pipeline_card', { title, platform: 'instagram', format: 'reel', ...(planned ? { planned_for: planned } : {}) }, a))
+        .structuredContent as any
+    const c1 = await mk('Cal seg', '2031-03-03T09:00:00-03:00')
+    const c2 = await mk('Cal qua', '2031-03-05T18:00:00-03:00')
+    const c3 = await mk('Cal fora', '2031-04-01T09:00:00-03:00')
+    const c4 = await mk('Cal sem data')
+    expect(c1.planned_for).toBe('2031-03-03T09:00:00-03:00')
+    expect(c4.planned_for).toBeNull()
+
+    const upd = await call('update_pipeline_card', { card_id: c4.id, planned_for: '2031-03-04T12:00:00-03:00' }, a)
+    expect((upd.structuredContent as any).planned_for).toBe('2031-03-04T12:00:00-03:00')
+
+    const res = await call('list_pipeline', { planned_from: '2031-03-01', planned_to: '2031-03-08' }, a)
+    const cards = (res.structuredContent as any).cards as any[]
+    expect(cards.map((c) => c.title)).toEqual(['Cal seg', 'Cal sem data', 'Cal qua'])
+    expect(res.content[0].text).toContain('03/03 09:00')
+
+    const off = await call('update_pipeline_card', { card_id: c3.id, planned_for: null }, a)
+    expect((off.structuredContent as any).planned_for).toBeNull()
+
+    const bad = await call('update_pipeline_card', { card_id: c2.id, planned_for: 'amanhã' }, a)
+    expect(bad.isError).toBe(true)
+  })
+
+  it('reel e carrossel aceitam caption', async () => {
+    const r = await call('create_pipeline_card', { title: 'Com legenda', platform: 'instagram', format: 'reel', content: { caption: 'Legenda curta.' } }, a)
+    expect((r.structuredContent as any).content.caption).toBe('Legenda curta.')
+  })
+})
+
 describe('get_pipeline_card', () => {
   it('traz o content e o resumo do post de origem (sem transcrição)', async () => {
     const res = await call('get_pipeline_card', { card_id: cards.script }, a)
