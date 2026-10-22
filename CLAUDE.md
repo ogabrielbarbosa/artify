@@ -261,11 +261,33 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   e adaptação: `list_creators`, `link_account_to_creator`, `adapt_pipeline_card`.
   Os prompts recebem `plataforma`; há o `escrever_post_linkedin`.
 - **Playbooks:** a tool `get_playbook` devolve o método passo a passo de
-  qualquer um dos 9 prompts (inclui `desenvolver_ideia`, o ideador: desenvolve
+  qualquer um dos 10 prompts (inclui `desenvolver_ideia`, o ideador: desenvolve
   um card de ideia, via pesquisa, em N cards de variação). É o caminho para o
   assistente da pessoa, ChatGPT inclusive, achar o método sem depender de
   prompts MCP; as `instructions` do servidor e o `playbooks` do `get_workspace`
   listam todos. É `companyFree`: não exige nem resolve company.
+- **Biblioteca de hooks** (`hook_library`, migration `20261022000001`): catálogo
+  global, sem `company_id`, com os 404 hooks do Kallaway e o top 100 do Noe
+  (`source` `kallaway`/`noe`), `hook_structure` normalizado nas 7 estruturas da
+  análise (`raw_structure` guarda o rótulo original). Só leitura para
+  `authenticated`/`app_user`; os workers completam o `embedding` na fila
+  `embed_hooks` (singleton, enfileirada quando os workers sobem). Tool
+  `search_hooks` (`companyFree`): busca por significado com Gemini, ou os mais
+  vistos da estrutura sem ele. Os playbooks de roteiro, carrossel, LinkedIn,
+  ideias e variações usam a biblioteca para propor hooks.
+- **Brief de desempenho** (`content_brief`, versionado por rede): o "brief para
+  roteiro" que `analisar_meu_conteudo` guarda com `save_content_brief`;
+  `get_content_brief` e `get_workspace.content_briefs` o expõem, os playbooks
+  de ideia e roteiro o leem e a pesquisa do dia o usa no plano e na avaliação.
+- **Calendário e legenda:** `pipeline_card.planned_for` (data planejada; filtro
+  `planned_from`/`planned_to` no `list_pipeline`, campo "Publicar em" no
+  editor do web) e `caption` no `content` de reel e carrossel. Playbook
+  `planejar_semana` monta a semana nos melhores horários e grava as datas.
+- **Análise mais rica:** `post_analysis` ganhou `content_type` (`Demo`/`Tutorial`/`Take`),
+  `hook_score` (1–10), `strengths`, `weaknesses` e, no vídeo, `words_per_minute`,
+  `cuts_first_10s` e `energy`; carrossel grava `hook_structure` e `text_hook`.
+  `list_posts`/`top_outliers` trazem estrutura do hook, formato visual, estrutura
+  e duração; `get_post` traz a avaliação.
 - **Pesquisa e variações:** `pipeline_card.research` (markdown, até 50 000
   caracteres) e `parent_card_id` (card de origem da variação). As tools de
   criar card aceitam os dois; `update_pipeline_card` aceita só
@@ -407,6 +429,13 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.
+
+### Pendente antes de produção (criação)
+
+- Migrations `20261022000001_hook_library.sql` e `20261022000002_criacao.sql`
+  (`supabase db push`) antes do merge em `main` e do redeploy: só somam.
+- Depois do deploy da api, conferir que `embed_hooks` preencheu os embeddings
+  da `hook_library` (`select count(*) from hook_library where embedding is null`).
 
 ### Pendente antes de produção (pesquisa do dia)
 
