@@ -449,3 +449,61 @@ export const mcpAuditLog = pgTable(
     index('mcp_audit_log_profile_client_created_idx').on(t.profileId, t.clientId, t.createdAt),
   ],
 )
+
+// Espelho de supabase/migrations/20261021000001_business_profile.sql (1:1 com company).
+export const businessProfile = pgTable(
+  'business_profile',
+  {
+    companyId: uuid('company_id')
+      .primaryKey()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    whatYouDo: text('what_you_do'),
+    market: text('market'),
+    offers: text('offers').array().notNull().default(sql`'{}'`),
+    ctaKind: text('cta_kind'),
+    ctaDetail: text('cta_detail'),
+    publishPlatforms: text('publish_platforms').array().notNull().default(sql`'{}'`),
+    tools: text('tools').array().notNull().default(sql`'{}'`),
+    audience: text('audience'),
+    pains: text('pains').array().notNull().default(sql`'{}'`),
+    desires: text('desires').array().notNull().default(sql`'{}'`),
+    pillars: text('pillars').array().notNull().default(sql`'{}'`),
+    tones: text('tones').array().notNull().default(sql`'{}'`),
+    goals: text('goals').array().notNull().default(sql`'{}'`),
+    alwaysDo: text('always_do').array().notNull().default(sql`'{}'`),
+    neverDo: text('never_do').array().notNull().default(sql`'{}'`),
+    stage: text('stage'),
+    weeklyVideos: text('weekly_videos'),
+    currentSituation: text('current_situation'),
+    story: text('story'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    check('business_profile_what_you_do_check', sql`char_length(${t.whatYouDo}) <= 500`),
+    check('business_profile_audience_check', sql`char_length(${t.audience}) <= 500`),
+    check('business_profile_current_situation_check', sql`char_length(${t.currentSituation}) <= 1000`),
+    check('business_profile_story_check', sql`char_length(${t.story}) <= 1000`),
+    check('business_profile_cta_detail_check', sql`char_length(${t.ctaDetail}) <= 200`),
+    check('business_profile_market_check', sql`${t.market} in ('b2c', 'b2b', 'both')`),
+    check(
+      'business_profile_cta_kind_check',
+      sql`${t.ctaKind} in ('link_bio', 'dm_keyword', 'site', 'whatsapp', 'follow')`,
+    ),
+    check(
+      'business_profile_stage_check',
+      sql`${t.stage} in ('starting', 'growing', 'scaling', 'established')`,
+    ),
+    check('business_profile_weekly_videos_check', sql`${t.weeklyVideos} in ('1', '2-3', '4-6', 'daily')`),
+    check('business_profile_offers_check', sql`cardinality(${t.offers}) <= 10`),
+    check('business_profile_publish_platforms_check', sql`cardinality(${t.publishPlatforms}) <= 6`),
+    check('business_profile_tools_check', sql`cardinality(${t.tools}) <= 30`),
+    check('business_profile_pains_check', sql`cardinality(${t.pains}) <= 5`),
+    check('business_profile_desires_check', sql`cardinality(${t.desires}) <= 5`),
+    check('business_profile_pillars_check', sql`cardinality(${t.pillars}) <= 5`),
+    check('business_profile_tones_check', sql`cardinality(${t.tones}) <= 3`),
+    check('business_profile_goals_check', sql`cardinality(${t.goals}) <= 5`),
+    check('business_profile_always_do_check', sql`cardinality(${t.alwaysDo}) <= 10`),
+    check('business_profile_never_do_check', sql`cardinality(${t.neverDo}) <= 10`),
+  ],
+)

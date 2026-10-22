@@ -8,6 +8,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 
 ## Roteiro
 
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. As ideias têm de servir ao público, às dores e aos pilares da pessoa e levar à oferta dela; se o perfil não estiver preenchido, siga com o nicho e avise que as ideias ficam mais certeiras com ele.
 1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`), e os perfis de inspiração, e fixe a rede conforme a seção Rede.
 2. {{passo_outliers}}
 3. {{passo_pesquisa}}

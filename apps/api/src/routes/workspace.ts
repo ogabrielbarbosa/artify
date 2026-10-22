@@ -1,4 +1,4 @@
-import { updateCompany, updateProfile, type ActionDeps } from '@repo/core'
+import { updateBusinessProfile, updateCompany, updateProfile, type ActionDeps } from '@repo/core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppEnv } from '../app.js'
@@ -6,6 +6,8 @@ import { invalidBody, readBody } from '../http.js'
 
 // Nome vazio e patch sem campos são regra do core (`invalid_body`).
 const CompanyBody = z.object({ name: z.string().optional(), niche: z.string().nullable().optional() })
+// A validação fina (limites, enums, patch vazio) é do core.
+const BusinessProfileBody = z.record(z.string(), z.unknown())
 const ProfileBody = z.object({ name: z.string() })
 
 /** Configurações do workspace: company e perfil. Montado em `/v1`. */
@@ -15,6 +17,11 @@ export function workspaceRoutes(deps: ActionDeps) {
       const body = await readBody(c, CompanyBody)
       if (!body) return invalidBody(c)
       return c.json({ company: await updateCompany(deps, c.get('ctx'), body) })
+    })
+    .patch('/business-profile', async (c) => {
+      const body = await readBody(c, BusinessProfileBody)
+      if (!body) return invalidBody(c)
+      return c.json({ business_profile: await updateBusinessProfile(deps, c.get('ctx'), body) })
     })
     .patch('/profile', async (c) => {
       const body = await readBody(c, ProfileBody)

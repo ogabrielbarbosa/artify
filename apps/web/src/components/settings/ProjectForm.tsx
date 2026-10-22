@@ -6,13 +6,12 @@ import { useUpdateCompany } from '@/lib/queries/connections'
 import { useWorkspace } from '@/lib/workspace'
 import { SettingsSection } from './SettingsSection'
 
-/** Projeto (mapa §8): nome e nicho da company → `PATCH /v1/company`. */
+/** Projeto (mapa §8): nome da company → `PATCH /v1/company` (o nicho fica em Meu negócio). */
 export function ProjectForm() {
   const ws = useWorkspace()
   const { toast } = useToast()
   const update = useUpdateCompany()
   const [name, setName] = useState(ws.companyName)
-  const [niche, setNiche] = useState(ws.niche ?? '')
   const [nameError, setNameError] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -26,7 +25,7 @@ export function ProjectForm() {
     }
     setNameError(null)
     try {
-      await update.mutateAsync({ name: name.trim(), niche: niche.trim() || null })
+      await update.mutateAsync({ name: name.trim() })
       toast({ title: 'Projeto salvo' })
     } catch {
       setFailed(true)
@@ -45,13 +44,6 @@ export function ProjectForm() {
             setNameError(null)
           }}
           error={nameError ?? undefined}
-          autoComplete="off"
-        />
-        <Input
-          label="Nicho"
-          value={niche}
-          onChange={(e) => setNiche(e.target.value)}
-          helper="Seu assistente usa isso para entender seu conteúdo."
           autoComplete="off"
         />
         <div className="flex justify-end">

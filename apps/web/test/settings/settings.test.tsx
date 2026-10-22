@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,6 +15,7 @@ vi.mock('../../src/lib/supabase-browser', () => ({
       signInWithPassword: auth.signInWithPassword,
       updateUser: auth.updateUser,
     },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
   }),
 }))
 vi.mock('../../src/lib/workspace', () => ({
@@ -71,30 +72,36 @@ afterEach(() => {
 })
 
 describe('Configurações', () => {
-  it('salvar projeto chama PATCH /v1/company com nome e nicho', async () => {
+  it('salvar projeto chama PATCH /v1/company só com o nome', async () => {
     const user = userEvent.setup()
     const { invalidate } = renderPage()
-    const name = screen.getByLabelText('Nome do projeto')
+    const project = within(screen.getByRole('region', { name: 'Projeto' }))
+    const name = project.getByLabelText('Nome do projeto')
     await user.clear(name)
     await user.type(name, 'Sorriso Prime')
-    const niche = screen.getByLabelText('Nicho')
-    await user.clear(niche)
-    await user.type(niche, 'Odontologia estética')
-    expect(screen.getByText('Seu assistente usa isso para entender seu conteúdo.')).toBeInTheDocument()
-    await user.click(screen.getAllByRole('button', { name: 'Salvar' })[0]!)
+    await user.click(project.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(calls().some((c) => c.url.endsWith('/v1/company'))).toBe(true))
     const call = calls().find((c) => c.url.endsWith('/v1/company'))!
     expect(call.init?.method).toBe('PATCH')
-    expect(JSON.parse(String(call.init?.body))).toEqual({ name: 'Sorriso Prime', niche: 'Odontologia estética' })
+    expect(JSON.parse(String(call.init?.body))).toEqual({ name: 'Sorriso Prime' })
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me'] }))
+  })
+
+  it('project form no longer has niche', async () => {
+    renderPage()
+    expect(within(screen.getByRole('region', { name: 'Projeto' })).queryByLabelText('Nicho')).not.toBeInTheDocument()
+    const business = within(screen.getByRole('region', { name: 'Meu negócio' }))
+    expect(await business.findByLabelText('Nicho')).toHaveValue('Marketing para dentistas')
+    expect(business.getByText('O que seu assistente usa para escrever com a sua cara.')).toBeInTheDocument()
   })
 
   it('nome do projeto vazio mostra erro e não envia', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.clear(screen.getByLabelText('Nome do projeto'))
-    await user.click(screen.getAllByRole('button', { name: 'Salvar' })[0]!)
+    const project = within(screen.getByRole('region', { name: 'Projeto' }))
+    await user.clear(project.getByLabelText('Nome do projeto'))
+    await user.click(project.getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText('Informe o nome do projeto')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -102,11 +109,12 @@ describe('Configurações', () => {
   it('salvar perfil chama PATCH /v1/profile e deixa o e-mail só leitura', async () => {
     const user = userEvent.setup()
     const { invalidate } = renderPage()
-    expect(screen.getByLabelText('E-mail')).toBeDisabled()
-    const name = screen.getByLabelText('Nome')
+    const profile = within(screen.getByRole('region', { name: 'Perfil' }))
+    expect(profile.getByLabelText('E-mail')).toBeDisabled()
+    const name = profile.getByLabelText('Nome')
     await user.clear(name)
     await user.type(name, 'Gabi B')
-    await user.click(screen.getAllByRole('button', { name: 'Salvar' })[1]!)
+    await user.click(profile.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(calls().some((c) => c.url.endsWith('/v1/profile'))).toBe(true))
     expect(JSON.parse(String(calls().find((c) => c.url.endsWith('/v1/profile'))!.init?.body))).toEqual({ name: 'Gabi B' })
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me'] }))

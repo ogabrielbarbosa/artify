@@ -1,3 +1,4 @@
+import { businessLines } from './business.js'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import type { AI } from '@repo/integrations'
@@ -44,6 +45,7 @@ function evaluationText(ctx: ResearchContext, items: CollectedItem[]): string {
   }))
   return [
     `Nicho: ${ctx.niche ?? '(não informado)'}`,
+    businessLines(ctx.business),
     `Contas da pessoa:\n${accounts.join('\n') || '(nenhuma)'}`,
     `Temas dos posts recentes da pessoa:\n${ctx.topics.map((t) => `- ${t}`).join('\n') || '(nenhum)'}`,
     `Temas já sugeridos recentemente (não repita estes temas dos últimos 2 dias, salvo novidade grande):\n${

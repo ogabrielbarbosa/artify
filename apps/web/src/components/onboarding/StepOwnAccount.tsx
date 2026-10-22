@@ -10,7 +10,6 @@ import {
   useAccounts,
   useAddAccount,
   useRemoveAccount,
-  useUpdateCompany,
 } from '@/lib/queries/connections'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -20,16 +19,16 @@ const LINKEDIN_HELPER = 'Cole o link do seu perfil (linkedin.com/in/seu-nome).'
 export type StepOwnAccountProps = {
   /** `id` do `<form>`: o botão de enviar pode ficar fora dele (`<button form={formId}>`). */
   formId: string
-  /** Depois de gravar (nicho e contas): o passo segue sem esperar a coleta. */
+  /** Depois de gravar as contas: o passo segue sem esperar a coleta. */
   onDone: () => void
   onPendingChange?: (pending: boolean) => void
 }
 
 /**
  * Formulário "Conecte suas redes": @ do Instagram e/ou link do LinkedIn (ao menos uma), Conectar com
- * Instagram (em breve) e nicho opcional. Envia `updateCompany({ niche })` (se mudou) e um
- * `addAccount({ kind: 'own' })` por rede (a segunda entra na mesma pessoa). Voltar ao passo mostra as
- * contas já salvas: o mesmo valor não refaz nada; outro valor troca a conta da rede.
+ * Instagram (em breve). Envia um `addAccount({ kind: 'own' })` por rede (a segunda entra na mesma
+ * pessoa); o nicho fica no passo 3. Voltar ao passo mostra as contas já salvas: o mesmo valor não
+ * refaz nada; outro valor troca a conta da rede.
  */
 export function StepOwnAccount({ formId, onDone, onPendingChange }: StepOwnAccountProps) {
   const ws = useWorkspace()
@@ -37,14 +36,11 @@ export function StepOwnAccount({ formId, onDone, onPendingChange }: StepOwnAccou
   const [typedHandle, setHandle] = useState('')
   const [typedLinkedin, setLinkedin] = useState('')
   const [touched, setTouched] = useState({ instagram: false, linkedin: false })
-  const [niche, setNiche] = useState(ws.niche ?? '')
   const [handleError, setHandleError] = useState<string | null>(null)
   const [linkedinError, setLinkedinError] = useState<string | null>(null)
-  const [nicheError, setNicheError] = useState<string | null>(null)
   const add = useAddAccount()
   const remove = useRemoveAccount()
-  const updateCompany = useUpdateCompany()
-  const pending = add.isPending || remove.isPending || updateCompany.isPending
+  const pending = add.isPending || remove.isPending
 
   useEffect(() => onPendingChange?.(pending), [pending, onPendingChange])
 
@@ -60,20 +56,9 @@ export function StepOwnAccount({ formId, onDone, onPendingChange }: StepOwnAccou
     if (pending) return
     setHandleError(null)
     setLinkedinError(null)
-    setNicheError(null)
     if (!handle.trim() && !linkedin.trim()) {
       setHandleError('Informe ao menos uma rede: Instagram ou LinkedIn')
       return
-    }
-
-    const nextNiche = niche.trim() || null
-    if (nextNiche !== (ws.niche ?? null)) {
-      try {
-        await updateCompany.mutateAsync({ niche: nextNiche })
-      } catch (err) {
-        setNicheError(connectionErrorMessage(err))
-        return
-      }
     }
 
     const networks = [
@@ -168,24 +153,6 @@ export function StepOwnAccount({ formId, onDone, onPendingChange }: StepOwnAccou
       <Button variant="outline" icon={InstagramIcon} disabled className="h-11 w-full">
         Conectar com Instagram (em breve)
       </Button>
-
-      <Input
-        label={
-          <>
-            Nicho <span className="font-normal text-text-tertiary">(opcional)</span>
-          </>
-        }
-        value={niche}
-        onChange={(e) => {
-          setNiche(e.target.value)
-          setNicheError(null)
-        }}
-        placeholder="Ex.: marketing para dentistas"
-        className="h-11"
-        wrapperClassName="mt-6"
-        error={nicheError}
-        helper="Ajuda a comparar você com perfis do mesmo nicho."
-      />
     </form>
   )
 }

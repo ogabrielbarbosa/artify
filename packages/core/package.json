@@ -12,6 +12,10 @@
       "types": "./dist/mcp/index.d.ts",
       "default": "./dist/mcp/index.js"
     },
+    "./business-profile": {
+      "types": "./dist/business-profile.d.ts",
+      "default": "./dist/business-profile.js"
+    },
     "./mcp-prompts": {
       "types": "./dist/mcp/prompts.d.ts",
       "default": "./dist/mcp/prompts.js"

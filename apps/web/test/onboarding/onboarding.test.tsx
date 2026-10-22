@@ -50,6 +50,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
       in: () => b,
       order: () => b,
       limit: () => b,
+      maybeSingle: async () => ({ data: null, error: null }),
       then: (resolve: (r: { data: Row[]; error: null }) => unknown) => {
         const rows = (db[table as 'account'] ?? []).filter((r) =>
           eqs.every(([col, v]) => col === 'company_id' || r[col] === v),
@@ -245,24 +246,24 @@ describe('Onboarding', () => {
     expect(screen.getByRole('button', { name: 'Conectar com Instagram (em breve)' })).toBeDisabled()
   })
 
-  it('passo 1 grava nicho e adiciona conta own, depois mostra o passo 2', async () => {
+  it('passo 1 adiciona conta own (sem nicho), depois mostra o passo 2', async () => {
     const user = await renderOnboarding()
-    await user.type(screen.getByLabelText(/Nicho/), 'marketing para dentistas')
+    // O nicho mudou para o passo 3 (Seu negócio).
+    expect(screen.queryByLabelText(/Nicho/)).not.toBeInTheDocument()
     await passStep1(user)
 
     const [add] = callsTo('POST', '/v1/accounts')
     expect(bodyOf(add!)).toEqual({ input: '@clinicasorriso', kind: 'own' })
     // A company vai explícita, do workspace.
     expect(new Headers(add![1]!.headers).get('x-company-id')).toBe('c-1')
-    const [patch] = callsTo('PATCH', '/v1/company')
-    expect(bodyOf(patch!)).toEqual({ niche: 'marketing para dentistas' })
-    expect(screen.getByText('PASSO 2 DE 2')).toBeInTheDocument()
+    expect(callsTo('PATCH', '/v1/company')).toHaveLength(0)
+    expect(screen.getByText('PASSO 2 DE 6')).toBeInTheDocument()
     // Segue sem esperar a coleta e sem sair do onboarding (agora já há conta própria).
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=2')
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
-  it('passo 2 adiciona e remove rival; Pular conclui', async () => {
+  it('passo 2 adiciona e remove rival; Pular vai ao passo 3', async () => {
     const user = await renderOnboarding()
     await passStep1(user)
 
@@ -294,10 +295,12 @@ describe('Onboarding', () => {
     expect(callsTo('DELETE', '/v1/accounts/a-2')).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'))
+    await screen.findByRole('heading', { name: 'Seu negócio' })
+    expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=3')
+    expect(nav.push).not.toHaveBeenCalledWith('/')
   })
 
-  it('Concluir leva ao Dashboard', async () => {
+  it('Continuar no passo 2 leva ao passo 3 (Seu negócio)', async () => {
     const user = await renderOnboarding()
     await passStep1(user)
     await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
@@ -308,11 +311,13 @@ describe('Onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 
-    // Dois passos só: sem "Continuar" no último e sem passo de subreddits.
-    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
+    // Sem passo de subreddits; o passo 2 não conclui mais, segue para o perfil de negócio.
     expect(screen.queryByText('Subreddits')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Concluir' }))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'))
+    expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await screen.findByRole('heading', { name: 'Seu negócio' })
+    expect(screen.getByText('PASSO 3 DE 6')).toBeInTheDocument()
+    expect(nav.push).not.toHaveBeenCalledWith('/')
   })
 
   it('quem já tem conta própria vai para o Dashboard', async () => {
@@ -339,11 +344,11 @@ describe('Onboarding', () => {
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
-  it('passo fora de 1–2 é limitado ao último', async () => {
+  it('passo fora de 1–6 é limitado ao último', async () => {
     nav.setSearch('?passo=9')
     render(<OnboardingPage />)
-    expect(await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })).toBeInTheDocument()
-    expect(screen.getByText('PASSO 2 DE 2')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Seu momento' })).toBeInTheDocument()
+    expect(screen.getByText('PASSO 6 DE 6')).toBeInTheDocument()
   })
 
   // O query client do app repete 2× erros que não são da api (≈3 s de espera) antes de falhar.

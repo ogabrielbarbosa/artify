@@ -86,6 +86,8 @@ export function buildMcpServer(tc: ToolContext): McpServer {
     instructions:
       'Ferramentas do autor.ai: posts próprios, perfis de inspiração, a pesquisa do dia e a pipeline de conteúdo. ' +
       'Comece por `get_workspace` para saber a company, as contas e o que está em andamento. ' +
+      'Antes de gerar ideias, roteiros ou posts, chame `get_business_profile` e siga o tom, o sempre/nunca fazer, ' +
+      'a oferta e o CTA da pessoa; grave com `update_business_profile` só o que ela confirmar. ' +
       'Antes de gerar ideias, desenvolver uma ideia, escrever roteiro ou analisar conteúdo, chame `get_playbook` ' +
       'com o nome certo e siga o passo a passo:\n' +
       playbookCatalog(),

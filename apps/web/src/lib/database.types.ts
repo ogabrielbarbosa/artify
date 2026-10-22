@@ -95,6 +95,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"business_profile": {
+                  Row: {
+                    "always_do": (string)[],"audience": string | null,"company_id": string,"cta_detail": string | null,"cta_kind": string | null,"current_situation": string | null,"desires": (string)[],"goals": (string)[],"market": string | null,"never_do": (string)[],"offers": (string)[],"pains": (string)[],"pillars": (string)[],"publish_platforms": (string)[],"stage": string | null,"story": string | null,"tones": (string)[],"tools": (string)[],"updated_at": string,"updated_by": string | null,"weekly_videos": string | null,"what_you_do": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "always_do"?: (string)[],"audience"?: string | null,"company_id": string,"cta_detail"?: string | null,"cta_kind"?: string | null,"current_situation"?: string | null,"desires"?: (string)[],"goals"?: (string)[],"market"?: string | null,"never_do"?: (string)[],"offers"?: (string)[],"pains"?: (string)[],"pillars"?: (string)[],"publish_platforms"?: (string)[],"stage"?: string | null,"story"?: string | null,"tones"?: (string)[],"tools"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"weekly_videos"?: string | null,"what_you_do"?: string | null
+                  }
+                  Update: {
+                    "always_do"?: (string)[],"audience"?: string | null,"company_id"?: string,"cta_detail"?: string | null,"cta_kind"?: string | null,"current_situation"?: string | null,"desires"?: (string)[],"goals"?: (string)[],"market"?: string | null,"never_do"?: (string)[],"offers"?: (string)[],"pains"?: (string)[],"pillars"?: (string)[],"publish_platforms"?: (string)[],"stage"?: string | null,"story"?: string | null,"tones"?: (string)[],"tools"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"weekly_videos"?: string | null,"what_you_do"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_profile_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: true
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "business_profile_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"company": {
                   Row: {
                     "created_at": string,"id": string,"name": string,"niche": string | null

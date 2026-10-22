@@ -1,5 +1,6 @@
 export * from './context.js'
 export * from './normalize.js'
+export * from './business-profile.js'
 export {
   ActionError,
   type ActionDeps,
@@ -9,6 +10,7 @@ export {
   type JobsPort,
 } from './actions/deps.js'
 export { addAccount, analyzePostUrl, ingestAccountNow, removeAccount, syncAccountNow, syncProfileNow, type AccountRow } from './actions/accounts.js'
+export { getBusinessProfile, updateBusinessProfile } from './actions/business-profile.js'
 export { createCreator, getOrCreateOwnCreator, linkAccountToCreator, removeCreator, updateCreator, type CreatorRow } from './actions/creators.js'
 export {
   CARD_FORMATS,

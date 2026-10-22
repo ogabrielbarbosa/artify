@@ -1,0 +1,93 @@
+import { eq, sql } from 'drizzle-orm'
+import { schema, withUser, type Tx } from '@repo/db'
+import type { RequestContext } from '../context.js'
+import {
+  BusinessProfilePatch,
+  EMPTY_BUSINESS_PROFILE,
+  normalizePatch,
+  type BusinessProfile,
+} from '../business-profile.js'
+import { ActionError, type ActionDeps } from './deps.js'
+
+/** Chave do patch (snake_case) → propriedade do Drizzle (camelCase). `niche` fica em `company`. */
+const COLS = {
+  what_you_do: 'whatYouDo',
+  market: 'market',
+  offers: 'offers',
+  cta_kind: 'ctaKind',
+  cta_detail: 'ctaDetail',
+  publish_platforms: 'publishPlatforms',
+  tools: 'tools',
+  audience: 'audience',
+  pains: 'pains',
+  desires: 'desires',
+  pillars: 'pillars',
+  tones: 'tones',
+  goals: 'goals',
+  always_do: 'alwaysDo',
+  never_do: 'neverDo',
+  stage: 'stage',
+  weekly_videos: 'weeklyVideos',
+  current_situation: 'currentSituation',
+  story: 'story',
+} as const
+
+/** Lê o perfil de negócio dentro de uma transação já aberta (`withUser`); sem linha, o perfil vazio com o nicho. */
+export async function readBusinessProfile(tx: Tx, companyId: string): Promise<BusinessProfile> {
+  const [c] = await tx
+    .select({ niche: schema.company.niche })
+    .from(schema.company)
+    .where(eq(schema.company.id, companyId))
+  const [row] = await tx
+    .select()
+    .from(schema.businessProfile)
+    .where(eq(schema.businessProfile.companyId, companyId))
+  const niche = c?.niche ?? null
+  if (!row) return { ...EMPTY_BUSINESS_PROFILE, niche }
+  const out: Record<string, unknown> = { niche, updated_at: row.updatedAt.toISOString() }
+  for (const [snake, camel] of Object.entries(COLS)) out[snake] = row[camel]
+  return out as BusinessProfile
+}
+
+/** Perfil de negócio da company do contexto; sem linha, devolve o perfil vazio (com o nicho da company). */
+export async function getBusinessProfile(deps: ActionDeps, ctx: RequestContext): Promise<BusinessProfile> {
+  return withUser(deps.sql, ctx.userId, (tx) => readBusinessProfile(tx, ctx.companyId))
+}
+
+/**
+ * Grava só as chaves enviadas. `niche` vai para `company`; o resto, para
+ * `business_profile` (upsert por company). Patch inválido ou vazio → `invalid_body`.
+ */
+export async function updateBusinessProfile(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  patch: BusinessProfilePatch,
+): Promise<BusinessProfile> {
+  const parsed = BusinessProfilePatch.safeParse(patch)
+  if (!parsed.success) throw new ActionError('invalid_body', parsed.error.issues[0]?.message ?? 'patch inválido')
+  const clean = normalizePatch(parsed.data)
+  if (Object.keys(clean).length === 0) throw new ActionError('invalid_body', 'nada para alterar')
+
+  const { niche, ...rest } = clean as Record<string, unknown>
+  const values: Record<string, unknown> = {}
+  for (const [snake, camel] of Object.entries(COLS)) if (snake in rest) values[camel] = rest[snake]
+
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    if (niche !== undefined) {
+      const updated = await tx
+        .update(schema.company)
+        .set({ niche: niche as string | null })
+        .where(eq(schema.company.id, ctx.companyId))
+        .returning({ id: schema.company.id })
+      if (updated.length === 0) throw new ActionError('not_found')
+    }
+    if (Object.keys(values).length > 0) {
+      const meta = { updatedAt: sql`now()`, updatedBy: ctx.userId }
+      await tx
+        .insert(schema.businessProfile)
+        .values({ companyId: ctx.companyId, ...values, ...meta })
+        .onConflictDoUpdate({ target: schema.businessProfile.companyId, set: { ...values, ...meta } })
+    }
+    return readBusinessProfile(tx, ctx.companyId)
+  })
+}

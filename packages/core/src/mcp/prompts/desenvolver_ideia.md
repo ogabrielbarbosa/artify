@@ -8,6 +8,7 @@ Você vai pegar {{alvo}} da pipeline, pesquisar o tema a fundo e desdobrar cada 
 
 ## Roteiro
 
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. Use o público, as dores, o tom e a oferta da pessoa para escolher os enquadramentos das variações; se o perfil não estiver preenchido, siga e avise.
 1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`) e os perfis de inspiração, e fixe a rede conforme a seção Rede.
 2. {{passo_escolha}}
 3. Para cada ideia escolhida, chame `get_pipeline_card` com o id dela. Leia o título, a origem e a `research` que já existir: ela é o ponto de partida, nunca a descarte. Se o card tiver `parent_card_id` (ele mesmo é uma variação), chame `get_pipeline_card` também com esse id e leia a `research` do card de origem. Se `children` não vier vazio, a ideia já foi desdobrada: mostre as variações que existem e pergunte se a pessoa quer outras antes de seguir. Se a origem for um post (Instagram ou LinkedIn), chame `get_post` com o `source_post_id` para ler o hook, a transcrição, os slides ou o texto e a análise; se for uma ideia da pesquisa do dia (ou, em cards antigos, um post do Reddit), use o título, o porquê, o ângulo e os links que vêm no card.
