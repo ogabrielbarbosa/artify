@@ -238,6 +238,21 @@ async function insertResearch(tx: Tx, f: SeedFixture, u: SeedUser): Promise<stri
 
 async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
   const c = u.companyId
+  await tx`
+    insert into public.business_profile (
+      company_id, what_you_do, market, offers, cta_kind, cta_detail, publish_platforms, audience,
+      pains, desires, pillars, tones, goals, always_do, never_do, stage, weekly_videos,
+      current_situation, story, updated_by
+    ) values (
+      ${c}, 'Estúdio de design que ajuda marcas pequenas a terem identidade visual própria.', 'b2b',
+      ${['Identidade visual', 'Mentoria de marca']}, 'dm_keyword', 'MARCA',
+      ${['instagram', 'linkedin']}, 'Donos de pequenos negócios que querem uma marca profissional.',
+      ${['Marca genérica', 'Não sabe por onde começar']}, ${['Ser reconhecido', 'Cobrar mais caro']},
+      ${['Branding', 'Bastidores', 'Casos de clientes']}, ${['didático', 'direto']},
+      ${['Gerar leads', 'Autoridade']}, ${['Mostrar antes e depois']}, ${['Falar de preço no vídeo']},
+      'growing', '2-3', 'Publica pouco e sem constância.', 'Começou como freelancer e abriu o estúdio em 2022.',
+      ${u.id}
+    )`
   const ownId = await insertAccount(tx, c, u.id, 'own', f.own, 'Estúdio Lumen')
   // Perfil como o sync_profile grava; a foto não existe no Storage local, então o web cai nas iniciais.
   await tx`

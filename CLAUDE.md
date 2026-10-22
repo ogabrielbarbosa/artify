@@ -167,7 +167,8 @@ em `.env.example`). Em produção as variáveis vêm do ambiente do Railway. Pro
   `docs/superpowers/specs/2026-10-20-pesquisa-do-dia-design.md`): cron
   `daily_research` às 4h (`America/Sao_Paulo`, no lugar do `daily_reddit`) enfileira
   `research_day` por company com contexto (nicho, bio de conta `own` ou post próprio
-  analisado) e sem outro na fila. Gemini planeja as buscas
+  analisado) e sem outro na fila. O contexto inclui o perfil de negócio
+  (`ResearchContext.business`, `businessLines`). Gemini planeja as buscas
   e os subreddits do dia (não há cadastro de subreddits; `subreddit` e
   `reddit_post` ficam no banco, mas nenhuma ação escreve neles; os grants seguem), coleta X,
   Reddit, notícias (`deps.ai.searchWeb`) e GitHub (`deps.trends`), avalia e grava `research_run`,
@@ -247,6 +248,12 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `run_daily_research`; `create_pipeline_card(s)` aceita
   `source_research_idea_id`. Saíram `list_reddit_posts`, `add_subreddit`,
   `remove_subreddit` e `sync_reddit`; `get_workspace` não lista subreddits.
+- **Perfil de negócio** (tabela `business_profile`, 1:1 com company; o nicho
+  segue em `company.niche`): tools `get_business_profile` e
+  `update_business_profile` (patch parcial; `PATCH /v1/business-profile` no
+  web, onboarding de 6 passos e Configurações → Meu negócio). `get_workspace`
+  devolve `business_profile: { filled, summary }`; os playbooks começam por
+  "0. Leia o perfil".
 - **Plataforma no MCP:** as tools aceitam `platform`; `get_workspace` devolve
   `platforms`, `me.profiles` e os rivais agrupados por pessoa. Tools de pessoa
   e adaptação: `list_creators`, `link_account_to_creator`, `adapt_pipeline_card`.
@@ -389,6 +396,8 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Aplicar na nuvem as migrations `20261017000001..0006` (`supabase db push`).
 - Aplicar na nuvem a migration `20261020000002_card_research.sql`
   (`supabase db push`), antes ou junto do redeploy de api, mcp e web.
+- Aplicar na nuvem a migration `20261021000001_business_profile.sql`
+  (`supabase db push`); só soma, pode vir antes do redeploy de api, mcp e web.
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.
