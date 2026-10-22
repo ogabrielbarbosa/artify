@@ -335,6 +335,13 @@ export const Analysis = z.object({
   topic_summary: z.string().nullable(),
   content_structure: z.string().nullable(),
   cta: z.string().nullable(),
+  content_type: z.string().nullable().describe('Demo, Tutorial ou Take (opinião, notícia, reação).'),
+  hook_score: z.number().nullable().describe('Nota do gancho de 1 a 10 dada pela análise.'),
+  strengths: z.array(z.string()).describe('O que faz o conteúdo funcionar.'),
+  weaknesses: z.array(z.string()).describe('O que enfraquece ou o que melhoraria.'),
+  words_per_minute: z.number().nullable().describe('Palavras faladas por minuto (vídeo).'),
+  cuts_first_10s: z.number().nullable().describe('Cortes nos primeiros 10 segundos (vídeo).'),
+  energy: z.string().nullable().describe('Energia do vídeo: baixa, média ou alta.'),
 })
 
 export type Analysis = z.infer<typeof Analysis>
@@ -368,12 +375,15 @@ const ANALYSIS_COLUMNS = [
   'topic_summary',
   'content_structure',
   'cta',
+  'content_type',
+  'energy',
 ] as const
 
 /** Análise mais recente do post (transcrição ou slides e todos os campos), ou nula. */
 export async function readLatestAnalysis(tx: Tx, companyId: string, postId: string): Promise<Analysis | null> {
   const [an] = await tx.execute<Record<string, unknown>>(dsql`
-    select model, created_at, slides, ${dsql.raw(ANALYSIS_COLUMNS.join(', '))} from public.post_analysis
+    select model, created_at, slides, hook_score, strengths, weaknesses, words_per_minute, cuts_first_10s,
+      ${dsql.raw(ANALYSIS_COLUMNS.join(', '))} from public.post_analysis
     where post_id = ${postId}::uuid and company_id = ${companyId}::uuid
     order by created_at desc, id desc limit 1
   `)
@@ -386,6 +396,11 @@ export async function readLatestAnalysis(tx: Tx, companyId: string, postId: stri
       (typeof ANALYSIS_COLUMNS)[number],
       string | null
     >),
+    hook_score: toNumber(an.hook_score as string | number | null),
+    strengths: (an.strengths as string[] | null) ?? [],
+    weaknesses: (an.weaknesses as string[] | null) ?? [],
+    words_per_minute: toNumber(an.words_per_minute as string | number | null),
+    cuts_first_10s: toNumber(an.cuts_first_10s as string | number | null),
   }
 }
 
@@ -476,7 +491,10 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
           ? 'Outlier: sem base suficiente (menos de 5 posts anteriores).'
           : `Outlier: ${String(data.outlier_score).replace('.', ',')}x (${data.outlier_tier}) sobre a mediana de ${fmtNumber(data.baseline_median)} ${data.score_metric === 'engagement' ? 'de engajamento' : 'views'}.`,
         analysis
-          ? `Análise (${analysis.model}): tema "${analysis.topic ?? '—'}"; hook "${data.spoken_hook ?? '—'}".`
+          ? `Análise (${analysis.model}): tema "${analysis.topic ?? '—'}"; hook "${data.spoken_hook ?? '—'}"` +
+            `${analysis.hook_score !== null ? ` (nota ${analysis.hook_score}/10)` : ''}.` +
+            `${analysis.strengths.length ? `\nFunciona: ${analysis.strengths.join('; ')}.` : ''}` +
+            `${analysis.weaknesses.length ? `\nMelhoraria: ${analysis.weaknesses.join('; ')}.` : ''}`
           : `Sem análise ainda (status ${data.analysis_status}).`,
         `${data.snapshots.length} snapshots de métricas.`,
       ]

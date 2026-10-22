@@ -70,6 +70,9 @@ export const WorkspaceOutput = z.object({
       summary: z.string().nullable().describe('Resumo de um parágrafo (o que faz, público, tom e CTA); nulo se nada foi preenchido.'),
     })
     .describe('Perfil de negócio: leia inteiro com `get_business_profile` antes de criar ideias ou roteiros.'),
+  content_briefs: z
+    .array(z.object({ platform: platformArg, created_at: z.string() }))
+    .describe('Redes com brief de desempenho guardado (o mais recente de cada): leia com `get_content_brief` antes de ideias e roteiros.'),
   playbooks: z
     .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
     .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
@@ -168,6 +171,12 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
         : null,
     }
 
+    const briefs = await tx
+      .selectDistinctOn([schema.contentBrief.platform], { platform: schema.contentBrief.platform, createdAt: schema.contentBrief.createdAt })
+      .from(schema.contentBrief)
+      .where(eq(schema.contentBrief.companyId, cid))
+      .orderBy(schema.contentBrief.platform, desc(schema.contentBrief.createdAt))
+
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
     const ownPerson = creators.find((c) => c.kind === 'own')
     const me = ownPerson
@@ -221,6 +230,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       })),
       pipeline,
       business_profile,
+      content_briefs: briefs.map((b) => ({ platform: b.platform, created_at: toSaoPauloIso(b.createdAt)! })),
       playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
     }
   })
@@ -257,6 +267,11 @@ export function summarizeWorkspace(w: Workspace): string {
     w.business_profile.filled
       ? 'Perfil de negócio: preenchido — chame `get_business_profile` antes de criar ideias ou roteiros.'
       : 'Perfil de negócio: não preenchido (peça à pessoa ou use `update_business_profile`).',
+  )
+  lines.push(
+    w.content_briefs.length
+      ? `Brief de desempenho: ${w.content_briefs.map((b) => `${NETWORK_PT[b.platform]} (${b.created_at.slice(0, 10)})`).join(', ')} — leia com \`get_content_brief\` antes de ideias e roteiros.`
+      : 'Brief de desempenho: nenhum (rode `analisar_meu_conteudo` e guarde o brief).',
   )
   lines.push(`Playbooks (chame \`get_playbook\`): ${w.playbooks.map((x) => x.name).join(', ')}`)
   return lines.join('\n')

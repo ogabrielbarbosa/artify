@@ -38,6 +38,8 @@ export {
 export { getDailyResearch, runDailyResearch, type DailyResearch, type DailyResearchSource } from './actions/research.js'
 export { ARCHETYPE_NAMES } from './research.js'
 export { deletePosts, reanalyzePosts, searchPosts, type PostSearchHit } from './actions/posts.js'
+export { HOOK_STRUCTURES, searchHooks, type HookRow } from './actions/hooks.js'
+export { getContentBriefs, saveContentBrief, type ContentBrief } from './actions/content-brief.js'
 export {
   updateCompany,
   updateProfile,

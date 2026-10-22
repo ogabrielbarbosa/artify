@@ -133,6 +133,14 @@ describe('LinkedIn: nome solto, wording e hook', () => {
     expect(res.content[0].text).toContain('Educational · Screen Recording · Step-by-Step · 25 s')
   })
 
+  it('get_post traz a avaliação da análise: tipo, nota do hook, pontos fortes e fracos', async () => {
+    await adminSql`update public.post_analysis set content_type = 'Tutorial', hook_score = 8, strengths = ${['Gancho claro']}, weaknesses = ${[]}::text[] where post_id = ${liPostId}`
+    const res = await call('get_post', { post_id: liPostId }, u)
+    expect((res.structuredContent as any).analysis).toMatchObject({ content_type: 'Tutorial', hook_score: 8, strengths: ['Gancho claro'], weaknesses: [] })
+    expect(res.content[0].text).toContain('(nota 8/10)')
+    expect(res.content[0].text).toContain('Funciona: Gancho claro.')
+  })
+
   it('get_account_overview conta só a rede da conta, sem somar as outras da mesma pessoa', async () => {
     await adminSql`insert into public.account_snapshot (company_id, account_id, captured_at, followers) values (${u.companyId}, ${igOwn}, now(), 1000)`
     const ig = (await call('get_account_overview', { account: 'meuig', period_days: 365 }, u)).structuredContent as any
