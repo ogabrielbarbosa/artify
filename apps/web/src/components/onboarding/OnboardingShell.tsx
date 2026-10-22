@@ -7,10 +7,10 @@ import { Logo } from '@/components/shell/Logo'
 import { Button, Input, Stepper } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 
-export const ONBOARDING_STEPS = ['Sua conta', 'Inspiração']
+export const ONBOARDING_STEPS = ['Sua conta', 'Inspiração', 'Negócio', 'Público', 'Voz', 'Momento']
 
 export type OnboardingShellProps = {
-  /** Passo atual, de 1 a 2. */
+  /** Passo atual, de 1 a 6. */
   step: number
   title: string
   subtitle: string
@@ -29,10 +29,11 @@ export function OnboardingShell({ step, title, subtitle, onBack, onSkip, primary
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <header className="relative flex h-18 shrink-0 items-center justify-between px-4 sm:px-10">
         <Logo />
+        {/* Seis passos com rótulo só cabem no topo a partir de xl; abaixo ficam o "PASSO N DE 6" e a barra. */}
         <Stepper
           steps={ONBOARDING_STEPS}
           current={step}
-          className="absolute left-1/2 -translate-x-1/2 max-sm:hidden"
+          className="absolute left-1/2 -translate-x-1/2 max-xl:hidden"
         />
         <button
           type="button"
@@ -52,7 +53,6 @@ export function OnboardingShell({ step, title, subtitle, onBack, onSkip, primary
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-148 flex-col gap-8 px-4 pt-8 pb-12 sm:pt-18">
-          <Stepper steps={ONBOARDING_STEPS} current={step} className="justify-center sm:hidden" />
           <div className="flex flex-col gap-3">
             <p className="font-mono text-overline tracking-[2px] text-outlier-viral">
               PASSO {step} DE {total}

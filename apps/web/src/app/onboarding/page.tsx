@@ -1,9 +1,9 @@
 'use client'
 
-import { Check } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell'
+import { StepBusiness, type BusinessStepNumber } from '@/components/onboarding/StepBusiness'
 import { StepOwnAccount } from '@/components/onboarding/StepOwnAccount'
 import { StepRivals } from '@/components/onboarding/StepRivals'
 import { AppProviders } from '@/components/shell/AppShell'
@@ -12,7 +12,10 @@ import { useWorkspace } from '@/lib/workspace'
 
 const OWN_FORM_ID = 'onboarding-own-account'
 
-/** Onboarding em 2 passos (mapa §2), fora do shell: sem barra lateral. */
+/**
+ * Onboarding em 6 passos, fora do shell (sem barra lateral): redes, inspiração e os quatro blocos do
+ * perfil de negócio (negócio, público, voz e momento).
+ */
 export default function OnboardingPage() {
   return (
     <AppProviders>
@@ -24,10 +27,12 @@ export default function OnboardingPage() {
   )
 }
 
-/** `?passo=N` → 1..2 (padrão 1). */
+const LAST_STEP = 6
+
+/** `?passo=N` → 1..6 (padrão 1). */
 function stepFrom(param: string | null): number {
   const n = Math.trunc(Number(param))
-  return Number.isFinite(n) ? Math.min(2, Math.max(1, n || 1)) : 1
+  return Number.isFinite(n) ? Math.min(LAST_STEP, Math.max(1, n || 1)) : 1
 }
 
 function OnboardingFlow() {
@@ -48,6 +53,17 @@ function OnboardingFlow() {
   if (alreadyOnboarded) return null
 
   const finish = () => router.push('/')
+
+  if (step >= 3) {
+    const n = step as BusinessStepNumber
+    return (
+      <StepBusiness
+        step={n}
+        onBack={() => setStep(n - 1)}
+        onDone={() => (n === LAST_STEP ? finish() : setStep(n + 1))}
+      />
+    )
+  }
 
   if (step === 1) {
     return (
@@ -76,12 +92,8 @@ function OnboardingFlow() {
       title="Seus perfis de inspiração"
       subtitle="Perfis do seu nicho que você quer acompanhar. Os posts deles entram na sua biblioteca, já marcados quando performam acima da média."
       onBack={() => setStep(1)}
-      onSkip={finish}
-      primary={
-        <Button icon={Check} onClick={finish}>
-          Concluir
-        </Button>
-      }
+      onSkip={() => setStep(3)}
+      primary={<Button onClick={() => setStep(3)}>Continuar</Button>}
     >
       <StepRivals />
     </OnboardingShell>
