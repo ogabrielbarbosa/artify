@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -260,6 +261,13 @@ export const postAnalysis = pgTable(
     topicSummary: text('topic_summary'),
     contentStructure: text('content_structure'),
     cta: text('cta'),
+    contentType: text('content_type'),
+    wordsPerMinute: numeric('words_per_minute'),
+    cutsFirst10s: integer('cuts_first_10s'),
+    energy: text('energy'),
+    hookScore: smallint('hook_score'),
+    strengths: text('strengths').array(),
+    weaknesses: text('weaknesses').array(),
     embedding: vector('embedding', { dimensions: 1536 }),
   },
   (t) => [
@@ -392,6 +400,7 @@ export const pipelineCard = pgTable(
     research: text('research').notNull().default(''),
     parentCardId: uuid('parent_card_id'),
     publishedPostId: uuid('published_post_id'),
+    plannedFor: timestamp('planned_for', tz),
     position: doublePrecision('position').notNull().default(0),
     updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
     ...originColumns(),
@@ -506,4 +515,52 @@ export const businessProfile = pgTable(
     check('business_profile_always_do_check', sql`cardinality(${t.alwaysDo}) <= 10`),
     check('business_profile_never_do_check', sql`cardinality(${t.neverDo}) <= 10`),
   ],
+)
+
+// Espelho de supabase/migrations/20261022000001_hook_library.sql: catálogo global
+// (sem company_id) de hooks provados, só leitura para a IA consultar.
+export const hookLibrary = pgTable(
+  'hook_library',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    source: text('source').notNull(),
+    spokenHook: text('spoken_hook').notNull(),
+    framework: text('framework'),
+    hookStructure: text('hook_structure').notNull(),
+    rawStructure: text('raw_structure'),
+    visualHookGraphic: text('visual_hook_graphic'),
+    visualHookMovement: text('visual_hook_movement'),
+    visualHookLayout: text('visual_hook_layout'),
+    textHook: text('text_hook'),
+    audioHookStructure: text('audio_hook_structure'),
+    url: text('url'),
+    niche: text('niche'),
+    contentType: text('content_type'),
+    topic: text('topic'),
+    topicSummary: text('topic_summary'),
+    visualFormat: text('visual_format'),
+    contentStructure: text('content_structure'),
+    durationSeconds: numeric('duration_seconds'),
+    views: bigint('views', { mode: 'number' }),
+    performanceRank: integer('performance_rank'),
+    embedding: vector('embedding', { dimensions: 1536 }),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    index('hook_library_structure_idx').on(t.hookStructure, t.views.desc()),
+    index('hook_library_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
+  ],
+)
+
+// Espelho de supabase/migrations/20261022000002_criacao.sql: brief de desempenho por rede, versionado.
+export const contentBrief = pgTable(
+  'content_brief',
+  {
+    ...common(),
+    platform: platform('platform').notNull(),
+    body: text('body').notNull(),
+    periodDays: integer('period_days'),
+    ...originColumns(),
+  },
+  (t) => [unique().on(t.companyId, t.id), index('content_brief_company_platform_idx').on(t.companyId, t.platform, t.createdAt.desc())],
 )
