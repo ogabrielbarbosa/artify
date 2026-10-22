@@ -317,8 +317,8 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `SUPABASE_ANON_KEY`, `GEMINI_*`, `DB_POOL_MAX=1`, `BOSS_POOL_MAX=1`,
   `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`.
 - O `apps/api` também tem entrada Vercel (`src/vercel.ts`, `ENABLE_WORKERS`
-  forçado `false`); o projeto Vercel `autor-ai-api` ficou sem uso depois da ida
-  ao Fly. O session pooler aceita só 15 clientes: cada instância de função
+  forçado `false`), sem projeto na Vercel desde a ida ao Fly (2026-10-22). O
+  session pooler aceita só 15 clientes: cada instância de função
   soma conexões, por isso a api fica num processo contínuo só.
 - **Supabase Auth da nuvem:** Site URL e redirects do web e OAuth Server ligados,
   via `[remotes.autor-ai]` do `config.toml` + `supabase config push`.
