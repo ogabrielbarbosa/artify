@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { PROMPTS, type PromptDef } from '@repo/core/mcp-prompts'
 
 describe('@repo/core/mcp-prompts no web', () => {
-  it('traz os 9 prompts com nome, título, descrição, argumentos e o texto com placeholders', () => {
-    expect(PROMPTS).toHaveLength(9)
+  it('traz os 10 prompts com nome, título, descrição, argumentos e o texto com placeholders', () => {
+    expect(PROMPTS).toHaveLength(10)
     const reel = PROMPTS.find((p: PromptDef) => p.name === 'escrever_roteiro_reel')!
     expect(reel.title).toBeTruthy()
     expect(reel.arguments).toEqual([expect.objectContaining({ name: 'card_id', required: true })])

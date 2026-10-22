@@ -22,4 +22,5 @@ Você vai analisar o desempenho da conta própria ({{rede_curta}}) nos últimos 
    - **3 recomendações** concretas e acionáveis, cada uma ligada a uma evidência.
    - **Brief para roteiro:** um bloco curto (até 10 linhas) que a pessoa pode colar em qualquer roteiro: as estruturas de hook que mais rendem, o formato visual, a duração ideal, os temas fortes e o que evitar. É o que os playbooks de ideia e roteiro usam como evidência.
    Amostra pequena engana: avise quando um padrão se apoia em poucos posts (menos de 3 num grupo não é padrão).
-6. Ofereça transformar as recomendações em ideias para a pipeline (o prompt `gerar_ideias`). Não crie nada sem aprovação.
+6. Pergunte se pode guardar o **Brief para roteiro**. Só com o "sim", chame `save_content_brief` com a `platform` da conta e o brief em markdown no `body` (com a evidência: posts, multiplicadores, tamanho da amostra) e `period_days` {{periodo_dias}}. A partir daí, ideias, roteiros e a pesquisa do dia usam esse brief.
+7. Ofereça transformar as recomendações em ideias para a pipeline (o prompt `gerar_ideias`) e montar o calendário (o prompt `planejar_semana`). Não crie nada sem aprovação.

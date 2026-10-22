@@ -137,7 +137,7 @@ export const getContentBriefTool: ToolDef<typeof GetBriefInput, typeof GetBriefO
   name: 'get_content_brief',
   title: 'Brief de desempenho',
   description:
-    'Chame antes de gerar ideias ou escrever roteiros: devolve o brief de desempenho mais recente de cada rede (o que funciona na ' +
+    'Chame antes de gerar ideias ou escrever roteiros, para usar como evidência: devolve o brief de desempenho mais recente de cada rede (o que funciona na ' +
     'conta: estruturas de hook, formato, duração, temas, o que evitar). Use como evidência. Vazio = ainda não houve análise guardada.',
   input: GetBriefInput,
   output: GetBriefOutput,

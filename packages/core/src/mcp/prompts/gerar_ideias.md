@@ -8,7 +8,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 
 ## Roteiro
 
-0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. As ideias têm de servir ao público, às dores e aos pilares da pessoa e levar à oferta dela; se o perfil não estiver preenchido, siga com o nicho e avise que as ideias ficam mais certeiras com ele.
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. As ideias têm de servir ao público, às dores e aos pilares da pessoa e levar à oferta dela; se o perfil não estiver preenchido, siga com o nicho e avise que as ideias ficam mais certeiras com ele. Chame também `get_content_brief` (com a rede): o que funciona na conta orienta formato, duração e estrutura das ideias.
 1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`), e os perfis de inspiração, e fixe a rede conforme a seção Rede.
 2. {{passo_outliers}}
 3. {{passo_pesquisa}}
@@ -16,7 +16,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 5. Proponha {{quantidade}} ideias. Cada uma é um conteúdo (vídeo, carrossel, post ou documento) que se sustenta sozinho e usa um enquadramento diferente: lista ("3 ferramentas para..."), foco único ("a única coisa que..."), contrária ("pare de fazer X"), {{enquadramentos}}, comparação ("X ou Y?"), emocional. Pelo menos uma contrária e uma tutorial. {{dica_demo}} Para cada ideia:
    - **Título** curto;
    - **Ângulo:** o que este conteúdo diz de diferente do óbvio que todo mundo vai dizer;
-   - **Hook sugerido:** {{hook_regra}}
+   - **Hook sugerido** (use `search_hooks` com o tema da ideia para achar um modelo provado e adapte): {{hook_regra}}
    - **Estrutura do hook:** a que o enquadramento puxa (lista → `Educational`, foco único → `Secret Reveal`, demonstração → `Raw Shock`, comparação → `Comparison`, contrária → `Contrarian`, caso real → `Experimentation`);
    - **Formato:** {{formato_opcoes}};
    - **Origem:** o post ou a ideia da pesquisa do dia que inspirou (id, @ e o multiplicador; no LinkedIn, o multiplicador de engajamento; na pesquisa, o link da fonte).

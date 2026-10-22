@@ -8,14 +8,14 @@ Você vai pegar {{alvo}} da pipeline, pesquisar o tema a fundo e desdobrar cada 
 
 ## Roteiro
 
-0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. Use o público, as dores, o tom e a oferta da pessoa para escolher os enquadramentos das variações; se o perfil não estiver preenchido, siga e avise.
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. Use o público, as dores, o tom e a oferta da pessoa para escolher os enquadramentos das variações; se o perfil não estiver preenchido, siga e avise. Chame também `get_content_brief` (com a rede): o que funciona na conta é evidência para escolher as variações.
 1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`) e os perfis de inspiração, e fixe a rede conforme a seção Rede.
 2. {{passo_escolha}}
 3. Para cada ideia escolhida, chame `get_pipeline_card` com o id dela. Leia o título, a origem e a `research` que já existir: ela é o ponto de partida, nunca a descarte. Se o card tiver `parent_card_id` (ele mesmo é uma variação), chame `get_pipeline_card` também com esse id e leia a `research` do card de origem. Se `children` não vier vazio, a ideia já foi desdobrada: mostre as variações que existem e pergunte se a pessoa quer outras antes de seguir. Se a origem for um post (Instagram ou LinkedIn), chame `get_post` com o `source_post_id` para ler o hook, a transcrição, os slides ou o texto e a análise; se for uma ideia da pesquisa do dia (ou, em cards antigos, um post do Reddit), use o título, o porquê, o ângulo e os links que vêm no card.
 4. Pesquise o tema.
    - **Com busca na web** (se você tiver essa ferramenta nesta conversa): faça 2 a 3 buscas sobre o assunto (o que aconteceu e quando; explicações e análises; controvérsia ou debate) e 1 a 2 sobre o que outros criadores e a comunidade estão dizendo, para saber o que vai ser repetido. Guarde o link de cada fato.
    - **Sem busca na web:** diga à pessoa que a pesquisa vai ficar só na biblioteca dela e siga.
-   - Nos dois casos, consulte a biblioteca: `search_posts` com o tema em `query`, para achar posts parecidos já coletados (se responder `not_configured`, siga sem ela), e `top_outliers` com `kind` `own` e depois `rival`, para ver que hooks, formatos e estruturas mais passaram da mediana.
+   - Nos dois casos, consulte a biblioteca: `search_posts` com o tema em `query`, para achar posts parecidos já coletados (se responder `not_configured`, siga sem ela), e `top_outliers` com `kind` `own` e depois `rival`, para ver que hooks, formatos e estruturas mais passaram da mediana. Para cada enquadramento, `search_hooks` com o tema e a estrutura que ele puxa traz modelos provados de hook.
    - Nunca invente fato, número, data ou nome: o que não veio de uma busca, de uma tool ou da pessoa fica de fora, ou entra marcado como "a confirmar".
 5. Monte o brief da pesquisa, em markdown, e mostre para a pessoa:
    - **Fatos-chave:** datas, números, nomes e o que aconteceu, cada um com a fonte (o link, ou o post com o @ e o multiplicador);

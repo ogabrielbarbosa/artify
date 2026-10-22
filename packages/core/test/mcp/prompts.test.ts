@@ -12,48 +12,15 @@ import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.j
  * para avisar o `not_found` em `descobrir_rivais`).
  */
 const ROTEIROS: Record<string, string[]> = {
-  gerar_ideias: ['get_workspace', 'get_business_profile', 'top_outliers', 'get_daily_research', 'get_post', 'create_pipeline_cards', 'adapt_pipeline_card'],
-  desenvolver_ideia: [
-    'get_workspace', 'get_business_profile',
-    'list_pipeline',
-    'get_pipeline_card',
-    'get_post',
-    'search_posts',
-    'top_outliers',
-    'create_pipeline_cards',
-    'update_pipeline_card',
-  ],
-  escrever_roteiro_reel: [
-    'get_workspace', 'get_business_profile',
-    'get_pipeline_card',
-    'get_post',
-    'top_outliers',
-    'search_posts',
-    'update_pipeline_card',
-    'create_pipeline_cards',
-  ],
-  escrever_carrossel: [
-    'get_workspace', 'get_business_profile',
-    'get_pipeline_card',
-    'get_post',
-    'top_outliers',
-    'search_posts',
-    'update_pipeline_card',
-    'create_pipeline_cards',
-  ],
-  escrever_post_linkedin: [
-    'get_workspace', 'get_business_profile',
-    'get_pipeline_card',
-    'get_post',
-    'adapt_pipeline_card',
-    'top_outliers',
-    'search_posts',
-    'create_pipeline_card',
-    'update_pipeline_card',
-  ],
-  analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
+  gerar_ideias: ['get_workspace', 'get_business_profile', 'get_content_brief', 'top_outliers', 'get_daily_research', 'get_post', 'search_hooks', 'create_pipeline_cards', 'adapt_pipeline_card'],
+  desenvolver_ideia: ['get_workspace', 'get_business_profile', 'get_content_brief', 'list_pipeline', 'get_pipeline_card', 'get_post', 'search_posts', 'top_outliers', 'search_hooks', 'create_pipeline_cards', 'update_pipeline_card'],
+  escrever_roteiro_reel: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'update_pipeline_card', 'create_pipeline_cards'],
+  escrever_carrossel: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'update_pipeline_card', 'create_pipeline_cards'],
+  escrever_post_linkedin: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'adapt_pipeline_card', 'top_outliers', 'search_posts', 'search_hooks', 'create_pipeline_card', 'update_pipeline_card'],
+  analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance', 'save_content_brief'],
   analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'search_posts'],
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
+  planejar_semana: ['get_workspace', 'get_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card'],
   descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
 }
 
@@ -68,7 +35,7 @@ const toolsInOrder = (text: string) => {
 }
 
 describe('prompts do MCP', () => {
-  it('prompts/list traz os 9 prompts com argumentos declarados', () => {
+  it('prompts/list traz os 10 prompts com argumentos declarados', () => {
     expect(PROMPTS.map((p) => p.name)).toEqual(Object.keys(ROTEIROS))
     const args = Object.fromEntries(PROMPTS.map((p) => [p.name, p.arguments.map((a) => [a.name, a.required])]))
     expect(args).toEqual({
@@ -103,12 +70,16 @@ describe('prompts do MCP', () => {
         ['plataforma', false],
       ],
       pesquisa_do_dia: [],
+      planejar_semana: [
+        ['dias', false],
+        ['plataforma', false],
+      ],
       descobrir_rivais: [
         ['quantidade', false],
         ['plataforma', false],
       ],
     })
-    expect(PROMPTS).toHaveLength(9)
+    expect(PROMPTS).toHaveLength(10)
     for (const p of PROMPTS) {
       expect(p.title.length).toBeGreaterThan(0)
       expect(p.description.length).toBeGreaterThan(20)
@@ -194,7 +165,10 @@ describe('desenvolver_ideia e pesquisa nos roteiros', () => {
     const com = p().render({ card_id: 'card-42' })
     expect(com).toContain('use o card `card-42`')
     expect(com).not.toContain('list_pipeline')
-    expect(toolsInOrder(com)).toEqual(ROTEIROS.desenvolver_ideia!.filter((t) => t !== 'list_pipeline'))
+    expect(toolsInOrder(com)).toEqual([
+      'get_workspace', 'get_business_profile', 'get_pipeline_card', 'get_content_brief', 'get_post', 'search_posts',
+      'top_outliers', 'search_hooks', 'create_pipeline_cards', 'update_pipeline_card',
+    ])
   })
 
   it('com card_id e sem plataforma, a rede é a do card: não pergunta e cria as variações no platform do original', () => {

@@ -264,7 +264,7 @@ describe('get_workspace', () => {
     expect(data.company.name).toBe('Direto')
   })
 
-  it('devolve os 9 playbooks e o resumo aponta para get_playbook', async () => {
+  it('devolve os 10 playbooks e o resumo aponta para get_playbook', async () => {
     const u = await user('Playbooks')
     const data = await getWorkspace(deps, {
       userId: u.userId,
@@ -274,7 +274,7 @@ describe('get_workspace', () => {
       origin: 'mcp',
       originDetail: null,
     })
-    expect(data.playbooks).toHaveLength(9)
+    expect(data.playbooks).toHaveLength(10)
     expect(data.playbooks.map((p) => p.name)).toContain('desenvolver_ideia')
     expect(data.playbooks[0]).toEqual({ name: expect.any(String), title: expect.any(String), when_to_use: expect.any(String) })
     expect(summarizeWorkspace(data)).toContain('Playbooks (chame `get_playbook`): ')

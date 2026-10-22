@@ -464,6 +464,21 @@ export const PROMPTS: PromptDef[] = [
     vars: () => ({}),
   }),
   definePrompt({
+    name: 'planejar_semana',
+    title: 'Planejar a semana',
+    whenToUse:
+      'Use quando a pessoa quer montar o calendário de publicação: o que sai em cada dia e horário, a partir da pipeline.',
+    description:
+      'Monta o calendário dos próximos dias com os cards da pipeline, nos melhores horários da conta e alternando os pilares, e grava as datas nos cards que você aprovar.',
+    arguments: [
+      { name: 'dias', description: 'Quantos dias planejar, de 1 a 31 (padrão 7).', required: false, parse: int(1, 31) },
+      plataformaArg,
+    ],
+    vars(a) {
+      return { dias: a.dias ?? 7, ...redeVars(a) }
+    },
+  }),
+  definePrompt({
     name: 'descobrir_rivais',
     title: 'Descobrir perfis de inspiração',
     whenToUse:

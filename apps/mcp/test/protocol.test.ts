@@ -266,7 +266,7 @@ describe('apps/mcp — protocolo', () => {
 })
 
 describe('apps/mcp — prompts e recursos', () => {
-  it('prompts/list traz os 9 prompts com os argumentos declarados', async () => {
+  it('prompts/list traz os 10 prompts com os argumentos declarados', async () => {
     const client = await connect(token.accessToken)
     const { prompts } = await client.listPrompts()
     expect(prompts.map((p) => p.name)).toEqual([
@@ -278,6 +278,7 @@ describe('apps/mcp — prompts e recursos', () => {
       'analisar_meu_conteudo',
       'analisar_rivais',
       'pesquisa_do_dia',
+      'planejar_semana',
       'descobrir_rivais',
     ])
     const reel = prompts.find((p) => p.name === 'escrever_roteiro_reel')!
@@ -487,6 +488,8 @@ const READ_TOOLS = [
   'search_posts',
   'top_outliers',
   'posting_time_performance',
+  'search_hooks',
+  'get_content_brief',
   'list_pipeline',
   'get_pipeline_card',
   'get_job',
@@ -494,6 +497,7 @@ const READ_TOOLS = [
 const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card']
 const WRITE_TOOLS = [
   'update_business_profile',
+  'save_content_brief',
   'add_account',
   'run_daily_research',
   'remove_account',
@@ -531,7 +535,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 30 tools (31 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 33 tools (34 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -542,7 +546,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(30)
+    expect(tools).toHaveLength(33)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -555,7 +559,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(31)
+    expect(adminTools).toHaveLength(34)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })
@@ -578,7 +582,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
   it('prompts/list e resources/list completos', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     const { prompts } = await client.listPrompts()
-    expect(prompts).toHaveLength(9)
+    expect(prompts).toHaveLength(10)
     for (const p of prompts) {
       expect(p.description, p.name).toBeTruthy()
       expect(p.title, p.name).toBeTruthy()
