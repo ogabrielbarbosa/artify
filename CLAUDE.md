@@ -165,7 +165,9 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 
 - **Pesquisa do dia** (`packages/jobs/src/research/`, spec
   `docs/superpowers/specs/2026-10-20-pesquisa-do-dia-design.md`): cron
-  `daily_research` às 4h (`America/Sao_Paulo`, no lugar do `daily_reddit`) enfileira
+  `daily_research` às 4h (`America/Sao_Paulo`, no lugar do `daily_reddit`; junto do
+  `daily_profiles` (seguidores) e do `daily_sync` (métricas dos posts), todos às 4h; a pesquisa
+  cobre o dia anterior) enfileira
   `research_day` por company com contexto (nicho, bio de conta `own` ou post próprio
   analisado) e sem outro na fila. O contexto inclui o perfil de negócio
   (`ResearchContext.business`, `businessLines`). Gemini planeja as buscas
@@ -353,7 +355,7 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   partir deste branch, com `SUPABASE_SERVICE_ROLE_KEY` já configurada. Os
   workers do api antigo gravam `avatar_url` e falham; rodar `main` local contra
   a nuvem também quebra depois do push. Depois do push, rode um
-  `sync_profile` (botão ou rotina das 3h) para preencher foto e bio das contas
+  `sync_profile` (botão ou rotina das 4h) para preencher foto e bio das contas
   existentes. Em Auth → URL
   Configuration: **Site URL** = domínio do web e, em **Redirect URLs**,
   `https://<domínio>/redefinir-senha` (e o dos previews, se usar); sem isso o

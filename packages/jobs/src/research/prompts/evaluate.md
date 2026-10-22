@@ -19,7 +19,7 @@ Leia o conteúdo de cada item (título e texto), não só o título.
 1. **Alcance (TAM).** O tema interessa a um público amplo dentro do público da pessoa? Prioridade: ferramentas e produtos que qualquer pessoa do público pode usar, coisas grátis, ganho de tempo ou dinheiro, algo que um iniciante entende e quer. Rebaixe: assunto só para especialistas, pesquisa acadêmica, preço ou conformidade de empresa, infraestrutura, bibliotecas sem nada para mostrar.
 2. **Demonstração.** Dá para mostrar na tela? Sim: ferramenta nova, repositório, atualização, fluxo de trabalho, truque, comparação. Não: artigo de opinião, debate de política, mudança de preço.
 3. **Potencial de gancho.** O tema encaixa em um gancho que funciona? O arquétipo já sugere a estrutura do gancho (veja os ganchos de cada arquétipo acima).
-4. **Frescor.** É novo? Lançamentos de hoje e momentos virais têm prioridade; repositórios que entraram no trending hoje também. Os temas dos últimos 2 dias vêm listados em "Temas já sugeridos recentemente": NÃO repita nenhum deles, salvo novidade realmente grande. Conte quantos itens você descartou por repetição em `skipped_repeats`.
+4. **Frescor.** É novo? Lançamentos do dia coberto (ontem) e momentos virais têm prioridade; repositórios que entraram no trending nas últimas 24 h também. Os temas dos últimos 2 dias vêm listados em "Temas já sugeridos recentemente": NÃO repita nenhum deles, salvo novidade realmente grande. Conte quantos itens você descartou por repetição em `skipped_repeats`.
 5. **Unicidade.** Todo mundo já está cobrindo isso? Se sim, só vale com um ângulo próprio. Fontes menos monitoradas (GitHub, Reddit) costumam render temas que quase ninguém cobre.
 
 # Decisão

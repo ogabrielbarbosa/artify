@@ -2,6 +2,7 @@ import { businessLines } from './business.js'
 import { readFileSync } from 'node:fs'
 import type { AI } from '@repo/integrations'
 import { RESEARCH_PLAN_MAX } from '../config.js'
+import { addDays } from './dates.js'
 import { ResearchPlan, type ResearchContext } from './types.js'
 
 // Como em analysis/analyze.ts: o build copia `src/research/prompts` para `dist/research/prompts`.
@@ -30,6 +31,7 @@ function contextText(ctx: ResearchContext, today: string): string {
   )
   return [
     `Data de hoje: ${today}`,
+    `Dia coberto pela pesquisa (ontem): ${addDays(today, -1)}`,
     `Nicho: ${ctx.niche ?? '(não informado)'}`,
     businessLines(ctx.business),
     `Contas da pessoa:\n${accounts.join('\n') || '(nenhuma)'}`,

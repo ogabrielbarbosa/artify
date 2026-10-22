@@ -192,8 +192,8 @@ describe('pg-boss', () => {
     expect(schedules.get('daily_research')).toMatchObject({ cron: '0 4 * * *', timezone: 'America/Sao_Paulo' })
     expect(DAILY_RESEARCH_CRON).toBe('0 4 * * *')
     expect(schedules.has('daily_reddit')).toBe(false)
-    expect(schedules.get('daily_profiles')).toMatchObject({ cron: '0 3 * * *', timezone: 'America/Sao_Paulo' })
-    expect(DAILY_PROFILES_CRON).toBe('0 3 * * *')
+    expect(schedules.get('daily_profiles')).toMatchObject({ cron: '0 4 * * *', timezone: 'America/Sao_Paulo' })
+    expect(DAILY_PROFILES_CRON).toBe('0 4 * * *')
     expect(CRON_TZ).toBe('America/Sao_Paulo')
   })
 

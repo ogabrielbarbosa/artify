@@ -142,6 +142,14 @@ describe('prompts com o perfil de negócio', () => {
     }
   })
 
+  it('plan covers the previous day and asks news queries for it', async () => {
+    const planFn = vi.fn(async () => ({ subreddits: [], x_queries: [], web_queries: [], language_note: '' }))
+    await planResearch(fakeAI({ structured: planFn as any }), ctx, '2026-10-20')
+    const { text, system } = (planFn.mock.calls[0] as any[])[0] as { text: string; system: string }
+    expect(text).toContain('Dia coberto pela pesquisa (ontem): 2026-10-19')
+    expect(system).toContain('data do dia coberto')
+  })
+
   it('system prompts tell the model to use the business profile instead of deducing', async () => {
     const planFn = vi.fn(async () => ({ subreddits: [], x_queries: [], web_queries: [], language_note: '' }))
     await planResearch(fakeAI({ structured: planFn as any }), ctx, '2026-10-20')

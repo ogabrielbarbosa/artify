@@ -5,8 +5,8 @@ export const SYNC_WINDOW_DAYS = 30
 export const DAILY_SYNC_CRON = '0 4 * * *'
 /** Pesquisa do dia de todas as companies com contexto. */
 export const DAILY_RESEARCH_CRON = '0 4 * * *'
-/** Perfis de todas as contas ativas, antes do sync de posts das 4h. */
-export const DAILY_PROFILES_CRON = '0 3 * * *'
+/** Perfis (seguidores) de todas as contas ativas, junto do sync de posts e da pesquisa das 4h. */
+export const DAILY_PROFILES_CRON = '0 4 * * *'
 export const CRON_TZ = 'America/Sao_Paulo'
 export const ANALYZE_CONCURRENCY = 3
 /** Retries por job além da primeira tentativa: 3 tentativas no total (spec: "tenta até 3 vezes"). */
