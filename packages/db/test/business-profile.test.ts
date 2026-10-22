@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, schema, withUser, type Sql } from '../src/index.js'
-import { adminSql, asAuthenticated, createTestUser, databaseUrl, deleteTestUsers } from '../src/testing.js'
+import { adminSql, asAuthenticated, createTestUser, databaseUrl, makePlatformAdmin, deleteTestUsers } from '../src/testing.js'
 
 let sql: Sql
 let a: { userId: string; companyId: string }
@@ -25,6 +25,7 @@ beforeAll(async () => {
   b = await createTestUser({ companyName: 'Perfil B' })
   created.push(a.userId, b.userId)
   await adminSql`insert into business_profile (company_id, what_you_do) values (${b.companyId}, 'b')`
+  await adminSql`update business_profile set updated_by = ${b.userId} where company_id = ${b.companyId}`
 })
 
 afterAll(async () => {
@@ -99,6 +100,21 @@ describe('business_profile', () => {
       )
     expect(await pgErrorOf(upd({ market: 'x' }))).toMatch(/business_profile_market_check/)
     expect(await pgErrorOf(upd({ tones: ['a', 'b', 'c', 'd'] }))).toMatch(/business_profile_tones_check/)
+  })
+
+  it('another member can update a row last written by someone else', async () => {
+    const c = await createTestUser({ companyName: 'Perfil C' })
+    created.push(c.userId)
+    await makePlatformAdmin(c.userId)
+    await withUser(sql, c.userId, (tx) =>
+      tx
+        .update(schema.businessProfile)
+        .set({ whatYouDo: 'por admin', updatedBy: c.userId })
+        .where(eq(schema.businessProfile.companyId, b.companyId)),
+    )
+    const [row] = await adminSql`select what_you_do, updated_by from business_profile where company_id = ${b.companyId}`
+    expect(row!.what_you_do).toBe('por admin')
+    expect(row!.updated_by).toBe(c.userId)
   })
 
   it('cascade on company delete', async () => {

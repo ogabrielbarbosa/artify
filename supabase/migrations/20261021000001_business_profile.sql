@@ -72,10 +72,7 @@ create policy business_profile_insert on public.business_profile
 
 create policy business_profile_update on public.business_profile
   for update to app_user
-  using (
-    company_id in (select public.current_company_ids())
-    and (updated_by is null or updated_by = (select public.current_profile_id()))
-  )
+  using (company_id in (select public.current_company_ids()))
   with check (
     company_id in (select public.current_company_ids())
     and (updated_by is null or updated_by = (select public.current_profile_id()))
