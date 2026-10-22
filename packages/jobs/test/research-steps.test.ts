@@ -92,6 +92,22 @@ describe('loadResearchContext', () => {
     expect(ctx.topics).toEqual(['tema novo: r'])
   })
 
+  it('traz o brief de desempenho mais recente de cada rede', async () => {
+    const u = await newCompany()
+    await adminSql`update public.company set niche = 'confeitaria' where id = ${u.companyId}`
+    const brief = (platform: string, body: string, at: string) =>
+      adminSql`insert into public.content_brief (company_id, platform, body, origin, created_at)
+        values (${u.companyId}, ${platform}::public.platform, ${body}, 'mcp', ${at}::timestamptz)`
+    await brief('instagram', 'brief velho', '2026-10-01T00:00:00Z')
+    await brief('instagram', 'brief novo', '2026-10-10T00:00:00Z')
+    await brief('linkedin', 'brief li', '2026-10-05T00:00:00Z')
+    const ctx = (await loadResearchContext(testSql(), u.companyId, TODAY))!
+    expect(ctx.briefs).toEqual([
+      { platform: 'instagram', body: 'brief novo' },
+      { platform: 'linkedin', body: 'brief li' },
+    ])
+  })
+
   it('company sem nicho, bio nem tópicos → null', async () => {
     const u = await newCompany()
     await insertAccount(u, { kind: 'own' })
@@ -139,6 +155,19 @@ describe('prompts com o perfil de negócio', () => {
       expect(text).toContain('- Público: devs')
       expect(text).toContain('- Nunca fazer: clickbait')
       expect(text).not.toContain('- O que faz:')
+    }
+  })
+
+  it('plan and evaluation carry the latest performance brief of each network', async () => {
+    const withBrief: ResearchContext = { ...ctx, briefs: [{ platform: 'instagram', body: 'Tutoriais de tela até 30 s rendem 3×.' }] }
+    const planFn = vi.fn(async () => ({ subreddits: [], x_queries: [], web_queries: [], language_note: '' }))
+    await planResearch(fakeAI({ structured: planFn as any }), withBrief, '2026-10-20')
+    const evalFn = vi.fn(async () => ({ ideas: [], also_noted: [], evaluated_count: 0, skipped_repeats: 0 }))
+    await evaluateResearch(fakeAI({ structured: evalFn as any }), withBrief, [])
+    for (const fn of [planFn, evalFn]) {
+      const { text, system } = (fn.mock.calls[0] as any[])[0] as { text: string; system: string }
+      expect(text).toContain('O que funciona na conta (brief de desempenho):\n### instagram\nTutoriais de tela até 30 s rendem 3×.')
+      expect(system).toContain('"O que funciona na conta"')
     }
   })
 

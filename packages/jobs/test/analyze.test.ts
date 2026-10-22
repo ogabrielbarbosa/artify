@@ -81,6 +81,13 @@ const reelResult = {
   topic_summary: 'Mostra o jeito certo de pedir tarefas ao ChatGPT.',
   content_structure: 'Problem/Solution',
   cta: 'Comenta "prompt" que eu te mando',
+  content_type: 'Take',
+  hook_score: 7,
+  strengths: ['Gancho contrário claro'],
+  weaknesses: [],
+  words_per_minute: 182.4,
+  cuts_first_10s: 4,
+  energy: 'alta',
 }
 
 const slidesResult = {
@@ -89,10 +96,16 @@ const slidesResult = {
     { index: 2, text: 'Erro 1: postar sem gancho', role: 'body' },
   ],
   hook_framework: 'X erros em Y',
+  hook_structure: 'Educational',
+  text_hook: '5 erros no Instagram',
   topic: 'Instagram crescimento',
   topic_summary: 'Lista os erros que travam o crescimento no Instagram.',
   content_structure: 'Listicle',
   cta: null,
+  content_type: 'Tutorial',
+  hook_score: 12,
+  strengths: ['a', 'b', 'c', 'd'],
+  weaknesses: [],
 }
 
 type StructuredCall = { system: string; text: string; media: MediaInput[]; bytes: Buffer[] }
@@ -291,6 +304,10 @@ const textResult = {
   topic_summary: 'Conta o que ninguém diz sobre liderar equipes.',
   content_structure: 'Story',
   cta: 'Comente "eu" para receber o guia',
+  content_type: 'Opinião',
+  hook_score: 6,
+  strengths: [],
+  weaknesses: ['CTA fraco'],
 }
 
 describe('analyzePost: caminho pela mídia', () => {
@@ -316,6 +333,9 @@ describe('analyzePost: caminho pela mídia', () => {
       transcript: null,
       slides: null,
       hookFramework: textResult.hook_framework,
+      contentType: null,
+      hookScore: 6,
+      weaknesses: ['CTA fraco'],
       hookStructure: textResult.hook_structure,
       topicSummary: textResult.topic_summary,
       cta: textResult.cta,
@@ -411,6 +431,13 @@ describe('analyzePost', () => {
       topicSummary: reelResult.topic_summary,
       contentStructure: reelResult.content_structure,
       cta: reelResult.cta,
+      contentType: 'Take',
+      hookScore: 7,
+      strengths: ['Gancho contrário claro'],
+      weaknesses: [],
+      wordsPerMinute: '182',
+      cutsFirst10s: 4,
+      energy: 'alta',
     })
     expect(a!.embedding).toHaveLength(1536)
     expect(a!.embedding![0]).toBeCloseTo(0.5)
@@ -435,9 +462,13 @@ describe('analyzePost', () => {
     expect(a).toMatchObject({
       transcript: null,
       spokenHook: null,
-      textHook: null,
+      textHook: '5 erros no Instagram',
+      hookStructure: 'Educational',
       slides: slidesResult.slides,
       hookFramework: slidesResult.hook_framework,
+      contentType: 'Tutorial',
+      hookScore: 10,
+      strengths: ['a', 'b', 'c'],
       topic: slidesResult.topic,
       topicSummary: slidesResult.topic_summary,
       contentStructure: slidesResult.content_structure,

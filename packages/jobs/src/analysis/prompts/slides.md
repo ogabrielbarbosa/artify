@@ -11,7 +11,7 @@ Responda **só** com o objeto JSON pedido, com exatamente os campos abaixo. Camp
 - O `text` de cada slide e o `cta` são **citações literais**: ficam no idioma original do post, sem traduzir nem corrigir.
 - `hook_framework` é um modelo tirado do gancho: também fica no idioma do post.
 - `topic` e `topic_summary` são escritos em português do Brasil.
-- `content_structure` usa exatamente um dos valores listados, como está escrito.
+- Os campos de lista fechada (`hook_structure`, `content_structure`, `content_type`) usam exatamente um dos valores listados, como estão escritos.
 
 ## Como ler o gancho
 
@@ -31,7 +31,16 @@ Para entender o gancho do slide 1 (e do 2, se ele continua o gancho) e preencher
   - CERTO: `Eu troquei X por Y`, `X acabou de matar Y?`, `Quem usa X não sabe que Y existe`, `I replaced X with Y`.
   - ERRADO: mais de 3 lacunas, outras letras ou nomes de lacuna (`[ferramenta]`, `A`, `B`), o gancho inteiro copiado sem lacunas, ou nome de categoria como `Educational` ou `Contrarian`.
   - `null` se não há gancho.
+- `hook_structure`: o tipo de gancho do slide 1, exatamente um de: `Secret Reveal` | `Educational` | `Contrarian` | `Question` | `Raw Shock` | `Experimentation` | `Comparison`.
+- `text_hook`: o texto do slide 1 (o gancho), copiado literalmente.
 - `topic`: o tema em 2 a 4 palavras.
 - `topic_summary`: 1 ou 2 frases resumindo do que o post trata e qual valor entrega.
 - `content_structure`: a estrutura do post, exatamente um de: `Listicle` | `Step-by-Step` | `Story` | `Demonstration` | `Problem/Solution` | `Rant`.
 - `cta`: a chamada para ação (comentar uma palavra, seguir, salvar, compartilhar, clicar no link), copiada literalmente do slide ou da legenda. `null` se não há.
+
+## Avaliação
+
+- `content_type`: o tipo do conteúdo, exatamente um de: `Demo` (mostra uma ferramenta, automação, projeto ou resultado) | `Tutorial` (ensina passo a passo) | `Take` (opinião, notícia, reação, comparação ou lista).
+- `hook_score`: nota de 1 a 10 para o gancho, pelo quanto ele faz a pessoa parar: tema claro logo de cara, curiosidade aberta, contraste, relevância para quem assiste. 10 é excepcional; 5 é comum.
+- `strengths`: até 3 frases curtas, em português, com o que faz este conteúdo funcionar (o que segura a atenção, o que convence).
+- `weaknesses`: até 3 frases curtas, em português, com o que enfraquece ou o que melhoraria. Lista vazia se não houver nada relevante.

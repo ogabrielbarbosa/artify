@@ -1,4 +1,4 @@
-import { businessLines } from './business.js'
+import { briefLines, businessLines } from './business.js'
 import { readFileSync } from 'node:fs'
 import type { AI } from '@repo/integrations'
 import { RESEARCH_PLAN_MAX } from '../config.js'
@@ -34,6 +34,7 @@ function contextText(ctx: ResearchContext, today: string): string {
     `Dia coberto pela pesquisa (ontem): ${addDays(today, -1)}`,
     `Nicho: ${ctx.niche ?? '(não informado)'}`,
     businessLines(ctx.business),
+    briefLines(ctx.briefs),
     `Contas da pessoa:\n${accounts.join('\n') || '(nenhuma)'}`,
     `Temas dos posts recentes da pessoa:\n${ctx.topics.map((t) => `- ${t}`).join('\n') || '(nenhum)'}`,
   ].join('\n\n')

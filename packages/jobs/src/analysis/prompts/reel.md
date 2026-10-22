@@ -11,7 +11,7 @@ Responda **só** com o objeto JSON pedido, com exatamente os campos abaixo. Camp
 - `transcript`, `spoken_hook`, `text_hook` e `cta` são **citações literais**: ficam no idioma original do vídeo, sem traduzir nem corrigir.
 - `hook_framework` é um modelo tirado da fala: também fica no idioma do vídeo.
 - Os campos descritivos (`topic`, `topic_summary`, `visual_hook_*`, `audio_hook_*`) são escritos em português do Brasil.
-- Os campos de lista fechada (`hook_structure`, `content_structure`, `visual_format`) usam exatamente um dos valores listados, como estão escritos.
+- Os campos de lista fechada (`hook_structure`, `content_structure`, `visual_format`, `content_type`, `energy`) usam exatamente um dos valores listados, como estão escritos.
 
 ## Como ler o gancho
 
@@ -52,3 +52,16 @@ Para entender a abertura (e preencher `spoken_hook`, `hook_framework`, `hook_str
 - `topic_summary`: 1 ou 2 frases resumindo do que o vídeo trata e qual valor entrega.
 - `content_structure`: a estrutura do corpo do vídeo, exatamente um de: `Listicle` | `Step-by-Step` | `Story` | `Demonstration` | `Problem/Solution` | `Rant`.
 - `cta`: a chamada para ação (o que o vídeo pede para a pessoa fazer: comentar uma palavra, seguir, salvar, clicar no link), copiada literalmente da fala ou do texto na tela. `null` se não há.
+
+## Avaliação
+
+- `content_type`: o tipo do conteúdo, exatamente um de: `Demo` (mostra uma ferramenta, automação, projeto ou resultado) | `Tutorial` (ensina passo a passo) | `Take` (opinião, notícia, reação, comparação ou lista).
+- `hook_score`: nota de 1 a 10 para o gancho, pelo quanto ele faz a pessoa parar: tema claro logo de cara, curiosidade aberta, contraste, relevância para quem assiste. 10 é excepcional; 5 é comum.
+- `strengths`: até 3 frases curtas, em português, com o que faz este conteúdo funcionar (o que segura a atenção, o que convence).
+- `weaknesses`: até 3 frases curtas, em português, com o que enfraquece ou o que melhoraria. Lista vazia se não houver nada relevante.
+
+### Ritmo
+
+- `words_per_minute`: palavras faladas por minuto (conte pela transcrição e pela duração). `null` se não há fala.
+- `cuts_first_10s`: quantos cortes ou trocas de plano há nos primeiros 10 segundos.
+- `energy`: a energia de quem fala ou do vídeo, exatamente um de: `baixa` | `média` | `alta`.

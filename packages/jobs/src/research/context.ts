@@ -5,6 +5,8 @@ import { addDays } from './dates.js'
 import type { ResearchBusiness, ResearchContext } from './types.js'
 
 const MAX_TOPICS = 30
+/** Caracteres de cada brief que entram nos prompts. */
+const BRIEF_MAX = 2000
 
 /**
  * Passos 0 e 1 da skill: quem é a pessoa (nicho, contas próprias, temas dos
@@ -43,6 +45,12 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
       ),
     )
 
+  const briefRows = await db
+    .selectDistinctOn([schema.contentBrief.platform], { platform: schema.contentBrief.platform, body: schema.contentBrief.body })
+    .from(schema.contentBrief)
+    .where(eq(schema.contentBrief.companyId, companyId))
+    .orderBy(schema.contentBrief.platform, desc(schema.contentBrief.createdAt))
+
   const business: ResearchBusiness | null = bp
     ? {
         whatYouDo: bp.whatYouDo?.trim() || null,
@@ -72,5 +80,6 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     topics,
     recentIdeaTitles: [...new Set(recent.map((r) => r.title))],
     business: hasBusiness ? business : null,
+    briefs: briefRows.map((b) => ({ platform: b.platform, body: b.body.slice(0, BRIEF_MAX) })),
   }
 }

@@ -12,6 +12,7 @@ export const QUEUES = {
   daily_sync: 'daily_sync',
   daily_research: 'daily_research',
   daily_profiles: 'daily_profiles',
+  embed_hooks: 'embed_hooks',
 } as const
 
 export type QueueName = keyof typeof QUEUES

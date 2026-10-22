@@ -32,6 +32,8 @@ export type ResearchContext = {
   topics: string[]
   recentIdeaTitles: string[]
   business: ResearchBusiness | null
+  /** Brief de desempenho mais recente de cada rede (`content_brief`): o que funciona na conta. */
+  briefs?: { platform: string; body: string }[]
 }
 
 export const ResearchPlan = z.object({

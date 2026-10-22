@@ -20,3 +20,9 @@ export function businessLines(b: ResearchBusiness | null): string {
   });
   return lines.length ? ["Negócio da pessoa:", ...lines].join("\n") : EMPTY;
 }
+
+/** Bloco com o brief de desempenho de cada rede (o que funciona na conta); vazio quando não há. */
+export function briefLines(briefs: { platform: string; body: string }[] | undefined): string {
+  if (!briefs?.length) return "O que funciona na conta: (sem brief de desempenho)";
+  return ["O que funciona na conta (brief de desempenho):", ...briefs.map((b) => `### ${b.platform}\n${b.body.trim()}`)].join("\n");
+}

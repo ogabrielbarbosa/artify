@@ -17,6 +17,7 @@ import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 import { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
 import { dailyProfiles, dailySync } from './handlers/daily.js'
+import { embedHookLibrary } from './handlers/hook-library.js'
 import { ingestAccount, type AccountJobData } from './handlers/ingest-account.js'
 import { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
 import { dailyResearch, researchDay, type ResearchJobData } from './handlers/research.js'
@@ -90,6 +91,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['daily_sync', retries],
   ['daily_research', retries],
   ['daily_profiles', retries],
+  // Um só na fila ou rodando: cada subida dos workers enfileira, e o que já está lá basta.
+  ['embed_hooks', { ...retries, policy: 'singleton' }],
 ]
 
 /**
@@ -171,6 +174,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work('daily_sync', each(() => dailySync(deps)))
   await boss.work('daily_research', each(() => dailyResearch(deps)))
   await boss.work('daily_profiles', each(() => dailyProfiles(deps)))
+  await boss.work('embed_hooks', each(async () => void (await embedHookLibrary(deps))))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -205,4 +209,6 @@ export async function scheduleCrons(boss: PgBoss): Promise<void> {
   } catch (err) {
     if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
   }
+  // Biblioteca de hooks: completa os embeddings que faltam (nada a fazer quando já estão todos).
+  await boss.send('embed_hooks', null)
 }

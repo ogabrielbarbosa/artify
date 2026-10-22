@@ -5,6 +5,13 @@ import { z } from 'zod'
 
 const text = () => z.string().nullable()
 
+const evaluation = {
+  content_type: text(),
+  hook_score: z.number().nullable(),
+  strengths: z.array(z.string()),
+  weaknesses: z.array(z.string()),
+}
+
 export const ReelAnalysis = z.object({
   transcript: z.string(),
   spoken_hook: text(),
@@ -21,6 +28,10 @@ export const ReelAnalysis = z.object({
   topic_summary: text(),
   content_structure: text(),
   cta: text(),
+  ...evaluation,
+  words_per_minute: z.number().nullable(),
+  cuts_first_10s: z.number().nullable(),
+  energy: text(),
 })
 export type ReelAnalysis = z.infer<typeof ReelAnalysis>
 
@@ -29,10 +40,13 @@ export const Slide = z.object({ index: z.number(), text: z.string(), role: z.str
 export const SlidesAnalysis = z.object({
   slides: z.array(Slide),
   hook_framework: text(),
+  hook_structure: text(),
+  text_hook: text(),
   topic: text(),
   topic_summary: text(),
   content_structure: text(),
   cta: text(),
+  ...evaluation,
 })
 export type SlidesAnalysis = z.infer<typeof SlidesAnalysis>
 
@@ -44,5 +58,6 @@ export const TextAnalysis = z.object({
   topic_summary: text(),
   content_structure: text(),
   cta: text(),
+  ...evaluation,
 })
 export type TextAnalysis = z.infer<typeof TextAnalysis>

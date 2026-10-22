@@ -39,14 +39,27 @@ const reelResult: ReelAnalysis = {
   topic_summary: 'Jeito certo de pedir ao ChatGPT.',
   content_structure: 'Problem/Solution',
   cta: null,
+  content_type: 'Take',
+  hook_score: 7,
+  strengths: ['Gancho contrário claro'],
+  weaknesses: [],
+  words_per_minute: null,
+  cuts_first_10s: null,
+  energy: null,
 }
 const slidesResult = {
   slides: [{ index: 1, text: '5 erros no Instagram', role: 'hook' }],
   hook_framework: 'X erros em Y',
+  hook_structure: null,
+  text_hook: null,
   topic: 'Instagram',
   topic_summary: 'Erros que travam o crescimento.',
   content_structure: 'Listicle',
   cta: null,
+  content_type: 'Take',
+  hook_score: 7,
+  strengths: ['Gancho contrário claro'],
+  weaknesses: [],
 }
 
 const okAI = (): AI =>

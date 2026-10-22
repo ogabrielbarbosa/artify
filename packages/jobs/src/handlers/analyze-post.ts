@@ -26,6 +26,29 @@ const NO_FIELDS: Required<{ [K in keyof AnalysisFields]: null }> = {
   topicSummary: null,
   contentStructure: null,
   cta: null,
+  contentType: null,
+  wordsPerMinute: null,
+  cutsFirst10s: null,
+  energy: null,
+  hookScore: null,
+  strengths: null,
+  weaknesses: null,
+}
+
+const CONTENT_TYPES = ['Demo', 'Tutorial', 'Take']
+const ENERGIES = ['baixa', 'média', 'alta']
+const clampInt = (n: number | null, min: number, max: number) =>
+  n === null || !Number.isFinite(n) ? null : Math.min(max, Math.max(min, Math.round(n)))
+const top3 = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean).slice(0, 3)
+
+/** Avaliação comum aos três formatos; valor fora da lista fechada vira `null`. */
+function evaluationFields(e: { content_type: string | null; hook_score: number | null; strengths: string[]; weaknesses: string[] }) {
+  return {
+    contentType: e.content_type && CONTENT_TYPES.includes(e.content_type) ? e.content_type : null,
+    hookScore: clampInt(e.hook_score, 1, 10),
+    strengths: top3(e.strengths),
+    weaknesses: top3(e.weaknesses),
+  }
 }
 
 /** Texto do embedding: resumo + gancho, sem "null" quando falta algum. */
@@ -90,6 +113,10 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
         topicSummary: r.topic_summary,
         contentStructure: r.content_structure,
         cta: r.cta,
+        ...evaluationFields(r),
+        wordsPerMinute: r.words_per_minute === null || !Number.isFinite(r.words_per_minute) ? null : String(Math.round(r.words_per_minute)),
+        cutsFirst10s: clampInt(r.cuts_first_10s, 0, 100),
+        energy: r.energy && ENERGIES.includes(r.energy) ? r.energy : null,
       }
       hook = r.spoken_hook
     } else if (kind === 'slides') {
@@ -102,10 +129,13 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
         transcript: null,
         slides: s.slides,
         hookFramework: s.hook_framework,
+        hookStructure: s.hook_structure,
+        textHook: s.text_hook ?? s.slides[0]?.text ?? null,
         topic: s.topic,
         topicSummary: s.topic_summary,
         contentStructure: s.content_structure,
         cta: s.cta,
+        ...evaluationFields(s),
       }
       hook = s.slides[0]?.text
     } else {
@@ -124,6 +154,7 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
         topicSummary: t.topic_summary,
         contentStructure: t.content_structure,
         cta: t.cta,
+        ...evaluationFields(t),
       }
       hook = t.text_hook
     }

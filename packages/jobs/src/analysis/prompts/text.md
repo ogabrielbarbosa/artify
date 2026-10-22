@@ -33,3 +33,10 @@ Num post de texto, o gancho é o que a pessoa lê **antes do "ver mais"**: as pr
 - `topic_summary`: 1 ou 2 frases resumindo do que o post trata e qual valor entrega.
 - `content_structure`: a estrutura do corpo do post, exatamente um de: `Listicle` | `Step-by-Step` | `Story` | `Demonstration` | `Problem/Solution` | `Rant`. Posts de LinkedIn costumam ser história pessoal com lição (`Story`), lista numerada (`Listicle`) ou opinião forte (`Rant`); parágrafos curtos de uma linha são o ritmo típico.
 - `cta`: a chamada para ação (comentar uma palavra, seguir, compartilhar, repostar, clicar no link, responder uma pergunta), copiada literalmente do texto, geralmente no fim. `null` se não há.
+
+## Avaliação
+
+- `content_type`: o tipo do conteúdo, exatamente um de: `Demo` (mostra uma ferramenta, automação, projeto ou resultado) | `Tutorial` (ensina passo a passo) | `Take` (opinião, notícia, reação, comparação ou lista).
+- `hook_score`: nota de 1 a 10 para o gancho, pelo quanto ele faz a pessoa parar: tema claro logo de cara, curiosidade aberta, contraste, relevância para quem assiste. 10 é excepcional; 5 é comum.
+- `strengths`: até 3 frases curtas, em português, com o que faz este conteúdo funcionar (o que segura a atenção, o que convence).
+- `weaknesses`: até 3 frases curtas, em português, com o que enfraquece ou o que melhoraria. Lista vazia se não houver nada relevante.
