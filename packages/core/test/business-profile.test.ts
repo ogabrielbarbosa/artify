@@ -3,6 +3,7 @@ import {
   BusinessProfilePatch,
   EMPTY_BUSINESS_PROFILE,
   businessProfileToText,
+  hasAnyBusinessField,
   isBusinessProfileFilled,
   normalizePatch,
 } from '../src/business-profile.js'
@@ -46,5 +47,13 @@ describe('business-profile', () => {
     expect(isBusinessProfileFilled(EMPTY_BUSINESS_PROFILE)).toBe(false)
     expect(isBusinessProfileFilled({ ...EMPTY_BUSINESS_PROFILE, what_you_do: 'a', audience: 'b' })).toBe(true)
     expect(isBusinessProfileFilled({ ...EMPTY_BUSINESS_PROFILE, what_you_do: 'a' })).toBe(false)
+  })
+
+  it('hasAnyBusinessField ignores niche, updated_at, blank text and empty lists', () => {
+    expect(hasAnyBusinessField(EMPTY_BUSINESS_PROFILE)).toBe(false)
+    expect(hasAnyBusinessField({ ...EMPTY_BUSINESS_PROFILE, niche: 'odonto', updated_at: '2026-10-22T00:00:00Z' })).toBe(false)
+    expect(hasAnyBusinessField({ ...EMPTY_BUSINESS_PROFILE, story: '   ' })).toBe(false)
+    expect(hasAnyBusinessField({ ...EMPTY_BUSINESS_PROFILE, tones: ['Direto'] })).toBe(true)
+    expect(hasAnyBusinessField({ ...EMPTY_BUSINESS_PROFILE, market: 'b2b' })).toBe(true)
   })
 })

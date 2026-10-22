@@ -209,6 +209,14 @@ export function isBusinessProfileFilled(p: BusinessProfile): boolean {
   return Boolean(p.what_you_do?.trim() && p.audience?.trim())
 }
 
+/** Algum campo do negócio preenchido (fora `niche` e `updated_at`); texto só com espaços não conta. */
+export function hasAnyBusinessField(p: BusinessProfile): boolean {
+  return Object.entries(p).some(([key, v]) => {
+    if (key === 'niche' || key === 'updated_at') return false
+    return Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v.trim() !== ''
+  })
+}
+
 /** Markdown com os campos preenchidos, para o MCP e os prompts da pesquisa. */
 export function businessProfileToText(p: BusinessProfile): string {
   const sections: [string, (string | null)[]][] = [

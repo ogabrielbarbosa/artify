@@ -8,7 +8,8 @@ import { resolveToolCompany, type CompanyOption } from '../company.js'
 import { PROMPTS } from '../prompts.js'
 import { WORKSPACE_URI } from '../resources.js'
 import { fmtNumber, platformArg, toSaoPauloIso } from '../format.js'
-import { businessProfileToText, EMPTY_BUSINESS_PROFILE, isBusinessProfileFilled, type BusinessProfile } from '../../business-profile.js'
+import { businessProfileToText, hasAnyBusinessField, isBusinessProfileFilled } from '../../business-profile.js'
+import { readBusinessProfile } from '../../actions/business-profile.js'
 
 const accountStatus = z.enum(['active', 'not_found', 'paused'])
 const accountRef = z.object({ id: z.string(), platform: platformArg, handle: z.string(), status: accountStatus })
@@ -90,38 +91,6 @@ function readExperience(platformData: unknown): z.infer<typeof Experience>[] {
   }))
 }
 
-/**
- * `business_profile` do workspace a partir da linha (sem o nicho, que já sai na
- * company): `summary` só quando algum campo do negócio estiver preenchido.
- */
-function summarizeBusinessProfile(row: typeof schema.businessProfile.$inferSelect | undefined): Workspace['business_profile'] {
-  if (!row) return { filled: false, summary: null }
-  const p: BusinessProfile = {
-    ...EMPTY_BUSINESS_PROFILE,
-    what_you_do: row.whatYouDo,
-    market: row.market as BusinessProfile['market'],
-    offers: row.offers,
-    cta_kind: row.ctaKind as BusinessProfile['cta_kind'],
-    cta_detail: row.ctaDetail,
-    publish_platforms: row.publishPlatforms,
-    tools: row.tools,
-    audience: row.audience,
-    pains: row.pains,
-    desires: row.desires,
-    pillars: row.pillars,
-    tones: row.tones,
-    goals: row.goals,
-    always_do: row.alwaysDo,
-    never_do: row.neverDo,
-    stage: row.stage as BusinessProfile['stage'],
-    weekly_videos: row.weeklyVideos as BusinessProfile['weekly_videos'],
-    current_situation: row.currentSituation,
-    story: row.story,
-  }
-  const any = Object.entries(p).some(([, v]) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v.trim() !== ''))
-  return { filled: isBusinessProfileFilled(p), summary: any ? businessProfileToText(p) : null }
-}
-
 /** Contexto da company do `ctx`: o que o modelo precisa saber no começo da conversa. */
 export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promise<Workspace> {
   return withUser(deps.sql, ctx.userId, async (tx) => {
@@ -191,11 +160,11 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     const pipeline = { idea: 0, script: 0, ready: 0, published: 0 }
     for (const c of counts) pipeline[c.status] = c.n
 
-    const [bpRow] = await tx
-      .select()
-      .from(schema.businessProfile)
-      .where(eq(schema.businessProfile.companyId, cid))
-    const business_profile = summarizeBusinessProfile(bpRow)
+    const bp = await readBusinessProfile(tx, cid)
+    const business_profile = {
+      filled: isBusinessProfileFilled(bp),
+      summary: hasAnyBusinessField(bp) ? businessProfileToText({ ...bp, niche: null }) : null,
+    }
 
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
     const ownPerson = creators.find((c) => c.kind === 'own')

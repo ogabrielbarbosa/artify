@@ -32,7 +32,8 @@ const COLS = {
   story: 'story',
 } as const
 
-async function read(tx: Tx, companyId: string): Promise<BusinessProfile> {
+/** Lê o perfil de negócio dentro de uma transação já aberta (`withUser`); sem linha, o perfil vazio com o nicho. */
+export async function readBusinessProfile(tx: Tx, companyId: string): Promise<BusinessProfile> {
   const [c] = await tx
     .select({ niche: schema.company.niche })
     .from(schema.company)
@@ -50,7 +51,7 @@ async function read(tx: Tx, companyId: string): Promise<BusinessProfile> {
 
 /** Perfil de negócio da company do contexto; sem linha, devolve o perfil vazio (com o nicho da company). */
 export async function getBusinessProfile(deps: ActionDeps, ctx: RequestContext): Promise<BusinessProfile> {
-  return withUser(deps.sql, ctx.userId, (tx) => read(tx, ctx.companyId))
+  return withUser(deps.sql, ctx.userId, (tx) => readBusinessProfile(tx, ctx.companyId))
 }
 
 /**
@@ -87,6 +88,6 @@ export async function updateBusinessProfile(
         .values({ companyId: ctx.companyId, ...values, ...meta })
         .onConflictDoUpdate({ target: schema.businessProfile.companyId, set: { ...values, ...meta } })
     }
-    return read(tx, ctx.companyId)
+    return readBusinessProfile(tx, ctx.companyId)
   })
 }
