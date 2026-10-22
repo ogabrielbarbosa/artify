@@ -141,6 +141,21 @@ describe('prompts com o perfil de negócio', () => {
       expect(text).not.toContain('- O que faz:')
     }
   })
+
+  it('system prompts tell the model to use the business profile instead of deducing', async () => {
+    const planFn = vi.fn(async () => ({ subreddits: [], x_queries: [], web_queries: [], language_note: '' }))
+    await planResearch(fakeAI({ structured: planFn as any }), ctx, '2026-10-20')
+    const evalFn = vi.fn(async () => ({ ideas: [], also_noted: [], evaluated_count: 0, skipped_repeats: 0 }))
+    await evaluateResearch(fakeAI({ structured: evalFn as any }), ctx, [])
+    const planSystem = (planFn.mock.calls[0] as any[])[0].system as string
+    const evalSystem = (evalFn.mock.calls[0] as any[])[0].system as string
+    for (const system of [planSystem, evalSystem]) {
+      expect(system).toContain('"Negócio da pessoa"')
+      expect(system).toContain('(não informado)')
+    }
+    expect(evalSystem).toContain('"Nunca fazer"')
+    expect(evalSystem).toContain('"Objetivo"')
+  })
 })
 
 describe('planResearch', () => {

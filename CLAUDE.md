@@ -397,7 +397,10 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Aplicar na nuvem a migration `20261020000002_card_research.sql`
   (`supabase db push`), antes ou junto do redeploy de api, mcp e web.
 - Aplicar na nuvem a migration `20261021000001_business_profile.sql`
-  (`supabase db push`); só soma, pode vir antes do redeploy de api, mcp e web.
+  (`supabase db push`): **tem de sair antes do merge em `main`** (a Vercel
+  publica a `main` sozinha) e do redeploy de api, mcp e web, porque o código
+  novo lê `business_profile` no `get_workspace` e na pesquisa do dia. Ela só
+  soma, então o código antigo segue funcionando depois do push.
 - Gravar fixtures reais do LinkedIn; confirmar o campo da URL de vídeo e o
   formato do manifesto de documento.
 - Conferir no app e via MCP com uma conta real de LinkedIn.
