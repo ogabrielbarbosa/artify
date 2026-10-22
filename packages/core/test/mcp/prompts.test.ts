@@ -52,7 +52,7 @@ const ROTEIROS: Record<string, string[]> = {
     'update_pipeline_card',
   ],
   analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance'],
-  analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post'],
+  analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'search_posts'],
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
   descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
 }

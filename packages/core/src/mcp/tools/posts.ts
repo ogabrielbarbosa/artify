@@ -60,6 +60,13 @@ export const PostSummary = z.object({
   outlier_tier: OutlierTier.nullable(),
   topic: z.string().nullable(),
   spoken_hook: z.string().nullable().describe('Hook falado do reel, o texto do slide 1 do carrossel ou, no LinkedIn, as primeiras linhas do texto.'),
+  hook_structure: z
+    .string()
+    .nullable()
+    .describe('Estrutura do hook da análise: Secret Reveal, Educational, Contrarian, Question, Raw Shock, Experimentation ou Comparison.'),
+  visual_format: z.string().nullable().describe('Formato visual predominante do vídeo (ex.: Talking Head, Screen Recording, Split Screen).'),
+  content_structure: z.string().nullable().describe('Estrutura do corpo (ex.: Listicle, Step-by-Step, Story, Demonstration).'),
+  duration_seconds: z.number().nullable().describe('Duração do vídeo em segundos; nulo fora de vídeo.'),
   analysis_status: AnalysisStatus,
   url: z.string().nullable(),
 })
@@ -82,6 +89,10 @@ type SummaryRow = {
   outlier_tier: PostSummary['outlier_tier']
   topic: string | null
   spoken_hook: string | null
+  hook_structure: string | null
+  visual_format: string | null
+  content_structure: string | null
+  duration_seconds: string | null
   analysis_status: PostSummary['analysis_status']
   url: string | null
   sort_k: string
@@ -108,6 +119,10 @@ function toSummary(r: SummaryRow): PostSummary {
     outlier_tier: r.outlier_tier,
     topic: r.topic,
     spoken_hook: r.spoken_hook,
+    hook_structure: r.hook_structure,
+    visual_format: r.visual_format,
+    content_structure: r.content_structure,
+    duration_seconds: round(toNumber(r.duration_seconds), 1),
     analysis_status: r.analysis_status,
     url: r.url,
   }
@@ -147,13 +162,13 @@ export async function selectPostSummaries(
   const rows = await tx.execute<SummaryRow>(dsql`
     select
       p.id, p.account_id, acc.handle as account_handle, acc.kind as account_kind, p.platform, p.score_metric, p.format, p.posted_at,
-      p.views, p.likes, p.comments, p.shares, p.outlier_score, p.outlier_tier, p.analysis_status, p.url,
-      la.topic, coalesce(la.spoken_hook, la.text_hook, la.slides -> 0 ->> 'text') as spoken_hook,
+      p.views, p.likes, p.comments, p.shares, p.outlier_score, p.outlier_tier, p.analysis_status, p.url, p.duration_seconds,
+      la.topic, la.hook_structure, la.visual_format, la.content_structure, coalesce(la.spoken_hook, la.text_hook, la.slides -> 0 ->> 'text') as spoken_hook,
       ${k}::text as sort_k, ${SORT_TIME}::text as sort_t
     from public.post_with_score p
     join public.account acc on acc.id = p.account_id and acc.company_id = p.company_id
     left join lateral (
-      select pa.topic, pa.spoken_hook, pa.text_hook, pa.slides
+      select pa.topic, pa.spoken_hook, pa.text_hook, pa.slides, pa.hook_structure, pa.visual_format, pa.content_structure
       from public.post_analysis pa
       where pa.post_id = p.id and pa.company_id = p.company_id
       order by pa.created_at desc, pa.id desc
@@ -181,7 +196,9 @@ export function postLine(p: PostSummary): string {
   const date = p.posted_at ? p.posted_at.slice(0, 10) : 'sem data'
   const score = p.outlier_score === null ? '' : ` ${String(p.outlier_score).replace('.', ',')}x ${p.outlier_tier}`
   const reach = p.platform === 'linkedin' ? `${fmtNumber(p.likes)} curtidas` : `${fmtNumber(p.views)} views`
-  return `- @${p.account_handle} ${p.platform}/${p.format} ${date}:${score} ${reach}${p.topic ? ` — ${p.topic}` : ''} (id ${p.id})`
+  const dur = p.duration_seconds === null ? null : `${Math.round(p.duration_seconds)} s`
+  const dims = [p.hook_structure, p.visual_format, p.content_structure, dur].filter((v) => v !== null)
+  return `- @${p.account_handle} ${p.platform}/${p.format} ${date}:${score} ${reach}${p.topic ? ` — ${p.topic}` : ''}${dims.length ? ` [${dims.join(' · ')}]` : ''} (id ${p.id})`
 }
 
 /** `since`/`until`: data (dia de São Paulo) ou data e hora ISO 8601. */
