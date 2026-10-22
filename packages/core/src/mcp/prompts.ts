@@ -240,7 +240,7 @@ export const PROMPTS: PromptDef[] = [
     name: 'gerar_ideias',
     title: 'Gerar ideias',
     whenToUse:
-      'Use quando a pessoa quer ideias novas de conteúdo a partir do que já funcionou: os posts dela, os dos perfis de inspiração ou o Reddit em alta.',
+      'Use quando a pessoa quer ideias novas de conteúdo a partir do que já funcionou: os posts dela, os dos perfis de inspiração ou a pesquisa do dia.',
     description:
       'Propõe ideias de conteúdo a partir dos posts que mais performaram (seus, de perfis de inspiração) e da pesquisa do dia, ' +
       'com ângulo, hook sugerido, formato e origem, no Instagram ou no LinkedIn; cria na pipeline só as que você aprovar.',
@@ -456,7 +456,7 @@ export const PROMPTS: PromptDef[] = [
     name: 'pesquisa_do_dia',
     title: 'Pesquisa do dia',
     whenToUse:
-      'Use quando a pessoa quer pautas do dia a partir do que está em alta no Reddit do nicho.',
+      'Use quando a pessoa quer pautas do dia a partir do Top 10 da pesquisa do dia (X, Reddit, notícias e GitHub).',
     description:
       'Apresenta o Top 10 da pesquisa do dia (X, Reddit, GitHub e notícias, já avaliado), pergunta quais números viram card e cria na pipeline só os que você aprovar.',
     arguments: [],
