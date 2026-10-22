@@ -1,0 +1,265 @@
+import { z } from 'zod'
+
+// Módulo puro (só zod): o web importa por `@repo/core/business-profile`.
+
+export const MARKETS = ['b2c', 'b2b', 'both'] as const
+export const CTA_KINDS = ['link_bio', 'dm_keyword', 'site', 'whatsapp', 'follow'] as const
+export const STAGES = ['starting', 'growing', 'scaling', 'established'] as const
+export const WEEKLY_VIDEOS = ['1', '2-3', '4-6', 'daily'] as const
+
+export type Market = (typeof MARKETS)[number]
+export type CtaKind = (typeof CTA_KINDS)[number]
+export type Stage = (typeof STAGES)[number]
+export type WeeklyVideos = (typeof WEEKLY_VIDEOS)[number]
+
+export const BUSINESS_LIMITS = {
+  niche: 120,
+  what_you_do: 500,
+  audience: 500,
+  current_situation: 1000,
+  story: 1000,
+  cta_detail: 200,
+  item: 120,
+  offers: 10,
+  publish_platforms: 6,
+  tools: 30,
+  pains: 5,
+  desires: 5,
+  pillars: 5,
+  tones: 3,
+  goals: 5,
+  always_do: 10,
+  never_do: 10,
+} as const
+
+export const OFFER_OPTIONS: readonly string[] = [
+  'Mentoria',
+  'Curso',
+  'Consultoria',
+  'Serviço/agência',
+  'SaaS/produto',
+  'Infoproduto',
+  'Produto físico',
+  'Ainda não vendo',
+]
+export const PUBLISH_PLATFORM_OPTIONS: readonly string[] = ['Instagram', 'LinkedIn', 'TikTok', 'YouTube', 'X', 'Threads']
+export const TOOL_OPTIONS: readonly string[] = [
+  'Notion',
+  'ChatGPT',
+  'Claude',
+  'CapCut',
+  'Canva',
+  'Figma',
+  'n8n',
+  'Make',
+  'Zapier',
+  'Hotmart',
+  'Kiwify',
+  'Stripe',
+  'HubSpot',
+  'Google Workspace',
+  'Airtable',
+]
+export const TONE_OPTIONS: readonly string[] = [
+  'Direto',
+  'Didático',
+  'Bem-humorado',
+  'Provocador',
+  'Inspirador',
+  'Técnico',
+  'Próximo/amigo',
+  'Sério/autoridade',
+]
+export const GOAL_OPTIONS: readonly string[] = ['Audiência', 'Autoridade', 'Leads', 'Vendas', 'Comunidade']
+export const ALWAYS_DO_SUGGESTIONS: readonly string[] = [
+  'Falar com exemplos reais',
+  'Ir direto ao ponto nos 3 primeiros segundos',
+  'Fechar com CTA',
+  'Mostrar a tela',
+]
+export const NEVER_DO_SUGGESTIONS: readonly string[] = [
+  'Palavrão',
+  'Prometer resultado garantido',
+  'Clickbait sem entregar',
+  'Falar mal de concorrente',
+  'Jargão sem explicar',
+]
+
+export const MARKET_LABELS: Record<Market, string> = { b2c: 'B2C', b2b: 'B2B', both: 'Ambos' }
+export const CTA_KIND_LABELS: Record<CtaKind, string> = {
+  link_bio: 'Link na bio',
+  dm_keyword: 'DM/palavra-chave',
+  site: 'Site',
+  whatsapp: 'WhatsApp',
+  follow: 'Seguir',
+}
+export const STAGE_LABELS: Record<Stage, string> = {
+  starting: 'Começando',
+  growing: 'Crescendo',
+  scaling: 'Escalando',
+  established: 'Consolidado',
+}
+export const WEEKLY_VIDEOS_LABELS: Record<WeeklyVideos, string> = {
+  '1': '1 por semana',
+  '2-3': '2–3 por semana',
+  '4-6': '4–6 por semana',
+  daily: 'Todo dia',
+}
+
+const text = (max: number) => z.string().max(max).nullable()
+const list = (max: number) => z.array(z.string().max(BUSINESS_LIMITS.item)).max(max)
+
+/** Patch parcial: só as chaves enviadas mudam; `null` limpa texto e enum. */
+export const BusinessProfilePatch = z
+  .object({
+    niche: text(BUSINESS_LIMITS.niche),
+    what_you_do: text(BUSINESS_LIMITS.what_you_do),
+    market: z.enum(MARKETS).nullable(),
+    offers: list(BUSINESS_LIMITS.offers),
+    cta_kind: z.enum(CTA_KINDS).nullable(),
+    cta_detail: text(BUSINESS_LIMITS.cta_detail),
+    publish_platforms: list(BUSINESS_LIMITS.publish_platforms),
+    tools: list(BUSINESS_LIMITS.tools),
+    audience: text(BUSINESS_LIMITS.audience),
+    pains: list(BUSINESS_LIMITS.pains),
+    desires: list(BUSINESS_LIMITS.desires),
+    pillars: list(BUSINESS_LIMITS.pillars),
+    tones: list(BUSINESS_LIMITS.tones),
+    goals: list(BUSINESS_LIMITS.goals),
+    always_do: list(BUSINESS_LIMITS.always_do),
+    never_do: list(BUSINESS_LIMITS.never_do),
+    stage: z.enum(STAGES).nullable(),
+    weekly_videos: z.enum(WEEKLY_VIDEOS).nullable(),
+    current_situation: text(BUSINESS_LIMITS.current_situation),
+    story: text(BUSINESS_LIMITS.story),
+  })
+  .partial()
+  .strict()
+export type BusinessProfilePatch = z.infer<typeof BusinessProfilePatch>
+
+export type BusinessProfile = {
+  niche: string | null
+  what_you_do: string | null
+  market: Market | null
+  offers: string[]
+  cta_kind: CtaKind | null
+  cta_detail: string | null
+  publish_platforms: string[]
+  tools: string[]
+  audience: string | null
+  pains: string[]
+  desires: string[]
+  pillars: string[]
+  tones: string[]
+  goals: string[]
+  always_do: string[]
+  never_do: string[]
+  stage: Stage | null
+  weekly_videos: WeeklyVideos | null
+  current_situation: string | null
+  story: string | null
+  updated_at: string | null
+}
+
+export const EMPTY_BUSINESS_PROFILE: BusinessProfile = {
+  niche: null,
+  what_you_do: null,
+  market: null,
+  offers: [],
+  cta_kind: null,
+  cta_detail: null,
+  publish_platforms: [],
+  tools: [],
+  audience: null,
+  pains: [],
+  desires: [],
+  pillars: [],
+  tones: [],
+  goals: [],
+  always_do: [],
+  never_do: [],
+  stage: null,
+  weekly_videos: null,
+  current_situation: null,
+  story: null,
+  updated_at: null,
+}
+
+/** Apara textos (vazio vira `null`) e listas (sem vazios, sem repetidos ignorando caixa; fica o primeiro). */
+export function normalizePatch(p: BusinessProfilePatch): BusinessProfilePatch {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(p)) {
+    if (typeof value === 'string') out[key] = value.trim() || null
+    else if (Array.isArray(value)) {
+      const seen = new Set<string>()
+      out[key] = value
+        .map((s: string) => s.trim())
+        .filter((s) => {
+          const k = s.toLowerCase()
+          if (!s || seen.has(k)) return false
+          seen.add(k)
+          return true
+        })
+    } else if (value !== undefined) out[key] = value
+  }
+  return out as BusinessProfilePatch
+}
+
+export function isBusinessProfileFilled(p: BusinessProfile): boolean {
+  return Boolean(p.what_you_do?.trim() && p.audience?.trim())
+}
+
+/** Markdown com os campos preenchidos, para o MCP e os prompts da pesquisa. */
+export function businessProfileToText(p: BusinessProfile): string {
+  const sections: [string, (string | null)[]][] = [
+    [
+      'Negócio',
+      [
+        line('Nicho', p.niche),
+        line('O que faz', p.what_you_do),
+        line('Mercado', p.market && MARKET_LABELS[p.market]),
+        line('Oferta', p.offers.join(', ')),
+        line('CTA principal', [p.cta_kind && CTA_KIND_LABELS[p.cta_kind], p.cta_detail].filter(Boolean).join(': ')),
+        line('Publica em', p.publish_platforms.join(', ')),
+        line('Ferramentas', p.tools.join(', ')),
+      ],
+    ],
+    [
+      'Público',
+      [
+        line('Quem é', p.audience),
+        line('Dores', p.pains.join('; ')),
+        line('Desejos', p.desires.join('; ')),
+        line('Pilares de conteúdo', p.pillars.join('; ')),
+      ],
+    ],
+    [
+      'Voz',
+      [
+        line('Tom', p.tones.join(', ')),
+        line('Objetivo do conteúdo', p.goals.join(', ')),
+        line('Sempre fazer', p.always_do.join('; ')),
+        line('Nunca fazer', p.never_do.join('; ')),
+      ],
+    ],
+    [
+      'Momento',
+      [
+        line('Fase', p.stage && STAGE_LABELS[p.stage]),
+        line('Vídeos por semana', p.weekly_videos && WEEKLY_VIDEOS_LABELS[p.weekly_videos]),
+        line('Situação atual', p.current_situation),
+        line('História e diferencial', p.story),
+      ],
+    ],
+  ]
+  const blocks = sections
+    .map(([title, lines]) => ({ title, lines: lines.filter((l): l is string => l !== null) }))
+    .filter((s) => s.lines.length > 0)
+    .map((s) => `## ${s.title}\n${s.lines.join('\n')}`)
+  return blocks.length > 0 ? blocks.join('\n\n') : 'Perfil de negócio não preenchido.'
+}
+
+function line(label: string, value: string | null | undefined): string | null {
+  const v = value?.trim()
+  return v ? `- ${label}: ${v}` : null
+}

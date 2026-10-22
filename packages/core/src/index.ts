@@ -1,5 +1,6 @@
 export * from './context.js'
 export * from './normalize.js'
+export * from './business-profile.js'
 export {
   ActionError,
   type ActionDeps,
