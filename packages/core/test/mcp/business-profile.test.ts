@@ -76,13 +76,17 @@ describe('get_workspace com perfil de negócio', () => {
     await call('update_business_profile', { tones: ['Direto'] }, a)
     const partial = await call('get_workspace', {}, a)
     expect(partial.structuredContent.business_profile).toMatchObject({ filled: false })
-    expect((partial.structuredContent.business_profile as { summary: string }).summary).toContain('Tom: Direto')
+    expect((partial.structuredContent.business_profile as { summary: string }).summary).toBe('Tom: Direto.')
 
-    await call('update_business_profile', { what_you_do: 'Mentoria', audience: 'Dentistas recém-formados' }, a)
+    await call(
+      'update_business_profile',
+      { what_you_do: 'Mentoria', audience: 'Dentistas recém-formados', pains: ['tempo'], cta_kind: 'link_bio' },
+      a,
+    )
     const after = await call('get_workspace', {}, a)
     const bp = after.structuredContent.business_profile as { filled: boolean; summary: string }
     expect(bp.filled).toBe(true)
-    expect(bp.summary).toContain('Dentistas recém-formados')
+    expect(bp.summary).toBe('Faz: Mentoria. Público: Dentistas recém-formados. Tom: Direto. CTA: Link na bio.')
     expect(after.content[0].text).toContain(
       'Perfil de negócio: preenchido — chame `get_business_profile` antes de criar ideias ou roteiros.',
     )

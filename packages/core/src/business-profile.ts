@@ -108,6 +108,8 @@ export const WEEKLY_VIDEOS_LABELS: Record<WeeklyVideos, string> = {
 
 const text = (max: number) => z.string().max(max).nullable()
 const list = (max: number) => z.array(z.string().max(BUSINESS_LIMITS.item)).max(max)
+const optionList = (max: number, options: readonly string[]) =>
+  list(max).describe(`Opções: ${options.join(', ')}. Use a grafia da opção; outro valor é aceito como texto livre.`)
 
 /** Patch parcial: só as chaves enviadas mudam; `null` limpa texto e enum. */
 export const BusinessProfilePatch = z
@@ -115,17 +117,17 @@ export const BusinessProfilePatch = z
     niche: text(BUSINESS_LIMITS.niche),
     what_you_do: text(BUSINESS_LIMITS.what_you_do),
     market: z.enum(MARKETS).nullable(),
-    offers: list(BUSINESS_LIMITS.offers),
+    offers: optionList(BUSINESS_LIMITS.offers, OFFER_OPTIONS),
     cta_kind: z.enum(CTA_KINDS).nullable(),
     cta_detail: text(BUSINESS_LIMITS.cta_detail),
-    publish_platforms: list(BUSINESS_LIMITS.publish_platforms),
-    tools: list(BUSINESS_LIMITS.tools),
+    publish_platforms: optionList(BUSINESS_LIMITS.publish_platforms, PUBLISH_PLATFORM_OPTIONS),
+    tools: optionList(BUSINESS_LIMITS.tools, TOOL_OPTIONS),
     audience: text(BUSINESS_LIMITS.audience),
     pains: list(BUSINESS_LIMITS.pains),
     desires: list(BUSINESS_LIMITS.desires),
     pillars: list(BUSINESS_LIMITS.pillars),
-    tones: list(BUSINESS_LIMITS.tones),
-    goals: list(BUSINESS_LIMITS.goals),
+    tones: optionList(BUSINESS_LIMITS.tones, TONE_OPTIONS),
+    goals: optionList(BUSINESS_LIMITS.goals, GOAL_OPTIONS),
     always_do: list(BUSINESS_LIMITS.always_do),
     never_do: list(BUSINESS_LIMITS.never_do),
     stage: z.enum(STAGES).nullable(),
@@ -185,15 +187,33 @@ export const EMPTY_BUSINESS_PROFILE: BusinessProfile = {
   updated_at: null,
 }
 
-/** Apara textos (vazio vira `null`) e listas (sem vazios, sem repetidos ignorando caixa; fica o primeiro). */
+/** Listas com opções fixas: o valor igual a uma opção (ignorando caixa) vira a opção canônica. */
+export const LIST_OPTIONS: Partial<Record<keyof BusinessProfilePatch, readonly string[]>> = {
+  offers: OFFER_OPTIONS,
+  publish_platforms: PUBLISH_PLATFORM_OPTIONS,
+  tools: TOOL_OPTIONS,
+  tones: TONE_OPTIONS,
+  goals: GOAL_OPTIONS,
+}
+
+function canonical(options: readonly string[] | undefined, s: string): string {
+  const k = s.toLowerCase()
+  return options?.find((o) => o.toLowerCase() === k) ?? s
+}
+
+/**
+ * Apara textos (vazio vira `null`) e listas (sem vazios, sem repetidos ignorando caixa; fica o primeiro). Nas
+ * listas com opções fixas, o item igual a uma opção ignorando caixa vira a opção; o resto fica como veio.
+ */
 export function normalizePatch(p: BusinessProfilePatch): BusinessProfilePatch {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(p)) {
     if (typeof value === 'string') out[key] = value.trim() || null
     else if (Array.isArray(value)) {
       const seen = new Set<string>()
+      const options = LIST_OPTIONS[key as keyof BusinessProfilePatch]
       out[key] = value
-        .map((s: string) => s.trim())
+        .map((s: string) => canonical(options, s.trim()))
         .filter((s) => {
           const k = s.toLowerCase()
           if (!s || seen.has(k)) return false
@@ -215,6 +235,26 @@ export function hasAnyBusinessField(p: BusinessProfile): boolean {
     if (key === 'niche' || key === 'updated_at') return false
     return Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v.trim() !== ''
   })
+}
+
+/** Resumo de um parágrafo (o que faz, público, tom e CTA preenchidos); `null` se nenhum deles está. */
+export function businessProfileSummary(p: BusinessProfile): string | null {
+  const cta = p.cta_kind
+    ? p.cta_detail?.trim()
+      ? `${CTA_KIND_LABELS[p.cta_kind]} (${p.cta_detail.trim()})`
+      : CTA_KIND_LABELS[p.cta_kind]
+    : p.cta_detail?.trim()
+  const fields: [string, string | null | undefined][] = [
+    ['Faz', p.what_you_do],
+    ['Público', p.audience],
+    ['Tom', p.tones.join(', ')],
+    ['CTA', cta],
+  ]
+  const parts = fields
+    .map(([label, v]) => [label, v?.trim().replace(/[.\s]+$/, '')] as const)
+    .filter(([, v]) => Boolean(v))
+    .map(([label, v]) => `${label}: ${v}.`)
+  return parts.length > 0 ? parts.join(' ') : null
 }
 
 /** Markdown com os campos preenchidos, para o MCP e os prompts da pesquisa. */

@@ -8,7 +8,7 @@ import { resolveToolCompany, type CompanyOption } from '../company.js'
 import { PROMPTS } from '../prompts.js'
 import { WORKSPACE_URI } from '../resources.js'
 import { fmtNumber, platformArg, toSaoPauloIso } from '../format.js'
-import { businessProfileToText, hasAnyBusinessField, isBusinessProfileFilled } from '../../business-profile.js'
+import { businessProfileSummary, hasAnyBusinessField, isBusinessProfileFilled } from '../../business-profile.js'
 import { readBusinessProfile } from '../../actions/business-profile.js'
 
 const accountStatus = z.enum(['active', 'not_found', 'paused'])
@@ -67,7 +67,7 @@ export const WorkspaceOutput = z.object({
   business_profile: z
     .object({
       filled: z.boolean().describe('O essencial está preenchido (o que a pessoa faz e o público).'),
-      summary: z.string().nullable().describe('O perfil de negócio em markdown; nulo se nada foi preenchido.'),
+      summary: z.string().nullable().describe('Resumo de um parágrafo (o que faz, público, tom e CTA); nulo se nada foi preenchido.'),
     })
     .describe('Perfil de negócio: leia inteiro com `get_business_profile` antes de criar ideias ou roteiros.'),
   playbooks: z
@@ -163,7 +163,9 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     const bp = await readBusinessProfile(tx, cid)
     const business_profile = {
       filled: isBusinessProfileFilled(bp),
-      summary: hasAnyBusinessField(bp) ? businessProfileToText({ ...bp, niche: null }) : null,
+      summary: hasAnyBusinessField(bp)
+        ? (businessProfileSummary(bp) ?? 'Perfil parcial: leia com `get_business_profile`.')
+        : null,
     }
 
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
