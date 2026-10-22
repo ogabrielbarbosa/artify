@@ -124,6 +124,16 @@ describe('LinkedIn: nome solto, wording e hook', () => {
     expect(res.content[0].text).not.toMatch(/ views, /)
   })
 
+  it('get_account_overview conta só a rede da conta, sem somar as outras da mesma pessoa', async () => {
+    await adminSql`insert into public.account_snapshot (company_id, account_id, captured_at, followers) values (${u.companyId}, ${igOwn}, now(), 1000)`
+    const ig = (await call('get_account_overview', { account: 'meuig', period_days: 365 }, u)).structuredContent as any
+    expect(ig.followers_end).toBe(1000)
+    expect(ig.posts).toBe(7)
+    const li = (await call('get_account_overview', { account: 'meu-li', platform: 'linkedin', period_days: 365 }, u)).structuredContent as any
+    expect(li.followers_end).toBe(4321)
+    expect(li.posts).toBe(7)
+  })
+
   it('get_account_overview do LinkedIn traz engajamento e não imprime views', async () => {
     const res = await call('get_account_overview', { account: 'meu-li', platform: 'linkedin', period_days: 365 }, u)
     const d = res.structuredContent as any

@@ -178,7 +178,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         posts: number
       }>(dsql`
         select followers_now, followers_start, views, likes, comments, posts
-        from public.dashboard_summary(${acc.id}::uuid, ${from}::timestamptz, ${to}::timestamptz)
+        from public.dashboard_summary(${acc.id}::uuid, ${from}::timestamptz, ${to}::timestamptz, ${acc.platform}::public.platform)
       `)
       const [m] = await tx.execute<{ median_views: string | null }>(dsql`
         select (percentile_cont(0.5) within group (order by p.views))::numeric as median_views
