@@ -16,11 +16,22 @@ export type CollectedItem = {
 
 export type SourceStats = Record<ResearchSource, { count: number; error?: string }>
 
+export type ResearchBusiness = {
+  whatYouDo: string | null
+  audience: string | null
+  pains: string[]
+  desires: string[]
+  pillars: string[]
+  goals: string[]
+  neverDo: string[]
+}
+
 export type ResearchContext = {
   niche: string | null
   accounts: { platform: string; displayName: string | null; bio: string | null; category: string | null }[]
   topics: string[]
   recentIdeaTitles: string[]
+  business: ResearchBusiness | null
 }
 
 export const ResearchPlan = z.object({

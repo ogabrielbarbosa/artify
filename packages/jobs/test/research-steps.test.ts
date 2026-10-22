@@ -5,6 +5,7 @@ import { RESEARCH_MAX_ITEMS } from '../src/config.js'
 import { collectSources } from '../src/research/collect.js'
 import { loadResearchContext } from '../src/research/context.js'
 import { addDays, saoPauloDate } from '../src/research/dates.js'
+import { evaluateResearch } from '../src/research/evaluate.js'
 import { planResearch } from '../src/research/plan.js'
 import type { ResearchContext } from '../src/research/types.js'
 import { endTestSql, fakeAI, fakeDeps, fakeReddit, fakeTrends, fixtureRedditPosts, fixtureRepos, fixtureTweets, testSql } from './fakes.js'
@@ -96,6 +97,23 @@ describe('loadResearchContext', () => {
     await insertAccount(u, { kind: 'own' })
     expect(await loadResearchContext(testSql(), u.companyId, TODAY)).toBeNull()
   })
+
+  it('context includes business profile', async () => {
+    const u = await newCompany()
+    await adminSql`update public.company set niche = 'ia' where id = ${u.companyId}`
+    await adminSql`insert into public.business_profile (company_id, what_you_do, pains) values (${u.companyId}, 'Ensino IA', '{tempo}')`
+    const ctx = (await loadResearchContext(testSql(), u.companyId, TODAY))!
+    expect(ctx.business?.whatYouDo).toBe('Ensino IA')
+    expect(ctx.business?.pains).toEqual(['tempo'])
+  })
+
+  it('empty profile when no row', async () => {
+    const u = await newCompany()
+    await adminSql`update public.company set niche = 'ia' where id = ${u.companyId}`
+    expect((await loadResearchContext(testSql(), u.companyId, TODAY))!.business).toBeNull()
+    await adminSql`insert into public.business_profile (company_id) values (${u.companyId})`
+    expect((await loadResearchContext(testSql(), u.companyId, TODAY))!.business).toBeNull()
+  })
 })
 
 const ctx: ResearchContext = {
@@ -103,7 +121,27 @@ const ctx: ResearchContext = {
   accounts: [{ platform: 'instagram', displayName: 'Doces da Ana', bio: 'Bolos caseiros', category: null }],
   topics: ['bolo de pote', 'ganache'],
   recentIdeaTitles: ['ideia antiga'],
+  business: null,
 }
+
+describe('prompts com o perfil de negócio', () => {
+  it('plan and evaluation prompts carry business lines', async () => {
+    const withBiz: ResearchContext = {
+      ...ctx,
+      business: { whatYouDo: null, audience: 'devs', pains: [], desires: [], pillars: [], goals: [], neverDo: ['clickbait'] },
+    }
+    const planFn = vi.fn(async () => ({ subreddits: [], x_queries: [], web_queries: [], language_note: '' }))
+    await planResearch(fakeAI({ structured: planFn as any }), withBiz, '2026-10-20')
+    const evalFn = vi.fn(async () => ({ ideas: [], also_noted: [], evaluated_count: 0, skipped_repeats: 0 }))
+    await evaluateResearch(fakeAI({ structured: evalFn as any }), withBiz, [])
+    for (const fn of [planFn, evalFn]) {
+      const text = (fn.mock.calls[0] as any[])[0].text as string
+      expect(text).toContain('- Público: devs')
+      expect(text).toContain('- Nunca fazer: clickbait')
+      expect(text).not.toContain('- O que faz:')
+    }
+  })
+})
 
 describe('planResearch', () => {
   it('envia nicho e tópicos e normaliza os subreddits', async () => {
