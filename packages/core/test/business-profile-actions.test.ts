@@ -1,0 +1,114 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, type Sql } from '@repo/db'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import {
+  ActionError,
+  EMPTY_BUSINESS_PROFILE,
+  getBusinessProfile,
+  updateBusinessProfile,
+  type ActionDeps,
+  type JobsPort,
+  type RequestContext,
+} from '../src/index.js'
+
+type U = { userId: string; companyId: string }
+
+let sql: Sql
+let deps: ActionDeps
+const created: string[] = []
+
+const noJobs = new Proxy({} as JobsPort, {
+  get: () => () => Promise.reject(new Error('perfil de negócio não enfileira')),
+})
+
+beforeAll(() => {
+  sql = createSql(databaseUrl)
+  deps = { sql, jobs: noJobs }
+})
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await sql.end()
+  await adminSql.end()
+})
+
+async function user(): Promise<U> {
+  const u = await createTestUser()
+  created.push(u.userId)
+  return u
+}
+
+const ctxOf = (u: U): RequestContext => ({
+  userId: u.userId,
+  companyId: u.companyId,
+  isPlatformAdmin: false,
+  actingAsAdmin: false,
+  origin: 'web',
+  originDetail: null,
+})
+
+async function expectActionError(p: Promise<unknown>, code: ActionError['code']) {
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e,
+  )
+  expect(err).toBeInstanceOf(ActionError)
+  expect((err as ActionError).code).toBe(code)
+}
+
+describe('business profile actions', () => {
+  it('empty profile when no row', async () => {
+    const u = await user()
+    expect(await getBusinessProfile(deps, ctxOf(u))).toEqual({ ...EMPTY_BUSINESS_PROFILE, niche: null })
+  })
+
+  it('creates row and returns it', async () => {
+    const u = await user()
+    const p = await updateBusinessProfile(deps, ctxOf(u), { what_you_do: 'Ensino IA', tones: ['Direto'] })
+    expect(p.what_you_do).toBe('Ensino IA')
+    expect(p.tones).toEqual(['Direto'])
+    expect(p.updated_at).not.toBeNull()
+    expect(await getBusinessProfile(deps, ctxOf(u))).toEqual(p)
+  })
+
+  it('keeps fields not in the patch', async () => {
+    const u = await user()
+    await updateBusinessProfile(deps, ctxOf(u), { what_you_do: 'A' })
+    const p = await updateBusinessProfile(deps, ctxOf(u), { audience: 'B' })
+    expect(p).toMatchObject({ what_you_do: 'A', audience: 'B' })
+  })
+
+  it('niche goes to company', async () => {
+    const u = await user()
+    const p = await updateBusinessProfile(deps, ctxOf(u), { niche: ' IA ' })
+    expect(p.niche).toBe('IA')
+    const [c] = await adminSql`select niche from public.company where id = ${u.companyId}`
+    expect(c?.niche).toBe('IA')
+    const rows = await adminSql`select 1 from public.business_profile where company_id = ${u.companyId}`
+    expect(rows).toHaveLength(0)
+  })
+
+  it('rejects empty and invalid patches', async () => {
+    const u = await user()
+    await expectActionError(updateBusinessProfile(deps, ctxOf(u), {}), 'invalid_body')
+    await expectActionError(updateBusinessProfile(deps, ctxOf(u), { stage: 'x' } as never), 'invalid_body')
+  })
+
+  it('isolated between companies', async () => {
+    const a = await user()
+    const b = await user()
+    await updateBusinessProfile(deps, ctxOf(a), { what_you_do: 'A' })
+    expect((await getBusinessProfile(deps, ctxOf(b))).what_you_do).toBeNull()
+  })
+
+  it('platform admin writes to the acting company', async () => {
+    const admin = await user()
+    const b = await user()
+    await makePlatformAdmin(admin.userId)
+    const ctx: RequestContext = { ...ctxOf(admin), companyId: b.companyId, isPlatformAdmin: true, actingAsAdmin: true }
+    await updateBusinessProfile(deps, ctx, { what_you_do: 'Do B' })
+    const rows = await adminSql`select company_id from public.business_profile where what_you_do = 'Do B'`
+    expect(rows.map((r) => r.company_id)).toEqual([b.companyId])
+    expect((await getBusinessProfile(deps, ctxOf(admin))).what_you_do).toBeNull()
+  })
+})
