@@ -1,3 +1,5 @@
 export * from './hash.js'
 export { renderSlideSvgs } from './render.js'
 export { layoutText, fitLadder } from './layout.js'
+export { avatarToPng, svgToJpeg } from './raster.js'
+export { jpegsToPdf } from './pdf.js'
