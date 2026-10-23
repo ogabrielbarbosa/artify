@@ -1,9 +1,7 @@
 # H — Editor de carrossel
 
-Data: 2026-10-23 · Status: spec escrito pelo agente do sub-projeto H, **aguardando
-revisão e aprovação do Gabriel** (ele não participou da conversa; as decisões
-abaixo são do agente, com o porquê, e as que são dele estão em "Decisões
-abertas").
+Data: 2026-10-23 · Status: **aprovado pelo Gabriel** (2026-10-23), com todas as
+recomendações das "Decisões abertas" (ver "Decisões do Gabriel, 2026-10-23").
 Depende de: E2 (`packages/render`, `carousel_render`, `render_carousel`) e D
 (`card_media`, bucket `card-media`), os dois já na `main`.
 Roadmap: [`2026-10-23-releitura-noe-roadmap-design.md`](2026-10-23-releitura-noe-roadmap-design.md)
@@ -445,7 +443,7 @@ feed. Evento de outra origem num campo que a pessoa está digitando agora: o
 rascunho local fica, o salvamento dela vence (último a escrever) e o feed mostra
 "Claude também mudou este slide" com "Ver a versão do Claude" (aplica a do servidor).
 Sem conexão MCP (nenhum grant em Apps conectados): a caixa "Peça ao seu
-assistente" leva a Conexões (link definido com F).
+assistente" leva a `/conexoes/assistente` (aba de Apps conectados, de F).
 
 **`/carrosseis/templates` e `/carrosseis/templates/[id]`.** Lista: Clássico e
 Tweet do sistema ("Duplicar para editar") e os da company (padrão marcado,
@@ -701,13 +699,24 @@ material por URL (Decisão aberta 4).
    rendem mais que os de texto), H2 pode vir junto, mas o plano fica com o dobro
    do tamanho.
 
+## Decisões do Gabriel, 2026-10-23
+
+Aprovou o spec com todas as recomendações:
+
+1. O `core` importa `@repo/render/fit` e o aviso de corte volta na hora da tool.
+2. Painel do card na pipeline com os slides só leitura (edição só no editor).
+3. Template só é criado e editado no app; o MCP lista e aplica.
+4. Material por URL no MCP fica para depois de H2.
+5. Item "Carrosséis" na sidebar, entre Pipeline e Conexões.
+6. H1 antes de H2; H2 só depois de H1 na `main`.
+
 ## Arquivos compartilhados (coordenação)
 
 | Arquivo | Com quem | O que H faz |
 |---|---|---|
 | `apps/web/src/components/shell/AppSidebar.tsx` | F (tira `/conectar`) | soma **uma** linha no `NAV` (`/carrosseis`, ícone `GalleryHorizontal`, `scoped: true`) depois de Pipeline; não reordena nada |
 | `apps/web/src/app/(app)/configuracoes/page.tsx` | G (form de negócio) | tira só o import e o `<CarouselStyleForm />`; o comentário da página perde "visual do carrossel" |
-| Link "conectar o assistente" no editor | F (estrutura de Conexões) | usa a rota que F definir para Apps conectados; até lá, `/conexoes` |
+| Link "conectar o assistente" no editor | F (estrutura de Conexões) | `/conexoes/assistente` (aba de Apps conectados de F) |
 | `packages/core/src/mcp/index.ts` (`TOOLS`), `prompts.ts`, playbooks `escrever_carrossel` e `escrever_post_linkedin`, `_regras.md` | todos que somam tool/prompt | bloco próprio de H; nos testes de contagem, quem chega depois soma por cima |
 | `packages/db/src/schema/domain.ts`, `apps/web/src/lib/database.types.ts` | todos | bloco de H; tipos regerados no fim |
 | `packages/jobs/src/{queues,boss,config}.ts` | — | só o payload do `render_carousel` (`templateId`) e a limpeza da `card_activity` |
