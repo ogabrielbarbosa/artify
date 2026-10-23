@@ -39,3 +39,20 @@ export {
 export { voiceGuide, type VoiceGuideJobData, type VoiceGuideResult } from './handlers/voice-guide.js'
 export { countTextPosts, voiceGuideDue } from './voice/due.js'
 export { VoiceGuideOutput } from './voice/schema.js'
+
+// D — conexão oficial e publicação
+export {
+  configureConnectionKeys,
+  connectionKeysConfigured,
+  ConnectionKeyError,
+  currentKeyId,
+  type TokenAad,
+} from './connections/crypto.js'
+export {
+  OAuthStateError,
+  signConnectionState,
+  signConnectionTicket,
+  verifyConnectionState,
+  verifyConnectionTicket,
+  type OAuthPayload,
+} from './connections/oauth-state.js'
