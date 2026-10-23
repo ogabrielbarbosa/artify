@@ -7,6 +7,7 @@ import { AccountSelect, type AccountOption } from '@/components/dashboard/Accoun
 import { FollowersChart } from '@/components/dashboard/FollowersChart'
 import { InitialCollection } from '@/components/dashboard/InitialCollection'
 import { MetricsRow } from '@/components/dashboard/MetricsRow'
+import { OfficialMetrics, officialPanelAccount } from '@/components/dashboard/OfficialMetrics'
 import { periodTexts } from '@/components/dashboard/Panel'
 import { PostingHeatmap } from '@/components/dashboard/PostingHeatmap'
 import { PostsPerformanceChart } from '@/components/dashboard/PostsPerformanceChart'
@@ -168,6 +169,8 @@ function Dashboard({
   const heatmap = usePostingHeatmap(companyId, accountId, range, platform)
   const rivalsSummary = useRivalsSummary(companyId, range, platform)
   const research = useDailyResearch(companyId, null)
+  // C2: painel oficial do Instagram só com a pessoa própria escolhida e a rede "Todas" ou Instagram.
+  const officialAccountId = officialPanelAccount(all, platform, isOwn)
   const followerDays = new Set((followers.data ?? []).map((p) => p.day)).size
 
   // LinkedIn não tem views: o ranking é o do score de engajamento (mesmo critério da Biblioteca "outlier").
@@ -225,6 +228,8 @@ function Dashboard({
           platform={platform}
           audience={showAudience ? audience.data : undefined}
         />
+
+        {officialAccountId && <OfficialMetrics companyId={companyId} accountId={officialAccountId} range={range} />}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_460px]">
           <FollowersChart

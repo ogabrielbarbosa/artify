@@ -352,3 +352,44 @@ export function useRivalsSummary(
     enabled: Boolean(companyId),
   })
 }
+
+// C2 — métricas oficiais do Instagram
+
+/** `official_summary` da conta própria do Instagram no período (insights oficiais, até 48h de atraso). */
+export type OfficialSummary = {
+  posts_with_data: number
+  reach: number | null
+  saves: number | null
+  shares: number | null
+  follows: number | null
+  profile_visits: number | null
+  median_reach: number | null
+  median_avg_watch_ms: number | null
+  last_captured_at: string | null
+}
+
+export function useOfficialSummary(
+  companyId: string,
+  accountId: string | null,
+  range: DashboardRange,
+): UseQueryResult<OfficialSummary | null> {
+  return useQuery({
+    queryKey: dashboardKey(companyId, 'official', accountId, ...rangeKey(range)),
+    queryFn: async () => {
+      const [row] = await rpc<Record<string, unknown>>('official_summary', { p_account_id: accountId, ...rangeArgs(range) })
+      if (!row) return null
+      return {
+        posts_with_data: num(row.posts_with_data) ?? 0,
+        reach: num(row.reach),
+        saves: num(row.saves),
+        shares: num(row.shares),
+        follows: num(row.follows),
+        profile_visits: num(row.profile_visits),
+        median_reach: num(row.median_reach),
+        median_avg_watch_ms: num(row.median_avg_watch_ms),
+        last_captured_at: (row.last_captured_at as string | null) ?? null,
+      }
+    },
+    enabled: Boolean(companyId && accountId),
+  })
+}
