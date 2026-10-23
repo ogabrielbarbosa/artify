@@ -69,3 +69,15 @@ export const BRIEF_TOP_POSTS = 5
 export const BRIEF_TOPICS_MAX = 8
 /** Tempo máximo `active` de `weekly_brief_company`. */
 export const BRIEF_EXPIRE_SECONDS = 600
+
+// B — configurar uma vez: guia de voz automático (spec 2026-10-23-b-configurar-uma-vez-design.md)
+/** Posts com texto, por rede, para a rede entrar no guia (e no total, para gerar o primeiro). */
+export const VOICE_GUIDE_MIN_POSTS = 5
+export const VOICE_GUIDE_POSTS_PER_PLATFORM = 30
+/** Posts novos desde a última geração que disparam outra. */
+export const VOICE_GUIDE_NEW_POSTS = 10
+/** Guia velho + ≥1 post novo → gera de novo. */
+export const VOICE_GUIDE_MAX_AGE_DAYS = 30
+/** Espera as outras análises da mesma coleta antes de gerar. */
+export const VOICE_GUIDE_DEBOUNCE_S = 900
+export const VOICE_GUIDE_MAX_CHARS = 4000

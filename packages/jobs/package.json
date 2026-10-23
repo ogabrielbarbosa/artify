@@ -13,7 +13,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node -e \"const f=require('node:fs');for(const d of ['analysis','research','brief'])f.cpSync('src/'+d+'/prompts','dist/'+d+'/prompts',{recursive:true})\"",
+    "build": "tsc -p tsconfig.build.json && node -e \"const f=require('node:fs');for(const d of ['analysis','research','brief','voice'])f.cpSync('src/'+d+'/prompts','dist/'+d+'/prompts',{recursive:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
