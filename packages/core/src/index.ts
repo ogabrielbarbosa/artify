@@ -41,6 +41,20 @@ export { ARCHETYPE_NAMES } from './research.js'
 export { deletePosts, reanalyzePosts, searchPosts, type PostSearchHit } from './actions/posts.js'
 export { HOOK_STRUCTURES, searchHooks, type HookRow } from './actions/hooks.js'
 export { getContentBriefs, saveContentBrief, type ContentBrief } from './actions/content-brief.js'
+// A — ciclo de aprendizado
+export {
+  CARD_RESULT_COLUMNS,
+  cardResultJoin,
+  getPipelineResults,
+  RESULT_MATURE_DAYS,
+  summarizeResults,
+  toCardResult,
+  type CardResult,
+  type CardResultRow,
+  type PipelineResults,
+  type ResultGroup,
+  type ResultRow,
+} from './actions/pipeline-results.js'
 export {
   updateCompany,
   updateProfile,
