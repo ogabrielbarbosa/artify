@@ -117,3 +117,18 @@ export const OFFICIAL_USAGE_STOP_PCT = 90
 export const OFFICIAL_PREFERRED_HOURS = 72
 export const OFFICIAL_INSIGHTS_EXPIRE_SECONDS = 15 * 60
 export const OFFICIAL_INSIGHTS_CONCURRENCY = 2
+
+// E — comentários e carrossel
+/** Leitura diária dos comentários (3h, uma hora antes da pesquisa do dia). */
+export const DAILY_COMMENTS_CRON = '0 3 * * *'
+/** Só os comentários dos posts publicados nestes dias. */
+export const COMMENTS_WINDOW_DAYS = 30
+/** Mídias pedidas ao `listRecentMedia` (filtradas pela janela). */
+export const COMMENTS_RECENT_MEDIA_LIMIT = 100
+/** Comentários por chamada de agrupamento ao Gemini. */
+export const COMMENTS_CLUSTER_BATCH = 300
+/** Comentário cru é apagado depois disto; as perguntas ficam. */
+export const COMMENTS_RETENTION_DAYS = 90
+export const COMMENTS_SCOPE = 'instagram_business_manage_comments'
+/** Teto de um `render_carousel` (8 slides levam ~2–4 s). */
+export const RENDER_EXPIRE_SECONDS = 300
