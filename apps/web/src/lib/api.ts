@@ -65,6 +65,17 @@ async function errorFrom(res: Response): Promise<ApiError> {
  * se continuar 401, manda para `/login?next=<rota atual>`.
  */
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
+  const res = await authed(path, init)
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
+
+/** Como `apiFetch`, mas devolve os bytes (ex.: a prévia JPEG do visual do carrossel). */
+export async function apiBlob(path: string, init: ApiInit = {}): Promise<Blob> {
+  return (await authed(path, init)).blob()
+}
+
+async function authed(path: string, init: ApiInit): Promise<Response> {
   // A company é a da hora da chamada: trocar de workspace durante o await não muda o destino.
   const companyId = init.companyId !== undefined ? init.companyId : actingCompanyId
   const supabase = getSupabaseBrowser()
@@ -83,6 +94,5 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
   }
 
   if (!res.ok) throw await errorFrom(res)
-  if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  return res
 }
