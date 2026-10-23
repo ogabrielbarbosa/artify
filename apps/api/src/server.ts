@@ -106,7 +106,7 @@ if (env.ENABLE_WORKERS) {
     ...(cardMedia ? { cardMedia } : {}),
   }
   await registerWorkers(boss, deps)
-  await scheduleCrons(boss)
+  await scheduleCrons(boss, deps)
 }
 
 const app = createApp({

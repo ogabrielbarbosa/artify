@@ -283,5 +283,19 @@ describe('pg-boss', () => {
 
   it('job_failed sem jobId (voice_guide automático) não quebra', async () => {
     await expect(onJobFailed(fakeDeps(), { companyId: crypto.randomUUID() }, 'retries_exhausted: x')).resolves.toBeUndefined()
+  it('D: crons de publicação só com conexões e mídia configuradas', async () => {
+    await createQueues(boss)
+    await scheduleCrons(boss)
+    let names = new Set((await boss.getSchedules()).map((x) => x.name))
+    for (const n of ['publish_due', 'refresh_connections', 'card_media_cleanup']) expect(names.has(n)).toBe(false)
+    const d = fakeDeps()
+    await scheduleCrons(boss, { connections: { sql: d.sql, now: d.now }, cardMedia: {} as never })
+    const schedules = new Map((await boss.getSchedules()).map((x) => [x.name, x]))
+    expect(schedules.get('publish_due')).toMatchObject({ cron: '*/5 * * * *', timezone: CRON_TZ })
+    expect(schedules.get('refresh_connections')).toMatchObject({ cron: '0 3 * * *' })
+    expect(schedules.get('card_media_cleanup')).toMatchObject({ cron: '30 3 * * *' })
+    await scheduleCrons(boss)
+    names = new Set((await boss.getSchedules()).map((x) => x.name))
+    expect(names.has('publish_due')).toBe(false)
   })
 })

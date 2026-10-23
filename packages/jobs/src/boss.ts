@@ -6,19 +6,27 @@ import {
   ANALYZE_HEARTBEAT_SECONDS,
   APIFY_QUEUE_EXPIRE_SECONDS,
   BRIEF_EXPIRE_SECONDS,
+  CARD_MEDIA_CLEANUP_CRON,
   CRON_TZ,
   DAILY_PROFILES_CRON,
   DAILY_RESEARCH_CRON,
   DAILY_SYNC_CRON,
   JOB_RETRY_LIMIT,
+  PUBLISH_DUE_CRON,
   PUBLISH_EXPIRE_SECONDS,
   PUBLISH_HEARTBEAT_SECONDS,
   PUBLISH_RETRY_LIMIT,
+  REFRESH_CONNECTIONS_CRON,
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
   WEEKLY_BRIEF_CRON,
   VOICE_GUIDE_DEBOUNCE_S,
 } from './config.js'
+import { refreshConnections } from './connections/refresh.js'
+import { cleanupCardMedia } from './handlers/card-media-cleanup.js'
+import { publishCard } from './publishing/publish-card.js'
+import { publishDue } from './publishing/publish-due.js'
+import { markPublishFailed, type PublishCardData } from './publishing/transitions.js'
 import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 import { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
@@ -223,6 +231,11 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work('weekly_brief', each(() => weeklyBrief(deps)))
   await boss.work<WeeklyBriefData>('weekly_brief_company', each((j) => weeklyBriefCompany(deps, j.data)))
   await boss.work<VoiceGuideJobData>('voice_guide', each(async (j) => void (await voiceGuide(deps, j.data))))
+  // D — conexão oficial e publicação. `publish_card` sobe sempre (sem config, o handler falha `not_configured`).
+  await boss.work<PublishCardData>('publish_card', each((j) => publishCard(deps, j.data)))
+  await boss.work('publish_due', each(async () => void (await publishDue(deps))))
+  await boss.work('refresh_connections', each(async () => void (await refreshConnections(deps))))
+  await boss.work('card_media_cleanup', each(async () => void (await cleanupCardMedia(deps))))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -237,6 +250,18 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     { includeMetadata: true },
     async (jobs) => {
       for (const j of jobs) await onJobFailed(deps, j.data, `retries_exhausted: ${sourceError(j)}`)
+  await boss.work<{ jobId: string; companyId?: string; postId?: string; cardId?: string }, void, { includeMetadata: true }>(
+    'job_failed',
+    { includeMetadata: true },
+    async (jobs) => {
+      for (const j of jobs) {
+        const error = `retries_exhausted: ${sourceError(j)}`
+        const { jobId, companyId, postId, cardId } = j.data
+        if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
+        // D: publicação que esgotou as tentativas (ainda `publishing` com o mesmo job).
+        if (cardId) await markPublishFailedFromJob(deps, cardId, jobId, sourceError(j))
+        await failJob(deps.sql, jobId, error)
+      }
     },
   )
 }
@@ -257,6 +282,40 @@ export async function onJobFailed(
 
 /** Rotinas diárias no fuso de São Paulo. */
 export async function scheduleCrons(boss: PgBoss): Promise<void> {
+/** `job_failed` de `publish_card`: processando demais vira `processing_timeout`; o resto, `retries_exhausted`. */
+export async function markPublishFailedFromJob(deps: Pick<JobDeps, 'sql'>, cardId: string, jobId: string, source: string) {
+  const slow = source.includes('still_processing')
+  await markPublishFailed(deps.sql, {
+    cardId,
+    jobId,
+    code: slow ? 'processing_timeout' : 'retries_exhausted',
+    message: slow
+      ? 'A rede demorou demais para processar a mídia; tente de novo'
+      : 'A publicação falhou depois de 3 tentativas; tente de novo',
+  })
+}
+
+const D_CRONS = ['publish_due', 'refresh_connections', 'card_media_cleanup'] as const
+
+/**
+ * Rotinas diárias no fuso de São Paulo. As de D (publicação, renovação de
+ * tokens, limpeza da mídia) só com `deps.connections` e `deps.cardMedia`.
+ */
+export async function scheduleCrons(boss: PgBoss, deps?: Pick<JobDeps, 'connections' | 'cardMedia'>): Promise<void> {
+  if (deps?.connections && deps.cardMedia) {
+    await boss.schedule('publish_due', PUBLISH_DUE_CRON, null, { tz: CRON_TZ })
+    await boss.schedule('refresh_connections', REFRESH_CONNECTIONS_CRON, null, { tz: CRON_TZ })
+    await boss.schedule('card_media_cleanup', CARD_MEDIA_CLEANUP_CRON, null, { tz: CRON_TZ })
+    console.log('crons de publicação agendados')
+  } else {
+    for (const name of D_CRONS) {
+      try {
+        await boss.unschedule(name)
+      } catch (err) {
+        if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
+      }
+    }
+  }
   await boss.schedule('daily_sync', DAILY_SYNC_CRON, null, { tz: CRON_TZ })
   await boss.schedule('daily_research', DAILY_RESEARCH_CRON, null, { tz: CRON_TZ })
   await boss.schedule('daily_profiles', DAILY_PROFILES_CRON, null, { tz: CRON_TZ })
