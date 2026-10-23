@@ -19,6 +19,7 @@ import {
   Shapes,
   Sparkles,
   Trash2,
+  TrendingUp,
   X,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -77,6 +78,7 @@ import { ImageFields } from './ImageFields'
 import { TextFields } from './TextFields'
 import { useCardSaver, type Draft, type SaveState } from './useCardSaver'
 import { STATUS_DOT } from './Column'
+import { CardResult } from './CardResult'
 import { PublishedPostPicker, type LinkedPost } from './PublishedPostPicker'
 import { ReelFields } from './ReelFields'
 import { ResearchField } from './ResearchField'
@@ -626,6 +628,15 @@ function EditorBody({
               </button>
             )}
           </dd>
+
+          {card?.publishedPost && linked?.id === card.publishedPost.id && (
+            <>
+              <PropLabel icon={TrendingUp}>Resultado</PropLabel>
+              <dd className="min-w-0">
+                <CardResult post={card.publishedPost} />
+              </dd>
+            </>
+          )}
 
           <PropLabel icon={Link2}>Post publicado</PropLabel>
           <dd className="flex min-w-0 flex-col items-start gap-1">
