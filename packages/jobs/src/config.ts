@@ -49,3 +49,23 @@ export const RESEARCH_PLAN_MAX = { xQueries: 14, webQueries: 3, subreddits: 6 }
 /** Ideias por pesquisa e tamanho do texto de cada item enviado à avaliação. */
 export const RESEARCH_MAX_IDEAS = 10
 export const RESEARCH_EVAL_BODY_MAX = 600
+
+// A — ciclo de aprendizado: brief semanal
+/** Segunda 5h (`CRON_TZ`), depois do `daily_sync` das 4h. */
+export const WEEKLY_BRIEF_CRON = '0 5 * * 1'
+/** Janela de posts do brief; vira o `period_days` gravado. */
+export const BRIEF_WINDOW_DAYS = 90
+/** Posts mais novos que isso ficam de fora (métrica ainda subindo). Mesmo valor de `RESULT_MATURE_DAYS` em `packages/core/src/actions/pipeline-results.ts`. */
+export const BRIEF_MATURE_DAYS = 14
+/** Posts maduros com outlier e análise vigente, por rede, para haver brief. */
+export const BRIEF_MIN_POSTS = 8
+/** Limiar do acerto (outlier ≥ 2×). */
+export const BRIEF_HIT = 2
+/** Brief manual mais novo que isso não é substituído pelo automático. */
+export const BRIEF_MANUAL_GRACE_DAYS = 7
+/** Posts do topo e do fundo mandados ao Gemini. */
+export const BRIEF_TOP_POSTS = 5
+/** Grupos de tema no brief (os de mais posts). */
+export const BRIEF_TOPICS_MAX = 8
+/** Tempo máximo `active` de `weekly_brief_company`. */
+export const BRIEF_EXPIRE_SECONDS = 600
