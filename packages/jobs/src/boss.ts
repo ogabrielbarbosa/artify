@@ -47,6 +47,7 @@ import { syncAccount } from './handlers/sync-account.js'
 import { syncProfile } from './handlers/sync-profile.js'
 import { weeklyBrief, weeklyBriefCompany, type WeeklyBriefData } from './handlers/weekly-brief.js'
 import { voiceGuide, type VoiceGuideJobData } from './handlers/voice-guide.js'
+import { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
 
@@ -89,6 +90,8 @@ const JOB_QUEUES = [
   'research_day',
   'reanalyze_post',
   'sync_profile',
+  // E — comentários e carrossel
+  'collect_comments',
 ] as const satisfies QueueName[]
 
 /**
@@ -255,6 +258,8 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     { localConcurrency: OFFICIAL_INSIGHTS_CONCURRENCY },
     each(async (j) => void (await officialInsights(deps, j.data))),
   )
+  // E — comentários e carrossel
+  await boss.work<CollectCommentsData>('collect_comments', each((j) => collectComments(deps, j.data)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',

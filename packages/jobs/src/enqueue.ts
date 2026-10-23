@@ -5,6 +5,7 @@ import type { AnalyzeUrlData } from './handlers/analyze-url.js'
 import type { ResearchJobData } from './handlers/research.js'
 import type { ReanalyzePostData } from './handlers/reanalyze-post.js'
 import type { VoiceGuideJobData } from './handlers/voice-guide.js'
+import type { CollectCommentsData } from './handlers/collect-comments.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 import { disconnectConnection } from './connections/store.js'
@@ -27,7 +28,7 @@ export async function enqueueJob(
 }
 
 // Só kinds que já têm fila: um kind novo no banco não vira envio sem a fila.
-type QueuedJob = { companyId: string; kind: Extract<JobKind, QueueName>; accountId?: string } & JobOrigin
+type QueuedJob = { companyId: string; kind: Extract<JobKind, QueueName>; accountId?: string; cardId?: string } & JobOrigin
 
 async function insertAndSend(
   deps: EnqueueDeps,
@@ -36,8 +37,8 @@ async function insertAndSend(
   payload: (jobId: string) => object,
 ): Promise<{ jobId: string }> {
   const [row] = await tx<{ id: string }[]>`
-    insert into public.job (company_id, kind, account_id, origin, origin_detail, created_by)
-    values (${job.companyId}, ${job.kind}, ${job.accountId ?? null}, ${job.origin}, ${job.originDetail}, ${job.createdBy})
+    insert into public.job (company_id, kind, account_id, card_id, origin, origin_detail, created_by)
+    values (${job.companyId}, ${job.kind}, ${job.accountId ?? null}, ${job.cardId ?? null}, ${job.origin}, ${job.originDetail}, ${job.createdBy})
     returning id
   `
   const jobId = row!.id
@@ -138,6 +139,60 @@ export function enqueueVoiceGuide(deps: EnqueueDeps, a: { companyId: string } & 
   }))
 }
 
+// E — comentários e carrossel
+
+/**
+ * Como `enqueueJob`, mas um índice único parcial garante um job ativo só
+ * (`queued`/`running`) por conta ou card: na violação (clique duplo, duas
+ * abas), devolve o job que já está na fila com `existing: true`.
+ */
+async function enqueueDeduped(
+  deps: EnqueueDeps,
+  job: QueuedJob,
+  constraint: string,
+  findActive: () => Promise<string | undefined>,
+  payload: (jobId: string) => object,
+): Promise<{ jobId: string; existing: boolean }> {
+  const active = await findActive()
+  if (active) return { jobId: active, existing: true }
+  try {
+    const { jobId } = await enqueueJob(deps, job, payload)
+    return { jobId, existing: false }
+  } catch (err) {
+    if (uniqueConstraintOf(err) !== constraint) throw err
+    const again = await findActive()
+    if (!again) throw err
+    return { jobId: again, existing: true }
+  }
+}
+
+function uniqueConstraintOf(err: unknown): string | undefined {
+  for (let e: unknown = err; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
+    const o = e as { code?: unknown; constraint_name?: unknown }
+    if (o.code === '23505') return typeof o.constraint_name === 'string' ? o.constraint_name : undefined
+  }
+  return undefined
+}
+
+/** `collect_comments` da conta (um ativo por conta). */
+export function enqueueCollectComments(
+  deps: EnqueueDeps,
+  a: { companyId: string; accountId: string } & JobOrigin,
+): Promise<{ jobId: string; existing: boolean }> {
+  return enqueueDeduped(
+    deps,
+    { ...a, kind: 'collect_comments' },
+    'job_collect_comments_active_key',
+    async () => {
+      const [r] = await deps.sql<{ id: string }[]>`
+        select id from public.job where account_id = ${a.accountId} and kind = 'collect_comments'
+          and status in ('queued', 'running') limit 1`
+      return r?.id
+    },
+    (jobId): CollectCommentsData => ({ jobId, companyId: a.companyId, accountId: a.accountId }),
+  )
+}
+
 /**
  * As `enqueue*` ligadas a uma conexão e a uma fila. Tem a forma do
  * `JobsPort` do `@repo/core`, que este pacote não importa: quem liga os dois
@@ -159,5 +214,7 @@ export function createJobsPort(deps: EnqueueDeps) {
     requestPublish: (a: Parameters<typeof requestPublish>[1]) => requestPublish(deps, a),
     schedulePublish: (a: Parameters<typeof schedulePublish>[1]) => schedulePublish(deps.sql, a),
     cancelPublish: (a: Parameters<typeof cancelPublish>[1]) => cancelPublish(deps.sql, a),
+    // E — comentários e carrossel
+    enqueueCollectComments: (a: Parameters<typeof enqueueCollectComments>[1]) => enqueueCollectComments(deps, a),
   }
 }

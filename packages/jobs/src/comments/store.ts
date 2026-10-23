@@ -73,13 +73,14 @@ export async function mediaState(sql: Sql, accountId: string): Promise<Map<strin
 
 export async function saveMediaState(
   sql: Sql,
-  a: { companyId: string; accountId: string; media: IgMedia; postId: string | null },
+  a: { companyId: string; accountId: string; media: IgMedia; postId: string | null; at?: Date },
 ): Promise<void> {
+  const at = (a.at ?? new Date()).toISOString()
   await sql`
     insert into public.comment_media_state (account_id, media_id, company_id, shortcode, post_id, comments_count, collected_at)
     values (${a.accountId}, ${a.media.id}, ${a.companyId}, ${a.media.shortcode || null}, ${a.postId},
-      ${a.media.commentsCount}, now())
+      ${a.media.commentsCount}, ${at})
     on conflict (account_id, media_id) do update set
       shortcode = excluded.shortcode, post_id = coalesce(excluded.post_id, public.comment_media_state.post_id),
-      comments_count = excluded.comments_count, collected_at = now()`
+      comments_count = excluded.comments_count, collected_at = excluded.collected_at`
 }

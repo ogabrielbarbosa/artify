@@ -26,6 +26,8 @@ export const QUEUES = {
   // C2 — métricas oficiais do Instagram
   daily_official_insights: 'daily_official_insights',
   official_insights: 'official_insights',
+  // E — comentários e carrossel
+  collect_comments: 'collect_comments',
 } as const
 
 export type QueueName = keyof typeof QUEUES

@@ -33,6 +33,7 @@ export {
   enqueueSync,
   enqueueSyncProfile,
   enqueueVoiceGuide,
+  enqueueCollectComments,
   type EnqueueDeps,
 } from './enqueue.js'
 // B — configurar uma vez: guia de voz
@@ -106,3 +107,7 @@ export {
   type OfficialInsightsData,
   type OfficialInsightsResult,
 } from './handlers/official-insights.js'
+// E — comentários e carrossel
+export { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
+export { clusterComments, CommentClusters } from './comments/cluster.js'
+export { authorHash, discardReason, normalizeKeyword, type DiscardReason } from './comments/filter.js'
