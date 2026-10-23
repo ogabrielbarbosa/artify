@@ -39,6 +39,12 @@ const Profile = z.object({
 
 const Person = z.object({ creator_id: z.string(), display_name: z.string() })
 
+// A — ciclo de aprendizado: card parado há mais de 7 dias numa coluna aberta.
+export const STALE_CARD_DAYS = 7
+export const STALE_ITEMS_MAX = 5
+const OpenStatus = z.enum(['idea', 'script', 'ready'])
+const OPEN_STATUS_PT = { idea: 'ideia', script: 'roteiro', ready: 'pronto' } as const
+
 export const WorkspaceOutput = z.object({
   company: z.object({ id: z.string(), name: z.string(), niche: z.string().nullable() }),
   platforms: z.array(platformArg).describe('Redes com pelo menos uma conta cadastrada.'),
@@ -71,8 +77,25 @@ export const WorkspaceOutput = z.object({
     })
     .describe('Perfil de negócio: leia inteiro com `get_business_profile` antes de criar ideias ou roteiros.'),
   content_briefs: z
-    .array(z.object({ platform: platformArg, created_at: z.string() }))
+    .array(
+      z.object({
+        platform: platformArg,
+        created_at: z.string(),
+        automatic: z.boolean().describe('Brief semanal gerado pelo autor.ai (`true`) ou guardado numa conversa (`false`).'),
+      }),
+    )
     .describe('Redes com brief de desempenho guardado (o mais recente de cada): leia com `get_content_brief` antes de ideias e roteiros.'),
+  stale_cards: z
+    .object({
+      count: z.number().int(),
+      threshold_days: z.number().int(),
+      items: z.array(
+        z.object({ id: z.string(), title: z.string(), status: OpenStatus, platform: platformArg, days_stale: z.number().int() }),
+      ),
+    })
+    .describe(
+      'Cards em ideia/roteiro/pronto sem edição há mais de 7 dias (os planejados para o futuro não contam); até 5, do mais antigo ao mais novo. Pergunte antes de mexer.',
+    ),
   playbooks: z
     .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
     .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
@@ -172,10 +195,27 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     }
 
     const briefs = await tx
-      .selectDistinctOn([schema.contentBrief.platform], { platform: schema.contentBrief.platform, createdAt: schema.contentBrief.createdAt })
+      .selectDistinctOn([schema.contentBrief.platform], {
+        platform: schema.contentBrief.platform,
+        createdAt: schema.contentBrief.createdAt,
+        originDetail: schema.contentBrief.originDetail,
+      })
       .from(schema.contentBrief)
       .where(eq(schema.contentBrief.companyId, cid))
       .orderBy(schema.contentBrief.platform, desc(schema.contentBrief.createdAt))
+
+    // Usa o índice parcial pipeline_card_open_updated_idx (company_id, updated_at).
+    const staleWhere = dsql`c.company_id = ${cid}::uuid and c.status in ('idea', 'script', 'ready')
+      and c.updated_at < now() - make_interval(days => ${STALE_CARD_DAYS})
+      and (c.planned_for is null or c.planned_for < now())`
+    const [staleCount] = await tx.execute<{ n: number }>(dsql`select count(*)::int as n from public.pipeline_card c where ${staleWhere}`)
+    const staleItems = await tx.execute<{ id: string; title: string; status: z.infer<typeof OpenStatus>; platform: 'instagram' | 'linkedin'; days_stale: number }>(dsql`
+      select c.id, c.title, c.status, c.platform,
+        floor(extract(epoch from now() - c.updated_at) / 86400)::int as days_stale
+      from public.pipeline_card c
+      where ${staleWhere}
+      order by c.updated_at asc, c.id
+      limit ${STALE_ITEMS_MAX}`)
 
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
     const ownPerson = creators.find((c) => c.kind === 'own')
@@ -230,7 +270,16 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       })),
       pipeline,
       business_profile,
-      content_briefs: briefs.map((b) => ({ platform: b.platform, created_at: toSaoPauloIso(b.createdAt)! })),
+      content_briefs: briefs.map((b) => ({
+        platform: b.platform,
+        created_at: toSaoPauloIso(b.createdAt)!,
+        automatic: b.originDetail === 'weekly_brief',
+      })),
+      stale_cards: {
+        count: staleCount?.n ?? 0,
+        threshold_days: STALE_CARD_DAYS,
+        items: [...staleItems].map(({ id, title, status, platform, days_stale }) => ({ id, title, status, platform, days_stale })),
+      },
       playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
     }
   })
@@ -263,6 +312,14 @@ export function summarizeWorkspace(w: Workspace): string {
   lines.push(`Jobs em andamento: ${w.jobs_in_progress.length}.`)
   const p = w.pipeline
   lines.push(`Pipeline: ${p.idea} ideias, ${p.script} roteiros, ${p.ready} prontos, ${p.published} publicados.`)
+  const stale = w.stale_cards
+  const oldest = stale.items[0]
+  if (stale.count > 0 && oldest) {
+    lines.push(
+      `Cards parados há mais de ${stale.threshold_days} dias: ${stale.count} (o mais antigo: "${oldest.title}" em ${OPEN_STATUS_PT[oldest.status]} há ${oldest.days_stale} d). ` +
+        'Pergunte se a pessoa quer retomar, adaptar ou apagar; não mexa sem o "sim".',
+    )
+  }
   lines.push(
     w.business_profile.filled
       ? 'Perfil de negócio: preenchido — chame `get_business_profile` antes de criar ideias ou roteiros.'

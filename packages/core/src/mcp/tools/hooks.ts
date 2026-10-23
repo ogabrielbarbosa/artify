@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { getContentBriefs, saveContentBrief } from '../../actions/content-brief.js'
+import { getContentBriefs, saveContentBrief, type ContentBrief } from '../../actions/content-brief.js'
 import { HOOK_SOURCES, HOOK_STRUCTURES, HOOKS_MAX_LIMIT, searchHooks, type HookRow } from '../../actions/hooks.js'
 import type { ToolDef } from '../define.js'
 import { platformArg, toSaoPauloIso } from '../format.js'
@@ -94,13 +94,26 @@ const Brief = z.object({
   body: z.string(),
   period_days: z.number().nullable(),
   created_at: z.string(),
+  automatic: z.boolean().describe('Gerado sozinho pelo autor.ai às segundas (`true`) ou guardado numa conversa (`false`).'),
 })
-const toBrief = (b: { platform: 'instagram' | 'linkedin'; body: string; periodDays: number | null; createdAt: Date }) => ({
+const toBrief = (b: ContentBrief) => ({
   platform: b.platform,
   body: b.body,
   period_days: b.periodDays,
   created_at: toSaoPauloIso(b.createdAt)!,
+  automatic: b.originDetail === WEEKLY_BRIEF_DETAIL,
 })
+
+const WEEKLY_BRIEF_DETAIL = 'weekly_brief'
+const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+
+/** "(automático, de segunda 26/10)" ou "(guardado na conversa em 22/10)", no dia de São Paulo. */
+function briefOriginLabel(b: z.infer<typeof Brief>): string {
+  const dm = `${b.created_at.slice(8, 10)}/${b.created_at.slice(5, 7)}`
+  if (!b.automatic) return `(guardado na conversa em ${dm})`
+  const weekday = WEEKDAYS[new Date(`${b.created_at.slice(0, 10)}T12:00:00Z`).getUTCDay()]
+  return `(automático, de ${weekday} ${dm})`
+}
 
 const SaveBriefInput = z.object({
   platform: platformArg.describe('Rede do brief: `instagram` ou `linkedin`.'),
@@ -145,7 +158,7 @@ export const getContentBriefTool: ToolDef<typeof GetBriefInput, typeof GetBriefO
   async handler(ctx, args, tc) {
     const briefs = (await getContentBriefs(tc.deps, ctx, args.platform)).map(toBrief)
     const summary = briefs.length
-      ? briefs.map((b) => `## ${b.platform} (${b.created_at.slice(0, 10)})\n\n${b.body}`).join('\n\n')
+      ? briefs.map((b) => `## ${b.platform} (${b.created_at.slice(0, 10)}) ${briefOriginLabel(b)}\n\n${b.body}`).join('\n\n')
       : 'Nenhum brief de desempenho guardado. Rode o playbook `analisar_meu_conteudo` e guarde o brief no fim.'
     return { summary, data: { briefs } }
   },

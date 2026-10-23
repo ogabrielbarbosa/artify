@@ -12,6 +12,7 @@ const unit = (i: number) => `[${Array.from({ length: 1536 }, (_, k) => (k === i 
 let target: { id: string; spoken_hook: string }
 // A biblioteca é global e outros pacotes testam em paralelo: a busca semântica usa linhas próprias.
 const MARK = `hook-teste-core-${Date.now()}`
+const created: string[] = []
 
 beforeAll(async () => {
   sql = createSql(databaseUrl)
@@ -30,7 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await adminSql`delete from public.hook_library where spoken_hook like ${`${MARK}%`}`
-  await deleteTestUsers([u.userId, other.userId])
+  await deleteTestUsers([u.userId, other.userId, ...created])
   await sql.end()
   await adminSql.end()
 })
@@ -84,6 +85,23 @@ describe('content brief', () => {
     const none = await call('get_content_brief', {}, other)
     expect((none.structuredContent as any).briefs).toEqual([])
     expect(none.content[0].text).toMatch(/analisar_meu_conteudo/)
+  })
+
+  it('get_content_brief diz se o brief é automático ou da conversa', async () => {
+    const x = await createTestUser({ companyName: `Brief auto ${Date.now()}` })
+    created.push(x.userId)
+    await adminSql`
+      insert into public.content_brief (company_id, platform, body, origin, origin_detail, created_at)
+      values (${x.companyId}, 'instagram', 'auto', 'automation', 'weekly_brief', '2026-10-26T08:00:00-03:00'),
+             (${x.companyId}, 'linkedin', 'manual', 'mcp', 'Claude', '2026-10-22T10:00:00-03:00')`
+    const res = await makeCaller(sql)('get_content_brief', {}, x)
+    const briefs = (res.structuredContent as any).briefs as any[]
+    expect(briefs.map((b) => [b.platform, b.automatic])).toEqual([
+      ['instagram', true],
+      ['linkedin', false],
+    ])
+    expect(res.content[0].text).toContain('(automático, de segunda 26/10)')
+    expect(res.content[0].text).toContain('(guardado na conversa em 22/10)')
   })
 
   it('get_workspace diz quais redes têm brief', async () => {

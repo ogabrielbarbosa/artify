@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers, makePlatformAdmin, creatorFor } from '@repo/db/testing'
 import { ActionError, type ActionDeps, type JobsPort } from '../../src/index.js'
+import { card } from '../results-fixtures.js'
 import { clientLabel, getWorkspace, resolveToolCompany, summarizeWorkspace, runTool, TOOLS, type ToolContext } from '../../src/mcp/index.js'
 
 type U = { userId: string; companyId: string }
@@ -278,5 +279,72 @@ describe('get_workspace', () => {
     expect(data.playbooks.map((p) => p.name)).toContain('desenvolver_ideia')
     expect(data.playbooks[0]).toEqual({ name: expect.any(String), title: expect.any(String), when_to_use: expect.any(String) })
     expect(summarizeWorkspace(data)).toContain('Playbooks (chame `get_playbook`): ')
+  })
+})
+
+// A — ciclo de aprendizado: card parado e origem do brief.
+describe('stale_cards e brief automático', () => {
+  const ctxOf = (u: U, companyId = u.companyId, admin = false) => ({
+    userId: u.userId,
+    companyId,
+    isPlatformAdmin: admin,
+    actingAsAdmin: admin,
+    origin: 'mcp' as const,
+    originDetail: null,
+  })
+
+  it('conta parados há mais de 7 dias (fora publicado, planejado no futuro e recente), até 5, mais antigo primeiro', async () => {
+    const u = await user('Parados')
+    for (const [i, d] of [10, 12, 14, 16, 18].entries()) await card(u.companyId, { title: `Parado ${i}`, status: 'idea', updatedDaysAgo: d })
+    const oldest = await card(u.companyId, { title: 'Mais antigo', status: 'script', updatedDaysAgo: 20 })
+    await card(u.companyId, { title: 'Publicado', status: 'published', updatedDaysAgo: 30 })
+    await card(u.companyId, { title: 'Agendado', status: 'ready', updatedDaysAgo: 30, plannedInDays: 14 })
+    const missed = await card(u.companyId, { title: 'Data perdida', status: 'script', updatedDaysAgo: 9, plannedInDays: -2 })
+    await card(u.companyId, { title: 'Recente', status: 'idea', updatedDaysAgo: 3 })
+
+    const data = await getWorkspace(deps, ctxOf(u))
+    expect(data.stale_cards.count).toBe(7)
+    expect(data.stale_cards.threshold_days).toBe(7)
+    expect(data.stale_cards.items).toHaveLength(5)
+    expect(data.stale_cards.items[0]).toEqual({ id: oldest, title: 'Mais antigo', status: 'script', platform: 'instagram', days_stale: 20 })
+    const titles = data.stale_cards.items.map((c) => c.title)
+    for (const t of ['Publicado', 'Agendado', 'Recente']) expect(titles).not.toContain(t)
+    const missedList = (await getWorkspace(deps, ctxOf(u))).stale_cards
+    expect(missedList.count).toBe(7) // "Data perdida" conta (9 dias, planned_for no passado)
+    expect(missed).toBeTruthy()
+    expect(summarizeWorkspace(data)).toContain(
+      'Cards parados há mais de 7 dias: 7 (o mais antigo: "Mais antigo" em roteiro há 20 d). Pergunte se a pessoa quer retomar, adaptar ou apagar; não mexa sem o "sim".',
+    )
+    const text = summarizeWorkspace(data)
+    expect(text.indexOf('Cards parados')).toBe(text.indexOf('Pipeline:') + text.slice(text.indexOf('Pipeline:')).indexOf('\n') + 1)
+  })
+
+  it('sem parados: count 0 e nenhuma linha no texto', async () => {
+    const u = await user('Sem parados')
+    await card(u.companyId, { title: 'Novo', status: 'idea' })
+    const data = await getWorkspace(deps, ctxOf(u))
+    expect(data.stale_cards).toEqual({ count: 0, threshold_days: 7, items: [] })
+    expect(summarizeWorkspace(data)).not.toContain('Cards parados')
+  })
+
+  it('superadmin numa company não vê os parados de outra', async () => {
+    const a = await user('Parados A')
+    const b = await user('Parados B')
+    await card(b.companyId, { title: 'Do B', status: 'idea', updatedDaysAgo: 30 })
+    await makePlatformAdmin(a.userId)
+    const data = await getWorkspace(deps, ctxOf(a, a.companyId, true))
+    expect(data.stale_cards.count).toBe(0)
+  })
+
+  it('content_briefs[].automatic', async () => {
+    const u = await user('Briefs')
+    await adminSql`
+      insert into public.content_brief (company_id, platform, body, origin, origin_detail)
+      values (${u.companyId}, 'instagram', 'auto', 'automation', 'weekly_brief'), (${u.companyId}, 'linkedin', 'manual', 'mcp', 'Claude')`
+    const data = await getWorkspace(deps, ctxOf(u))
+    expect(data.content_briefs.map((b) => [b.platform, b.automatic])).toEqual([
+      ['instagram', true],
+      ['linkedin', false],
+    ])
   })
 })
