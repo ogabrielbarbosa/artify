@@ -46,7 +46,7 @@ export async function publishSetup(o: {
   const u = await newCompany()
   const accountId = await insertAccount(u, { platform, handle: platform === 'instagram' ? 'ogabarbosa' : 'gabriel-li' })
   const connectionId =
-    o.connect === false ? null : await insertConnection(u, accountId, platform, { externalUserId: o.externalUserId ?? `ig-${randomUUID()}` })
+    o.connect === false ? null : await insertConnection(u, accountId, platform, { externalUserId: o.externalUserId ?? (platform === 'instagram' ? `ig-${randomUUID()}` : '782bbtaQ') })
   const content = o.content ?? (platform === 'instagram' ? { caption: 'Legenda do reel\n\n#ia' } : { hook: 'Gancho', body: 'Corpo' })
   const [c] = await adminSql<{ id: string }[]>`
     insert into pipeline_card (company_id, title, platform, format, content, status, origin)

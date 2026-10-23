@@ -1,6 +1,7 @@
 import { sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema, type Platform, type Sql } from '@repo/db'
 import type { Post, Profile } from '@repo/integrations'
+import { linkPublishedCards } from '../publishing/link.js'
 
 const excluded = (column: string) => dsql.raw(`excluded.${column}`)
 /** Métrica nula no re-fetch (ex.: curtidas ocultadas) não apaga o último valor conhecido. */
@@ -92,6 +93,8 @@ export async function upsertPosts(
         shares: post.shares,
       })),
     )
+    // D: post da conta própria publicado pelo autor.ai (LinkedIn) se liga ao card pelo texto e pela hora.
+    await linkPublishedCards(tx, { companyId: a.companyId, accountId: a.accountId, platform: a.platform })
     return result
   })
 }

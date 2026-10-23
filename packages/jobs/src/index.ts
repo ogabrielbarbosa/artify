@@ -93,3 +93,4 @@ export {
   type PublishErrorCode,
 } from './publishing/transitions.js'
 export { publishCard, PublishFailure, type PublisherCtx, type PublishResult } from './publishing/publish-card.js'
+export { linkPublishedCards } from './publishing/link.js'
