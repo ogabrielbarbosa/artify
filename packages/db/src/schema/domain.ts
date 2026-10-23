@@ -588,3 +588,46 @@ export const contentBrief = pgTable(
   },
   (t) => [unique().on(t.companyId, t.id), index('content_brief_company_platform_idx').on(t.companyId, t.platform, t.createdAt.desc())],
 )
+
+// D — conexão oficial e publicação
+// Espelho de supabase/migrations/20261024000400_conexoes.sql. A view
+// platform_connection_public não entra no Drizzle (o web lê pelo PostgREST).
+export const platformConnection = pgTable(
+  'platform_connection',
+  {
+    ...common(),
+    platform: platform('platform').notNull(),
+    accountId: uuid('account_id').notNull(),
+    externalUserId: text('external_user_id').notNull(),
+    appScopedUserId: text('app_scoped_user_id'),
+    username: text('username'),
+    displayName: text('display_name'),
+    scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),
+    tokenCiphertext: text('token_ciphertext'),
+    tokenKeyId: text('token_key_id'),
+    refreshTokenCiphertext: text('refresh_token_ciphertext'),
+    expiresAt: timestamp('expires_at', tz),
+    refreshExpiresAt: timestamp('refresh_expires_at', tz),
+    lastRefreshedAt: timestamp('last_refreshed_at', tz),
+    status: text('status', { enum: ['active', 'expired', 'revoked', 'error'] }).notNull().default('active'),
+    revokedReason: text('revoked_reason', { enum: ['user', 'provider', 'data_deletion'] }),
+    lastError: text('last_error'),
+    lastErrorAt: timestamp('last_error_at', tz),
+    revokedAt: timestamp('revoked_at', tz),
+    connectedBy: uuid('connected_by').references(() => profile.id, { onDelete: 'set null' }),
+    connectedAt: timestamp('connected_at', tz).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+    ...originColumns(),
+  },
+  (t) => [
+    unique('platform_connection_company_platform_key').on(t.companyId, t.platform),
+    unique('platform_connection_company_id_id_key').on(t.companyId, t.id),
+    foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
+      'cascade',
+    ),
+    index('platform_connection_status_expires_idx').on(t.status, t.expiresAt),
+    index('platform_connection_app_scoped_idx').on(t.platform, t.appScopedUserId),
+    index('platform_connection_account_id_idx').on(t.accountId),
+    index('platform_connection_external_user_idx').on(t.platform, t.externalUserId),
+  ],
+)
