@@ -65,3 +65,13 @@ test('pipeline: card do LinkedIn adaptado para o Instagram vira irmão com chip 
   await expect(chips).toHaveCount(2)
   expect((await chips.allTextContents()).sort()).toEqual(['também no Instagram · Ideia', 'também no LinkedIn · Ideia'])
 })
+
+// A — ciclo de aprendizado
+test('pipeline: card parado mostra o selo e o publicado mostra o multiplicador', async ({ page }) => {
+  await page.goto('/pipeline')
+  const stale = cardIn(column(page, 'Roteiro'), f.cards.stale)
+  await expect(stale.getByText('parado há 10 d')).toBeVisible()
+  const published = cardIn(column(page, 'Publicado'), f.cards.published)
+  await expect(published.getByText(/\d+,\d×/)).toBeVisible()
+  await expect(published.getByLabel('Views')).toBeVisible()
+})

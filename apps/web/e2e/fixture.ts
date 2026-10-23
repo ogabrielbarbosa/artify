@@ -33,6 +33,9 @@ export function seedFixture(prefix: string) {
       dragMe: 'Três erros na primeira consulta',
       fromResearch: 'Agente de vídeo da pesquisa',
       otherCompany: 'Pauta da outra marca',
+      // A — ciclo de aprendizado: card sem edição há 10 dias e card publicado medido.
+      stale: 'Roteiro esquecido',
+      published: 'Bastidores do estúdio',
     },
   }
 }

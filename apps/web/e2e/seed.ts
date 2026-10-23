@@ -328,23 +328,27 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
     {
       status: 'published',
       format: 'reel',
-      title: 'Bastidores do estúdio',
+      title: f.cards.published,
       source_type: 'free',
-      published_post_id: ownPosts[29],
+      // #22 (16 dias): maduro e com base, o quadro mostra o multiplicador.
+      published_post_id: ownPosts[22],
       content: reel('Um dia no estúdio'),
       origin: 'web',
       origin_detail: null,
     },
+    // Card parado: o quadro mostra "parado há 10 d".
+    { status: 'script', format: 'reel', title: f.cards.stale, source_type: 'free', content: reel('Esquecido'), origin: 'web', origin_detail: null, updated_days_ago: 10 },
   ]
   for (const [i, card] of cards.entries()) {
     await tx`
       insert into public.pipeline_card (
         company_id, status, format, title, source_type, source_post_id, source_research_idea_id, content,
-        published_post_id, position, origin, origin_detail, created_by
+        published_post_id, position, origin, origin_detail, created_by, created_at, updated_at
       ) values (
         ${c}, ${card.status}, ${card.format}, ${card.title}, ${card.source_type},
         ${card.source_post_id ?? null}, ${card.source_research_idea_id ?? null}, ${tx.json(card.content)},
-        ${card.published_post_id ?? null}, ${i + 1}, ${card.origin}, ${card.origin_detail}, ${u.id}
+        ${card.published_post_id ?? null}, ${i + 1}, ${card.origin}, ${card.origin_detail}, ${u.id},
+        now() - make_interval(days => ${card.updated_days_ago ?? 0}), now() - make_interval(days => ${card.updated_days_ago ?? 0})
       )`
   }
 }
