@@ -74,6 +74,8 @@ import { useWorkspace } from '@/lib/workspace'
 import { SourceLink } from '@/components/library/ResearchIdeaCard'
 import { AdaptDialog } from './AdaptDialog'
 import { MediaSection } from './MediaSection'
+import { RenderSection, renderableCard } from './RenderSection'
+import { useCarouselStyle } from '@/lib/queries/carousel'
 import { PublishBlock } from './PublishBlock'
 import type { CardMediaItem } from '@/lib/queries/card-media'
 import { useNetworks } from '@/lib/queries/networks'
@@ -260,6 +262,7 @@ function EditorBody({
   const router = useRouter()
   const { companyId } = useWorkspace()
   const networks = useNetworks(companyId)
+  const carouselStyle = useCarouselStyle(companyId)
   const [mediaItems, setMediaItems] = useState<CardMediaItem[]>([])
   const create = useCreateCard()
   const update = useUpdateCard()
@@ -690,6 +693,20 @@ function EditorBody({
           </CarouselFields>
         )}
         {format === 'document' && <DocumentFields content={content as DocumentContent} onChange={changeContent} />}
+        {renderableCard(platform, format) && (
+          <RenderSection
+            companyId={companyId}
+            cardId={savedId}
+            platform={platform}
+            format={format}
+            content={{
+              slides: (content as CarouselContent).slides ?? [],
+              cta: (content as CarouselContent).cta ?? null,
+            }}
+            publishStatus={card?.publish_status}
+            style={carouselStyle.data}
+          />
+        )}
         {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
         {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}
 
