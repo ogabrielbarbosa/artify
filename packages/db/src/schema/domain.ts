@@ -37,8 +37,11 @@ export const cardSource = pgEnum('card_source', ['own', 'rival', 'reference', 'r
 export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded', 'failed'])
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
 export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
+// D — publicação (20261024000402_publicacao.sql)
+export const cardPublishStatus = pgEnum('card_publish_status', ['none', 'scheduled', 'publishing', 'published', 'failed'])
 
 // Lista única de kinds (roadmap da releitura do Noe, item 7): a mesma em toda migration que recria job_kind_check.
+// Lista única (roadmap, alinhamento 7): a mesma em toda migration que recria o `job_kind_check` (B, D e E).
 export const jobKinds = [
   'ingest_account',
   'sync_account',
@@ -188,7 +191,7 @@ export const job = pgTable(
     unique().on(t.companyId, t.id),
     check(
       'job_kind_check',
-      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day')`,
+      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day', 'voice_guide', 'publish_card', 'collect_comments', 'render_carousel')`,
     ),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
       'set null',
@@ -417,9 +420,26 @@ export const pipelineCard = pgTable(
     position: doublePrecision('position').notNull().default(0),
     updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
     ...originColumns(),
+    // D — publicação: só o JobsPort (conexão privilegiada) escreve.
+    publishStatus: cardPublishStatus('publish_status').notNull().default('none'),
+    autoPublish: boolean('auto_publish').notNull().default(false),
+    publishError: text('publish_error'),
+    publishErrorCode: text('publish_error_code'),
+    externalContainerId: text('external_container_id'),
+    publishState: jsonb('publish_state').notNull().default({}),
+    publishLeaseUntil: timestamp('publish_lease_until', tz),
+    publishJobId: uuid('publish_job_id'),
+    publishRequestedBy: uuid('publish_requested_by').references(() => profile.id, { onDelete: 'set null' }),
+    publishRequestedAt: timestamp('publish_requested_at', tz),
+    publishedAt: timestamp('published_at', tz),
+    publishedExternalId: text('published_external_id'),
+    publishedUrl: text('published_url'),
   },
   (t) => [
     unique().on(t.companyId, t.id),
+    foreignKey({ columns: [t.companyId, t.publishJobId], foreignColumns: [job.companyId, job.id] }).onDelete('set null'),
+    check('pipeline_card_scheduled_check', sql`publish_status <> 'scheduled' or (auto_publish and planned_for is not null)`),
+    index('pipeline_card_scheduled_idx').on(t.plannedFor).where(sql`publish_status = 'scheduled'`),
     foreignKey({ columns: [t.companyId, t.sourcePostId], foreignColumns: [post.companyId, post.id] }).onDelete(
       'set null',
     ),
