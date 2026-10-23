@@ -558,8 +558,10 @@ export function useReanalyzePosts(): UseMutationResult<{ jobIds: string[] }, Api
 /** Card da pipeline como a api devolve (Drizzle, camelCase); só o que as telas usam daqui. */
 export type ApiPipelineCard = { id: string; title: string; format: CardFormat; status: string }
 
-type CardSourceBase = { title: string; format: CardFormat; platform: Platform }
+type CardSourceBase = { title: string; format: CardFormat; platform: Platform; research?: string }
 export type CardSourceInput =
+  // E — card sem fonte (ex.: pergunta do público), com a pesquisa em `research`.
+  | (CardSourceBase & { sourcePostId?: never; sourceRedditPostId?: never; sourceResearchIdeaId?: never })
   | (CardSourceBase & { sourcePostId: string; sourceRedditPostId?: never; sourceResearchIdeaId?: never })
   | (CardSourceBase & { sourceRedditPostId: string; sourcePostId?: never; sourceResearchIdeaId?: never })
   | (CardSourceBase & { sourceResearchIdeaId: string; sourcePostId?: never; sourceRedditPostId?: never })

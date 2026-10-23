@@ -21,6 +21,7 @@ import {
   type WebDailyResearch,
 } from '@/lib/queries/research'
 import { useWorkspace } from '@/lib/workspace'
+import { AudienceQuestions } from './AudienceQuestions'
 import { ResearchIdeaCard, SourceLink, type ResearchIdea } from './ResearchIdeaCard'
 
 /** Ordem das fontes no cabeçalho. */
@@ -130,7 +131,18 @@ function AlsoNoted({ items }: { items: WebDailyResearch['also_noted'] }) {
 }
 
 /** "Criar card" a partir de uma ideia: escolhe a rede e o formato (o mesmo par do "Adaptar") e cria. */
-function CreateCardDialog({ idea, onOpenChange }: { idea: ResearchIdea | null; onOpenChange: (open: boolean) => void }) {
+/** O que vira card: uma ideia da pesquisa do dia ou uma pergunta do público (E). */
+export type CardSeed = { key: string; title: string; research?: string; sourceResearchIdeaId?: string }
+
+export function CreateCardDialog({
+  seed,
+  onOpenChange,
+  onCreated,
+}: {
+  seed: CardSeed | null
+  onOpenChange: (open: boolean) => void
+  onCreated?: (card: { id: string }) => Promise<void> | void
+}) {
   const router = useRouter()
   const { toast } = useToast()
   const create = useCreateCardFromSource()
@@ -145,9 +157,13 @@ function CreateCardDialog({ idea, onOpenChange }: { idea: ResearchIdea | null; o
   }
 
   async function submit() {
-    if (!idea) return
+    if (!seed) return
     try {
-      const card = await create.mutateAsync({ title: idea.title, platform, format, sourceResearchIdeaId: idea.id })
+      const base = { title: seed.title, platform, format, ...(seed.research ? { research: seed.research } : {}) }
+      const card = await create.mutateAsync(
+        seed.sourceResearchIdeaId ? { ...base, sourceResearchIdeaId: seed.sourceResearchIdeaId } : base,
+      )
+      await onCreated?.(card)
       router.push(`/pipeline?card=${encodeURIComponent(card.id)}`)
     } catch {
       toast({ title: 'Não deu para criar o card', description: 'Tente de novo em instantes.', tone: 'error' })
@@ -156,10 +172,10 @@ function CreateCardDialog({ idea, onOpenChange }: { idea: ResearchIdea | null; o
 
   return (
     <Modal
-      open={idea !== null}
+      open={seed !== null}
       onOpenChange={onOpenChange}
       title="Criar card"
-      description={idea ? `Um card em Ideia com o título "${idea.title}".` : undefined}
+      description={seed ? `Um card em Ideia com o título "${seed.title}".` : undefined}
       footer={
         <>
           <ModalClose asChild>
@@ -287,9 +303,17 @@ export function DailyResearch({ day, onDay }: { day?: string; onDay: (day: strin
         </div>
       )}
       {failed && <Alert tone="error" title="A última pesquisa falhou" description={researchErrorLabel(failed.error)} />}
-      {body}
+      {/* E — perguntas do público: coluna direita no desktop, abaixo das ideias no celular. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0">{body}</div>
+        <AudienceQuestions companyId={companyId} />
+      </div>
       {/* `key`: cada ideia abre o seletor do zero, na rede do seletor global. */}
-      <CreateCardDialog key={creating?.id ?? 'none'} idea={creating} onOpenChange={(open) => !open && setCreating(null)} />
+      <CreateCardDialog
+        key={creating?.id ?? 'none'}
+        seed={creating ? { key: creating.id, title: creating.title, sourceResearchIdeaId: creating.id } : null}
+        onOpenChange={(open) => !open && setCreating(null)}
+      />
     </div>
   )
 }
