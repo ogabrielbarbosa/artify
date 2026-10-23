@@ -63,3 +63,20 @@ de `{ imageUrls }`). Regravar: `APIFY_TOKEN=... LI_HANDLE=<handle> pnpm --filter
 Dados inventados; só os nomes de campo e a estrutura do HTML seguem os reais. Regravar:
 `APIFY_TOKEN=... TWEET_QUERY="claude code min_faves:100" pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts`
 (grava `tweets-search.json` e `github-trending.html` e termina).
+
+## Instagram oficial: insights (C2, sintético)
+
+Em `official/`, com os nomes de campo reais da Instagram API with Instagram Login:
+`ig-profile-stats.json` (`/me` com `followers_count`, `follows_count`, `media_count`),
+`ig-insights-reel.json` e `ig-insights-feed.json` (`/{media-id}/insights`, forma `values[0].value`;
+o do reel não traz `reels_skip_rate`, para o caso de métrica ausente), `ig-insights-total-value.json`
+(forma `total_value.value`), `ig-error-80002.json` (limite de chamadas da conta) e
+`ig-error-100-unsupported.json` (métrica sem suporte para a mídia). Os headers de uso
+(`X-Business-Use-Case-Usage`, `X-App-Usage`) são montados nos testes. Para gravar reais
+(nunca em teste; a Meta não cobra):
+
+```bash
+IG_OFFICIAL_TOKEN=... pnpm --filter @repo/integrations exec tsx scripts/record-fixtures.ts
+```
+
+Sobrescreve `ig-profile-stats`, `ig-media-list` e os dois `ig-insights-*`.

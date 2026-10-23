@@ -414,6 +414,45 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
 - Meta e LinkedIn nunca são chamados em teste (fixtures em
   `packages/integrations/fixtures/official/`).
 
+### Métricas oficiais do Instagram (C2)
+
+Spec `docs/superpowers/specs/2026-10-23-c-metricas-de-evolucao-design.md` (seção C2, com a janela de 30 dias
+do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e escopo
+`instagram_business_manage_insights`.
+
+- **Job:** `daily_official_insights` às 4h (só com o Instagram oficial configurado) enfileira
+  `official_insights` por conta (`exclusive`, `singletonKey = accountId`, sem linha em `job`). O handler
+  (`packages/jobs/src/handlers/official-insights.ts`) usa `JobDeps.connections.instagram.client(token)` e
+  `getConnectionToken`: `getProfileStats` grava `account_snapshot` com `source = 'official'`;
+  `listRecentMedia(ig_user_id, 50)` dentro de `OFFICIAL_WINDOW_DAYS` (30; aviso no log quando vem cheio);
+  cada reel/post de feed já na biblioteca (por company + conta + shortcode) ganha `post_snapshot` `official`
+  (reach, saves, reposts, follows, profile_visits, avg/total watch em ms, skip_rate) e o post fica com
+  views/likes/comments/shares oficiais e `official_metrics_at`. Um oficial por post e por dia de SP (retry
+  só refaz o que faltou). `auth`/`permission` → `reportConnectionFailure`; `rate_limited` ou cota ≥ 90%
+  (headers, `usage()`) para a conta por hoje; mídia `invalid`/`not_found` é pulada; `transient` lança no fim.
+- **Oficial vence o Apify:** `upsertPosts` não sobrescreve as métricas do post com oficial de menos de 72 h
+  (`OFFICIAL_PREFERRED_HOURS`); o snapshot do Apify segue sendo gravado (`source = 'apify'`).
+  `post_growth` (devolve `source`) prefere o Apify no marco 1 e o oficial nos outros; `followers_daily`/
+  `followers_series` preferem o oficial dentro do dia.
+- **Leitura:** view `post_latest_official` (`security_invoker`; contrato que o brief de A pode ler) e
+  `official_summary(conta, de, até)`. MCP: `get_post.official` (segundos; métricas que o formato não tem vêm
+  `not_exposed_by_platform`), `source` nos `snapshots` e em `growth.points`; `get_account_overview.official`
+  e `followers_source`. Web: painel "Instagram oficial" no dashboard (ou o convite para `/conectar/redes`) e
+  "Métricas oficiais" no detalhe do post; o gráfico do post mostra um ponto por dia preferindo o oficial.
+- Cliente: `getProfileStats`, `getMediaInsights` e `usage()` no bloco C2 de `createInstagramOfficial`;
+  `MEDIA_METRICS`/`parseInsights`/`parseUsage` em `official/instagram-insights.ts`. Meta nunca é chamada em
+  teste (fixtures `fixtures/official/ig-*`; gravar reais com `IG_OFFICIAL_TOKEN=...` no `record-fixtures.ts`).
+
+### Pendente antes de produção (C2)
+
+- Migrations `20261024000600_insights_oficiais.sql` e `20261024000601_fonte_preferida.sql`
+  (`supabase db push`) antes do merge em `main` e do redeploy de api, mcp e web: só somam (a 0601 recria
+  `post_growth` com a coluna `source` a mais e reescreve funções com a mesma assinatura).
+- Na manhã seguinte ao deploy, com a conta do Gabriel conectada:
+  `select source, count(*) from post_snapshot where captured_at > now() - interval '1 day' group by 1`
+  mostra linhas `official`, e o `get_post` de um reel traz `official`.
+- Gravar fixtures reais (`IG_OFFICIAL_TOKEN`) e conferir os nomes das métricas e o formato dos headers de uso.
+
 ### Pendente antes de produção (D)
 
 - Migrations `20261024000400..0404` (`supabase db push`; só somam; a 0403 recria a `week_quota` de B

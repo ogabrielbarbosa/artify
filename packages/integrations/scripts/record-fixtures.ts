@@ -6,6 +6,39 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { runActor } from '../src/apify/client.js'
 
+// Modo Instagram oficial (C2): IG_OFFICIAL_TOKEN=<token de usuário do Instagram> grava ig-profile-stats,
+// ig-media-list e os insights de um reel e de um post de feed em fixtures/official/ e termina.
+// Só grava: nunca roda em teste. O token não entra em nenhum arquivo.
+const IG_OFFICIAL_TOKEN = process.env.IG_OFFICIAL_TOKEN
+if (IG_OFFICIAL_TOKEN) {
+  const { createInstagramOfficial } = await import('../src/official/instagram.js')
+  const { MEDIA_METRICS, mediaMetricsFor } = await import('../src/official/instagram-insights.js')
+  const oOut = new URL('../fixtures/official/', import.meta.url)
+  const oSave = (name: string, data: unknown) => {
+    writeFileSync(new URL(`${name}.json`, oOut), JSON.stringify(data, null, 2) + '\n')
+    console.log('gravado', name)
+  }
+  const ig = createInstagramOfficial(IG_OFFICIAL_TOKEN)
+  const stats = await ig.request<Record<string, unknown>>('GET', '/me', {
+    fields: 'user_id,username,name,followers_count,follows_count,media_count',
+  })
+  oSave('ig-profile-stats', stats)
+  const list = await ig.request<{ data?: Record<string, unknown>[] }>('GET', `/${String(stats.user_id)}/media`, {
+    fields: 'id,shortcode,permalink,timestamp,caption,media_type,media_product_type,thumbnail_url,media_url',
+    limit: 25,
+  })
+  oSave('ig-media-list', list)
+  const media = list.data ?? []
+  const kind = (m: Record<string, unknown>) =>
+    mediaMetricsFor({ mediaType: String(m.media_type), mediaProductType: (m.media_product_type as string | null) ?? null })
+  const reel = media.find((m) => kind(m) === MEDIA_METRICS.REELS)
+  const feed = media.find((m) => kind(m) === MEDIA_METRICS.FEED)
+  if (reel) oSave('ig-insights-reel', await ig.request('GET', `/${String(reel.id)}/insights`, { metric: MEDIA_METRICS.REELS.join(',') }))
+  if (feed) oSave('ig-insights-feed', await ig.request('GET', `/${String(feed.id)}/insights`, { metric: MEDIA_METRICS.FEED.join(',') }))
+  console.log('uso da cota:', ig.usage())
+  process.exit(0)
+}
+
 const token = process.env.APIFY_TOKEN
 if (!token) throw new Error('APIFY_TOKEN é obrigatório')
 
