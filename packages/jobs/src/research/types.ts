@@ -34,6 +34,8 @@ export type ResearchContext = {
   business: ResearchBusiness | null
   /** Brief de desempenho mais recente de cada rede (`content_brief`): o que funciona na conta. */
   briefs?: { platform: string; body: string }[]
+  /** E — perguntas abertas do público (até 10, sem elogio, últimos 30 dias). */
+  audienceQuestions?: { text: string; kind: string; mentions: number }[]
 }
 
 export const ResearchPlan = z.object({

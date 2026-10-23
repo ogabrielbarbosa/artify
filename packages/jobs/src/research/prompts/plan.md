@@ -32,6 +32,8 @@ Nomes sem `r/`, em minúsculas. Prefira comunidades onde pessoas de verdade disc
 
 ## web_queries: 3 buscas de notícia
 
+Quando houver perguntas do público ("Perguntas do seu público"), pelo menos 2 das buscas do X e 1 de notícia procuram o que responde a elas.
+
 Buscas para o Google sobre novidades do nicho, sempre com a data do dia coberto (ou o mês e o ano) no texto, por exemplo: `[nicho] novidades [data]`, `[nicho] lançamento OR anúncio [mês ano]`, `[produto 1] OR [produto 2] atualização [data]`.
 
 ## language_note

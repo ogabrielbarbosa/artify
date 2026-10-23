@@ -49,3 +49,15 @@ export function briefLines(briefs: { platform: string; body: string }[] | undefi
   if (!briefs?.length) return "O que funciona na conta: (sem brief de desempenho)";
   return ["O que funciona na conta (brief de desempenho):", ...briefs.map((b) => `### ${b.platform}\n${b.body.trim()}`)].join("\n");
 }
+
+// E — comentários e carrossel
+const AUDIENCE_LABEL: Record<string, string> = { question: "pergunta", request: "pedido", objection: "objeção", praise: "elogio" };
+
+/** Bloco das perguntas abertas do público (comentários dos últimos 30 dias) para o plano e a avaliação. */
+export function audienceLines(q: { text: string; kind: string; mentions: number }[] | undefined): string {
+  if (!q?.length) return "Perguntas do seu público: (sem comentários lidos)";
+  return [
+    "Perguntas do seu público (comentários dos últimos 30 dias):",
+    ...q.map((x) => `- [${AUDIENCE_LABEL[x.kind] ?? x.kind}] ${x.text} (${x.mentions} ${x.mentions === 1 ? "menção" : "menções"})`),
+  ].join("\n");
+}

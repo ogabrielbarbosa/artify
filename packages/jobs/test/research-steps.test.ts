@@ -7,6 +7,7 @@ import { loadResearchContext } from '../src/research/context.js'
 import { addDays, saoPauloDate } from '../src/research/dates.js'
 import { evaluateResearch } from '../src/research/evaluate.js'
 import { planResearch } from '../src/research/plan.js'
+import { audienceLines } from '../src/research/business.js'
 import type { ResearchContext } from '../src/research/types.js'
 import { endTestSql, fakeAI, fakeDeps, fakeReddit, fakeTrends, fixtureRedditPosts, fixtureRepos, fixtureTweets, testSql } from './fakes.js'
 import { created, db, insertAccount, newCompany } from './helpers.js'
@@ -363,5 +364,51 @@ describe('collectSources', () => {
     expect(stats.x.count).toBe(120)
     expect(xs[0]!.metrics.likes).toBe(149)
     expect(Math.min(...xs.map((i) => i.metrics.likes!))).toBe(30)
+  })
+})
+
+// E — perguntas do público na pesquisa do dia
+describe('perguntas do público', () => {
+  it('loadResearchContext traz até 10 abertas, sem elogio, dos últimos 30 dias, por menções e curtidas', async () => {
+    const u = await newCompany()
+    await adminSql`update public.company set niche = 'ia' where id = ${u.companyId}`
+    const q = (text: string, o: { kind?: string; status?: string; mentions?: number; likes?: number; days?: number } = {}) => adminSql`
+      insert into audience_question (company_id, platform, text, kind, mentions, likes, first_seen, last_seen, status)
+      values (${u.companyId}, 'instagram', ${text}, ${o.kind ?? 'question'}, ${o.mentions ?? 1}, ${o.likes ?? 0},
+        now() - make_interval(days => ${o.days ?? 1}), now() - make_interval(days => ${o.days ?? 1}), ${o.status ?? 'open'})`
+    for (let i = 1; i <= 12; i++) await q(`Pergunta ${i}`, { mentions: i, likes: i === 5 ? 99 : 0 })
+    await q('Pergunta empatada', { mentions: 5, likes: 0 })
+    await q('Elogio', { kind: 'praise', mentions: 50 })
+    await q('Descartada', { status: 'dismissed', mentions: 50 })
+    await q('Antiga', { mentions: 50, days: 31 })
+    const ctx = (await loadResearchContext(testSql(), u.companyId, '2026-10-20'))!
+    expect(ctx.audienceQuestions!.map((x) => x.text)).toEqual([
+      'Pergunta 12', 'Pergunta 11', 'Pergunta 10', 'Pergunta 9', 'Pergunta 8', 'Pergunta 7', 'Pergunta 6',
+      'Pergunta 5', 'Pergunta empatada', 'Pergunta 4',
+    ])
+    expect(ctx.audienceQuestions![0]).toEqual({ text: 'Pergunta 12', kind: 'question', mentions: 12 })
+  })
+
+  it('audienceLines e o bloco nos dois prompts', async () => {
+    expect(audienceLines([])).toBe('Perguntas do seu público: (sem comentários lidos)')
+    expect(audienceLines(undefined)).toBe('Perguntas do seu público: (sem comentários lidos)')
+    const lines = audienceLines([
+      { text: 'Como conectar no WhatsApp?', kind: 'question', mentions: 12 },
+      { text: 'Faz um vídeo sobre MCP', kind: 'request', mentions: 3 },
+      { text: 'Não funciona no grátis', kind: 'objection', mentions: 1 },
+    ])
+    expect(lines).toBe(
+      'Perguntas do seu público (comentários dos últimos 30 dias):\n- [pergunta] Como conectar no WhatsApp? (12 menções)\n- [pedido] Faz um vídeo sobre MCP (3 menções)\n- [objeção] Não funciona no grátis (1 menção)',
+    )
+    const withQ: ResearchContext = { ...ctx, audienceQuestions: [{ text: 'Como conectar no WhatsApp?', kind: 'question', mentions: 12 }] }
+    const planFn = vi.fn(async () => ({ subreddits: [], x_queries: [], web_queries: [], language_note: '' }))
+    await planResearch(fakeAI({ structured: planFn as any }), withQ, '2026-10-20')
+    const evalFn = vi.fn(async () => ({ ideas: [], also_noted: [], evaluated_count: 0, skipped_repeats: 0 }))
+    await evaluateResearch(fakeAI({ structured: evalFn as any }), withQ, [])
+    for (const fn of [planFn, evalFn]) {
+      expect(((fn.mock.calls[0] as any[])[0].text as string)).toContain('- [pergunta] Como conectar no WhatsApp? (12 menções)')
+    }
+    expect(((planFn.mock.calls[0] as any[])[0].system as string)).toContain('pelo menos 2 das buscas do X e 1 de notícia')
+    expect(((evalFn.mock.calls[0] as any[])[0].system as string)).toContain('pergunta do público com 3+ menções')
   })
 })

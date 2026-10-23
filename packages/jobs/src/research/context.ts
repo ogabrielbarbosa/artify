@@ -52,6 +52,13 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     .where(eq(schema.contentBrief.companyId, companyId))
     .orderBy(schema.contentBrief.platform, desc(schema.contentBrief.createdAt))
 
+  // E — perguntas do público (comentários lidos pela conexão oficial).
+  const audience = await sql<{ text: string; kind: string; mentions: number }[]>`
+    select text, kind, mentions from public.audience_question
+    where company_id = ${companyId} and status = 'open' and kind <> 'praise' and last_seen > now() - interval '30 days'
+    order by mentions desc, likes desc, last_seen desc
+    limit 10`
+
   const niche = co?.niche?.trim() || null
   // `post_analysis` é versionado por modelo: um post pode aparecer duas vezes. Vale a análise mais recente (a 1ª da ordenação).
   const latest = new Map<string, (typeof analyses)[number]>()
@@ -65,5 +72,6 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     recentIdeaTitles: [...new Set(recent.map((r) => r.title))],
     business,
     briefs: briefRows.map((b) => ({ platform: b.platform, body: b.body.slice(0, BRIEF_MAX) })),
+    audienceQuestions: audience.map((a) => ({ text: a.text, kind: a.kind, mentions: a.mentions })),
   }
 }
