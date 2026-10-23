@@ -132,4 +132,18 @@ describe('apps/mcp — isolamento entre companies', () => {
     expect(post.structuredContent).toMatchObject({ id: dataB.postIds[0] })
     expect(await count()).toBe(before + 2)
   })
+
+  it('regenerate_voice_guide com o token de A cria job só em A e não muda a fonte do guia de B', async () => {
+    await adminSql`insert into business_profile (company_id, voice_guide, voice_guide_source)
+      values (${b.companyId}, 'guia de b', 'manual') on conflict (company_id) do update set voice_guide_source = 'manual'`
+    const res = (await clientA.callTool({ name: 'regenerate_voice_guide', arguments: {} })) as Result
+    expect(res.isError).toBeFalsy()
+    expectNoTraceOfB(res)
+    const jobId = (res.structuredContent as { job_id: string }).job_id
+    const [job] = await adminSql`select company_id, kind, origin from public.job where id = ${jobId}`
+    expect(job).toMatchObject({ company_id: a.companyId, kind: 'voice_guide', origin: 'mcp' })
+    const [bp] = await adminSql`select voice_guide_source from business_profile where company_id = ${b.companyId}`
+    expect(bp!.voice_guide_source).toBe('manual')
+  })
 })
+

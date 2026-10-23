@@ -20,9 +20,11 @@ let a: TestUser
 let b: TestUser
 const created: string[] = []
 
-// Nada aqui enfileira.
-const noQueue: Enqueue = async () => {
-  throw new Error('workspace não enfileira')
+// Só o "Gerar de novo" do guia de voz enfileira; o resto daqui não.
+const sent: { queue: string; data: any }[] = []
+const noQueue: Enqueue = async (queue, data) => {
+  if (queue !== 'voice_guide') throw new Error('workspace não enfileira')
+  sent.push({ queue, data })
 }
 
 function client(): SupabaseClient {
@@ -114,3 +116,26 @@ describe('PATCH /v1/business-profile', () => {
     expect(await res.json()).toMatchObject({ error: 'invalid_body' })
   })
 })
+
+describe('guia de voz (B)', () => {
+  it('PATCH com voice_guide grava como manual; acima de 4000 → 400', async () => {
+    const res = await call(a, 'PATCH', '/v1/business-profile', { voice_guide: 'Fala direto.' })
+    expect(res.status).toBe(200)
+    expect((await res.json()).business_profile).toMatchObject({ voice_guide: 'Fala direto.', voice_guide_source: 'manual' })
+    const big = await call(a, 'PATCH', '/v1/business-profile', { voice_guide: 'x'.repeat(4001) })
+    expect(big.status).toBe(400)
+    expect(await big.json()).toMatchObject({ error: 'invalid_body' })
+  })
+
+  it('POST /v1/business-profile/voice-guide → 202 { job_id }, job voice_guide com origem web', async () => {
+    const res = await call(a, 'POST', '/v1/business-profile/voice-guide')
+    expect(res.status).toBe(202)
+    const { job_id } = await res.json()
+    const [job] = await adminSql`select company_id, kind, origin, status from public.job where id = ${job_id}`
+    expect(job).toMatchObject({ company_id: a.companyId, kind: 'voice_guide', origin: 'web', status: 'queued' })
+    expect(sent.at(-1)).toEqual({ queue: 'voice_guide', data: { companyId: a.companyId, jobId: job_id, force: true } })
+    const [bp] = await adminSql`select voice_guide_source from business_profile where company_id = ${a.companyId}`
+    expect(bp!.voice_guide_source).toBe('auto')
+  })
+})
+

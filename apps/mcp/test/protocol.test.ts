@@ -498,6 +498,7 @@ const READ_TOOLS = [
 const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card']
 const WRITE_TOOLS = [
   'update_business_profile',
+  'regenerate_voice_guide',
   'save_content_brief',
   'add_account',
   'run_daily_research',

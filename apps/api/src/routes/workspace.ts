@@ -1,4 +1,4 @@
-import { updateBusinessProfile, updateCompany, updateProfile, type ActionDeps } from '@repo/core'
+import { regenerateVoiceGuide, updateBusinessProfile, updateCompany, updateProfile, type ActionDeps } from '@repo/core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppEnv } from '../app.js'
@@ -22,6 +22,11 @@ export function workspaceRoutes(deps: ActionDeps) {
       const body = await readBody(c, BusinessProfileBody)
       if (!body) return invalidBody(c)
       return c.json({ business_profile: await updateBusinessProfile(deps, c.get('ctx'), body) })
+    })
+    // B — "Gerar de novo" o guia de voz a partir dos posts (volta a fonte para `auto`).
+    .post('/business-profile/voice-guide', async (c) => {
+      const { jobId } = await regenerateVoiceGuide(deps, c.get('ctx'))
+      return c.json({ job_id: jobId }, 202)
     })
     .patch('/profile', async (c) => {
       const body = await readBody(c, ProfileBody)
