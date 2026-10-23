@@ -108,10 +108,21 @@ export async function publishCard(deps: JobDeps, data: PublishCardData): Promise
   }
   await markJobRunning(sql, data.jobId)
 
-  const leased = await sql`
-    update public.pipeline_card set publish_lease_until = now() + make_interval(secs => ${PUBLISH_LEASE_SECONDS})
-    where id = ${row.id} and (publish_lease_until is null or publish_lease_until < now()) returning id`
-  if (leased.length === 0) throw new Error('lease_busy: outro worker está publicando este card')
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const takeLease = async () =>
+    (
+      await sql`
+        update public.pipeline_card set publish_lease_until = now() + make_interval(secs => ${PUBLISH_LEASE_SECONDS})
+        where id = ${row.id} and (publish_lease_until is null or publish_lease_until < now()) returning id`
+    ).length > 0
+  if (!(await takeLease())) {
+    // Outro worker (ou um que morreu) segura o lease: espera ele vencer em vez de gastar uma tentativa do pg-boss.
+    const [l] = await sql<{ ms: number | null }[]>`
+      select (extract(epoch from publish_lease_until - now()) * 1000)::int as ms from public.pipeline_card where id = ${row.id}`
+    const wait = Math.min(Math.max((l?.ms ?? 0) + 1000, 1000), PUBLISH_LEASE_SECONDS * 1000 + 1000)
+    await sleep(wait)
+    if (!(await takeLease())) throw new Error('lease_busy: outro worker está publicando este card')
+  }
 
   const releaseLease = () => sql`update public.pipeline_card set publish_lease_until = null where id = ${row.id}`
   const fail = async (f: PublishFailure) => {
@@ -190,7 +201,7 @@ export async function publishCard(deps: JobDeps, data: PublishCardData): Promise
           update public.pipeline_card set publish_lease_until = now() + make_interval(secs => ${PUBLISH_LEASE_SECONDS})
           where id = ${row.id}`
       },
-      sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
+      sleep,
     }
 
     const result = row.platform === 'instagram' ? await publishInstagram(ctx) : await publishLinkedIn(ctx)

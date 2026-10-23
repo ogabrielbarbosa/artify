@@ -162,9 +162,25 @@ describe('publishCard (Instagram)', () => {
     expect(s.ig.calls).toHaveLength(0)
   })
 
-  it('lease ocupado → lança para o retry', async () => {
+  it('lease ocupado: espera o lease vencer em vez de gastar uma tentativa', async () => {
+    const s = await publishSetup({})
+    await adminSql`update pipeline_card set publish_lease_until = now() + interval '2 minutes' where id = ${s.cardId}`
+    const waits: number[] = []
+    s.deps.sleep = async (ms) => {
+      waits.push(ms)
+      // O outro worker morreu: o lease vence enquanto este espera.
+      await adminSql`update pipeline_card set publish_lease_until = now() - interval '1 second' where id = ${s.cardId}`
+    }
+    await publishCard(s.deps, data(s))
+    expect(waits[0]).toBeGreaterThan(100_000)
+    expect(waits[0]).toBeLessThanOrEqual(301_000)
+    expect((await cardRow(s.cardId)).publish_status).toBe('published')
+  })
+
+  it('lease ainda ocupado depois de esperar → lança (retry)', async () => {
     const s = await publishSetup({})
     await adminSql`update pipeline_card set publish_lease_until = now() + interval '5 minutes' where id = ${s.cardId}`
+    s.deps.sleep = async () => {}
     await expect(publishCard(s.deps, data(s))).rejects.toThrow(/lease_busy/)
     expect(s.ig.calls).toHaveLength(0)
   })
