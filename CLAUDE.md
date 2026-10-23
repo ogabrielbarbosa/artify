@@ -10,8 +10,8 @@ analisa fontes de ideia (próprios posts, posts de rivais) e faz toda manhã a
 A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
 apagar e visualizar tudo) e o **servidor MCP** conectado ao próprio
 ChatGPT/Claude (as mesmas ações em conversa, e é lá que ideias e roteiros são
-gerados). Não há chat no app. O backend só coleta, analisa (Gemini) e guarda;
-não gera vídeo nem imagem e não publica.
+gerados). Não há chat no app. O backend coleta, analisa (Gemini), guarda e
+publica pela API oficial nas contas conectadas; não gera vídeo nem imagem com IA.
 
 O Gabriel vende mentoria/implementação por cima do SaaS, por isso existe o
 **superadmin** que entra em qualquer company.
@@ -162,6 +162,9 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
 | `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
 | `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
+| `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI` | Instagram API with Instagram Login (app ID/secret do **Instagram**, não do Facebook); redirect `https://<api>/v1/connections/instagram/callback` (a origem dele também monta o `authorizeUrl`) |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` | LinkedIn OAuth (OIDC + `w_member_social`); redirect `https://<api>/v1/connections/linkedin/callback` |
+| `CONNECTION_ENCRYPTION_KEY`, `CONNECTION_ENCRYPTION_KEY_PREVIOUS` | 32 bytes base64 (`openssl rand -base64 32`), AES-256-GCM dos tokens; a `_PREVIOUS` só na rotação. Uma rede só fica disponível com as três dela **e** a chave; sem elas `503 not_configured`. A `SUPABASE_SERVICE_ROLE_KEY` também liga a mídia do card (Storage) |
 
 - **Pesquisa do dia** (`packages/jobs/src/research/`, spec
   `docs/superpowers/specs/2026-10-20-pesquisa-do-dia-design.md`): cron
@@ -371,6 +374,44 @@ Spec `docs/superpowers/specs/2026-10-23-a-ciclo-de-aprendizado-design.md`.
 - **Card parado:** `get_workspace.stale_cards` (ideia/roteiro/pronto sem edição
   há mais de 7 dias, sem contar card planejado para o futuro; até 5) e selo
   "parado há N d" no quadro (`apps/web/src/lib/pipeline.ts`).
+### Conexão oficial e publicação (D)
+
+Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md` (com os ajustes do roadmap
+`2026-10-23-releitura-noe-roadmap-design.md`: mídia até 50 MB e compressão no navegador).
+
+- **Conexões** (`platform_connection`, uma por company e rede, ligada à conta
+  `own`): Instagram API with Instagram Login (`graph.instagram.com`) e LinkedIn
+  OAuth (OIDC + `w_member_social`). Token AES-256-GCM
+  (`CONNECTION_ENCRYPTION_KEY`, rotação com `_PREVIOUS`); só `packages/jobs`
+  lê e escreve (`getConnectionToken`, `completeConnection`, `reportConnectionFailure`); `authenticated`/
+  `app_user` leem só colunas sem segredo e a view `platform_connection_public`.
+  Tela `/conectar/redes`; OAuth em `/v1/connections/:platform/{start,authorize,callback}`
+  (ticket + state assinados + cookie de nonce; `returnTo` só `/conectar/redes` ou `/onboarding[?passo=N]`);
+  deauthorize e exclusão de dados da Meta em `/v1/connections/instagram/{deauthorize,data-deletion}`.
+  `refresh_connections` às 3h renova o Instagram 15 dias antes; LinkedIn pede reconexão (`expiring_soon`).
+- **Mídia do card** (`card_media`, bucket privado `card-media` de **50 MB**,
+  `<company>/<card>/<id>.<ext>`): upload do navegador por URL assinada da api
+  (`POST /v1/pipeline/:id/media` → PUT no Storage → `…/complete`); regras em `@repo/db/publishing`
+  (subpath puro, o navegador importa). Instagram só JPEG (o web converte no canvas); vídeo acima de 50 MB
+  (e `.mov` no LinkedIn) é comprimido **no navegador** com o mediabunny (WebCodecs), sem ffmpeg no servidor.
+  O MCP lista, não anexa. `card_media_cleanup` às 3h30 esvazia a lixeira (`card_media_trash`).
+- **Publicação:** `pipeline_card.publish_status` (`none|scheduled|publishing|published|failed`),
+  transições só pelo `JobsPort` (`requestPublish`, `schedulePublish`, `cancelPublish`, privilegiado).
+  `publish_due` a cada 5 min → `publish_card` (exclusivo por card, lease, checkpoints em `publish_state`);
+  nunca republica: container `PUBLISHED` recupera pela lista, ambíguo vira
+  `publish_unconfirmed` e só sai com `force`. Mais de 6 h atrasado → `missed_schedule`. No LinkedIn o post
+  entra pelo `sync_account` 20 min depois e `linkPublishedCards` liga ao card pelo texto e pela hora.
+  Tools `list_card_media`, `schedule_publication`, `publish_now`, `cancel_publication` (confirmar com a pessoa);
+  `get_workspace.connections`, `publish`/`media_count` no `get_pipeline_card`/`list_pipeline`.
+- Meta e LinkedIn nunca são chamados em teste (fixtures em
+  `packages/integrations/fixtures/official/`).
+
+### Pendente antes de produção (D)
+
+- Migrations `20261024000400..0403` (`supabase db push`; só somam; a 0403 recria a `week_quota` de B
+  contando `published_at` primeiro).
+- App da Meta e do LinkedIn, chave e segredos no Fly (ver o relatório de D / spec §13); o teste de ponta a ponta
+  com a conta do Gabriel (spec §14) e um post de cada formato no LinkedIn para confirmar a `/rest/posts`.
 
 ### Deploy (como está hoje)
 

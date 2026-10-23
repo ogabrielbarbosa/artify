@@ -2,6 +2,7 @@
 
 import { CalendarClock, ExternalLink, LoaderCircle, Send, X } from 'lucide-react'
 import Link from 'next/link'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { checkPublishable, composePublishText, type PublishPlatform } from '@repo/db/publishing'
 import { Alert, Button, ConfirmDialog, useToast } from '@/components/ui'
@@ -11,7 +12,7 @@ import { LABELS, type CardFormat, type PlatformName } from '@/lib/labels'
 import type { CardMediaItem } from '@/lib/queries/card-media'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import type { NetworkConnection } from '@/lib/queries/networks'
-import type { PublishStatus } from '@/lib/queries/pipeline'
+import { pipelineKey, type PublishStatus } from '@/lib/queries/pipeline'
 
 const STATUS_TEXT: Record<PublishStatus, string> = {
   none: 'Não agendado',
@@ -80,6 +81,12 @@ export function PublishBlock({
   onChanged: () => Promise<void> | void
 }) {
   const { toast } = useToast()
+  const qc = useQueryClient()
+  /** Relê o card e o quadro (o selo do card mudou). */
+  const changed = async () => {
+    await onChanged()
+    await qc.invalidateQueries({ queryKey: pipelineKey(companyId) })
+  }
   const [pending, setPending] = useState<Action | null>(null)
   const [askDate, setAskDate] = useState(false)
   const [date, setDate] = useState(card.planned_for ? toSaoPauloLocal(card.planned_for) : '')
@@ -97,8 +104,9 @@ export function PublishBlock({
     else if (seenJob.current) {
       seenJob.current = false
       void onChanged()
+      void qc.invalidateQueries({ queryKey: pipelineKey(companyId) })
     }
-  }, [jobs, status, card.publish_job_id, onChanged])
+  }, [jobs, status, card.publish_job_id, onChanged, qc, companyId])
 
   const platform = card.platform as PublishPlatform
   const check = checkPublishable(
@@ -126,7 +134,7 @@ export function PublishBlock({
         toast({ tone: 'success', title: `Agendado para ${sp(a.plannedFor)}`, ...(r.warnings[0] ? { description: r.warnings.join('; ') } : {}) })
       }
       setPending(null)
-      await onChanged()
+      await changed()
     } catch (err) {
       toast({ tone: 'error', title: 'Não deu para publicar', description: err instanceof ApiError ? err.message : 'Tente de novo' })
     } finally {
@@ -138,7 +146,7 @@ export function PublishBlock({
     setLoading(true)
     try {
       await apiFetch(`/v1/pipeline/${card.id}/schedule`, { method: 'DELETE' })
-      await onChanged()
+      await changed()
     } catch (err) {
       toast({ tone: 'error', title: 'Não deu para cancelar', description: err instanceof ApiError ? err.message : 'Tente de novo' })
     } finally {

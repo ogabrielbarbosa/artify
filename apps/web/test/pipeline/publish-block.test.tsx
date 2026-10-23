@@ -1,6 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render as rtlRender, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const qc = new QueryClient()
+const wrap = (ui: ReactElement) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>
+const render = (ui: ReactElement) => {
+  const r = rtlRender(wrap(ui))
+  return { ...r, rerender: (u: ReactElement) => r.rerender(wrap(u)) }
+}
 
 const api = vi.hoisted(() => ({ calls: [] as { path: string; init: any }[] }))
 vi.mock('../../src/lib/api', async (orig) => ({

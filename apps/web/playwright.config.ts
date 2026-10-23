@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { defineConfig, devices } from '@playwright/test'
 import { rootEnv } from './e2e/env'
 import { assertLocalE2eEnv } from './e2e/local-db'
@@ -14,7 +15,31 @@ const env = rootEnv()
 assertLocalE2eEnv({ ...env, NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL })
 // E2E_API_PORT: outra porta quando a 8787 está ocupada por uma api de desenvolvimento (que aponta para a nuvem).
 const apiPort = process.env.E2E_API_PORT ?? '8787'
-const apiEnv = { ...env, ENABLE_WORKERS: 'false', PORT: apiPort }
+/** Service role da stack local (mídia do card no Storage): do ambiente ou do `supabase status`. */
+function localServiceRoleKey(): string {
+  if (env.SUPABASE_SERVICE_ROLE_KEY) return env.SUPABASE_SERVICE_ROLE_KEY
+  try {
+    const out = execSync('pnpm exec supabase status -o env', { cwd: '../..', encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    return /^SERVICE_ROLE_KEY="?([^"\n]+)"?$/m.exec(out)?.[1] ?? ''
+  } catch {
+    return ''
+  }
+}
+const apiOrigin = `http://localhost:${apiPort}`
+const apiEnv = {
+  ...env,
+  ENABLE_WORKERS: 'false',
+  PORT: apiPort,
+  // D: redes "configuradas" com chaves de mentira (o E2E nunca segue o OAuth) e mídia no Storage local.
+  CONNECTION_ENCRYPTION_KEY: 'ZTJlLWNoYXZlLWRlLXRlc3RlLTMyLWJ5dGVzLWV4YXQ=',
+  META_APP_ID: 'e2e-app',
+  META_APP_SECRET: 'e2e-secret',
+  META_REDIRECT_URI: `${apiOrigin}/v1/connections/instagram/callback`,
+  LINKEDIN_CLIENT_ID: 'e2e-client',
+  LINKEDIN_CLIENT_SECRET: 'e2e-secret',
+  LINKEDIN_REDIRECT_URI: `${apiOrigin}/v1/connections/linkedin/callback`,
+  SUPABASE_SERVICE_ROLE_KEY: localServiceRoleKey(),
+}
 const webEnv = {
   NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? 'http://127.0.0.1:55321',
   NEXT_PUBLIC_SUPABASE_ANON_KEY: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? env.SUPABASE_ANON_KEY ?? '',
