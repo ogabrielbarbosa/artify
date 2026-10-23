@@ -239,6 +239,17 @@ export type PostSnapshotPoint = {
   likes: number | null
   comments: number | null
   shares: number | null
+  // C2 — métricas oficiais do Instagram (nulas nos snapshots do Apify)
+  source: 'apify' | 'official'
+  reach: number | null
+  saves: number | null
+  reposts: number | null
+  follows: number | null
+  profile_visits: number | null
+  avg_watch_ms: number | null
+  total_watch_ms: number | null
+  /** 0–100. */
+  skip_rate: number | null
 }
 
 export type PostSlide = { index: number; text: string; role: string }
@@ -291,7 +302,7 @@ const POST_DETAIL_SELECT =
   'id, account_id, platform, platform_data, score_metric, format, posted_at, views, likes, comments, shares, duration_seconds, thumbnail_url, url, ' +
   'caption, is_pinned, metrics_updated_at, analysis_status, analysis_error, outlier_tier, outlier_score, baseline_median, ' +
   'account:account!post_company_id_account_id_fkey!inner(handle, avatar_path, kind), ' +
-  'snapshots:post_snapshot!post_snapshot_company_id_post_id_fkey(captured_at, views, likes, comments, shares), ' +
+  'snapshots:post_snapshot!post_snapshot_company_id_post_id_fkey(captured_at, views, likes, comments, shares, source, reach, saves, reposts, follows, profile_visits, avg_watch_ms, total_watch_ms, skip_rate), ' +
   `analysis:post_analysis!post_analysis_company_id_post_id_fkey(${ANALYSIS_COLUMNS})`
 
 /** Janela da mediana (a view `post_with_score` usa os 20 anteriores). */
@@ -390,6 +401,8 @@ export type PostGrowthPoint = {
   baseline_posts: number
   /** `value / baseline_median`, 2 casas; nula sem base ou com base 0. */
   ratio: number | null
+  /** C2: fonte do snapshot usado; nula sem snapshot. */
+  source: 'apify' | 'official' | null
 }
 
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))
@@ -418,6 +431,7 @@ export function toGrowthPoints(growth: Record<string, unknown>[], baseline: Reco
       baseline_median: median,
       baseline_posts: Number(b?.posts ?? 0),
       ratio: value === null || median === null || median === 0 ? null : Math.round((value / median) * 100) / 100,
+      source: g?.source === 'official' || g?.source === 'apify' ? g.source : null,
     }
   })
 }

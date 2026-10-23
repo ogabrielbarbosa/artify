@@ -76,6 +76,11 @@ export function GrowthCurve({ points }: { points: PostGrowthPoint[] | undefined 
                 {points.map((p) => (
                   <td key={p.day} className="text-sm font-medium text-text-primary">
                     {p.missing ? <span className="font-normal text-text-tertiary">{MISSING_TEXT[p.missing]}</span> : formatCompact(p.value)}
+                    {p.source === 'official' && (
+                      <span className="ml-1 rounded-pill bg-muted px-1.5 py-0.5 align-middle text-caption font-normal text-text-secondary">
+                        oficial
+                      </span>
+                    )}
                   </td>
                 ))}
               </tr>

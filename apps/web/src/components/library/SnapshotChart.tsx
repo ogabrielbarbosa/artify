@@ -3,6 +3,7 @@
 import { useId } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatCompact, formatDateTime, formatDay, TIME_ZONE } from '@/lib/format'
+import { dailySnapshots } from '@/lib/official'
 import type { PostSnapshotPoint } from '@/lib/queries/posts'
 
 const SERIES = [
@@ -56,7 +57,8 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Tooltip
 export function SnapshotChart({ snapshots }: { snapshots: PostSnapshotPoint[] }) {
   const titleId = useId()
   const fillId = `views-fill-${titleId.replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const points: Point[] = snapshots.map((s) => ({
+  // C2: um ponto por dia de SP, preferindo o oficial.
+  const points: Point[] = dailySnapshots(snapshots).map((s) => ({
     t: Date.parse(s.captured_at),
     views: s.views,
     likes: s.likes,

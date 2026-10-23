@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"account_snapshot": {
                   Row: {
-                    "account_id": string,"avatar_path": string | null,"bio": string | null,"captured_at": string,"category": string | null,"company_id": string,"created_at": string,"display_name": string | null,"external_url": string | null,"followers": number | null,"following": number | null,"id": string,"is_business": boolean | null,"is_verified": boolean | null,"platform_data": NonNullable<Json>,"post_count": number | null
+                    "account_id": string,"avatar_path": string | null,"bio": string | null,"captured_at": string,"category": string | null,"company_id": string,"created_at": string,"display_name": string | null,"external_url": string | null,"followers": number | null,"following": number | null,"id": string,"is_business": boolean | null,"is_verified": boolean | null,"platform_data": NonNullable<Json>,"post_count": number | null,"source": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"avatar_path"?: string | null,"bio"?: string | null,"captured_at": string,"category"?: string | null,"company_id": string,"created_at"?: string,"display_name"?: string | null,"external_url"?: string | null,"followers"?: number | null,"following"?: number | null,"id"?: string,"is_business"?: boolean | null,"is_verified"?: boolean | null,"platform_data"?: NonNullable<Json>,"post_count"?: number | null
+                    "account_id": string,"avatar_path"?: string | null,"bio"?: string | null,"captured_at": string,"category"?: string | null,"company_id": string,"created_at"?: string,"display_name"?: string | null,"external_url"?: string | null,"followers"?: number | null,"following"?: number | null,"id"?: string,"is_business"?: boolean | null,"is_verified"?: boolean | null,"platform_data"?: NonNullable<Json>,"post_count"?: number | null,"source"?: string
                   }
                   Update: {
-                    "account_id"?: string,"avatar_path"?: string | null,"bio"?: string | null,"captured_at"?: string,"category"?: string | null,"company_id"?: string,"created_at"?: string,"display_name"?: string | null,"external_url"?: string | null,"followers"?: number | null,"following"?: number | null,"id"?: string,"is_business"?: boolean | null,"is_verified"?: boolean | null,"platform_data"?: NonNullable<Json>,"post_count"?: number | null
+                    "account_id"?: string,"avatar_path"?: string | null,"bio"?: string | null,"captured_at"?: string,"category"?: string | null,"company_id"?: string,"created_at"?: string,"display_name"?: string | null,"external_url"?: string | null,"followers"?: number | null,"following"?: number | null,"id"?: string,"is_business"?: boolean | null,"is_verified"?: boolean | null,"platform_data"?: NonNullable<Json>,"post_count"?: number | null,"source"?: string
                   }
                   Relationships: [
                     {
@@ -465,14 +465,14 @@ isOneToOne: false
                   ]
                 },"post": {
                   Row: {
-                    "account_id": string,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"],"caption": string | null,"comments": number | null,"company_id": string,"created_at": string,"duration_seconds": number | null,"external_id": string,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"],"id": string,"is_pinned": boolean,"likes": number | null,"metrics_updated_at": string | null,"platform": Database["public"]['Enums']["platform"],"platform_data": NonNullable<Json>,"posted_at": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
+                    "account_id": string,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"],"caption": string | null,"comments": number | null,"company_id": string,"created_at": string,"duration_seconds": number | null,"external_id": string,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"],"id": string,"is_pinned": boolean,"likes": number | null,"metrics_updated_at": string | null,"official_metrics_at": string | null,"platform": Database["public"]['Enums']["platform"],"platform_data": NonNullable<Json>,"posted_at": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"analysis_error"?: string | null,"analysis_status"?: Database["public"]['Enums']["analysis_status"],"caption"?: string | null,"comments"?: number | null,"company_id": string,"created_at"?: string,"duration_seconds"?: number | null,"external_id": string,"first_job_id"?: string | null,"format": Database["public"]['Enums']["post_format"],"id"?: string,"is_pinned"?: boolean,"likes"?: number | null,"metrics_updated_at"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"posted_at"?: string | null,"shares"?: number | null,"thumbnail_url"?: string | null,"url"?: string | null,"views"?: number | null
+                    "account_id": string,"analysis_error"?: string | null,"analysis_status"?: Database["public"]['Enums']["analysis_status"],"caption"?: string | null,"comments"?: number | null,"company_id": string,"created_at"?: string,"duration_seconds"?: number | null,"external_id": string,"first_job_id"?: string | null,"format": Database["public"]['Enums']["post_format"],"id"?: string,"is_pinned"?: boolean,"likes"?: number | null,"metrics_updated_at"?: string | null,"official_metrics_at"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"posted_at"?: string | null,"shares"?: number | null,"thumbnail_url"?: string | null,"url"?: string | null,"views"?: number | null
                   }
                   Update: {
-                    "account_id"?: string,"analysis_error"?: string | null,"analysis_status"?: Database["public"]['Enums']["analysis_status"],"caption"?: string | null,"comments"?: number | null,"company_id"?: string,"created_at"?: string,"duration_seconds"?: number | null,"external_id"?: string,"first_job_id"?: string | null,"format"?: Database["public"]['Enums']["post_format"],"id"?: string,"is_pinned"?: boolean,"likes"?: number | null,"metrics_updated_at"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"posted_at"?: string | null,"shares"?: number | null,"thumbnail_url"?: string | null,"url"?: string | null,"views"?: number | null
+                    "account_id"?: string,"analysis_error"?: string | null,"analysis_status"?: Database["public"]['Enums']["analysis_status"],"caption"?: string | null,"comments"?: number | null,"company_id"?: string,"created_at"?: string,"duration_seconds"?: number | null,"external_id"?: string,"first_job_id"?: string | null,"format"?: Database["public"]['Enums']["post_format"],"id"?: string,"is_pinned"?: boolean,"likes"?: number | null,"metrics_updated_at"?: string | null,"official_metrics_at"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"platform_data"?: NonNullable<Json>,"posted_at"?: string | null,"shares"?: number | null,"thumbnail_url"?: string | null,"url"?: string | null,"views"?: number | null
                   }
                   Relationships: [
                     {
@@ -529,14 +529,14 @@ isOneToOne: false
                   ]
                 },"post_snapshot": {
                   Row: {
-                    "captured_at": string,"comments": number | null,"company_id": string,"created_at": string,"id": string,"likes": number | null,"post_id": string,"shares": number | null,"views": number | null
+                    "avg_watch_ms": number | null,"captured_at": string,"comments": number | null,"company_id": string,"created_at": string,"follows": number | null,"id": string,"likes": number | null,"post_id": string,"profile_visits": number | null,"reach": number | null,"reposts": number | null,"saves": number | null,"shares": number | null,"skip_rate": number | null,"source": string,"total_watch_ms": number | null,"views": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "captured_at": string,"comments"?: number | null,"company_id": string,"created_at"?: string,"id"?: string,"likes"?: number | null,"post_id": string,"shares"?: number | null,"views"?: number | null
+                    "avg_watch_ms"?: number | null,"captured_at": string,"comments"?: number | null,"company_id": string,"created_at"?: string,"follows"?: number | null,"id"?: string,"likes"?: number | null,"post_id": string,"profile_visits"?: number | null,"reach"?: number | null,"reposts"?: number | null,"saves"?: number | null,"shares"?: number | null,"skip_rate"?: number | null,"source"?: string,"total_watch_ms"?: number | null,"views"?: number | null
                   }
                   Update: {
-                    "captured_at"?: string,"comments"?: number | null,"company_id"?: string,"created_at"?: string,"id"?: string,"likes"?: number | null,"post_id"?: string,"shares"?: number | null,"views"?: number | null
+                    "avg_watch_ms"?: number | null,"captured_at"?: string,"comments"?: number | null,"company_id"?: string,"created_at"?: string,"follows"?: number | null,"id"?: string,"likes"?: number | null,"post_id"?: string,"profile_visits"?: number | null,"reach"?: number | null,"reposts"?: number | null,"saves"?: number | null,"shares"?: number | null,"skip_rate"?: number | null,"source"?: string,"total_watch_ms"?: number | null,"views"?: number | null
                   }
                   Relationships: [
                     {
@@ -752,6 +752,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"post_latest_official": {
+                  Row: {
+                    "avg_watch_ms": number | null,"captured_at": string | null,"comments": number | null,"company_id": string | null,"follows": number | null,"likes": number | null,"post_id": string | null,"profile_visits": number | null,"reach": number | null,"reposts": number | null,"saves": number | null,"shares": number | null,"skip_rate": number | null,"total_watch_ms": number | null,"views": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "post_snapshot_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "post_snapshot_company_id_post_id_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "post_snapshot_company_id_post_id_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 },"post_with_score": {
                   Row: {
                     "account_id": string | null,"analysis_error": string | null,"analysis_status": Database["public"]['Enums']["analysis_status"] | null,"baseline_median": number | null,"caption": string | null,"comments": number | null,"company_id": string | null,"created_at": string | null,"duration_seconds": number | null,"external_id": string | null,"first_job_id": string | null,"format": Database["public"]['Enums']["post_format"] | null,"id": string | null,"is_pinned": boolean | null,"likes": number | null,"metrics_updated_at": string | null,"outlier_score": number | null,"outlier_tier": string | null,"platform": Database["public"]['Enums']["platform"] | null,"platform_data": Json | null,"posted_at": string | null,"score_metric": string | null,"shares": number | null,"thumbnail_url": string | null,"url": string | null,"views": number | null
@@ -839,9 +865,14 @@ isOneToOne: false
 "log_admin_access":
 { Args: { "p_action": string,"p_company_id": string }; Returns: undefined
                            },
+"official_summary":
+{ Args: { "p_account_id": string,"p_from": string,"p_to": string }; Returns: {
+              "follows": number,"last_captured_at": string,"median_avg_watch_ms": number,"median_reach": number,"posts_with_data": number,"profile_visits": number,"reach": number,"saves": number,"shares": number
+            }[]
+                           },
 "post_growth":
 { Args: { "p_post_ids": (string)[] }; Returns: {
-              "captured_at": string,"comments": number,"day": number,"likes": number,"post_id": string,"reached": boolean,"shares": number,"value": number,"views": number
+              "captured_at": string,"comments": number,"day": number,"likes": number,"post_id": string,"reached": boolean,"shares": number,"source": string,"value": number,"views": number
             }[]
                            },
 "post_growth_baseline":

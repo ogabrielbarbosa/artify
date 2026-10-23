@@ -24,7 +24,7 @@ describe('toGrowthPoints', () => {
       ],
     )
     expect(points.map((p) => p.day)).toEqual([1, 3, 7, 14, 28])
-    expect(points[0]).toEqual({ day: 1, value: 1200, missing: null, baseline_median: 300, baseline_posts: 5, ratio: 4 })
+    expect(points[0]).toEqual({ day: 1, value: 1200, missing: null, baseline_median: 300, baseline_posts: 5, ratio: 4, source: null })
     expect(points[1]).toMatchObject({ value: 450, baseline_median: 0, ratio: null, missing: null })
     expect(points[2]).toMatchObject({ missing: 'no_snapshot', ratio: null })
     expect(points[3]).toMatchObject({ missing: 'metric_null', baseline_posts: 2 })
@@ -42,6 +42,7 @@ const P = (over: Partial<PostGrowthPoint> & { day: number }): PostGrowthPoint =>
   baseline_median: null,
   baseline_posts: 0,
   ratio: null,
+  source: null,
   ...over,
 })
 

@@ -27,6 +27,7 @@ import { tabLabel } from './LibraryTabs'
 import { OutlierPanel } from './OutlierPanel'
 import { PostCover, PostIdentity } from './PostHeader'
 import { PostMetrics } from './PostMetrics'
+import { OfficialPostMetrics } from './OfficialPostMetrics'
 import { SnapshotChart } from './SnapshotChart'
 
 const TITLE_MAX = 80
@@ -275,6 +276,7 @@ export function PostDetail({ id }: { id: string }) {
                 <OutlierPanel post={post} />
                 <SnapshotChart snapshots={post.snapshots} />
                 {!growth.isError && <GrowthCurve points={growth.data} />}
+                <OfficialPostMetrics snapshots={post.snapshots} format={post.format} />
               </div>
             ) : (
               <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -288,6 +290,7 @@ export function PostDetail({ id }: { id: string }) {
                   <OutlierPanel post={post} />
                   <SnapshotChart snapshots={post.snapshots} />
                   {!growth.isError && <GrowthCurve points={growth.data} />}
+                <OfficialPostMetrics snapshots={post.snapshots} format={post.format} />
                 </div>
               </div>
             )}

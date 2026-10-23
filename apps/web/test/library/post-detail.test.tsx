@@ -219,6 +219,24 @@ describe('Detalhe do post', () => {
     expect(within(region).getAllByText('ainda não')).toHaveLength(2)
   })
 
+  it('C2: com snapshot oficial mostra as métricas oficiais; sem ele, não', async () => {
+    await renderDetail(
+      post({
+        snapshots: [
+          { captured_at: '2026-10-09T10:00:00Z', views: 9000, likes: 1, comments: 1, shares: 95, source: 'official', reach: 8100,
+            saves: 312, reposts: 3, follows: null, profile_visits: null, avg_watch_ms: 7412, total_watch_ms: 1000, skip_rate: 38.5 },
+        ],
+      }),
+    )
+    const region = await screen.findByRole('region', { name: 'Métricas oficiais' })
+    expect(within(region).getByText('7,4 s')).toBeInTheDocument()
+  })
+
+  it('C2: sem snapshot oficial não há o bloco', async () => {
+    await renderDetail(post())
+    expect(screen.queryByRole('region', { name: 'Métricas oficiais' })).toBeNull()
+  })
+
   it('reel mostra transcrição com copiar e seções de hook visual e áudio', async () => {
     const user = await renderDetail(post())
     expect(screen.getByRole('heading', { name: 'Transcrição' })).toBeInTheDocument()
