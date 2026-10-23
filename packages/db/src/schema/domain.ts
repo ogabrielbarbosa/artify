@@ -631,3 +631,38 @@ export const platformConnection = pgTable(
     index('platform_connection_external_user_idx').on(t.platform, t.externalUserId),
   ],
 )
+
+// Espelho de supabase/migrations/20261024000401_card_media.sql.
+export const cardMediaKind = pgEnum('card_media_kind', ['video', 'image', 'document'])
+
+export const cardMedia = pgTable(
+  'card_media',
+  {
+    ...common(),
+    cardId: uuid('card_id').notNull(),
+    kind: cardMediaKind('kind').notNull(),
+    path: text('path').notNull(),
+    mime: text('mime').notNull(),
+    bytes: bigint('bytes', { mode: 'number' }).notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    durationSeconds: numeric('duration_seconds'),
+    position: smallint('position').notNull().default(0),
+    status: text('status', { enum: ['pending', 'ready'] }).notNull().default('pending'),
+    ...originColumns(),
+  },
+  (t) => [
+    unique('card_media_path_key').on(t.path),
+    unique('card_media_company_id_id_key').on(t.companyId, t.id),
+    foreignKey({ columns: [t.companyId, t.cardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }).onDelete(
+      'cascade',
+    ),
+    index('card_media_card_position_idx').on(t.cardId, t.position),
+  ],
+)
+
+/** Lixeira do Storage: só a rotina `card_media_cleanup` lê (sem grants). */
+export const cardMediaTrash = pgTable('card_media_trash', {
+  path: text('path').primaryKey(),
+  deletedAt: timestamp('deleted_at', tz).notNull().defaultNow(),
+})
