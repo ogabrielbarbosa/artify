@@ -323,4 +323,17 @@ describe('pg-boss', () => {
     await scheduleCrons(boss)
     expect(new Set((await boss.getSchedules()).map((x) => x.name)).has('daily_official_insights')).toBe(false)
   })
+
+  // E — comentários: daily_comments às 3h só com as conexões configuradas.
+  it('scheduleCrons agenda daily_comments às 0 3 * * * só com connections', async () => {
+    await createQueues(boss)
+    const d = fakeDeps()
+    await scheduleCrons(boss, { connections: { sql: d.sql, now: d.now }, cardMedia: {} as never })
+    let schedules = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
+    expect(schedules.get('daily_comments')).toMatchObject({ cron: '0 3 * * *', timezone: 'America/Sao_Paulo' })
+    expect(await boss.getQueue('collect_comments')).toMatchObject({ deadLetter: 'job_failed' })
+    await scheduleCrons(boss)
+    schedules = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
+    expect(schedules.has('daily_comments')).toBe(false)
+  })
 })

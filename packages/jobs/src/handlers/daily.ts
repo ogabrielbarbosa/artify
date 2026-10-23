@@ -1,7 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
 import type { JobDeps, JobOrigin } from '../deps.js'
-import { enqueueSync, enqueueSyncProfile } from '../enqueue.js'
+import { COMMENTS_RETENTION_DAYS, COMMENTS_SCOPE } from '../config.js'
+import { enqueueCollectComments, enqueueSync, enqueueSyncProfile } from '../enqueue.js'
 import { INSIGHTS_SCOPE } from './official-insights.js'
 
 const DAILY_SYNC_ORIGIN: JobOrigin = { origin: 'automation', originDetail: 'daily_sync', createdBy: null }
@@ -80,4 +81,39 @@ export async function dailyOfficialInsights(
     }
   }
   return sent
+}
+
+// E — comentários e carrossel
+const DAILY_COMMENTS_ORIGIN: JobOrigin = { origin: 'automation', originDetail: 'daily_comments', createdBy: null }
+
+/**
+ * 3h: um `collect_comments` por conta `own` ativa do Instagram com conexão
+ * oficial ativa e o escopo de comentários (sem outro na fila ou rodando), e a
+ * retenção do comentário cru (90 dias). Falha de uma conta não para as outras.
+ */
+export async function dailyComments(deps: JobDeps): Promise<{ enqueued: number; deleted: number }> {
+  const { sql } = deps
+  const deleted = await sql`
+    delete from public.audience_comment
+    where commented_at < now() - make_interval(days => ${COMMENTS_RETENTION_DAYS})
+    returning id`
+  const accounts = await sql<{ id: string; company_id: string }[]>`
+    select a.id, a.company_id from public.account a
+    join public.platform_connection pc on pc.account_id = a.id and pc.platform = 'instagram'
+    where a.kind = 'own' and a.platform = 'instagram' and a.status = 'active'
+      and pc.status = 'active' and (pc.expires_at is null or pc.expires_at > now())
+      and ${COMMENTS_SCOPE} = any (pc.scopes)
+      and not exists (
+        select 1 from public.job j
+        where j.account_id = a.id and j.kind = 'collect_comments' and j.status in ('queued', 'running'))`
+  let enqueued = 0
+  for (const a of accounts) {
+    try {
+      await enqueueCollectComments(deps, { companyId: a.company_id, accountId: a.id, ...DAILY_COMMENTS_ORIGIN })
+      enqueued++
+    } catch (err) {
+      console.error(`dailyComments: falhou ao enfileirar a conta ${a.id} (company ${a.company_id})`, err)
+    }
+  }
+  return { enqueued, deleted: deleted.length }
 }

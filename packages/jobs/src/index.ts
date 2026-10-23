@@ -14,7 +14,7 @@ export {
 } from './avatars.js'
 export { syncAccount } from './handlers/sync-account.js'
 export { syncProfile } from './handlers/sync-profile.js'
-export { dailyProfiles, dailySync } from './handlers/daily.js'
+export { dailyComments, dailyProfiles, dailySync } from './handlers/daily.js'
 export { dailyResearch, researchDay, type ResearchJobData } from './handlers/research.js'
 export { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
 export { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'

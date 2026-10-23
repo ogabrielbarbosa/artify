@@ -8,6 +8,7 @@ import {
   BRIEF_EXPIRE_SECONDS,
   CARD_MEDIA_CLEANUP_CRON,
   CRON_TZ,
+  DAILY_COMMENTS_CRON,
   DAILY_PROFILES_CRON,
   DAILY_RESEARCH_CRON,
   DAILY_SYNC_CRON,
@@ -38,7 +39,7 @@ import { markPublishFailed, type PublishCardData } from './publishing/transition
 import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
 import { analyzeUrl, type AnalyzeUrlData } from './handlers/analyze-url.js'
-import { dailyProfiles, dailySync } from './handlers/daily.js'
+import { dailyComments, dailyProfiles, dailySync } from './handlers/daily.js'
 import { embedHookLibrary } from './handlers/hook-library.js'
 import { ingestAccount, type AccountJobData } from './handlers/ingest-account.js'
 import { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post.js'
@@ -140,6 +141,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['publish_due', { ...retries, policy: 'singleton' }],
   ['refresh_connections', { ...retries, policy: 'singleton' }],
   ['card_media_cleanup', { ...retries, policy: 'singleton' }],
+  // E — comentários e carrossel
+  ['daily_comments', { ...retries, policy: 'singleton' }],
   // C2 — métricas oficiais: sem linha em `job` nem dead letter; um por conta na fila ou rodando (`singletonKey = accountId`).
   ['daily_official_insights', retries],
   ['official_insights', { ...retries, policy: 'exclusive', expireInSeconds: OFFICIAL_INSIGHTS_EXPIRE_SECONDS }],
@@ -260,6 +263,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   )
   // E — comentários e carrossel
   await boss.work<CollectCommentsData>('collect_comments', each((j) => collectComments(deps, j.data)))
+  await boss.work('daily_comments', each(async () => void (await dailyComments(deps))))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -309,6 +313,8 @@ export async function markPublishFailedFromJob(deps: Pick<JobDeps, 'sql'>, cardI
 }
 
 const D_CRONS = ['publish_due', 'refresh_connections', 'card_media_cleanup'] as const
+// E — comentários: a leitura depende da conexão oficial.
+const E_CRONS = ['daily_comments'] as const
 
 /**
  * Rotinas diárias no fuso de São Paulo. As de D (publicação, renovação de
@@ -322,6 +328,17 @@ export async function scheduleCrons(boss: PgBoss, deps?: Pick<JobDeps, 'connecti
     console.log('crons de publicação agendados')
   } else {
     for (const name of D_CRONS) {
+      try {
+        await boss.unschedule(name)
+      } catch (err) {
+        if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
+      }
+    }
+  }
+  if (deps?.connections) {
+    await boss.schedule('daily_comments', DAILY_COMMENTS_CRON, null, { tz: CRON_TZ })
+  } else {
+    for (const name of E_CRONS) {
       try {
         await boss.unschedule(name)
       } catch (err) {
