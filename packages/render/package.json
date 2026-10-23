@@ -1,0 +1,38 @@
+{
+  "name": "@repo/render",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./hash": {
+      "types": "./dist/hash.d.ts",
+      "default": "./dist/hash.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('fonts','dist/fonts',{recursive:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "@types/node": "^22",
+    "@types/opentype.js": "1.3.10",
+    "typescript": "^5.9",
+    "vitest": "^4"
+  },
+  "dependencies": {
+    "@twemoji/svg": "15.0.0",
+    "opentype.js": "1.3.4",
+    "pdf-lib": "1.17.1",
+    "satori": "0.33.5",
+    "sharp": "0.35.5"
+  }
+}
