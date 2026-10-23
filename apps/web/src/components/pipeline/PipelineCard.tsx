@@ -2,12 +2,13 @@
 
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Eye } from 'lucide-react'
+import { Clock, Eye, Heart } from 'lucide-react'
 import { useId, type KeyboardEvent } from 'react'
-import { FORMAT_ICONS, Metric, OriginBadge, PlatformIcon, SourceBadge } from '@/components/ui'
+import { Badge, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative, toSaoPauloLocal } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
+import { cardResultOf, staleDays } from '@/lib/pipeline'
 import type { PipelineCardItem, Sibling } from '@/lib/queries/pipeline'
 
 /** "criado há 2 h" (nunca editado) · "atualizado há 20 min" · "publicado há 2 d" (com post ligado) · "para 27/10 18:00" (no calendário). */
@@ -64,6 +65,9 @@ export function PipelineCardBody({
   onOpenSibling?: (id: string) => void
 }) {
   const Icon = FORMAT_ICONS[card.format]
+  const now = new Date()
+  const stale = staleDays(card, now)
+  const result = card.status === 'published' && card.publishedPost ? cardResultOf(card.publishedPost, now) : null
   return (
     <>
       <div className="flex w-full items-start gap-2">
@@ -86,11 +90,32 @@ export function PipelineCardBody({
       </div>
       {onOpenSibling && card.siblings.length > 0 && <SiblingChips siblings={card.siblings} onOpen={onOpenSibling} />}
       <div className="flex w-full items-center justify-between gap-2 text-caption text-text-tertiary">
-        <span>{cardDateText(card)}</span>
-        {card.status === 'published' && card.publishedPost && (
-          <span className="inline-flex items-center gap-1 font-medium text-text-primary" aria-label="Views">
-            <Eye aria-hidden className="size-3.5 text-text-secondary" />
-            <Metric value={card.publishedPost.views} metric="views" />
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <span>{cardDateText(card)}</span>
+          {stale !== null && (
+            <span title={`Sem edição há ${stale} dias`}>
+              <Badge size="sm" dot={false}>
+                <Clock aria-hidden className="size-3" />
+                {`parado há ${stale} d`}
+              </Badge>
+            </span>
+          )}
+        </span>
+        {result && (
+          <span className="inline-flex items-center gap-1.5">
+            <OutlierBadge tier={result.tier} score={result.score} metric={result.metric} size="sm" compact />
+            {result.maturing && <span>medindo</span>}
+            {result.metric === 'engagement' ? (
+              <span className="inline-flex items-center gap-1 font-medium text-text-primary" aria-label="Engajamento">
+                <Heart aria-hidden className="size-3.5 text-text-secondary" />
+                <Metric value={result.value} metric="likes" nullHint="Não disponível" />
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-medium text-text-primary" aria-label="Views">
+                <Eye aria-hidden className="size-3.5 text-text-secondary" />
+                <Metric value={result.value} metric="views" />
+              </span>
+            )}
           </span>
         )}
       </div>

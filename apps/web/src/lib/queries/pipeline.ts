@@ -19,6 +19,7 @@ import {
   type PlatformName,
   type PostFormat,
 } from '../labels'
+import type { PublishedPostResult } from '../pipeline'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 
@@ -80,13 +81,8 @@ export type PipelineCardItem = {
     handle: string | null
   } | null
   sourceReddit: { id: string; url: string | null; subreddit: string | null } | null
-  publishedPost: {
-    id: string
-    views: number | null
-    posted_at: string | null
-    caption: string | null
-    thumbnail_url: string | null
-  } | null
+  /** Post publicado ligado (`post_with_score`), com o que o resultado do card mostra. */
+  publishedPost: PublishedPostResult | null
 }
 
 export type PipelineCardFull = PipelineCardItem & {
@@ -126,7 +122,8 @@ const CARD_COLUMNS =
   'account:account!post_company_id_account_id_fkey(handle)), ' +
   'source_reddit:reddit_post!pipeline_card_company_id_source_reddit_post_id_fkey(id, url, ' +
   'subreddit:subreddit!reddit_post_company_id_subreddit_id_fkey(name)), ' +
-  'published_post:post_with_score!pipeline_card_company_id_published_post_id_fkey(id, views, posted_at, caption, thumbnail_url)'
+  'published_post:post_with_score!pipeline_card_company_id_published_post_id_fkey(id, platform, score_metric, views, likes, comments, ' +
+  'shares, outlier_score, outlier_tier, posted_at, url, caption, thumbnail_url)'
 
 type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceReddit' | 'publishedPost' | 'position' | 'siblings'> & {
   position: number | string
@@ -141,7 +138,7 @@ type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceRedd
     account: { handle: string } | null
   } | null
   source_reddit: { id: string; url: string | null; subreddit: { name: string } | null } | null
-  published_post: PipelineCardItem['publishedPost']
+  published_post: (Omit<PublishedPostResult, 'outlier_score'> & { outlier_score: number | string | null }) | null
 }
 
 /** Texto do selo de fonte: "Inspiração · @fulano", "Reddit · r/marketing", "Meu post", "Livre". */
@@ -175,7 +172,13 @@ function toItem(row: CardRow, siblings: Sibling[] = []): PipelineCardItem {
         }
       : null,
     sourceReddit: source_reddit ? { id: source_reddit.id, url: source_reddit.url, subreddit } : null,
-    publishedPost: published_post ?? null,
+    publishedPost: published_post
+      ? {
+          ...published_post,
+          // numeric do Postgres pode vir como texto.
+          outlier_score: published_post.outlier_score === null ? null : Number(published_post.outlier_score),
+        }
+      : null,
   }
 }
 
