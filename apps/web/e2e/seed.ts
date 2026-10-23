@@ -336,11 +336,13 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
       origin: 'web',
       origin_detail: null,
     },
+    { status: 'script', format: 'carousel', title: f.cards.rendered, source_type: 'free', content: carousel, origin: 'web', origin_detail: null },
     // Card parado: o quadro mostra "parado há 10 d".
     { status: 'script', format: 'reel', title: f.cards.stale, source_type: 'free', content: reel('Esquecido'), origin: 'web', origin_detail: null, updated_days_ago: 10 },
   ]
+  const cardIds = new Map<string, string>()
   for (const [i, card] of cards.entries()) {
-    await tx`
+    const [row] = await tx<{ id: string }[]>`
       insert into public.pipeline_card (
         company_id, status, format, title, source_type, source_post_id, source_research_idea_id, content,
         published_post_id, position, origin, origin_detail, created_by, created_at, updated_at
@@ -349,8 +351,51 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
         ${card.source_post_id ?? null}, ${card.source_research_idea_id ?? null}, ${tx.json(card.content)},
         ${card.published_post_id ?? null}, ${i + 1}, ${card.origin}, ${card.origin_detail}, ${u.id},
         now() - make_interval(days => ${card.updated_days_ago ?? 0}), now() - make_interval(days => ${card.updated_days_ago ?? 0})
-      )`
+      ) returning id`
+    cardIds.set(card.title, row!.id)
   }
+  await insertAudienceAndRender(tx, f, u, cardIds.get(f.cards.rendered)!, carousel)
+}
+
+/**
+ * E — 4 perguntas do público (uma de cada tipo) e um render de exemplo no card
+ * `rendered` (2 slides; os objetos não existem no Storage: a miniatura falha
+ * calada, o que basta para a tela).
+ */
+async function insertAudienceAndRender(
+  tx: Tx,
+  f: SeedFixture,
+  u: SeedUser,
+  cardId: string,
+  carousel: { slides: { title: string; body: string }[]; cta: string | null },
+) {
+  const c = u.companyId
+  const example = (excerpt: string, likes: number) => [{ comment_id: `seed-${likes}`, post_id: null, excerpt, like_count: likes }]
+  const questions = [
+    ['question', 'Como conectar o Claude no WhatsApp?', 12, example('como faz isso no zap?', 9)],
+    ['request', 'Faz um vídeo mostrando o passo a passo', 7, example('grava o passo a passo pfv', 4)],
+    ['objection', 'Isso não funciona no plano grátis', 4, example('no grátis não roda', 2)],
+    ['praise', 'Conteúdo muito bom', 9, example('muito bom!!', 1)],
+  ] as const
+  for (const [kind, text, mentions, examples] of questions) {
+    await tx`
+      insert into public.audience_question (company_id, platform, text, kind, mentions, likes, first_seen, last_seen, examples)
+      values (${c}, 'instagram', ${text}, ${kind}, ${mentions}, ${mentions * 3}, now() - interval '5 days', now() - interval '1 day',
+        ${tx.json(examples as never)})`
+  }
+  const paths = [1, 2].map((n) => `${c}/${cardId}/render-seed-0${n}.jpg`)
+  const [r] = await tx<{ id: string }[]>`
+    insert into public.carousel_render (company_id, card_id, template, style, content_hash, slide_count, slide_paths, origin, created_by)
+    values (${c}, ${cardId}, 'classico', ${tx.json({ background: 'branco', accent: 'azul', font: 'inter' })}, 'seed', 2,
+      ${`{${paths.join(',')}}`}::text[], 'web', ${u.id})
+    returning id`
+  for (const [position, path] of paths.entries()) {
+    await tx`
+      insert into public.card_media (company_id, card_id, kind, path, mime, bytes, width, height, position, status, origin, created_by, render_id)
+      values (${c}, ${cardId}, 'image', ${path}, 'image/jpeg', 300000, 1080, 1350, ${position}, 'ready', 'web', ${u.id}, ${r!.id})`
+  }
+  void f
+  void carousel
 }
 
 /** Segunda company (a do superadmin): conta própria com poucos posts e um card. */

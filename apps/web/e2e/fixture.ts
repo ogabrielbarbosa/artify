@@ -36,6 +36,8 @@ export function seedFixture(prefix: string) {
       // A — ciclo de aprendizado: card sem edição há 10 dias e card publicado medido.
       stale: 'Roteiro esquecido',
       published: 'Bastidores do estúdio',
+      // E — carrossel desenhado: card com imagens geradas (render de exemplo).
+      rendered: 'Carrossel desenhado',
     },
   }
 }
