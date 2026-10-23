@@ -5,7 +5,7 @@ import { ActionError, isUuid } from '../../actions/deps.js'
 import { analyzePostUrl } from '../../actions/accounts.js'
 import { deletePosts, reanalyzePosts, searchPosts } from '../../actions/posts.js'
 import { detectPost } from '../../normalize.js'
-import { GROWTH_DAYS, readGrowth, type GrowthPoint } from '../../growth.js'
+import { GROWTH_DAYS, growthRatio, readGrowth, type GrowthDay, type GrowthPoint } from '../../growth.js'
 import type { ToolDef } from '../define.js'
 import {
   CONFIRM_FIRST,
@@ -74,6 +74,13 @@ export const PostSummary = z.object({
 })
 export type PostSummary = z.infer<typeof PostSummary>
 
+/** Marco da curva (`at_day` e `growth.points[].day`). */
+export const GrowthDayArg = z.union(GROWTH_DAYS.map((d) => z.literal(d)) as [z.ZodLiteral<1>, z.ZodLiteral<3>, z.ZodLiteral<7>, z.ZodLiteral<14>, z.ZodLiteral<28>])
+
+/** Campos do `list_posts` com `at_day`: valor do post no marco e a razão contra a conta na mesma idade. */
+const AtDaySchema = z.object(metricFields(['at_day_value', 'at_day_ratio'] as const)).partial()
+type AtDayFields = z.infer<typeof AtDaySchema>
+
 type SummaryRow = {
   id: string
   account_id: string
@@ -97,6 +104,8 @@ type SummaryRow = {
   duration_seconds: string | null
   analysis_status: PostSummary['analysis_status']
   url: string | null
+  at_day_value?: string | null
+  at_day_base?: string | null
   sort_k: string
   sort_t: string
 }
@@ -137,7 +146,10 @@ const SORT_KEY = {
   comments: dsql`coalesce(p.comments, -1)::numeric`,
   outlier: dsql`coalesce(p.outlier_score, -1)::numeric`,
 } as const
-export type PostSort = keyof typeof SORT_KEY
+export type PostSort = keyof typeof SORT_KEY | 'at_day'
+
+/** Valor do post no marco `d` da curva (`post_value_at_day`). */
+const atDayValue = (d: GrowthDay) => dsql`public.post_value_at_day(p.id, ${d}::int)`
 
 const SORT_TIME = dsql`coalesce(p.posted_at, '-infinity'::timestamptz)`
 
@@ -154,9 +166,16 @@ export async function selectPostSummaries(
     sort: PostSort
     limit: number
     after?: { k: string; t: string; id: string }
+    /** Com o marco: cada linha traz `at_day_value`/`at_day_ratio`; obrigatório com `sort: 'at_day'`. */
+    atDay?: GrowthDay
   },
-): Promise<(PostSummary & { cursorKey: { k: string; t: string; id: string } })[]> {
-  const k = SORT_KEY[a.sort]
+): Promise<(PostSummary & AtDayFields & { cursorKey: { k: string; t: string; id: string } })[]> {
+  if (a.sort === 'at_day' && !a.atDay) throw new ActionError('invalid_body', 'passe `at_day` para ordenar por idade')
+  const k = a.sort === 'at_day' ? dsql`coalesce(${atDayValue(a.atDay!)}, -1)::numeric` : SORT_KEY[a.sort]
+  const atDayCols = a.atDay
+    ? dsql`, ${atDayValue(a.atDay)} as at_day_value,
+        (select b.baseline_median from public.post_growth_baseline(p.id) b where b.day = ${a.atDay}::int) as at_day_base`
+    : dsql``
   const conds: SQL[] = [dsql`p.company_id = ${a.companyId}::uuid`, ...(a.where ?? [])]
   if (a.after) {
     conds.push(dsql`(${k}, ${SORT_TIME}, p.id) < (${a.after.k}::numeric, ${a.after.t}::timestamptz, ${a.after.id}::uuid)`)
@@ -166,7 +185,7 @@ export async function selectPostSummaries(
       p.id, p.account_id, acc.handle as account_handle, acc.kind as account_kind, p.platform, p.score_metric, p.format, p.posted_at,
       p.views, p.likes, p.comments, p.shares, p.outlier_score, p.outlier_tier, p.analysis_status, p.url, p.duration_seconds,
       la.topic, la.hook_structure, la.visual_format, la.content_structure, coalesce(la.spoken_hook, la.text_hook, la.slides -> 0 ->> 'text') as spoken_hook,
-      ${k}::text as sort_k, ${SORT_TIME}::text as sort_t
+      ${k}::text as sort_k, ${SORT_TIME}::text as sort_t${atDayCols}
     from public.post_with_score p
     join public.account acc on acc.id = p.account_id and acc.company_id = p.company_id
     left join lateral (
@@ -180,10 +199,21 @@ export async function selectPostSummaries(
     order by ${k} desc, ${SORT_TIME} desc, p.id desc
     limit ${a.limit}
   `)
-  return [...rows].map((r) => ({ ...toSummary(r), cursorKey: { k: r.sort_k, t: r.sort_t, id: r.id } }))
+  return [...rows].map((r) => {
+    const atDay: AtDayFields = {}
+    if (a.atDay) {
+      const value = toNumber(r.at_day_value)
+      Object.assign(
+        atDay,
+        metricWithReason('at_day_value', value),
+        metricWithReason('at_day_ratio', growthRatio(value, toNumber(r.at_day_base))),
+      )
+    }
+    return { ...toSummary(r), ...atDay, cursorKey: { k: r.sort_k, t: r.sort_t, id: r.id } }
+  })
 }
 
-const strip = ({ cursorKey: _c, ...p }: PostSummary & { cursorKey?: unknown }): PostSummary => p
+const strip = <T extends PostSummary>({ cursorKey: _c, ...p }: T & { cursorKey?: unknown }): Omit<T, 'cursorKey'> => p
 
 /** "2 viral, 3 hit" (só os tiers presentes, do maior ao menor); vazio se nenhum. */
 export function tierCounts(posts: PostSummary[]): string {
@@ -227,22 +257,28 @@ const ListPostsInput = z.object({
   since: dateArg('Posts publicados a partir de'),
   until: dateArg('Posts publicados antes de'),
   outlier_tier: OutlierTier.optional(),
-  sort: z
-    .enum(['recent', 'views', 'outlier', 'comments'])
+  at_day: GrowthDayArg
     .optional()
-    .describe('Ordem: `recent` (padrão), `views`, `outlier` ou `comments`; sempre do maior para o menor.'),
+    .describe('Idade do post em dias (1, 3, 7, 14 ou 28): só posts que já têm essa idade, cada um com o valor nesse dia (`at_day_value`) e a razão contra a conta na mesma idade (`at_day_ratio`).'),
+  sort: z
+    .enum(['recent', 'views', 'outlier', 'comments', 'at_day'])
+    .optional()
+    .describe('Ordem: `recent` (padrão), `views`, `outlier`, `comments` ou `at_day` (valor no dia `at_day`; exige `at_day`); sempre do maior para o menor.'),
   limit: limitArg,
   cursor: cursorArg,
 })
 
 const ListPostsOutput = z.object({
-  posts: z.array(PostSummary),
+  posts: z.array(PostSummary.extend(AtDaySchema.shape)),
   next_cursor: z.string().nullable().describe('Passe em `cursor` para a próxima página; nulo quando acabou.'),
 })
 
 const NUMERIC = /^-?\d+(\.\d+)?$/
 
-function readPostsCursor(cursor: string, sort: PostSort): { k: string; t: string; id: string } {
+/** Rótulo da ordenação no cursor: `at_day:<d>` amarra o cursor ao marco. */
+const cursorSort = (sort: PostSort, atDay?: GrowthDay) => (sort === 'at_day' ? `at_day:${atDay}` : sort)
+
+function readPostsCursor(cursor: string, sort: string): { k: string; t: string; id: string } {
   const c = decodeCursor(cursor)
   const { s, k, t, id } = c
   if (s !== sort) throw new ActionError('invalid_body', `cursor é de outra ordenação (\`sort: ${s}\`)`)
@@ -258,7 +294,9 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
   description:
     'Use para navegar pelos posts coletados do Instagram e do LinkedIn (próprios e de perfis de inspiração) com ' +
     'filtros: rede (`platform`; passe quando o usuário falar de uma rede só), conta, tipo de conta, formato, ' +
-    'período, tier de outlier. Ordena por `recent`, `views`, `outlier` ou `comments`. Devolve resumos ' +
+    'período, tier de outlier. Ordena por `recent`, `views`, `outlier` ou `comments`. Com `at_day` (1, 3, 7, 14 ou 28) ' +
+    'cada post traz o valor naquela idade e a razão contra a conta; `sort: at_day` mostra quem estava melhor no mesmo ' +
+    'dia de vida (compare pela mesma idade: posts novos ainda não terminaram de crescer). Devolve resumos ' +
     '(métricas, outlier, tema e hook), sem transcrição; para o post completo use `get_post`. ' +
     'Pagina com `cursor` (`next_cursor` da resposta anterior).',
   input: ListPostsInput,
@@ -267,7 +305,9 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
   async handler(ctx, args, tc) {
     const sort = args.sort ?? 'recent'
     const limit = args.limit ?? 20
-    const after = args.cursor ? readPostsCursor(args.cursor, sort) : undefined
+    if (sort === 'at_day' && !args.at_day) throw new ActionError('invalid_body', 'passe `at_day` para ordenar por idade')
+    const sortTag = cursorSort(sort, args.at_day)
+    const after = args.cursor ? readPostsCursor(args.cursor, sortTag) : undefined
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
       const where: SQL[] = []
       let handle: string | null = null
@@ -282,6 +322,7 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
       if (args.since) where.push(dsql`p.posted_at >= ${asTimestamp(args.since)}::timestamptz`)
       if (args.until) where.push(dsql`p.posted_at < ${asTimestamp(args.until)}::timestamptz`)
       if (args.outlier_tier) where.push(dsql`p.outlier_tier = ${args.outlier_tier}`)
+      if (args.at_day) where.push(dsql`p.posted_at <= now() - make_interval(days => ${args.at_day}::int)`)
 
       const rows = await selectPostSummaries(tx, {
         companyId: ctx.companyId,
@@ -289,10 +330,11 @@ export const listPostsTool: ToolDef<typeof ListPostsInput, typeof ListPostsOutpu
         sort,
         limit: limit + 1,
         ...(after ? { after } : {}),
+        ...(args.at_day ? { atDay: args.at_day } : {}),
       })
       const page = rows.slice(0, limit)
       const last = page.at(-1)
-      const next_cursor = rows.length > limit && last ? encodeCursor({ s: sort, ...last.cursorKey }) : null
+      const next_cursor = rows.length > limit && last ? encodeCursor({ s: sortTag, ...last.cursorKey }) : null
       const posts = page.map(strip)
 
       const of = handle ? ` de @${handle}` : ''
@@ -317,9 +359,6 @@ const GetPostInput = z.object({
 })
 
 const Snapshot = z.object({ captured_at: z.string(), ...metricFields(POST_METRICS) })
-
-/** Marco da curva (`at_day` e `growth.points[].day`). */
-export const GrowthDayArg = z.union(GROWTH_DAYS.map((d) => z.literal(d)) as [z.ZodLiteral<1>, z.ZodLiteral<3>, z.ZodLiteral<7>, z.ZodLiteral<14>, z.ZodLiteral<28>])
 
 const GrowthPointSchema = z.object({
   day: GrowthDayArg,

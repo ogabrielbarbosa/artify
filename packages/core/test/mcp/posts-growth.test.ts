@@ -116,3 +116,55 @@ describe('get_post.growth', () => {
     expect(res.errorCode).toBe('not_found')
   })
 })
+
+describe('list_posts com at_day', () => {
+  const ids = (res: { structuredContent: Record<string, unknown> }) =>
+    (res.structuredContent.posts as { id: string }[]).map((p) => p.id)
+
+  it('at_day filtra quem já tem a idade e traz at_day_value/at_day_ratio', async () => {
+    const res = await call('list_posts', { account: eu, at_day: 7 }, a)
+    expect(res.isError).toBeUndefined()
+    expect(ids(res)).not.toContain(recente)
+    expect(ids(res)).toContain(alvo)
+    const posts = res.structuredContent.posts as Record<string, unknown>[]
+    expect(posts.find((p) => p.id === alvo)).toMatchObject({
+      at_day_value: null,
+      at_day_value_null_reason: 'not_provided',
+      at_day_ratio: null,
+      at_day_ratio_null_reason: 'not_provided',
+    })
+    const d1 = await call('list_posts', { account: eu, at_day: 1 }, a)
+    const p1 = (d1.structuredContent.posts as Record<string, unknown>[]).find((p) => p.id === alvo)
+    expect(p1).toMatchObject({ at_day_value: 1200, at_day_value_null_reason: null, at_day_ratio: 4 })
+  })
+
+  it('sort at_day ordena pelo valor no marco, nulos por último, com cursor estável', async () => {
+    const first = await call('list_posts', { account: eu, at_day: 1, sort: 'at_day', limit: 2 }, a)
+    expect(ids(first)).toEqual([alvo, anteriores[4]])
+    const cursor = first.structuredContent.next_cursor as string
+    expect(cursor).toBeTruthy()
+    const second = await call('list_posts', { account: eu, at_day: 1, sort: 'at_day', limit: 10, cursor }, a)
+    expect(ids(second)).toEqual([anteriores[3], anteriores[2], anteriores[1], anteriores[0], recente])
+    expect(second.structuredContent.next_cursor).toBeNull()
+  })
+
+  it('sort at_day sem at_day → invalid_body', async () => {
+    const res = await call('list_posts', { account: eu, sort: 'at_day' }, a)
+    expect(res.errorCode).toBe('invalid_body')
+    expect(res.content[0].text).toContain('passe `at_day` para ordenar por idade')
+  })
+
+  it('cursor de outro marco → invalid_body', async () => {
+    const first = await call('list_posts', { account: eu, at_day: 1, sort: 'at_day', limit: 2 }, a)
+    const cursor = first.structuredContent.next_cursor as string
+    const res = await call('list_posts', { account: eu, at_day: 7, sort: 'at_day', cursor }, a)
+    expect(res.errorCode).toBe('invalid_body')
+  })
+
+  it('sem at_day os itens não têm at_day_value (contrato antigo intacto)', async () => {
+    const res = await call('list_posts', { account: eu }, a)
+    const posts = res.structuredContent.posts as Record<string, unknown>[]
+    expect(posts.length).toBe(7)
+    expect(posts.every((p) => !('at_day_value' in p))).toBe(true)
+  })
+})
