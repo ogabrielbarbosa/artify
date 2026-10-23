@@ -392,14 +392,17 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   de quem começou (`sub === state.u`), acesso à company do state e o mesmo `nonce` (contra login-CSRF).
   A mesma conta da rede ativa em company alheia (sem ser membro nem superadmin) → `409 account_in_use`.
   `returnTo` só `/conectar/redes` ou `/onboarding[?passo=N]`;
-  deauthorize e exclusão de dados da Meta em `/v1/connections/instagram/{deauthorize,data-deletion}`.
+  deauthorize e exclusão de dados da Meta em `/v1/connections/instagram/{deauthorize,data-deletion}`
+  (a exclusão anonimiza a conexão e grava `data_deletion_request`; a URL devolvida à Meta é a de status,
+  `GET /v1/connections/instagram/data-deletion/:code`).
   `refresh_connections` às 3h renova o Instagram 15 dias antes; LinkedIn pede reconexão (`expiring_soon`).
 - **Mídia do card** (`card_media`, bucket privado `card-media` de **50 MB**,
   `<company>/<card>/<id>.<ext>`): upload do navegador por URL assinada da api
   (`POST /v1/pipeline/:id/media` → PUT no Storage → `…/complete`); regras em `@repo/db/publishing`
   (subpath puro, o navegador importa). Instagram só JPEG (o web converte no canvas); vídeo acima de 50 MB
   (e `.mov` no LinkedIn) é comprimido **no navegador** com o mediabunny (WebCodecs), sem ffmpeg no servidor.
-  O MCP lista, não anexa. `card_media_cleanup` às 3h30 esvazia a lixeira (`card_media_trash`).
+  O MCP lista, não anexa. `card_media_cleanup` às 3h30 esvazia a lixeira (`card_media_trash`), só 2 h depois
+  de apagada a linha (`purge_after`: a URL de upload venceu, então reenvio tardio também sai).
 - **Publicação:** `pipeline_card.publish_status` (`none|scheduled|publishing|published|failed`),
   transições só pelo `JobsPort` (`requestPublish`, `schedulePublish`, `cancelPublish`, privilegiado).
   `publish_due` a cada 5 min → `publish_card` (exclusivo por card, lease, checkpoints em `publish_state`);
@@ -413,7 +416,7 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
 
 ### Pendente antes de produção (D)
 
-- Migrations `20261024000400..0403` (`supabase db push`; só somam; a 0403 recria a `week_quota` de B
+- Migrations `20261024000400..0404` (`supabase db push`; só somam; a 0403 recria a `week_quota` de B
   contando `published_at` primeiro).
 - App da Meta e do LinkedIn, chave e segredos no Fly (ver o relatório de D / spec §13); o teste de ponta a ponta
   com a conta do Gabriel (spec §14) e um post de cada formato no LinkedIn para confirmar a `/rest/posts`.

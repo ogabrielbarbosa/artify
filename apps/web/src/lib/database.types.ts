@@ -155,14 +155,14 @@ isOneToOne: false
                   ]
                 },"card_media_trash": {
                   Row: {
-                    "deleted_at": string,"path": string
+                    "deleted_at": string,"path": string,"purge_after": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "deleted_at"?: string,"path": string
+                    "deleted_at"?: string,"path": string,"purge_after"?: string
                   }
                   Update: {
-                    "deleted_at"?: string,"path"?: string
+                    "deleted_at"?: string,"path"?: string,"purge_after"?: string
                   }
                   Relationships: [
                     
@@ -258,6 +258,20 @@ isOneToOne: false
       referencedRelation: "profile"
       referencedColumns: ["id"]
     }
+                  ]
+                },"data_deletion_request": {
+                  Row: {
+                    "completed_at": string | null,"confirmation_code": string,"connections": number,"platform": Database["public"]['Enums']["platform"],"requested_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed_at"?: string | null,"confirmation_code": string,"connections"?: number,"platform": Database["public"]['Enums']["platform"],"requested_at"?: string,"status"?: string
+                  }
+                  Update: {
+                    "completed_at"?: string | null,"confirmation_code"?: string,"connections"?: number,"platform"?: Database["public"]['Enums']["platform"],"requested_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"hook_library": {
                   Row: {
