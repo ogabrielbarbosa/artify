@@ -18,7 +18,7 @@ const ROTEIROS: Record<string, string[]> = {
   escrever_carrossel: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'update_pipeline_card', 'create_pipeline_cards'],
   escrever_post_linkedin: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'adapt_pipeline_card', 'top_outliers', 'search_posts', 'search_hooks', 'create_pipeline_card', 'update_pipeline_card'],
   analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance', 'save_content_brief'],
-  analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'search_posts'],
+  analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'list_posts', 'search_posts'],
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
   planejar_semana: ['get_workspace', 'get_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card'],
   descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
@@ -145,6 +145,14 @@ describe('prompts do MCP', () => {
     expect(getPrompt('analisar_meu_conteudo')!.render({})).toMatch(/\b30 dias\b/)
     expect(getPrompt('analisar_rivais')!.render({ rival: '@fulano', periodo_dias: '60' })).toMatch(/@fulano[\s\S]*60 dias/)
     expect(getPrompt('descobrir_rivais')!.render({ quantidade: '8' })).toMatch(/\b8 perfis\b/)
+  })
+
+  it('as análises comparam pela curva, não pelo total', () => {
+    for (const name of ['analisar_meu_conteudo', 'analisar_rivais']) {
+      const text = getPrompt(name)!.render({})
+      expect(text).toMatch(/`at_day`: 7/)
+      expect(text).toMatch(/get_post\.growth/)
+    }
   })
 
   it('argumento fora do formato → PromptArgumentError com o nome do argumento', () => {
