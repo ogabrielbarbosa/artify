@@ -298,3 +298,51 @@ describe('resultado do card', () => {
     expect('result' in res.structuredContent).toBe(false)
   })
 })
+
+describe('get_pipeline_results', () => {
+  let r: U
+  let empty: U
+
+  beforeAll(async () => {
+    r = await createTestUser({ companyName: `Resultados MCP ${randomUUID().slice(0, 6)}` })
+    empty = await createTestUser({ companyName: `Resultados vazio ${randomUUID().slice(0, 6)}` })
+    created.push(r.userId, empty.userId)
+    const ig = await ownAccount(r.companyId, 'instagram')
+    await baseline(r.companyId, ig)
+    await resultCard(r.companyId, { title: 'IG', sourceType: 'research', publishedPostId: await insertPost(r.companyId, ig, 'instagram', 20, 3000) })
+    await resultCard(r.companyId, { title: 'IG sem post' })
+    const li = await ownAccount(r.companyId, 'linkedin')
+    await baseline(r.companyId, li, 'linkedin')
+    await resultCard(r.companyId, { title: 'LI', platform: 'linkedin', publishedPostId: await insertPost(r.companyId, li, 'linkedin', 20, 500) })
+  })
+
+  it('sem platform mistura as redes e avisa; com platform filtra', async () => {
+    const all = await call('get_pipeline_results', {}, r)
+    expect(all.isError).toBeUndefined()
+    expect(all.structuredContent).toMatchObject({ platform: null, period_days: 90, totals: { published: 3, measured: 2, unlinked: 1 } })
+    const text = all.content[0].text
+    expect(text).toContain('3 cards publicados em 90 dias (2 medidos, 0 medindo, 1 sem post ligado — ligue com `update_pipeline_card` e `published_post_id`).')
+    expect(text).toContain('juntos')
+    expect(text).toContain('Por fonte:')
+    expect(text).toMatch(/- Pesquisa do dia: 1 posts?, mediana 3,0×, 1 de 1 ≥2× \(amostra pequena\)/)
+
+    const ig = await call('get_pipeline_results', { platform: 'instagram', period_days: 30 }, r)
+    expect(ig.structuredContent).toMatchObject({ platform: 'instagram', period_days: 30, totals: { published: 2 } })
+    expect(ig.content[0].text).not.toContain('juntos')
+  })
+
+  it('period_days fora da faixa é invalid_body', async () => {
+    const res = await call('get_pipeline_results', { period_days: 6 }, r)
+    expect(res.isError).toBe(true)
+    expect(res.errorCode).toBe('invalid_body')
+  })
+
+  it('sem nenhum medido, a frase de "ainda não há"', async () => {
+    const res = await call('get_pipeline_results', {}, empty)
+    expect(res.content[0].text).toContain('Ainda não há card publicado medido; ligue os posts aos cards e volte depois de 14 dias.')
+  })
+
+  it('é leitura', () => {
+    expect(TOOLS.find((t) => t.name === 'get_pipeline_results')!.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true })
+  })
+})

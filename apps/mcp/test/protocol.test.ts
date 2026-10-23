@@ -492,6 +492,7 @@ const READ_TOOLS = [
   'get_content_brief',
   'list_pipeline',
   'get_pipeline_card',
+  'get_pipeline_results',
   'get_job',
 ]
 const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card']
@@ -535,7 +536,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 33 tools (34 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 34 tools (35 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -546,7 +547,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(33)
+    expect(tools).toHaveLength(34)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -559,7 +560,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(34)
+    expect(adminTools).toHaveLength(35)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })
@@ -612,6 +613,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
       posting_time_performance: {},
       list_pipeline: {},
       get_pipeline_card: { card_id: data.cardId },
+      get_pipeline_results: {},
       get_job: { job_id: data.jobId },
     }
     const client = await mcpClient(srv.url, creatorToken)

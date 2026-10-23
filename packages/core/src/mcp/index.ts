@@ -15,6 +15,7 @@ import {
   createPipelineCardTool,
   deletePipelineCardTool,
   getPipelineCardTool,
+  getPipelineResultsTool,
   listPipelineTool,
   updatePipelineCardTool,
 } from './tools/pipeline.js'
@@ -93,6 +94,8 @@ export const TOOLS: ToolDef<any, any>[] = [
   getDailyResearchTool,
   listPipelineTool,
   getPipelineCardTool,
+  // A — ciclo de aprendizado
+  getPipelineResultsTool,
   getJobTool,
   addAccountTool,
   removeAccountTool,

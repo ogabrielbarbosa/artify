@@ -30,6 +30,8 @@ import { ARCHETYPE_NAMES } from '../../research.js'
 import {
   CARD_RESULT_COLUMNS,
   cardResultJoin,
+  getPipelineResults,
+  type ResultGroup,
   toCardResult,
   type CardResult,
   type CardResultRow,
@@ -427,6 +429,80 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         },
       }
     })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// get_pipeline_results (A — ciclo de aprendizado)
+// ---------------------------------------------------------------------------
+
+const ResultGroupSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  n: z.number().int().describe('Cards medidos no grupo.'),
+  median_outlier: z.number().describe('Mediana do multiplicador sobre a mediana da conta.'),
+  hits: z.number().int().describe('Cards com 2× ou mais.'),
+  hit_rate: z.number(),
+  small: z.boolean().describe('Menos de 3 cards: amostra pequena, não é padrão.'),
+  best: z.object({ card_id: z.string(), title: z.string(), outlier_score: z.number() }).nullable(),
+})
+
+const PipelineResultsInput = z.object({
+  platform: platformArg.optional().describe('Só cards desta rede; sem ela, as duas juntas.'),
+  period_days: z.number().int().min(7).max(365).optional().describe('Janela pela data do post publicado; padrão 90.'),
+})
+const PipelineResultsOutput = z.object({
+  period_days: z.number().int(),
+  platform: platformArg.nullable(),
+  totals: z.object({
+    published: z.number().int(),
+    unlinked: z.number().int().describe('Publicados sem post ligado (`published_post_id`).'),
+    maturing: z.number().int().describe('Post com menos de 14 dias: fica fora das medianas.'),
+    unmeasured: z.number().int().describe('Post sem multiplicador (conta com menos de 5 posts anteriores).'),
+    measured: z.number().int().describe('A base das medianas.'),
+  }),
+  by_source: z.array(ResultGroupSchema),
+  by_archetype: z.array(ResultGroupSchema),
+  by_format: z.array(ResultGroupSchema),
+  by_lineage: z.array(ResultGroupSchema),
+})
+
+const groupLine = (g: ResultGroup) =>
+  `- ${g.label}: ${g.n} ${g.n === 1 ? 'post' : 'posts'}, mediana ${multiplier(g.median_outlier)}, ${g.hits} de ${g.n} ≥2×${g.small ? ' (amostra pequena)' : ''}`
+
+export const getPipelineResultsTool: ToolDef<typeof PipelineResultsInput, typeof PipelineResultsOutput> = {
+  name: 'get_pipeline_results',
+  title: 'Resultados da pipeline',
+  description:
+    'Use para saber de onde vêm os acertos da pessoa: dos cards publicados com post ligado, quanto rendeu cada fonte ' +
+    '(pesquisa do dia, posts próprios, inspiração, livre), cada arquétipo da pesquisa, cada formato e as variações contra ' +
+    'os originais — posts, mediana do outlier e taxa de acerto (≥2×). Posts com menos de 14 dias ficam de fora das ' +
+    'medianas. Só conta card com `published_post_id`: card publicado sem post ligado aparece em `unlinked`.',
+  input: PipelineResultsInput,
+  output: PipelineResultsOutput,
+  annotations: { readOnlyHint: true, idempotentHint: true },
+  async handler(ctx, args, tc) {
+    const r = await getPipelineResults(tc.deps, ctx, {
+      ...(args.platform ? { platform: args.platform } : {}),
+      ...(args.period_days !== undefined ? { periodDays: args.period_days } : {}),
+    })
+    const t = r.totals
+    const lines = [
+      `${t.published} cards publicados em ${r.period_days} dias (${t.measured} medidos, ${t.maturing} medindo, ${t.unlinked} sem post ligado — ligue com \`update_pipeline_card\` e \`published_post_id\`).`,
+    ]
+    if (!r.platform) lines.push('Instagram e LinkedIn juntos: o multiplicador é relativo a cada conta.')
+    if (t.measured === 0) {
+      lines.push('Ainda não há card publicado medido; ligue os posts aos cards e volte depois de 14 dias.')
+    } else {
+      const sections: [string, ResultGroup[]][] = [
+        ['Por fonte:', r.by_source],
+        ['Por arquétipo:', r.by_archetype],
+        ['Por formato:', r.by_format],
+        ['Original × variação:', r.by_lineage],
+      ]
+      for (const [title, groups] of sections) if (groups.length) lines.push(title, ...groups.map(groupLine))
+    }
+    return { summary: lines.join('\n'), data: r }
   },
 }
 
