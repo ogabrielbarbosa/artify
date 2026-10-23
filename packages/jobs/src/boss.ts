@@ -11,6 +11,9 @@ import {
   DAILY_RESEARCH_CRON,
   DAILY_SYNC_CRON,
   JOB_RETRY_LIMIT,
+  PUBLISH_EXPIRE_SECONDS,
+  PUBLISH_HEARTBEAT_SECONDS,
+  PUBLISH_RETRY_LIMIT,
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
   WEEKLY_BRIEF_CRON,
@@ -103,6 +106,21 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['weekly_brief_company', { ...retries, policy: 'exclusive', expireInSeconds: BRIEF_EXPIRE_SECONDS }],
   // B — guia de voz: um na fila e um rodando por company (`singletonKey`); esgotou, `job_failed` fecha o job manual.
   ['voice_guide', { ...retries, policy: 'stately', deadLetter: 'job_failed' }],
+  // D — conexão oficial e publicação. `publish_card` é exclusiva por card (`singletonKey = cardId`).
+  [
+    'publish_card',
+    {
+      ...retries,
+      retryLimit: PUBLISH_RETRY_LIMIT,
+      policy: 'exclusive',
+      deadLetter: 'job_failed',
+      expireInSeconds: PUBLISH_EXPIRE_SECONDS,
+      heartbeatSeconds: PUBLISH_HEARTBEAT_SECONDS,
+    },
+  ],
+  ['publish_due', { ...retries, policy: 'singleton' }],
+  ['refresh_connections', { ...retries, policy: 'singleton' }],
+  ['card_media_cleanup', { ...retries, policy: 'singleton' }],
 ]
 
 /**

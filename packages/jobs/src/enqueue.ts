@@ -151,12 +151,9 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
     enqueueResearch: (a: Parameters<typeof enqueueResearch>[1]) => enqueueResearch(deps, a),
     enqueueReanalyze: (a: Parameters<typeof enqueueReanalyze>[1]) => enqueueReanalyze(deps, a),
-<<<<<<< HEAD
     enqueueVoiceGuide: (a: Parameters<typeof enqueueVoiceGuide>[1]) => enqueueVoiceGuide(deps, a),
-=======
     // D — conexão oficial e publicação
     disconnectPlatform: (a: { companyId: string; platform: Platform } & JobOrigin) =>
       disconnectConnection(deps.sql, { companyId: a.companyId, platform: a.platform, by: a.createdBy, reason: 'user' }),
->>>>>>> b1ebe8e (feat(core): ações de conexão e códigos de erro de publicação)
   }
 }

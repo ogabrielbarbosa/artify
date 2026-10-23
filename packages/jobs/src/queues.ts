@@ -18,6 +18,11 @@ export const QUEUES = {
   weekly_brief_company: 'weekly_brief_company',
   // B — configurar uma vez
   voice_guide: 'voice_guide',
+  // D — conexão oficial e publicação
+  publish_card: 'publish_card',
+  publish_due: 'publish_due',
+  refresh_connections: 'refresh_connections',
+  card_media_cleanup: 'card_media_cleanup',
 } as const
 
 export type QueueName = keyof typeof QUEUES

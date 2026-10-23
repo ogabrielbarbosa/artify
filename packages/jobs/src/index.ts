@@ -72,3 +72,4 @@ export {
   safeErrorText,
   type ConnectionToken,
 } from './connections/store.js'
+export { refreshConnections, type RefreshResult } from './connections/refresh.js'

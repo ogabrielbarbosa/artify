@@ -81,3 +81,26 @@ export const VOICE_GUIDE_MAX_AGE_DAYS = 30
 /** Espera as outras análises da mesma coleta antes de gerar. */
 export const VOICE_GUIDE_DEBOUNCE_S = 900
 export const VOICE_GUIDE_MAX_CHARS = 4000
+// D — conexão oficial e publicação
+/** A cada 5 min: enfileira os cards agendados vencidos. */
+export const PUBLISH_DUE_CRON = '*/5 * * * *'
+/** Renova tokens, marca vencidos e recifra na rotação. */
+export const REFRESH_CONNECTIONS_CRON = '0 3 * * *'
+/** Apaga do Storage a lixeira da mídia e os uploads `pending` abandonados. */
+export const CARD_MEDIA_CLEANUP_CRON = '30 3 * * *'
+/** Card agendado com mais de 6 h de atraso (servidor fora do ar) falha com `missed_schedule`. */
+export const PUBLISH_MISSED_AFTER_HOURS = 6
+export const PUBLISH_POLL_INTERVAL_SECONDS = 30
+export const PUBLISH_POLL_MAX_SECONDS = 600
+export const PUBLISH_LEASE_SECONDS = 300
+export const PUBLISH_RETRY_LIMIT = 3
+export const PUBLISH_EXPIRE_SECONDS = 1800
+export const PUBLISH_HEARTBEAT_SECONDS = 60
+/** Teto desenhado do Instagram (a doc diz 50 no carrossel e 100 no geral). */
+export const IG_PUBLISH_LIMIT_PER_24H = 50
+export const IG_REFRESH_BEFORE_DAYS = 15
+export const EXPIRING_SOON_DAYS = 7
+/** LinkedIn: o post publicado aparece no Apify algum tempo depois; o sync da conta própria vem 20 min depois. */
+export const LINKEDIN_SYNC_AFTER_PUBLISH_SECONDS = 1200
+/** Cards agendados por rodada do `publish_due`. */
+export const PUBLISH_DUE_BATCH = 50

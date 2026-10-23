@@ -63,11 +63,8 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
     enqueueResearch: record('enqueueResearch'),
     enqueueReanalyze: record('enqueueReanalyze'),
     enqueueSyncProfile: record('enqueueSyncProfile'),
-<<<<<<< HEAD
     enqueueVoiceGuide: record('enqueueVoiceGuide'),
-=======
     disconnectPlatform: async () => ({ disconnected: false }),
->>>>>>> b1ebe8e (feat(core): ações de conexão e códigos de erro de publicação)
   }
   const deps: ActionDeps = { sql, jobs }
   return { deps, calls }

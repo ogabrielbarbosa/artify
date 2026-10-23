@@ -16,12 +16,9 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueResearch: 'research_day',
   enqueueReanalyze: 'reanalyze_post',
   enqueueSyncProfile: 'sync_profile',
-<<<<<<< HEAD
   enqueueVoiceGuide: 'voice_guide',
-=======
   // D: não enfileira (nunca chamado por estas tools)
   disconnectPlatform: '',
->>>>>>> b1ebe8e (feat(core): ações de conexão e códigos de erro de publicação)
 }
 
 let sql: Sql
