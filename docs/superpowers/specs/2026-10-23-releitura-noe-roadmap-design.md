@@ -158,12 +158,26 @@ coisa, vale isto:
 6. **Post publicado pela api:** `post.external_id` = shortcode do Instagram (o
    mesmo do Apify), media id em `platform_data` (spec D).
 
-## Decisões abertas para o Gabriel (respostas mudam os planos)
+7. **`job_kind_check` tem uma lista só**, a mesma em toda migration que a
+   recria (B, D e E): `'ingest_account', 'sync_account', 'analyze_url',
+   'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day',
+   'voice_guide', 'publish_card', 'collect_comments', 'render_carousel'`.
+   Somar um kind antes do dono existir não quebra nada; assim a ordem dos
+   merges e o banco de teste compartilhado não apagam o kind de ninguém.
+8. **Banco de teste compartilhado:** nenhum agente roda `supabase db reset`. Cada
+   um aplica só as próprias migrations, aditivas, com
+   `docker exec -i supabase_db_creatorhub psql -U postgres -d postgres -v ON_ERROR_STOP=1 < <arquivo>`;
+   para corrigir uma migration já aplicada, escreve outra em cima. Testes nunca
+   dependem de tabela vazia nem apagam dados globais.
 
-- **Vídeos grandes:** o upload do Supabase Free vai até 50 MB; reels de até
-  300 MB pedem o plano Pro do Supabase. Sem Pro, o limite de mídia do card é 50 MB.
-- **Janela de 90 dias também para os perfis de inspiração** (C1): triplica o
-  custo do Apify por conta. Alternativa: 90 dias só para a conta própria e 30
-  para os rivais.
-- **Comentários às 3h** (E), antes da pesquisa das 4h, em vez de "depois do sync".
-- **Card atrasado mais de 6 h** falha (`missed_schedule`) em vez de publicar tarde (D).
+## Decisões do Gabriel sobre os specs (2026-10-23)
+
+- **Mídia até 50 MB** (Supabase Free). Vídeo maior é comprimido **no navegador**
+  antes do upload (sem ffmpeg no servidor); o arquivo serve só para a Meta ler na
+  publicação. Vale sobre o limite de 300 MB do spec D.
+- **Janela de acompanhamento continua em 30 dias para todas as contas** (próprias
+  e de inspiração). Vale sobre o spec C: sai a mudança para 90 dias e o
+  `SYNC_POST_LIMIT = 120`; a curva do post usa os marcos que cabem em 30 dias
+  (1/3/7/14/28).
+- **Comentários às 3h** (spec E): aprovado.
+- **Card mais de 6 h atrasado falha** com `missed_schedule` (spec D): aprovado.
