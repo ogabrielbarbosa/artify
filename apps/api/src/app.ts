@@ -1,4 +1,4 @@
-import type { ActionDeps, AiPort, JobsPort, RequestContext } from '@repo/core'
+import type { ActionDeps, AiPort, CardMediaPort, JobsPort, RequestContext } from '@repo/core'
 import type { Sql } from '@repo/db'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
@@ -15,6 +15,7 @@ import { pipelineRoutes } from './routes/pipeline.js'
 import { postRoutes } from './routes/posts.js'
 import { researchRoutes } from './routes/research.js'
 import { workspaceRoutes } from './routes/workspace.js'
+import { cardMediaRoutes } from './routes/card-media.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 
 /**
@@ -31,6 +32,8 @@ export type AppDeps = {
   // D — conexão oficial e publicação
   /** Redes oficiais configuradas; sem ele as conexões respondem `503 not_configured`. */
   oauth?: OAuthHttpDeps
+  /** Storage da mídia do card (service role); sem ele as rotas de mídia respondem `503 not_configured`. */
+  media?: CardMediaPort
 }
 
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:3000'
@@ -64,7 +67,12 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     ),
   )
   app.route('/v1/me', meRoutes(deps.sql))
-  const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
+  const actions: ActionDeps = {
+    sql: deps.sql,
+    jobs: deps.jobs,
+    ...(deps.ai ? { ai: deps.ai } : {}),
+    ...(deps.media ? { media: deps.media } : {}),
+  }
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', creatorRoutes(actions))
   app.route('/v1', pipelineRoutes(actions))
@@ -75,8 +83,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // D — conexão oficial e publicação
   app.route(
     '/v1',
-    connectionRoutes({ sql: deps.sql, actions, oauth: deps.oauth, webOrigins: [...allowed], media: false }),
+    connectionRoutes({ sql: deps.sql, actions, oauth: deps.oauth, webOrigins: [...allowed], media: Boolean(deps.media) }),
   )
+  app.route('/v1', cardMediaRoutes(actions))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

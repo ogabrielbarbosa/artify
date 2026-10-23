@@ -72,7 +72,7 @@ async function topPosition(tx: Tx, ctx: RequestContext, status: CardStatus, exce
 }
 
 /** Card da company do contexto, travado até o fim da transação. */
-async function lockCard(tx: Tx, ctx: RequestContext, cardId: string): Promise<PipelineCardRow> {
+export async function lockCard(tx: Tx, ctx: RequestContext, cardId: string): Promise<PipelineCardRow> {
   if (!isUuid(cardId)) throw new ActionError('not_found')
   const [row] = await tx
     .select()

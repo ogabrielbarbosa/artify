@@ -15,6 +15,7 @@ import {
   bossEnqueue,
   configureConnectionKeys,
   createAvatarStore,
+  createCardMediaStore,
   type ConnectionDeps,
   createBoss,
   createJobsPort,
@@ -72,6 +73,11 @@ if (env.CONNECTION_ENCRYPTION_KEY) {
   }
 }
 
+// Mídia do card no Storage: só com a service role (obrigatória com workers).
+const cardMedia = env.SUPABASE_SERVICE_ROLE_KEY
+  ? createCardMediaStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY })
+  : undefined
+
 // O pg-boss sobe sempre: mesmo sem workers, a api enfileira.
 const boss = createBoss(env.DATABASE_URL, { max: env.BOSS_POOL_MAX })
 boss.on('error', (err) => console.error('pg-boss:', err))
@@ -97,6 +103,7 @@ if (env.ENABLE_WORKERS) {
     tmpDir: tmpdir(),
     downloadMaxBytes: env.DOWNLOAD_MAX_BYTES,
     ...(connections ? { connections } : {}),
+    ...(cardMedia ? { cardMedia } : {}),
   }
   await registerWorkers(boss, deps)
   await scheduleCrons(boss)
@@ -108,6 +115,7 @@ const app = createApp({
   jobs: createJobsPort({ sql, enqueue }),
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
+  ...(cardMedia ? { media: cardMedia } : {}),
   ...(connections
     ? {
         oauth: {

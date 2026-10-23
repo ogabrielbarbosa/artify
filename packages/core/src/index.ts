@@ -7,6 +7,7 @@ export {
   type ActionDeps,
   type ActionErrorCode,
   type AiPort,
+  type CardMediaPort,
   type JobOrigin,
   type JobsPort,
 } from './actions/deps.js'
@@ -69,3 +70,11 @@ export {
   prepareConnection,
   type ConnectionIdentityInput,
 } from './actions/connections.js'
+export {
+  completeCardMediaUpload,
+  createCardMediaUpload,
+  deleteCardMedia,
+  listCardMedia,
+  reorderCardMedia,
+  type CardMediaRow,
+} from './actions/card-media.js'

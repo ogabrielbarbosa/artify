@@ -30,7 +30,14 @@ export type JobsPort = {
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
 export type AiPort = { embed(text: string): Promise<number[]> }
 
-export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort }
+/** Storage da mídia do card (service role, ligado pela api); ausente = ações de mídia dão `not_configured`. */
+export type CardMediaPort = {
+  createUploadUrl(path: string): Promise<{ url: string; token: string; expiresAt: Date }>
+  stat(path: string): Promise<{ bytes: number; mime: string } | null>
+  remove(paths: string[]): Promise<void>
+}
+
+export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort }
 
 export type ActionErrorCode =
   | 'invalid_handle'
