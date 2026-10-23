@@ -17,6 +17,9 @@ const PUBLIC_PATHS = [
 /** Com sessão, estas mandam para o `?next=` (ou o Dashboard). */
 const GUEST_ONLY_PATHS = ['/login', '/cadastro']
 
+/** Volta do OAuth das redes: a URL traz `code`/`state`, que não podem vazar (Referer, `?next=`). */
+const OAUTH_RETURN_PATH = '/conectar/redes/retorno'
+
 const matches = (pathname: string, paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 
 /** Renova a sessão do Supabase (cookies) e protege as rotas do app. */
@@ -48,8 +51,10 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims)
   const { pathname, search } = request.nextUrl
 
+  const oauthReturn = pathname === OAUTH_RETURN_PATH
   const redirect = (to: URL) => {
     const res = NextResponse.redirect(to)
+    if (oauthReturn) res.headers.set('Referrer-Policy', 'no-referrer')
     // Leva junto os cookies da sessão renovada (e os headers que impedem cache).
     for (const cookie of response.cookies.getAll()) res.cookies.set(cookie)
     for (const [key, value] of Object.entries(noCache)) res.headers.set(key, value)
@@ -58,13 +63,15 @@ export async function proxy(request: NextRequest) {
 
   if (!signedIn && !matches(pathname, PUBLIC_PATHS)) {
     const to = new URL('/login', request.url)
-    to.searchParams.set('next', `${pathname}${search}`)
+    // Sessão vencida no retorno do OAuth: o code não vai para o `?next=`; a pessoa recomeça a conexão.
+    to.searchParams.set('next', oauthReturn ? '/conectar/redes' : `${pathname}${search}`)
     return redirect(to)
   }
   if (signedIn && matches(pathname, GUEST_ONLY_PATHS)) {
     // Já logado: vai para onde ia (`?next=` seguro) em vez de sempre para o Dashboard.
     return redirect(new URL(safeNext(request.nextUrl.searchParams.get('next')), request.url))
   }
+  if (oauthReturn) response.headers.set('Referrer-Policy', 'no-referrer')
   return response
 }
 

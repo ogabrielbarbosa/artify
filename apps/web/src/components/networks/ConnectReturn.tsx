@@ -42,6 +42,8 @@ export function ConnectReturn() {
     const code = params.get('code')
     const state = params.get('state') ?? ''
     const nonce = takeNonce()
+    // Tira code/state da barra de endereço antes de qualquer requisição (histórico, Referer, extensões).
+    window.history.replaceState(window.history.state, '', window.location.pathname)
     if (rede !== 'instagram' && rede !== 'linkedin') return router.replace('/conectar/redes')
     if (!code) return router.replace(withResult('/conectar/redes', rede, params.get('error') ? 'access_denied' : 'state_invalid'))
     apiFetch<{ returnTo: string }>(`/v1/connections/${rede}/complete`, { method: 'POST', json: { code, state, nonce } })

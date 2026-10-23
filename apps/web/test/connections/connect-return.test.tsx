@@ -22,8 +22,13 @@ beforeEach(() => {
 describe('ConnectReturn', () => {
   it('conclui com code, state e o nonce guardado; volta para o returnTo', async () => {
     sessionStorage.setItem(NONCE_KEY, 'nonce-1')
+    window.history.replaceState(null, '', '/conectar/redes/retorno?rede=instagram&code=abc&state=st')
     nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
-    api.fetch.mockResolvedValue({ platform: 'instagram', returnTo: '/onboarding?passo=7' })
+    // Antes de qualquer requisição o code e o state já saíram da barra de endereço.
+    api.fetch.mockImplementation(async () => {
+      expect(window.location.search).toBe('')
+      return { platform: 'instagram', returnTo: '/onboarding?passo=7' }
+    })
     render(<ConnectReturn />)
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7&rede=instagram&resultado=ok'))
     expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/complete', {
@@ -62,5 +67,12 @@ describe('startConnection', () => {
     expect(sessionStorage.getItem(NONCE_KEY)).toBe('n-2')
     expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('página de retorno', () => {
+  it('não manda Referer (o code vai na URL)', async () => {
+    const page = await import('../../src/app/(app)/conectar/redes/retorno/page')
+    expect(page.metadata).toMatchObject({ referrer: 'no-referrer' })
   })
 })
