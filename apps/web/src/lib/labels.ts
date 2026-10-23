@@ -30,6 +30,7 @@ export type JobKind =
   | 'reanalyze_post'
   | 'sync_profile'
   | 'research_day'
+  | 'voice_guide'
 
 export const LABELS = {
   platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
@@ -72,6 +73,7 @@ export const LABELS = {
     reanalyze_post: 'Reanálise',
     sync_profile: 'Atualização do perfil',
     research_day: 'Pesquisa do dia',
+    voice_guide: 'Guia de voz',
   },
   researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
   researchDecision: { make: 'Fazer', maybe: 'Talvez' },
@@ -159,6 +161,7 @@ export function jobErrorLabel(kind: JobKind, error: string | null, short = false
     return short ? 'Conta privada' : 'Conta privada ou inexistente'
   }
   if (error === 'account_deleted') return 'Conta removida'
+  if (error === 'not_enough_posts') return 'Ainda não há posts seus com texto suficiente.'
   return short ? 'Erro na coleta' : 'A coleta falhou depois de várias tentativas'
 }
 

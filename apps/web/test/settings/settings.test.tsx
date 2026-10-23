@@ -15,7 +15,19 @@ vi.mock('../../src/lib/supabase-browser', () => ({
       signInWithPassword: auth.signInWithPassword,
       updateUser: auth.updateUser,
     },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+    // Consulta encadeável qualquer (perfil, jobs do guia de voz): sempre vazia.
+    from: () => {
+      const q: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'in', 'order', 'limit']) q[m] = () => q
+      q.maybeSingle = async () => ({ data: null, error: null })
+      q.then = (resolve: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve)
+      return q
+    },
+    channel: () => {
+      const ch = { on: () => ch, subscribe: () => ch }
+      return ch
+    },
+    removeChannel: async () => {},
   }),
 }))
 vi.mock('../../src/lib/workspace', () => ({

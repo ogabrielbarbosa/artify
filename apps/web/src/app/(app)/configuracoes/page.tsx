@@ -1,6 +1,8 @@
 'use client'
 
+import { VoiceGuideSection } from '@/components/business/BusinessSections'
 import { BusinessForm } from '@/components/settings/BusinessForm'
+import { SettingsSection } from '@/components/settings/SettingsSection'
 import { DangerZone } from '@/components/settings/DangerZone'
 import { PasswordForm } from '@/components/settings/PasswordForm'
 import { ProfileForm } from '@/components/settings/ProfileForm'
@@ -17,6 +19,13 @@ export default function ConfiguracoesPage() {
       <div className="px-4 pt-2 pb-12 md:px-10 md:pt-4 md:pb-12">
         <div className="max-w-240">
           <BusinessForm />
+          <SettingsSection
+            id="guia-de-voz"
+            title="Guia de voz"
+            description="Como você fala, tirado dos seus posts. O assistente lê antes de escrever roteiros e legendas."
+          >
+            <VoiceGuideSection />
+          </SettingsSection>
           <ProjectForm />
           <ProfileForm />
           <PasswordForm />

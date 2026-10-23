@@ -7,13 +7,14 @@ import {
 } from '@repo/core/business-profile'
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 import { apiFetch, type ApiError } from '../api'
+import { activeJobsKey } from './jobs'
 import { getSupabaseBrowser } from '../supabase-browser'
 import { useWorkspace } from '../workspace'
 
 export const businessProfileKey = (companyId: string) => ['business-profile', companyId] as const
 
 const COLUMNS =
-  'what_you_do, market, offers, cta_kind, cta_detail, publish_platforms, tools, audience, pains, desires, pillars, tones, goals, always_do, never_do, stage, weekly_videos, current_situation, story, updated_at'
+  'what_you_do, market, offers, cta_kind, cta_detail, publish_platforms, tools, audience, pains, desires, pillars, tones, goals, always_do, never_do, stage, weekly_videos, current_situation, story, updated_at, voice_guide, voice_guide_source, voice_guide_updated_at'
 
 /** Perfil de negócio do workspace (PostgREST) + o nicho da company; sem linha → perfil vazio. */
 export function useBusinessProfile(): UseQueryResult<BusinessProfile> {
@@ -59,3 +60,46 @@ export function useUpdateBusinessProfile(): UseMutationResult<
     },
   })
 }
+
+// B — guia de voz -------------------------------------------------------------
+
+/** `POST /v1/business-profile/voice-guide` ("Gerar de novo"): refaz o perfil e a lista de jobs. */
+export function useRegenerateVoiceGuide(): UseMutationResult<{ job_id: string }, ApiError, void> {
+  const { companyId } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<{ job_id: string }>('/v1/business-profile/voice-guide', { method: 'POST', companyId }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: businessProfileKey(companyId) }),
+        qc.invalidateQueries({ queryKey: activeJobsKey(companyId) }),
+        qc.invalidateQueries({ queryKey: latestVoiceGuideJobKey(companyId) }),
+      ])
+    },
+  })
+}
+
+export type VoiceGuideJob = { id: string; status: string; error: string | null }
+
+export const latestVoiceGuideJobKey = (companyId: string) => ['voice-guide-job', companyId] as const
+
+/** Último job `voice_guide` da company (para o estado "Falhou" do guia). */
+export function useLatestVoiceGuideJob(companyId: string): UseQueryResult<VoiceGuideJob | null> {
+  return useQuery({
+    queryKey: latestVoiceGuideJobKey(companyId),
+    queryFn: async () => {
+      const { data, error } = await getSupabaseBrowser()
+        .from('job')
+        .select('id, status, error')
+        .eq('company_id', companyId)
+        .eq('kind', 'voice_guide')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      return (data as VoiceGuideJob | null) ?? null
+    },
+    enabled: Boolean(companyId),
+  })
+}
+

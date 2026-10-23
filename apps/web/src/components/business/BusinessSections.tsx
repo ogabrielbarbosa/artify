@@ -21,7 +21,16 @@ import {
   type BusinessProfile,
   type BusinessProfilePatch,
 } from '@repo/core/business-profile'
-import { ChipGroup, Input, ListInput, Textarea } from '@/components/ui'
+import { useState, type FormEvent } from 'react'
+import { Alert, Badge, Button, ChipGroup, ConfirmDialog, Input, ListInput, Skeleton, Textarea, useToast } from '@/components/ui'
+import {
+  useBusinessProfile,
+  useLatestVoiceGuideJob,
+  useRegenerateVoiceGuide,
+  useUpdateBusinessProfile,
+} from '@/lib/queries/business-profile'
+import { useActiveJobs } from '@/lib/queries/jobs'
+import { useWorkspace } from '@/lib/workspace'
 
 export type BusinessStepProps = {
   value: BusinessProfile
@@ -246,3 +255,133 @@ export function MomentStep({ value, onChange, errors }: BusinessStepProps) {
     </div>
   )
 }
+
+// B — guia de voz -------------------------------------------------------------
+
+const dayMonth = (iso: string) =>
+  new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+
+type GuideState = 'empty' | 'generating' | 'auto' | 'manual' | 'failed'
+
+/**
+ * Configurações → Meu negócio → "Guia de voz": o texto que o assistente usa para escrever como a pessoa
+ * fala. Gerado dos posts (`auto`) ou editado por ela (`manual`, o worker não muda mais).
+ */
+export function VoiceGuideSection() {
+  const { companyId } = useWorkspace()
+  const profile = useBusinessProfile()
+  const { jobs } = useActiveJobs(companyId)
+  const last = useLatestVoiceGuideJob(companyId)
+  if (!profile.data) return <Skeleton className="h-40 w-full" />
+  const p = profile.data
+  const state: GuideState = jobs.some((j) => j.kind === 'voice_guide')
+    ? 'generating'
+    : !p.voice_guide && last.data?.status === 'failed' && last.data.error === 'not_enough_posts'
+      ? 'failed'
+      : p.voice_guide && p.voice_guide_source === 'manual'
+        ? 'manual'
+        : p.voice_guide
+          ? 'auto'
+          : 'empty'
+  return (
+    <VoiceGuideEditor
+      key={`${p.voice_guide_updated_at ?? 'none'}:${state === 'generating'}`}
+      initial={p.voice_guide ?? ''}
+      updatedAt={p.voice_guide_updated_at}
+      state={state}
+    />
+  )
+}
+
+function VoiceGuideEditor({ initial, updatedAt, state }: { initial: string; updatedAt: string | null; state: GuideState }) {
+  const { toast } = useToast()
+  const update = useUpdateBusinessProfile()
+  const regen = useRegenerateVoiceGuide()
+  const [text, setText] = useState(initial)
+  const [confirming, setConfirming] = useState(false)
+  const max = BUSINESS_LIMITS.voice_guide
+  const dirty = text.trim() !== initial.trim()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!dirty || update.isPending) return
+    try {
+      await update.mutateAsync({ voice_guide: text.trim() || null })
+      toast({ title: 'Guia de voz salvo' })
+    } catch {
+      toast({ title: 'Não foi possível salvar o guia de voz', tone: 'error' })
+    }
+  }
+
+  async function regenerate() {
+    setConfirming(false)
+    try {
+      await regen.mutateAsync()
+      toast({ title: 'Gerando o guia a partir dos seus posts' })
+    } catch {
+      toast({ title: 'Não foi possível gerar o guia agora', tone: 'error' })
+    }
+  }
+
+  const note = {
+    empty: 'Assim que 5 posts seus forem analisados, montamos o guia a partir deles. Você também pode escrever o seu.',
+    generating: 'Gerando a partir dos seus posts…',
+    auto: updatedAt ? `Gerado dos seus posts em ${dayMonth(updatedAt)}` : 'Gerado dos seus posts',
+    manual: 'Editado por você: o autor.ai não muda mais',
+    failed: 'Ainda não há posts seus com texto suficiente.',
+  }[state]
+  const canRegenerate = state === 'auto' || state === 'manual'
+
+  return (
+    <form onSubmit={save} noValidate className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium tracking-wide text-text-tertiary uppercase">Guia de voz</h3>
+        {state === 'auto' || state === 'manual' ? (
+          <Badge tone={state === 'manual' ? 'brand' : 'info'} className="self-start">
+            {note}
+          </Badge>
+        ) : state === 'failed' ? (
+          <Alert tone="warning" title={note} />
+        ) : (
+          <p className="text-sm text-text-secondary">{note}</p>
+        )}
+      </div>
+      <Textarea
+        label="Guia de voz"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={max}
+        readOnly={state === 'generating'}
+        rows={12}
+        helper="Apague tudo e salve para voltar ao guia automático."
+      />
+      <p aria-live="polite" className="-mt-2 self-end font-mono text-caption text-text-tertiary">
+        {`${text.length}/${max}`}
+      </p>
+      <div className="flex justify-end gap-2">
+        {canRegenerate && (
+          <Button
+            type="button"
+            variant="ghost"
+            loading={regen.isPending}
+            onClick={() => (state === 'manual' ? setConfirming(true) : void regenerate())}
+          >
+            Gerar de novo
+          </Button>
+        )}
+        <Button type="submit" disabled={!dirty || state === 'generating'} loading={update.isPending}>
+          Salvar guia
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Gerar o guia de novo?"
+        description="Isso substitui o que você escreveu."
+        confirmLabel="Substituir"
+        onConfirm={() => void regenerate()}
+      />
+    </form>
+  )
+}
+

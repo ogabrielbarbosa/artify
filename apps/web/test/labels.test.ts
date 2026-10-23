@@ -46,6 +46,7 @@ describe('LABELS', () => {
         reanalyze_post: 'Reanálise',
         sync_profile: 'Atualização do perfil',
         research_day: 'Pesquisa do dia',
+        voice_guide: 'Guia de voz',
       },
       researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
       researchDecision: { make: 'Fazer', maybe: 'Talvez' },

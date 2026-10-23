@@ -97,14 +97,14 @@ isOneToOne: false
                   ]
                 },"business_profile": {
                   Row: {
-                    "always_do": (string)[],"audience": string | null,"company_id": string,"cta_detail": string | null,"cta_kind": string | null,"current_situation": string | null,"desires": (string)[],"goals": (string)[],"market": string | null,"never_do": (string)[],"offers": (string)[],"pains": (string)[],"pillars": (string)[],"publish_platforms": (string)[],"stage": string | null,"story": string | null,"tones": (string)[],"tools": (string)[],"updated_at": string,"updated_by": string | null,"weekly_videos": string | null,"what_you_do": string | null
+                    "always_do": (string)[],"audience": string | null,"company_id": string,"cta_detail": string | null,"cta_kind": string | null,"current_situation": string | null,"desires": (string)[],"goals": (string)[],"market": string | null,"never_do": (string)[],"offers": (string)[],"pains": (string)[],"pillars": (string)[],"publish_platforms": (string)[],"stage": string | null,"story": string | null,"tones": (string)[],"tools": (string)[],"updated_at": string,"updated_by": string | null,"voice_guide": string | null,"voice_guide_post_count": number,"voice_guide_source": string | null,"voice_guide_updated_at": string | null,"weekly_videos": string | null,"what_you_do": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "always_do"?: (string)[],"audience"?: string | null,"company_id": string,"cta_detail"?: string | null,"cta_kind"?: string | null,"current_situation"?: string | null,"desires"?: (string)[],"goals"?: (string)[],"market"?: string | null,"never_do"?: (string)[],"offers"?: (string)[],"pains"?: (string)[],"pillars"?: (string)[],"publish_platforms"?: (string)[],"stage"?: string | null,"story"?: string | null,"tones"?: (string)[],"tools"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"weekly_videos"?: string | null,"what_you_do"?: string | null
+                    "always_do"?: (string)[],"audience"?: string | null,"company_id": string,"cta_detail"?: string | null,"cta_kind"?: string | null,"current_situation"?: string | null,"desires"?: (string)[],"goals"?: (string)[],"market"?: string | null,"never_do"?: (string)[],"offers"?: (string)[],"pains"?: (string)[],"pillars"?: (string)[],"publish_platforms"?: (string)[],"stage"?: string | null,"story"?: string | null,"tones"?: (string)[],"tools"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"voice_guide"?: string | null,"voice_guide_post_count"?: number,"voice_guide_source"?: string | null,"voice_guide_updated_at"?: string | null,"weekly_videos"?: string | null,"what_you_do"?: string | null
                   }
                   Update: {
-                    "always_do"?: (string)[],"audience"?: string | null,"company_id"?: string,"cta_detail"?: string | null,"cta_kind"?: string | null,"current_situation"?: string | null,"desires"?: (string)[],"goals"?: (string)[],"market"?: string | null,"never_do"?: (string)[],"offers"?: (string)[],"pains"?: (string)[],"pillars"?: (string)[],"publish_platforms"?: (string)[],"stage"?: string | null,"story"?: string | null,"tones"?: (string)[],"tools"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"weekly_videos"?: string | null,"what_you_do"?: string | null
+                    "always_do"?: (string)[],"audience"?: string | null,"company_id"?: string,"cta_detail"?: string | null,"cta_kind"?: string | null,"current_situation"?: string | null,"desires"?: (string)[],"goals"?: (string)[],"market"?: string | null,"never_do"?: (string)[],"offers"?: (string)[],"pains"?: (string)[],"pillars"?: (string)[],"publish_platforms"?: (string)[],"stage"?: string | null,"story"?: string | null,"tones"?: (string)[],"tools"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"voice_guide"?: string | null,"voice_guide_post_count"?: number,"voice_guide_source"?: string | null,"voice_guide_updated_at"?: string | null,"weekly_videos"?: string | null,"what_you_do"?: string | null
                   }
                   Relationships: [
                     {
@@ -651,6 +651,11 @@ isOneToOne: false
 "admin_companies":
 { Args: Record<PropertyKey, never>; Returns: {
               "company_id": string,"created_at": string,"last_job_at": string,"name": string,"own_followers": number,"own_handle": string,"own_status": Database["public"]['Enums']["account_status"],"owner_email": string,"owner_last_sign_in_at": string,"posts": number,"rivals": number
+            }[]
+                           },
+"week_quota":
+{ Args: { "p_company": string }; Returns: {
+              "planned": number,"published": number,"target": number | null,"week_end": string,"week_start": string
             }[]
                            },
 "current_company_ids":

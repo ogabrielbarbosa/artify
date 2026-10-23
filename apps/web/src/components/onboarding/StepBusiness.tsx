@@ -147,6 +147,11 @@ function StepForm({
     <form id={formId(step)} onSubmit={submit} noValidate className="flex flex-col gap-6">
       {failed && <Alert tone="error" title="Não foi possível salvar. Tente de novo." />}
       <Fields value={draft} onChange={onChange} errors={errors} />
+      {step === 5 && (
+        <p className="text-sm text-text-secondary">
+          Depois da primeira coleta, montamos um guia de voz a partir dos seus posts. Ele fica em Configurações.
+        </p>
+      )}
     </form>
   )
 }
