@@ -4,6 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import { account, makeCaller, type U } from './helpers.js'
 import { TOOLS } from '../../src/mcp/index.js'
+import { baseline, card as resultCard, insertPost, ownAccount } from '../results-fixtures.js'
 
 let sql: Sql
 let call: ReturnType<typeof makeCaller>
@@ -231,5 +232,69 @@ describe('pesquisa e variações', () => {
       a,
     )
     expect(res._meta?.code).toBe('not_found')
+  })
+})
+
+// A — ciclo de aprendizado: resultado do post publicado nos cards.
+describe('resultado do card', () => {
+  let r: U
+  const ids: Record<string, string> = {}
+
+  beforeAll(async () => {
+    r = await createTestUser({ companyName: `Resultado ${randomUUID().slice(0, 6)}` })
+    created.push(r.userId)
+    const ig = await ownAccount(r.companyId, 'instagram')
+    await baseline(r.companyId, ig)
+    ids.ig = await resultCard(r.companyId, { title: 'IG medido', publishedPostId: await insertPost(r.companyId, ig, 'instagram', 20, 12300) })
+    ids.fresh = await resultCard(r.companyId, { title: 'IG novo', publishedPostId: await insertPost(r.companyId, ig, 'instagram', 3, 800) })
+    ids.idea = await resultCard(r.companyId, { title: 'Só ideia', status: 'idea' })
+    const li = await ownAccount(r.companyId, 'linkedin')
+    await baseline(r.companyId, li, 'linkedin')
+    ids.li = await resultCard(r.companyId, { title: 'LI medido', platform: 'linkedin', publishedPostId: await insertPost(r.companyId, li, 'linkedin', 20, 230) })
+    const li2 = await ownAccount((await (async () => {
+      const x = await createTestUser({ companyName: `Sem base ${randomUUID().slice(0, 6)}` })
+      created.push(x.userId)
+      ids.noBaseCompany = x.companyId
+      ids.noBaseUser = x.userId
+      return x
+    })()).companyId, 'instagram')
+    ids.noBase = await resultCard(ids.noBaseCompany!, { title: 'Sem base', publishedPostId: await insertPost(ids.noBaseCompany!, li2, 'instagram', 20, 500) })
+  })
+
+  it('list_pipeline traz result e a linha "rendeu"', async () => {
+    const res = await call('list_pipeline', { limit: 50 }, r)
+    const list = res.structuredContent.cards as Record<string, any>[]
+    expect(list.find((c) => c.id === ids.idea)!.result).toBeNull()
+    const ig = list.find((c) => c.id === ids.ig)!
+    expect(ig.result).toMatchObject({ score_metric: 'views', views: 12300, maturing: false, outlier_tier: 'viral' })
+    expect(ig.result.outlier_score).toBeCloseTo(12.3)
+    const text = res.content[0].text
+    expect(text).toContain('IG medido (instagram/reel, fonte free, id ' + ids.ig + ') · rendeu 12,3× viral (12.300 views)')
+    expect(text).toContain('LI medido')
+    expect(text).toMatch(/LI medido .* · rendeu [\d,]+× \w+ \(230 de engajamento\)/)
+    expect(text).toMatch(/IG novo .* · rendeu [\d,]+× medindo \(800 views\)/)
+  })
+
+  it('get_pipeline_card: linha Resultado e aviso de que ainda mede', async () => {
+    const fresh = await call('get_pipeline_card', { card_id: ids.fresh }, r)
+    expect(fresh.structuredContent.result).toMatchObject({ maturing: true })
+    expect(fresh.content[0].text).toContain('Resultado: ')
+    expect(fresh.content[0].text).toContain('O post tem 3 dias: o número ainda sobe.')
+    const li = await call('get_pipeline_card', { card_id: ids.li }, r)
+    expect(li.structuredContent.result).toMatchObject({ score_metric: 'engagement', metric_value: 230 })
+    expect(li.content[0].text).not.toContain('views)')
+  })
+
+  it('post sem base de comparação: sem multiplicador', async () => {
+    const u = { userId: ids.noBaseUser!, companyId: ids.noBaseCompany! }
+    const got = await call('get_pipeline_card', { card_id: ids.noBase }, u)
+    expect(got.structuredContent.result).toMatchObject({ outlier_score: null, outlier_tier: null })
+    expect(got.content[0].text).toContain('rendeu sem multiplicador (500 views)')
+  })
+
+  it('update_pipeline_card segue com a saída de antes (sem result)', async () => {
+    const res = await call('update_pipeline_card', { card_id: ids.idea, title: 'Só ideia 2' }, r)
+    expect(res.isError).toBeUndefined()
+    expect('result' in res.structuredContent).toBe(false)
   })
 })

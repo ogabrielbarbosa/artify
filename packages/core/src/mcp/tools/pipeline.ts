@@ -27,6 +27,13 @@ import {
 } from '../format.js'
 import { PostSummary, asTimestamp, dateArg, postLine, selectPostSummaries } from './posts.js'
 import { ARCHETYPE_NAMES } from '../../research.js'
+import {
+  CARD_RESULT_COLUMNS,
+  cardResultJoin,
+  toCardResult,
+  type CardResult,
+  type CardResultRow,
+} from '../../actions/pipeline-results.js'
 import { ResearchSourceSchema, researchSourceLine } from './research.js'
 
 // Post do Reddit que originou cards antigos (a coleta do Reddit saiu; o vínculo continua legível).
@@ -133,6 +140,35 @@ const CardSource = z.enum(['own', 'rival', 'reference', 'reddit', 'free', 'resea
 const Origin = z.enum(['web', 'mcp', 'automation', 'api'])
 const STATUS_PT = { idea: 'ideia', script: 'roteiro', ready: 'pronto', published: 'publicado' } as const
 
+// A — ciclo de aprendizado: quanto rendeu o post ligado ao card.
+export const CardResultSchema = z
+  .object({
+    post_id: z.string(),
+    url: z.string().nullable(),
+    posted_at: z.string().nullable(),
+    score_metric: z.enum(['views', 'engagement']).describe('Métrica da rede: views no Instagram; engajamento (curtidas + 2·comentários + 3·compartilhamentos) no LinkedIn.'),
+    metric_value: z.number().nullable(),
+    views: z.number().nullable(),
+    likes: z.number().nullable(),
+    comments: z.number().nullable(),
+    shares: z.number().nullable(),
+    outlier_score: z.number().nullable().describe('Métrica ÷ mediana dos 20 posts anteriores da conta; nulo com menos de 5 anteriores.'),
+    outlier_tier: z.enum(['viral', 'hit', 'above_average', 'average', 'below_average']).nullable(),
+    maturing: z.boolean().describe('O post tem menos de 14 dias: o número ainda sobe.'),
+  })
+  .describe('Resultado do post publicado ligado (`published_post_id`); nulo sem post ligado.')
+
+const DAY_MS = 86_400_000
+const multiplier = (x: number) => `${x.toFixed(1).replace('.', ',')}×`
+
+/** "3,4× hit (12.300 views)" · "3,4× medindo (230 de engajamento)" · "sem multiplicador (500 views)". */
+export function resultText(r: CardResult): string {
+  const score = r.outlier_score === null ? 'sem multiplicador' : multiplier(r.outlier_score)
+  const tier = r.maturing ? ' medindo' : r.outlier_tier ? ` ${r.outlier_tier}` : ''
+  const metric = r.score_metric === 'engagement' ? `${fmtNumber(r.metric_value)} de engajamento` : `${fmtNumber(r.views)} views`
+  return `${score}${tier} (${metric})`
+}
+
 const CardItem = z.object({
   id: z.string(),
   title: z.string(),
@@ -146,8 +182,9 @@ const CardItem = z.object({
   has_research: z.boolean().describe('Se o card tem pesquisa (veja com `get_pipeline_card`).'),
   planned_for: z.string().nullable().describe('Quando a pessoa pretende publicar (horário de São Paulo); nulo fora do calendário.'),
   updated_at: z.string(),
+  result: CardResultSchema.nullable(),
 })
-type CardItemRow = {
+type CardItemRow = CardResultRow & {
   id: string
   title: string
   status: z.infer<typeof CardStatus>
@@ -162,17 +199,28 @@ type CardItemRow = {
   updated_at: Date | string
   sort_t: string
 }
-const toItem = ({ sort_t: _s, updated_at, planned_for, ...r }: CardItemRow) => ({
-  ...r,
-  planned_for: toSaoPauloIso(planned_for),
-  updated_at: toSaoPauloIso(updated_at)!,
+const toItem = (r: CardItemRow): z.infer<typeof CardItem> => ({
+  id: r.id,
+  title: r.title,
+  status: r.status,
+  platform: r.platform,
+  format: r.format,
+  source_type: r.source_type,
+  origin: r.origin,
+  origin_detail: r.origin_detail,
+  parent_card_id: r.parent_card_id,
+  has_research: r.has_research,
+  planned_for: toSaoPauloIso(r.planned_for),
+  updated_at: toSaoPauloIso(r.updated_at)!,
+  result: toCardResult(r),
 })
 
 /** "03/03 09:00" a partir do ISO de São Paulo. */
 const plannedLabel = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`
 
-const cardLine = (c: z.infer<typeof CardItem>) =>
-  `- [${STATUS_PT[c.status]}]${c.planned_for ? ` ${plannedLabel(c.planned_for)}` : ''} ${c.title} (${c.platform}/${c.format}, fonte ${c.source_type}, id ${c.id})`
+const cardLine = (c: Omit<z.infer<typeof CardItem>, 'result'> & { result?: CardResult | null }) =>
+  `- [${STATUS_PT[c.status]}]${c.planned_for ? ` ${plannedLabel(c.planned_for)}` : ''} ${c.title} (${c.platform}/${c.format}, fonte ${c.source_type}, id ${c.id})` +
+  (c.result ? ` · rendeu ${resultText(c.result)}` : '')
 
 // ---------------------------------------------------------------------------
 // list_pipeline
@@ -227,8 +275,10 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       const rows = [
         ...(await tx.execute<CardItemRow>(dsql`
           select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
-            (btrim(c.research) <> '') as has_research, c.planned_for, c.updated_at, c.updated_at::text as sort_t
+            (btrim(c.research) <> '') as has_research, c.planned_for, c.updated_at, c.updated_at::text as sort_t,
+            ${CARD_RESULT_COLUMNS}
           from public.pipeline_card c
+          ${cardResultJoin('c')}
           where ${dsql.join(conds, dsql` and `)}
           order by ${calendar ? dsql`c.planned_for asc, c.id asc` : dsql`c.updated_at desc, c.id desc`}
           limit ${limit + 1}`)),
@@ -292,8 +342,9 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
-          c.source_research_idea_id, c.published_post_id
+          c.source_research_idea_id, c.published_post_id, c.planned_for, ${CARD_RESULT_COLUMNS}
         from public.pipeline_card c
+        ${cardResultJoin('c')}
         where c.id = ${args.card_id.toLowerCase()}::uuid and c.company_id = ${ctx.companyId}::uuid`)
       if (!c) throw new ActionError('not_found')
 
@@ -342,8 +393,13 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...rest
       } = c
       const item = toItem(rest)
+      const result = item.result
       const lines = [
         cardLine(item),
+        ...(result ? [`Resultado: ${resultText(result)}`] : []),
+        ...(result?.maturing && result.posted_at
+          ? [`O post tem ${Math.floor((Date.now() - Date.parse(result.posted_at)) / DAY_MS)} dias: o número ainda sobe.`]
+          : []),
         `Conteúdo: ${Object.keys(content).length ? JSON.stringify(content) : 'vazio'}`,
         research.trim() ? `Pesquisa:\n${research}` : 'Sem pesquisa.',
         `Variações: ${children.length}`,
@@ -387,7 +443,8 @@ const CONTENT_SHAPES =
 
 const contentArg = z.record(z.string(), z.unknown()).describe(`Roteiro do card. ${CONTENT_SHAPES}`)
 
-const CardOutput = CardItem.extend({
+// Criar/editar/adaptar não leem o resultado: a saída fica a de antes.
+const CardOutput = CardItem.omit({ result: true }).extend({
   content: z.record(z.string(), z.unknown()),
   research: z.string(),
   created_at: z.string(),
@@ -537,7 +594,7 @@ export const updatePipelineCardTool: ToolDef<typeof UpdateCardInput, typeof Card
   description:
     'Use para escrever ou revisar o roteiro de um card, mudar o título ou movê-lo de coluna, depois que o usuário ' +
     'aprovar. O `content` faz merge raso (mande só as chaves que mudam). Quando o conteúdo for publicado, passe ' +
-    '`published_post_id` com o post da conta própria. Para somar à pesquisa do card use `append_research` (acrescenta ao fim, ' +
+    '`published_post_id` com o post da conta própria: o card passa a mostrar o resultado (`result`) e entra no `get_pipeline_results`. Para somar à pesquisa do card use `append_research` (acrescenta ao fim, ' +
     'separado por `---`; a pesquisa nunca é reescrita por aqui).',
   input: UpdateCardInput,
   output: CardOutput,
