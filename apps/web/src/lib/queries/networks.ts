@@ -1,0 +1,101 @@
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiFetch } from '../api'
+import type { Platform } from '../platform'
+import { getSupabaseBrowser } from '../supabase-browser'
+
+/** Conexão oficial (view `platform_connection_public`, sem segredo). */
+export type NetworkConnection = {
+  id: string
+  platform: Platform
+  account_id: string
+  username: string | null
+  display_name: string | null
+  status: 'active' | 'expired' | 'revoked' | 'error'
+  expires_at: string | null
+  last_error: string | null
+  expiring_soon: boolean
+  can_publish: boolean
+  can_read_insights: boolean
+  can_manage_comments: boolean
+  connected_by_name: string | null
+  connected_at: string
+}
+
+export type Availability = { instagram: boolean; linkedin: boolean; media: boolean }
+export type OwnAccountLite = { id: string; platform: Platform; handle: string; display_name: string | null }
+/** Volta do OAuth: lista fechada na api. */
+export type ReturnTo = '/conectar/redes' | `/onboarding${'' | `?passo=${number}`}`
+
+export const networksKey = (companyId: string) => ['networks', companyId] as const
+
+export function useAvailability() {
+  return useQuery({
+    queryKey: ['networks', 'availability'],
+    queryFn: () => apiFetch<Availability>('/v1/connections/availability'),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** Conexões, contas próprias e agendados por rede da company do workspace. */
+export function useNetworks(companyId: string) {
+  return useQuery({
+    queryKey: networksKey(companyId),
+    queryFn: async () => {
+      const sb = getSupabaseBrowser()
+      const [conns, accounts, scheduled] = await Promise.all([
+        sb
+          .from('platform_connection_public')
+          .select(
+            'id, platform, account_id, username, display_name, status, expires_at, last_error, expiring_soon, can_publish, can_read_insights, can_manage_comments, connected_by_name, connected_at',
+          )
+          .eq('company_id', companyId),
+        sb.from('account').select('id, platform, handle, display_name').eq('company_id', companyId).eq('kind', 'own'),
+        sb.from('pipeline_card').select('platform').eq('company_id', companyId).eq('publish_status', 'scheduled'),
+      ])
+      if (conns.error) throw conns.error
+      if (accounts.error) throw accounts.error
+      if (scheduled.error) throw scheduled.error
+      const count = (p: Platform) => (scheduled.data ?? []).filter((r) => r.platform === p).length
+      return {
+        connections: (conns.data ?? []) as unknown as NetworkConnection[],
+        ownAccounts: (accounts.data ?? []) as OwnAccountLite[],
+        scheduled: { instagram: count('instagram'), linkedin: count('linkedin') } as Record<Platform, number>,
+      }
+    },
+    enabled: Boolean(companyId),
+  })
+}
+
+/** Começa o OAuth: a api devolve a URL de autorização (com o ticket) e o navegador vai para ela. */
+export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conectar/redes'): Promise<void> {
+  const { authorizeUrl } = await apiFetch<{ authorizeUrl: string }>(`/v1/connections/${platform}/start`, {
+    method: 'POST',
+    json: { returnTo },
+  })
+  window.location.assign(authorizeUrl)
+}
+
+export function useDisconnect(companyId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (platform: Platform) =>
+      apiFetch<{ disconnected: boolean; scheduledCards: number }>(`/v1/connections/${platform}`, { method: 'DELETE' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: networksKey(companyId) }),
+  })
+}
+
+/** `?motivo=` da volta do OAuth em texto para a pessoa. */
+export const CONNECTION_ERRORS: Record<string, string> = {
+  access_denied: 'Você cancelou a conexão.',
+  state_invalid: 'O link de conexão venceu ou foi aberto em outro navegador. Tente de novo.',
+  forbidden: 'Você não tem acesso a este workspace.',
+  exchange_failed: 'A rede recusou a conexão. Tente de novo.',
+  not_professional:
+    'O Instagram precisa ser uma conta profissional (Empresa ou Criador de conteúdo). No app do Instagram: Configurações → Tipo de conta e ferramentas → Mudar para conta profissional.',
+  account_mismatch: 'Você entrou com outra conta. Entre com a conta própria cadastrada em Conexões.',
+  own_account_required: 'Cadastre seu perfil do LinkedIn em Conexões antes de conectar.',
+  not_configured: 'Conexão indisponível neste ambiente.',
+  internal: 'Algo deu errado ao conectar. Tente de novo.',
+}
