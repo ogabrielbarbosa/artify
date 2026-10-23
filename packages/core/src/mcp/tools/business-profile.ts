@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { getBusinessProfile, updateBusinessProfile } from '../../actions/business-profile.js'
+import { getBusinessProfile, regenerateVoiceGuide, updateBusinessProfile } from '../../actions/business-profile.js'
 import {
   BusinessProfilePatch,
   businessProfileToText,
@@ -10,6 +10,7 @@ import {
   WEEKLY_VIDEOS,
 } from '../../business-profile.js'
 import type { ToolDef } from '../define.js'
+import { jobQueuedLine } from '../format.js'
 
 const list = z.array(z.string())
 
@@ -53,7 +54,9 @@ export const getBusinessProfileTool: ToolDef<z.ZodObject<{}>, typeof BusinessPro
   description:
     'Chame antes de gerar ideias, roteiros ou posts, para escrever na voz da pessoa: devolve o perfil de negócio da pessoa (o que faz, oferta, CTA, ' +
     'público, dores e desejos, pilares, tom de voz, o que sempre e nunca fazer, momento e história). Siga o tom, o ' +
-    'sempre/nunca fazer, a oferta e o CTA dela em tudo que escrever. Campo vazio é dado ausente: pergunte, não invente.',
+    'sempre/nunca fazer, a oferta e o CTA dela em tudo que escrever. Use o `voice_guide` (guia de voz gerado dos posts ' +
+    'dela: ritmo, como abre e fecha, expressões, vocabulário e trechos reais) para escrever como a pessoa fala. Campo ' +
+    'vazio é dado ausente: pergunte, não invente.',
   input: z.object({}),
   output: BusinessProfileOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -69,12 +72,32 @@ export const updateBusinessProfileTool: ToolDef<typeof BusinessProfilePatch, typ
   description:
     'Use para gravar no perfil de negócio o que a pessoa disse nesta conversa (ex.: o tom, o público, o CTA). Só grave ' +
     'o que ela confirmou: mostre o que vai salvar e espere o "sim". Mande só os campos que mudam (os outros ficam ' +
-    'como estão); `null` limpa um texto, e uma lista enviada substitui a anterior inteira. Devolve o perfil completo.',
+    'como estão); `null` limpa um texto, e uma lista enviada substitui a anterior inteira. `voice_guide` só com o ' +
+    '"sim" dela: grava como editado pela pessoa, e o autor.ai não muda mais (`null` volta ao automático). Devolve o perfil completo.',
   input: BusinessProfilePatch,
   output: BusinessProfileOutput,
   annotations: { idempotentHint: true },
   async handler(ctx, args, tc) {
     const data = await updateBusinessProfile(tc.deps, ctx, args)
     return { summary: `Perfil de negócio salvo.\n\n${businessProfileToText(data)}`, data }
+  },
+}
+
+// B — configurar uma vez: refazer o guia de voz a partir dos posts.
+const RegenerateOutput = z.object({ job_id: z.string().describe('Job `voice_guide`: acompanhe com `get_job`.') })
+
+export const regenerateVoiceGuideTool: ToolDef<z.ZodObject<{}>, typeof RegenerateOutput> = {
+  name: 'regenerate_voice_guide',
+  title: 'Refazer o guia de voz',
+  description:
+    'Use quando a pessoa pede para refazer o guia de voz a partir dos posts dela. Substitui o que ela escreveu: ' +
+    'confirme antes. Devolve o `job_id`; acompanhe com `get_job` e, quando concluir, leia com `get_business_profile`. ' +
+    'Sem posts próprios com texto suficiente, o job termina `failed` com `not_enough_posts`.',
+  input: z.object({}),
+  output: RegenerateOutput,
+  annotations: { idempotentHint: true },
+  async handler(ctx, _args, tc) {
+    const { jobId } = await regenerateVoiceGuide(tc.deps, ctx)
+    return { summary: `Guia de voz sendo refeito a partir dos posts. ${jobQueuedLine(jobId)}`, data: { job_id: jobId } }
   },
 }

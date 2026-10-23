@@ -74,6 +74,10 @@ export const WorkspaceOutput = z.object({
     .object({
       filled: z.boolean().describe('O essencial está preenchido (o que a pessoa faz e o público).'),
       summary: z.string().nullable().describe('Resumo de um parágrafo (o que faz, público, tom e CTA); nulo se nada foi preenchido.'),
+      voice_guide: z
+        .enum(['auto', 'manual'])
+        .nullable()
+        .describe('Guia de voz: `auto` (gerado dos posts), `manual` (editado pela pessoa) ou nulo (ainda não gerado).'),
     })
     .describe('Perfil de negócio: leia inteiro com `get_business_profile` antes de criar ideias ou roteiros.'),
   content_briefs: z
@@ -96,6 +100,16 @@ export const WorkspaceOutput = z.object({
     .describe(
       'Cards em ideia/roteiro/pronto sem edição há mais de 7 dias (os planejados para o futuro não contam); até 5, do mais antigo ao mais novo. Pergunte antes de mexer.',
     ),
+  week_quota: z
+    .object({
+      week_start: z.string().describe('Segunda, YYYY-MM-DD (São Paulo).'),
+      week_end: z.string().describe('Domingo, YYYY-MM-DD.'),
+      target: z.number().int().nullable().describe('Meta da semana (piso de weekly_videos); nulo se não informado.'),
+      planned: z.number().int().describe('Cards com planned_for nesta semana, ainda não publicados.'),
+      published: z.number().int().describe('Cards publicados nesta semana.'),
+      remaining: z.number().int().nullable().describe('max(target − planned − published, 0); nulo sem meta.'),
+    })
+    .describe('Cota da semana (seg–dom, São Paulo): use no `planejar_semana` para preencher só o que falta.'),
   playbooks: z
     .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
     .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
@@ -192,6 +206,19 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       summary: hasAnyBusinessField(bp)
         ? (businessProfileSummary(bp) ?? 'Perfil parcial: leia com `get_business_profile`.')
         : null,
+      voice_guide: bp.voice_guide_source,
+    }
+
+    const [q] = await tx.execute<{ week_start: string; week_end: string; target: number | null; planned: number; published: number }>(
+      dsql`select week_start::text, week_end::text, target, planned, published from public.week_quota(${cid}::uuid)`,
+    )
+    const week_quota = {
+      week_start: q!.week_start,
+      week_end: q!.week_end,
+      target: q!.target,
+      planned: q!.planned,
+      published: q!.published,
+      remaining: q!.target === null ? null : Math.max(q!.target - q!.planned - q!.published, 0),
     }
 
     const briefs = await tx
@@ -281,6 +308,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
         threshold_days: STALE_CARD_DAYS,
         items: [...staleItems].map(({ id, title, status, platform, days_stale }) => ({ id, title, status, platform, days_stale })),
       },
+      week_quota,
       playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
     }
   })
@@ -330,6 +358,21 @@ export function summarizeWorkspace(w: Workspace): string {
     w.content_briefs.length
       ? `Brief de desempenho: ${w.content_briefs.map((b) => `${NETWORK_PT[b.platform]} (${b.created_at.slice(0, 10)})`).join(', ')} — leia com \`get_content_brief\` antes de ideias e roteiros.`
       : 'Brief de desempenho: nenhum (rode `analisar_meu_conteudo` e guarde o brief).',
+  )
+  const q = w.week_quota
+  const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  lines.push(
+    q.target === null
+      ? `Semana ${dm(q.week_start)}–${dm(q.week_end)}: meta não informada (weekly_videos), ${plural(q.published, 'publicado', 'publicados')}, ${plural(q.planned, 'agendado', 'agendados')}.`
+      : `Semana ${dm(q.week_start)}–${dm(q.week_end)}: meta ${q.target}, ${plural(q.published, 'publicado', 'publicados')}, ${plural(q.planned, 'agendado', 'agendados')}, falta ${q.remaining}.`,
+  )
+  lines.push(
+    w.business_profile.voice_guide === 'auto'
+      ? 'Guia de voz: automático — está no `get_business_profile`.'
+      : w.business_profile.voice_guide === 'manual'
+        ? 'Guia de voz: editado pela pessoa — está no `get_business_profile`.'
+        : 'Guia de voz: ainda não gerado (precisa de 5 posts próprios analisados).',
   )
   lines.push(`Playbooks (chame \`get_playbook\`): ${w.playbooks.map((x) => x.name).join(', ')}`)
   return lines.join('\n')

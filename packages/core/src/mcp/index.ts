@@ -33,7 +33,12 @@ import { getDailyResearchTool, runDailyResearchTool } from './tools/research.js'
 import { getPlaybookTool } from './tools/playbook.js'
 import { getWorkspaceTool, listCompaniesTool } from './tools/workspace.js'
 import { getContentBriefTool, saveContentBriefTool, searchHooksTool } from './tools/hooks.js'
-import { BusinessProfileOutput, getBusinessProfileTool, updateBusinessProfileTool } from './tools/business-profile.js'
+import {
+  BusinessProfileOutput,
+  getBusinessProfileTool,
+  regenerateVoiceGuideTool,
+  updateBusinessProfileTool,
+} from './tools/business-profile.js'
 
 export * from './define.js'
 export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
@@ -111,4 +116,6 @@ export const TOOLS: ToolDef<any, any>[] = [
   adaptPipelineCardTool,
   updatePipelineCardTool,
   deletePipelineCardTool,
+  // B — configurar uma vez
+  regenerateVoiceGuideTool,
 ]

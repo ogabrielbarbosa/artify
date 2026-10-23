@@ -280,6 +280,54 @@ describe('get_workspace', () => {
     expect(data.playbooks[0]).toEqual({ name: expect.any(String), title: expect.any(String), when_to_use: expect.any(String) })
     expect(summarizeWorkspace(data)).toContain('Playbooks (chame `get_playbook`): ')
   })
+
+  const ctxOf = (u: U) => ({
+    userId: u.userId,
+    companyId: u.companyId,
+    isPlatformAdmin: false,
+    actingAsAdmin: false,
+    origin: 'mcp' as const,
+    originDetail: null,
+  })
+
+  it('week_quota: meta pelo piso, agendados e publicados da semana, e a linha do resumo', async () => {
+    const u = await user('Cota MCP')
+    await adminSql`insert into business_profile (company_id, weekly_videos) values (${u.companyId}, '2-3')`
+    await adminSql`insert into pipeline_card (company_id, title, origin, planned_for) values (${u.companyId}, 'a', 'web', now())`
+    await adminSql`insert into pipeline_card (company_id, title, origin, status, planned_for)
+      values (${u.companyId}, 'b', 'web', 'published', now())`
+    const data = await getWorkspace(deps, ctxOf(u))
+    expect(data.week_quota).toMatchObject({ target: 2, planned: 1, published: 1, remaining: 0 })
+    expect(data.week_quota.week_start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(new Date(`${data.week_quota.week_start}T12:00:00Z`).getUTCDay()).toBe(1)
+    const [, mm, dd] = data.week_quota.week_start.split('-')
+    const [, em, ed] = data.week_quota.week_end.split('-')
+    expect(summarizeWorkspace(data)).toContain(`Semana ${dd}/${mm}–${ed}/${em}: meta 2, 1 publicado, 1 agendado, falta 0.`)
+  })
+
+  it('week_quota sem meta: target e remaining nulos', async () => {
+    const u = await user('Cota Sem Meta')
+    const data = await getWorkspace(deps, ctxOf(u))
+    expect(data.week_quota).toMatchObject({ target: null, remaining: null, planned: 0, published: 0 })
+    expect(summarizeWorkspace(data)).toContain('meta não informada (weekly_videos)')
+  })
+
+  it('guia de voz no resumo: não gerado, automático e editado', async () => {
+    const u = await user('Guia Resumo')
+    let data = await getWorkspace(deps, ctxOf(u))
+    expect(data.business_profile.voice_guide).toBeNull()
+    expect(summarizeWorkspace(data)).toContain('Guia de voz: ainda não gerado (precisa de 5 posts próprios analisados)')
+    await adminSql`insert into business_profile (company_id, voice_guide, voice_guide_source) values (${u.companyId}, 'g', 'auto')`
+    data = await getWorkspace(deps, ctxOf(u))
+    expect(data.business_profile.voice_guide).toBe('auto')
+    expect(summarizeWorkspace(data)).toContain('Guia de voz: automático')
+    await adminSql`update business_profile set voice_guide_source = 'manual' where company_id = ${u.companyId}`
+    data = await getWorkspace(deps, ctxOf(u))
+    expect(data.business_profile.voice_guide).toBe('manual')
+    expect(summarizeWorkspace(data)).toContain('Guia de voz: editado pela pessoa')
+    // Guia automático sozinho não conta como perfil preenchido.
+    expect(data.business_profile.summary).toBeNull()
+  })
 })
 
 // A — ciclo de aprendizado: card parado e origem do brief.
