@@ -52,17 +52,25 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
     const posts = await postIdsByShortcode(sql, accountId, medias.map((m) => m.shortcode))
     const discarded: Partial<Record<DiscardReason, number>> = {}
     let saved = 0
+    let read = 0
+    let denied: OfficialApiError | null = null
 
     for (const m of medias) {
       const prev = state.get(m.id)
       const fresh =
         prev && prev.commentsCount === m.commentsCount && now.getTime() - prev.collectedAt.getTime() < FRESH_MS
       if (!fresh) {
-        const n = await collectMedia(deps, ig, { companyId, accountId, media: m, postId: posts.get(m.shortcode) ?? null }, owner, discarded, now)
-        saved += n
-      }
+        const r = await collectMedia(deps, ig, { companyId, accountId, media: m, postId: posts.get(m.shortcode) ?? null }, owner, discarded, now)
+        if (r instanceof OfficialApiError) denied = r
+        else {
+          saved += r
+          read++
+        }
+      } else read++
       await sql`update public.job set progress = progress + 1 where id = ${jobId}`
     }
+    // Todas as mídias recusadas por permissão: o escopo de comentários saiu da conexão.
+    if (denied && read === 0) throw denied
     console.log(`collect_comments ${jobId}: ${medias.length} mídias, ${saved} comentários gravados, descartes`, discarded)
   } catch (err) {
     if (err instanceof OfficialApiError && (err.kind === 'auth' || err.kind === 'permission')) {
@@ -76,7 +84,11 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
   await finishJob(sql, jobId)
 }
 
-/** Lê, filtra e grava os comentários de uma mídia. Mídia sumida ou inválida na Graph é pulada (0). */
+/**
+ * Lê, filtra e grava os comentários de uma mídia. Mídia sumida ou inválida na
+ * Graph é pulada (0); sem permissão nessa mídia (post colab, anúncio) também é
+ * pulada e o erro volta para o handler decidir se a conta inteira perdeu o escopo.
+ */
 async function collectMedia(
   deps: JobDeps,
   ig: InstagramOfficial,
@@ -84,7 +96,7 @@ async function collectMedia(
   owner: Parameters<typeof discardReason>[1],
   discarded: Partial<Record<DiscardReason, number>>,
   now: Date,
-): Promise<number> {
+): Promise<number | OfficialApiError> {
   let comments
   try {
     comments = await ig.listComments(a.media.id)
@@ -92,6 +104,10 @@ async function collectMedia(
     if (err instanceof OfficialApiError && (err.kind === 'not_found' || err.kind === 'invalid')) {
       console.warn(`collect_comments: mídia ${a.media.id} pulada (${err.kind})`)
       return 0
+    }
+    if (err instanceof OfficialApiError && err.kind === 'permission') {
+      console.warn(`collect_comments: mídia ${a.media.id} pulada (sem permissão)`)
+      return err
     }
     throw err
   }

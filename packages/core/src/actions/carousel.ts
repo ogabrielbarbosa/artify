@@ -6,6 +6,7 @@ import {
   DEFAULT_STYLE,
   DEFAULT_TEMPLATE,
   FONTS,
+  renderContentProblem,
   renderHash,
   TEMPLATES,
   type CarouselStyle,
@@ -23,9 +24,6 @@ import { lockCard } from './pipeline.js'
  */
 export type CarouselStyleOut = { default_template: CarouselTemplate } & CarouselStyle
 
-const SLIDE_LIMIT = { instagram: 20, linkedin: 50 } as const
-const TITLE_MAX = 200
-const BODY_MAX = 1200
 
 const DEFAULTS: CarouselStyleOut = { default_template: DEFAULT_TEMPLATE, ...DEFAULT_STYLE }
 
@@ -104,14 +102,8 @@ export async function renderCarousel(
     const ok = (card.platform === 'instagram' && card.format === 'carousel') || (card.platform === 'linkedin' && card.format === 'document')
     if (!ok) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn viram imagens')
     const { slides } = slidesOf(card.content)
-    const max = SLIDE_LIMIT[card.platform as 'instagram' | 'linkedin']
-    if (slides.length === 0) throw new ActionError('invalid_content', 'slides: escreva ao menos 1 slide')
-    if (slides.length > max) throw new ActionError('invalid_content', `slides: no máximo ${max}`)
-    for (const [i, s] of slides.entries()) {
-      if (!s.title.trim() && !s.body.trim()) throw new ActionError('invalid_content', `slides.${i}: título e texto vazios`)
-      if ([...s.title].length > TITLE_MAX) throw new ActionError('invalid_content', `slides.${i}.title: até ${TITLE_MAX} caracteres`)
-      if ([...s.body].length > BODY_MAX) throw new ActionError('invalid_content', `slides.${i}.body: até ${BODY_MAX} caracteres`)
-    }
+    const problem = renderContentProblem(card.platform as 'instagram' | 'linkedin', slides)
+    if (problem) throw new ActionError('invalid_content', problem)
     if (card.publishStatus === 'scheduled' || card.publishStatus === 'publishing' || card.publishStatus === 'published') {
       throw new ActionError('conflict', 'a publicação do card está agendada ou em andamento; cancele antes de gerar as imagens')
     }
@@ -132,7 +124,13 @@ export async function renderCarousel(
     const style = await styleOf(tx, ctx.companyId)
     return { template: a.template ?? style.default_template, slideCount: slides.length, cardId: card.id }
   })
-  const { jobId } = await deps.jobs.enqueueRenderCarousel({ companyId: ctx.companyId, cardId, template, ...originOf(ctx) })
+  const { jobId } = await deps.jobs.enqueueRenderCarousel({
+    companyId: ctx.companyId,
+    cardId,
+    template,
+    replace: a.replace ?? false,
+    ...originOf(ctx),
+  })
   return { jobId, slideCount, template }
 }
 

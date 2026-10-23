@@ -37,6 +37,11 @@ export function discardReason(
   return null
 }
 
+/** Trecho do público sem as @ de quem foi marcado (o assistente cita "sem @ e sem nome"). */
+export function stripMentions(text: string): string {
+  return text.replace(MENTION, ' ').replace(/[ \t]+/g, ' ').replace(/\s+([,.!?;:])/g, '$1').trim()
+}
+
 /** sha256(`company_id` + autor) em hex, 16 caracteres: conta pessoas distintas sem guardar quem. */
 export function authorHash(companyId: string, c: Pick<IgComment, 'fromId' | 'username'>): string {
   const who = c.fromId ? `id:${c.fromId}` : `u:${(c.username ?? '').toLowerCase()}`

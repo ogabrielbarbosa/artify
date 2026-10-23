@@ -291,6 +291,37 @@ describe('collectComments', () => {
     expect((await getJob(t.jobId)).status).toBe('running')
   })
 
+  it('uma mídia sem permissão é pulada; todas sem permissão → missing_scope (revisão final)', async () => {
+    const m1 = media()
+    const m2 = media()
+    const s = await setup({
+      medias: [m1, m2],
+      comments: async (id) => {
+        if (id === m1.id) throw new OfficialApiError({ platform: 'instagram', status: 403, kind: 'permission', code: '10' })
+        return [comment('Como conecta no WhatsApp?')]
+      },
+    })
+    await collectComments(fakeDeps({ connections: s.conns.deps, ai: groupingAI() }), { jobId: s.jobId, companyId: s.u.companyId, accountId: s.accountId })
+    expect((await getJob(s.jobId)).status).toBe('succeeded')
+    expect(await questionsOf(s.u.companyId)).toHaveLength(1)
+
+    const t = await setup({
+      comments: async () => {
+        throw new OfficialApiError({ platform: 'instagram', status: 403, kind: 'permission', code: '10' })
+      },
+    })
+    await collectComments(fakeDeps({ connections: t.conns.deps, ai: groupingAI() }), { jobId: t.jobId, companyId: t.u.companyId, accountId: t.accountId })
+    expect((await getJob(t.jobId)).error).toBe('missing_scope')
+  })
+
+  it('trecho do público sai sem @ de quem foi marcado (revisão final)', async () => {
+    const m1 = media()
+    const s = await setup({ medias: [m1], comments: { [m1.id]: [comment('@maria.silva olha isso, como faz no WhatsApp? @joao_1')] } })
+    await collectComments(fakeDeps({ connections: s.conns.deps, ai: groupingAI() }), { jobId: s.jobId, companyId: s.u.companyId, accountId: s.accountId })
+    const [q] = await questionsOf(s.u.companyId)
+    expect(q!.examples[0].excerpt).toBe('olha isso, como faz no WhatsApp?')
+  })
+
   it('Gemini falha: relança, comentários ficam para o retry, que agrupa sem duplicar', async () => {
     const m1 = media()
     const s = await setup({ medias: [m1], comments: { [m1.id]: [comment('Como conecta no WhatsApp?')] } })

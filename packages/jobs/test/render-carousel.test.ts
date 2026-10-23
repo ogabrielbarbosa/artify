@@ -103,7 +103,7 @@ describe('renderCarousel', () => {
       insert into card_media (company_id, card_id, kind, path, mime, bytes, position, status, origin)
       values (${s.u.companyId}, ${s.cardId}, 'image', ${manual}, 'image/jpeg', 10, 5, 'ready', 'web'),
              (${s.u.companyId}, ${s.cardId}, 'video', ${video}, 'video/mp4', 10, 6, 'ready', 'web')`
-    await renderCarousel(deps, { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId, template: 'tweet' })
+    await renderCarousel(deps, { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', replace: true })
     const second = await renderOf(s.cardId)
     expect(second!.id).not.toBe(first!.id)
     const media = await mediaOf(s.cardId)
@@ -169,6 +169,51 @@ describe('renderCarousel', () => {
   })
 })
 
+describe('renderCarousel: revalida na transação (revisão final)', () => {
+  it('card que passou a publicar durante o render → conflict, nada trocado, uploads removidos', async () => {
+    const s = await setup()
+    const store = fakeCardMediaStore()
+    const put = store.put.bind(store)
+    let first = true
+    store.put = async (path, bytes, mime) => {
+      if (first) {
+        first = false
+        await adminSql`update pipeline_card set publish_status = 'publishing' where id = ${s.cardId}`
+      }
+      return put(path, bytes, mime)
+    }
+    const jobId = await s.job()
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+    expect((await getJob(jobId)).error).toBe('conflict')
+    expect(await mediaOf(s.cardId)).toHaveLength(0)
+    expect(store.objects.size).toBe(0)
+  })
+
+  it('imagem subida à mão com o job na fila e sem replace → conflict, a imagem fica', async () => {
+    const s = await setup()
+    const manual = `${s.u.companyId}/${s.cardId}/manual.jpg`
+    await adminSql`
+      insert into card_media (company_id, card_id, kind, path, mime, bytes, position, status, origin)
+      values (${s.u.companyId}, ${s.cardId}, 'image', ${manual}, 'image/jpeg', 10, 0, 'ready', 'web')`
+    const store = fakeCardMediaStore()
+    const jobId = await s.job()
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico', replace: false })
+    expect((await getJob(jobId)).error).toBe('conflict')
+    expect((await mediaOf(s.cardId)).map((m) => m.path)).toEqual([manual])
+    expect(store.objects.size).toBe(0)
+  })
+
+  it('card que passou do limite de slides com o job na fila → invalid_content', async () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({ title: `S${i}`, body: 'x' }))
+    const s = await setup({ content: { slides: many, cta: null, caption: null } })
+    const store = fakeCardMediaStore()
+    const jobId = await s.job()
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+    expect((await getJob(jobId)).error).toBe('invalid_content')
+    expect(store.calls).toHaveLength(0)
+  })
+})
+
 describe('enqueueRenderCarousel', () => {
   it('clique duplo vira o mesmo job e grava card_id', async () => {
     const s = await setup()
@@ -180,7 +225,7 @@ describe('enqueueRenderCarousel', () => {
       enqueueRenderCarousel(deps, { companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', ...origin }),
     ])
     expect(a.jobId).toBe(b.jobId)
-    expect(sent).toEqual([{ jobId: a.jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet' }])
+    expect(sent).toEqual([{ jobId: a.jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', replace: false }])
     expect((await getJob(a.jobId)).cardId).toBe(s.cardId)
   })
 })

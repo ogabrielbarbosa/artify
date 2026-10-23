@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   DEFAULT_STYLE,
   jpegsToPdf,
+  renderContentProblem,
   renderHash,
   renderSlideSvgs,
   svgToJpeg,
@@ -13,7 +14,18 @@ import { loadBrand } from '../render/brand.js'
 import { renderableFormat, SlideContent } from '../render/content.js'
 import { failJob, markJobRunning } from '../store/jobs.js'
 
-export type RenderCarouselData = { jobId: string; companyId: string; cardId: string; template: CarouselTemplate }
+export type RenderCarouselData = {
+  jobId: string
+  companyId: string
+  cardId: string
+  template: CarouselTemplate
+  /** Substituir a mídia subida à mão (a pessoa confirmou). Ausente = `false`. */
+  replace?: boolean
+}
+
+/** O card mudou entre o enfileirar e o gravar: a troca não acontece. */
+class RenderConflict extends Error {}
+const LOCKED = new Set(['scheduled', 'publishing', 'published'])
 
 const W = 1080
 const H = 1350
@@ -38,10 +50,10 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
   const kind = renderableFormat(card.platform, card.format)
   const parsed = SlideContent.safeParse(card.content ?? {})
   const slides = parsed.success ? parsed.data.slides : []
-  if (!kind || slides.length === 0 || slides.some((s) => !s.title.trim() && !s.body.trim())) {
+  if (!kind || renderContentProblem(card.platform as 'instagram' | 'linkedin', slides)) {
     return failJob(sql, jobId, 'invalid_content')
   }
-  if (card.publish_status === 'publishing' || card.publish_status === 'published') return failJob(sql, jobId, 'conflict')
+  if (LOCKED.has(card.publish_status)) return failJob(sql, jobId, 'conflict')
   const cta = parsed.success ? parsed.data.cta : null
 
   const [st] = await sql<{ background: string; accent: string; font: string }[]>`
@@ -88,6 +100,17 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
   const createdBy = job?.created_by ?? null
   try {
     await sql.begin(async (tx) => {
+      // Revalida com o card travado (a publicação trava o mesmo card com `for update`): publicação
+      // que começou durante o render, ou imagem subida à mão sem a pessoa ter pedido para substituir.
+      const [locked] = await tx<{ publish_status: string }[]>`
+        select publish_status from public.pipeline_card where id = ${cardId} and company_id = ${companyId} for update`
+      if (!locked || LOCKED.has(locked.publish_status)) throw new RenderConflict('publish')
+      if (!data.replace) {
+        const manual = await tx`
+          select 1 from public.card_media
+          where card_id = ${cardId} and render_id is null and kind in ('image', 'document') limit 1`
+        if (manual.length) throw new RenderConflict('manual_media')
+      }
       // O render anterior leva as mídias dele (cascade); a mídia subida à mão sai também. A lixeira de D apaga os objetos.
       await tx`delete from public.carousel_render where card_id = ${cardId}`
       await tx`
@@ -117,6 +140,7 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
     })
   } catch (err) {
     await store.remove(uploaded).catch((e) => console.error('render_carousel: limpeza falhou', e))
+    if (err instanceof RenderConflict) return failJob(sql, jobId, 'conflict')
     throw err
   }
 }

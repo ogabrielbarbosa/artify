@@ -109,7 +109,7 @@ describe('renderCarousel', () => {
     expect(calls).toEqual([
       {
         method: 'enqueueRenderCarousel',
-        args: { companyId: u.companyId, cardId: c, template: 'tweet', origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
+        args: { companyId: u.companyId, cardId: c, template: 'tweet', replace: true, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
       },
     ])
     expect((await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true, template: 'classico' })).template).toBe('classico')

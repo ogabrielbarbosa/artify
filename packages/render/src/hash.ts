@@ -106,3 +106,19 @@ export function renderHash(input: Omit<RenderInput, 'brand'>): string {
   }
   return h.toString(16).padStart(16, '0')
 }
+
+/** Limites do conteúdo que vira slides: os mesmos no `core` (ao enfileirar) e no worker (ao desenhar). */
+export const RENDER_LIMITS = { slides: { instagram: 20, linkedin: 50 }, titleMax: 200, bodyMax: 1200 } as const
+
+/** O que impede desenhar os slides (caminho + motivo, em português), ou `null`. */
+export function renderContentProblem(platform: 'instagram' | 'linkedin', slides: SlideInput[]): string | null {
+  const max = RENDER_LIMITS.slides[platform]
+  if (slides.length === 0) return 'slides: escreva ao menos 1 slide'
+  if (slides.length > max) return `slides: no máximo ${max}`
+  for (const [i, s] of slides.entries()) {
+    if (!s.title.trim() && !s.body.trim()) return `slides.${i}: título e texto vazios`
+    if ([...s.title].length > RENDER_LIMITS.titleMax) return `slides.${i}.title: até ${RENDER_LIMITS.titleMax} caracteres`
+    if ([...s.body].length > RENDER_LIMITS.bodyMax) return `slides.${i}.body: até ${RENDER_LIMITS.bodyMax} caracteres`
+  }
+  return null
+}

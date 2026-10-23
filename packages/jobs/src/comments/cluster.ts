@@ -4,6 +4,7 @@ import type { Sql } from '@repo/db'
 import { COMMENTS_CLUSTER_BATCH, COMMENTS_RETENTION_DAYS } from '../config.js'
 import type { JobDeps } from '../deps.js'
 import { businessLines, loadResearchBusiness } from '../research/business.js'
+import { stripMentions } from './filter.js'
 
 // O build copia `src/comments/prompts` para `dist/comments/prompts`.
 export const CLUSTER_PROMPT = readFileSync(new URL('./prompts/cluster.md', import.meta.url), 'utf8')
@@ -103,7 +104,7 @@ export function validateClusters(out: CommentClusters, existing: Existing[], com
       used.add(c.id)
       members.push(c)
     }
-    const text = cut(q.text, QUESTION_MAX)
+    const text = cut(stripMentions(q.text), QUESTION_MAX)
     if (members.length === 0 || (!text && !q.existing)) continue
     const ex = q.existing ? (qByRef.get(q.existing.trim()) ?? null) : null
     if (!ex && !text) continue
@@ -113,7 +114,7 @@ export function validateClusters(out: CommentClusters, existing: Existing[], com
 }
 
 const examplesOf = (cs: BatchComment[]): Example[] =>
-  cs.map((c) => ({ comment_id: c.id, post_id: c.post_id, excerpt: cut(c.text, EXCERPT_MAX), like_count: c.like_count }))
+  cs.map((c) => ({ comment_id: c.id, post_id: c.post_id, excerpt: cut(stripMentions(c.text), EXCERPT_MAX), like_count: c.like_count }))
 
 function topExamples(list: Example[]): Example[] {
   const seen = new Set<string>()
