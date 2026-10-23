@@ -50,7 +50,16 @@ const igMedia = (m: any): IgMedia => ({
   thumbnailUrl: m.thumbnail_url ?? null,
   mediaUrl: m.media_url ?? null,
   commentsCount: m.comments_count ?? null,
+  likeCount: m.like_count ?? null,
+  username: m.username ?? null,
+  children: (m.children?.data ?? []).map((c: any) => ({
+    id: c.id,
+    mediaType: c.media_type,
+    mediaUrl: c.media_url ?? null,
+    thumbnailUrl: c.thumbnail_url ?? null,
+  })),
 })
+export const fixtureIgMediaNamed = (name: string) => igMedia(official(name))
 export const fixtureIgMedia = () => igMedia(official('ig-media'))
 
 export function fakeInstagramOAuth(over: Partial<InstagramOAuth> = {}) {
@@ -83,6 +92,8 @@ export function fakeInstagramOfficial(over: Partial<InstagramOfficial> = {}) {
     publishContainer: async () => ({ mediaId: official('ig-media-publish').id }),
     getMedia: async () => fixtureIgMedia(),
     listRecentMedia: async () => official('ig-media-list').data.map(igMedia),
+    // F — a conta conectada como fonte de posts
+    listMedia: async () => official('ig-media-page-1').data.map(igMedia),
     getPublishingLimit: async () => ({ used: 3, total: 100 }),
     listComments: async () => [],
     request: async () => ({}) as never,

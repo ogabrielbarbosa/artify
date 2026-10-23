@@ -1,0 +1,45 @@
+{
+ "data": [
+  {
+   "id": "17930000000000003",
+   "shortcode": "DRa3ReelAaa",
+   "permalink": "https://www.instagram.com/reel/DRa3ReelAaa/",
+   "timestamp": "2026-10-22T21:00:00+0000",
+   "caption": "Reel novo",
+   "media_type": "VIDEO",
+   "media_product_type": "REELS",
+   "thumbnail_url": "https://scontent.cdninstagram.com/t3.jpg",
+   "media_url": "https://scontent.cdninstagram.com/v3.mp4",
+   "like_count": 120,
+   "comments_count": 14,
+   "username": "gabarbosa"
+  },
+  {
+   "id": "17930000000000002",
+   "shortcode": "DRa2StoryBb",
+   "permalink": "https://www.instagram.com/stories/gabarbosa/17930000000000002/",
+   "timestamp": "2026-10-21T15:00:00+0000",
+   "media_type": "IMAGE",
+   "media_product_type": "STORY",
+   "media_url": "https://scontent.cdninstagram.com/s2.jpg",
+   "username": "gabarbosa"
+  },
+  {
+   "id": "17930000000000001",
+   "shortcode": "DRa1ImageCc",
+   "permalink": "https://www.instagram.com/p/DRa1ImageCc/",
+   "timestamp": "2026-10-20T12:00:00+0000",
+   "caption": "Foto",
+   "media_type": "IMAGE",
+   "media_product_type": "FEED",
+   "media_url": "https://scontent.cdninstagram.com/i1.jpg",
+   "like_count": 40,
+   "comments_count": 2,
+   "username": "gabarbosa"
+  }
+ ],
+ "paging": {
+  "cursors": { "before": "b0", "after": "c1" },
+  "next": "https://graph.instagram.com/v24.0/17841400000000000/media?after=c1"
+ }
+}
