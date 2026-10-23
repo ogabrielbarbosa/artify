@@ -8,6 +8,7 @@ import type { VoiceGuideJobData } from './handlers/voice-guide.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 import { disconnectConnection } from './connections/store.js'
+import { cancelPublish, requestPublish, schedulePublish } from './publishing/transitions.js'
 
 export type EnqueueDeps = Pick<JobDeps, 'sql' | 'enqueue'>
 
@@ -155,5 +156,8 @@ export function createJobsPort(deps: EnqueueDeps) {
     // D — conexão oficial e publicação
     disconnectPlatform: (a: { companyId: string; platform: Platform } & JobOrigin) =>
       disconnectConnection(deps.sql, { companyId: a.companyId, platform: a.platform, by: a.createdBy, reason: 'user' }),
+    requestPublish: (a: Parameters<typeof requestPublish>[1]) => requestPublish(deps, a),
+    schedulePublish: (a: Parameters<typeof schedulePublish>[1]) => schedulePublish(deps.sql, a),
+    cancelPublish: (a: Parameters<typeof cancelPublish>[1]) => cancelPublish(deps.sql, a),
   }
 }

@@ -25,6 +25,15 @@ export type JobsPort = {
   // D — conexão oficial e publicação (conexão privilegiada; o app_user não escreve nessas colunas)
   /** Revoga a conexão da rede e apaga o token (só `packages/jobs` escreve em `platform_connection`). */
   disconnectPlatform(a: { companyId: string; platform: Platform } & JobOrigin): Promise<{ disconnected: boolean }>
+  /**
+   * `none|scheduled|failed → publishing`, cria o job `publish_card` e envia. Estado errado → erro com
+   * `name === 'PublishStateError'` (`reason`: `wrong_state` ou `unconfirmed`, este sem `force`).
+   */
+  requestPublish(a: { companyId: string; cardId: string; accountId: string; force: boolean } & JobOrigin): Promise<{ jobId: string }>
+  /** `none|scheduled|failed → scheduled` com `auto_publish` e `planned_for`. */
+  schedulePublish(a: { companyId: string; cardId: string; plannedFor: Date } & JobOrigin): Promise<void>
+  /** `scheduled|failed → none`. */
+  cancelPublish(a: { companyId: string; cardId: string }): Promise<void>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */

@@ -20,6 +20,7 @@ export type Enqueue = (
   /** `startAfterSeconds`: adia o job (ex.: o `voice_guide` reagendado enquanto a coleta própria roda). */
   opts?: { tx?: TxSql; startAfterSeconds?: number },
 ) => Promise<void>
+export type Enqueue = (queue: QueueName, data: object, opts?: { tx?: TxSql; startAfterSeconds?: number }) => Promise<void>
 
 /**
  * `sql` é a conexão privilegiada (ignora a RLS): `packages/jobs` é o único

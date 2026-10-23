@@ -19,6 +19,9 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueVoiceGuide: 'voice_guide',
   // D: não enfileira (nunca chamado por estas tools)
   disconnectPlatform: '',
+  requestPublish: 'publish_card',
+  schedulePublish: '',
+  cancelPublish: '',
 }
 
 let sql: Sql

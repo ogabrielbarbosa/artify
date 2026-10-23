@@ -181,6 +181,9 @@ export function bossEnqueue(boss: PgBoss): Enqueue {
       startAfter ??= d.force ? undefined : VOICE_GUIDE_DEBOUNCE_S
     }
     if (startAfter) options.startAfter = startAfter
+    // D: um card na fila ou publicando por vez (fila `exclusive`).
+    if (queue === 'publish_card') options.singletonKey = (data as { cardId: string }).cardId
+    if (opts.startAfterSeconds) options.startAfter = opts.startAfterSeconds
     await boss.send(queue, data, options)
   }
 }
