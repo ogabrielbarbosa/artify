@@ -32,6 +32,7 @@ function media(o: Partial<IgMedia> & { shortcode: string }): IgMedia {
     caption: null,
     mediaType: 'VIDEO',
     mediaProductType: 'REELS',
+    commentsCount: null,
     thumbnailUrl: null,
     mediaUrl: null,
     ...o,

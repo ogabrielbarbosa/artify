@@ -359,7 +359,7 @@ export function createInstagramOfficial(token: string, opts: { fetch?: Fetch; ba
         const next = page.paging?.next
         if (out.length >= IG_COMMENTS_MAX_PER_MEDIA || !next) break
         // `next` é absoluta e já leva o token: mesmo mapa de erro do `request`.
-        page = (await call(f, new URL(next), { method: 'GET' })) as Page
+        page = (await call(f, new URL(next), { method: 'GET' }, onHeaders)) as Page
       }
       return out.slice(0, IG_COMMENTS_MAX_PER_MEDIA)
     },
