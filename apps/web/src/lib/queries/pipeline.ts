@@ -558,3 +558,22 @@ export function useAdaptCard(): UseMutationResult<ApiCard, ApiError, { id: strin
     onSettled: () => invalidateBoard(qc, companyId),
   })
 }
+
+// B — cota da semana (`public.week_quota`) ---------------------------------------------------
+
+export type WeekQuota = { week_start: string; week_end: string; target: number | null; planned: number; published: number }
+
+export const weekQuotaKey = (companyId: string) => ['week-quota', companyId] as const
+
+/** Meta, agendados e publicados da semana (seg–dom, São Paulo), a mesma função do `get_workspace`. */
+export function useWeekQuota(companyId: string): UseQueryResult<WeekQuota | null> {
+  return useQuery({
+    queryKey: weekQuotaKey(companyId),
+    queryFn: async () => {
+      const { data, error } = await getSupabaseBrowser().rpc('week_quota', { p_company: companyId })
+      if (error) throw error
+      return ((data ?? []) as WeekQuota[])[0] ?? null
+    },
+    enabled: Boolean(companyId),
+  })
+}

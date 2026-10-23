@@ -7,6 +7,7 @@ import { Suspense, useState } from 'react'
 import { Board } from '@/components/pipeline/Board'
 import { CardEditor, type EditorTarget } from '@/components/pipeline/CardEditor'
 import { PipelineFilters, formatsFor } from '@/components/pipeline/PipelineFilters'
+import { WeekQuota } from '@/components/pipeline/WeekQuota'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { PlatformSelect } from '@/components/shell/PlatformSelect'
 import { Button, EmptyState, Skeleton } from '@/components/ui'
@@ -77,6 +78,7 @@ function Pipeline() {
         title="Pipeline"
         actions={
           <>
+            <WeekQuota companyId={companyId} />
             <PlatformSelect />
             <Button icon={Plus} onClick={() => open(NEW)}>
               Novo card

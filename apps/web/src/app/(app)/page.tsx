@@ -14,7 +14,7 @@ import { RecentOutliers } from '@/components/dashboard/RecentOutliers'
 import { ResearchToday } from '@/components/dashboard/ResearchToday'
 import { RivalsSummary } from '@/components/dashboard/RivalsSummary'
 import { TopPosts } from '@/components/dashboard/TopPosts'
-import { BusinessProfileBanner } from '@/components/home/BusinessProfileBanner'
+import { SetupChecklist } from '@/components/home/SetupChecklist'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { PeriodSelect } from '@/components/shell/PeriodSelect'
 import { PlatformSelect } from '@/components/shell/PlatformSelect'
@@ -200,7 +200,7 @@ function Dashboard({
         }
       />
       <div className="flex flex-col gap-6 px-4 pt-3 pb-10 md:gap-8 md:px-8 md:pt-7">
-        <BusinessProfileBanner />
+        <SetupChecklist />
         {ownStatus === 'not_found' && (
           <Alert
             tone="error"

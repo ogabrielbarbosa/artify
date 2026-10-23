@@ -48,10 +48,7 @@ vi.mock('../../src/lib/supabase-browser', () => ({
 }))
 
 import OnboardingPage from '../../src/app/onboarding/page'
-import { BusinessProfileBanner } from '../../src/components/home/BusinessProfileBanner'
-import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
-import { useBusinessProfile } from '../../src/lib/queries/business-profile'
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (status: number, body: unknown) =>
@@ -183,62 +180,5 @@ describe('Onboarding: perfil de negócio', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7'))
     expect(patches()).toEqual([{ weekly_videos: 'daily' }])
-  })
-})
-
-describe('BusinessProfileBanner', () => {
-  const TITLE = 'Complete seu perfil de negócio'
-  /** Mesmo cache do banner: aparece quando a query do perfil terminou de carregar. */
-  function ProfileLoaded() {
-    const profile = useBusinessProfile()
-    return profile.data ? <span data-testid="profile-loaded" /> : null
-  }
-  function renderBanner() {
-    return render(
-      <AppProviders>
-        <BusinessProfileBanner />
-        <ProfileLoaded />
-      </AppProviders>,
-    )
-  }
-
-  it('banner hides when filled or dismissed', async () => {
-    const user = userEvent.setup()
-    const { unmount } = renderBanner()
-    expect(await screen.findByText(TITLE)).toBeInTheDocument()
-    expect(
-      screen.getByText('Seu assistente escreve melhor quando sabe o que você faz, para quem e como você fala.'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Completar/ })).toHaveAttribute('href', '/configuracoes#meu-negocio')
-
-    await user.click(screen.getByRole('button', { name: 'Fechar' }))
-    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
-    expect(localStorage.getItem('autorai:business-banner-dismissed:c-1')).toBe('1')
-    unmount()
-
-    // Fechado continua fechado.
-    renderBanner()
-    await screen.findByTestId('profile-loaded')
-    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
-  })
-
-  it('banner hides when the profile is filled', async () => {
-    db.row = { ...EMPTY_BUSINESS_PROFILE, what_you_do: 'Ajudo dentistas', audience: 'Dentistas' }
-    renderBanner()
-    await screen.findByTestId('profile-loaded')
-    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
-  })
-
-  it('banner survives a broken localStorage', async () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
-    const user = userEvent.setup()
-    renderBanner()
-    await user.click(await screen.findByRole('button', { name: 'Fechar' }))
-    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
   })
 })
