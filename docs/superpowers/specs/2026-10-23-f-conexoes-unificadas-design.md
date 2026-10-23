@@ -1,7 +1,7 @@
 # F — Conexões unificada (redes oficiais, assistente e inspiração numa tela só)
 
-Data: 2026-10-23 · Status: spec escrito pelo agente de F sem conversa com o
-Gabriel; **aguarda revisão dele** (ver "Decisões abertas") · Depende de D, C2 e
+Data: 2026-10-23 · Status: **aprovado pelo Gabriel** em 2026-10-23 com todas
+as recomendações (ver "Decisões do Gabriel") · Depende de D, C2 e
 E (já na `main`) · Paralelo a G (Meu negócio enxuto) e H (Editor de carrossel).
 
 ## Por quê
@@ -493,10 +493,12 @@ secundário; LinkedIn com link + Conectar. O OAuth volta com
 e libera "Continuar" quando há ao menos uma conta própria (oficial ou
 limitada), como hoje.
 
-O passo 7 ("Suas redes", `StepConnections.tsx`) **sai**: a conexão já
-aconteceu no passo 1, e repetir a pergunta cinco passos depois é o problema que
-o Gabriel apontou. O onboarding passa de 8 para 7 passos e "Seu assistente"
-vira o 7. `CONNECT_NETWORKS_HREF` sai. `usePlatformConnections` continua (o
+O passo de redes ("Suas redes", `StepConnections.tsx`) **sai**: a conexão já
+aconteceu no passo 1, e repetir a pergunta depois é o problema que o Gabriel
+apontou. G mergeia antes e entrega 6 passos (… 5 Redes, 6 Assistente) com a
+constante `ONBOARDING_STEP` em `OnboardingShell.tsx`; F faz rebase no branch de
+G e só remove o passo de redes. **Final: 5 passos** — 1 Conectar redes, 2
+Inspiração, 3 Negócio, 4 Conteúdo, 5 Assistente. `CONNECT_NETWORKS_HREF` sai. `usePlatformConnections` continua (o
 checklist usa).
 
 ## 9. Contratos com G e H (rodam em paralelo)
@@ -597,7 +599,20 @@ Nada chama Meta, LinkedIn, Apify ou Gemini.
   LinkedIn: posts e perfil seguem no Apify; o oficial identifica e publica.
 ```
 
-## Decisões abertas para o Gabriel
+## Decisões do Gabriel, 2026-10-23
+
+Aprovou o spec com todas as recomendações abaixo:
+
+1. **Modo limitado fica**, como caminho secundário (link no cartão).
+2. **"Conectar assistente" sai da sidebar.** A tela de apps conectados é
+   `/conexoes/assistente` (H linka para lá).
+3. **Cruzamento = a mesma `creator` own + os avisos de nome** da seção 5.
+   Preencher o perfil de negócio pelas bios fica para depois.
+4. **Não pedir o Community Management API** do LinkedIn agora.
+5. **Coletas é a 4ª aba.**
+6. **Onboarding enxuto, 5 passos** (seção 8), depois do merge de G.
+
+## Decisões abertas (já respondidas acima)
 
 1. **Manter o modo limitado (entrar pelo @/link sem conexão)?** Recomendo
    **manter, como link secundário**: o app da Meta está em modo de
