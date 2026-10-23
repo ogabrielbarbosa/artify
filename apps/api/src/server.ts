@@ -1,10 +1,21 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
 import { createSql } from '@repo/db'
-import { createGemini, createPlatforms, createRedditSource, createTrendsSource } from '@repo/integrations'
+import {
+  createGemini,
+  createInstagramOAuth,
+  createInstagramOfficial,
+  createLinkedInOAuth,
+  createLinkedInOfficial,
+  createPlatforms,
+  createRedditSource,
+  createTrendsSource,
+} from '@repo/integrations'
 import {
   bossEnqueue,
+  configureConnectionKeys,
   createAvatarStore,
+  type ConnectionDeps,
   createBoss,
   createJobsPort,
   createQueues,
@@ -14,7 +25,7 @@ import {
 } from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
 import { createApp } from './app.js'
-import { envSchema, geminiOptions } from './env.js'
+import { connectionsConfigured, envSchema, geminiOptions } from './env.js'
 
 const env = envSchema.parse(process.env)
 
@@ -22,6 +33,44 @@ const sql = createSql(env.DATABASE_URL, { max: env.DB_POOL_MAX })
 const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
   auth: { persistSession: false },
 })
+
+// D — conexões oficiais: só as redes com as três variáveis e a chave de cifra.
+const configured = connectionsConfigured(env)
+let connections: ConnectionDeps | undefined
+if (env.CONNECTION_ENCRYPTION_KEY) {
+  configureConnectionKeys({
+    current: env.CONNECTION_ENCRYPTION_KEY,
+    ...(env.CONNECTION_ENCRYPTION_KEY_PREVIOUS ? { previous: env.CONNECTION_ENCRYPTION_KEY_PREVIOUS } : {}),
+  })
+  connections = {
+    sql,
+    now: () => new Date(),
+    ...(configured.instagram
+      ? {
+          instagram: {
+            oauth: createInstagramOAuth({
+              appId: env.META_APP_ID!,
+              appSecret: env.META_APP_SECRET!,
+              redirectUri: env.META_REDIRECT_URI!,
+            }),
+            client: (token: string) => createInstagramOfficial(token),
+          },
+        }
+      : {}),
+    ...(configured.linkedin
+      ? {
+          linkedin: {
+            oauth: createLinkedInOAuth({
+              clientId: env.LINKEDIN_CLIENT_ID!,
+              clientSecret: env.LINKEDIN_CLIENT_SECRET!,
+              redirectUri: env.LINKEDIN_REDIRECT_URI!,
+            }),
+            client: (token: string) => createLinkedInOfficial(token),
+          },
+        }
+      : {}),
+  }
+}
 
 // O pg-boss sobe sempre: mesmo sem workers, a api enfileira.
 const boss = createBoss(env.DATABASE_URL, { max: env.BOSS_POOL_MAX })
@@ -47,6 +96,7 @@ if (env.ENABLE_WORKERS) {
     now: () => new Date(),
     tmpDir: tmpdir(),
     downloadMaxBytes: env.DOWNLOAD_MAX_BYTES,
+    ...(connections ? { connections } : {}),
   }
   await registerWorkers(boss, deps)
   await scheduleCrons(boss)
@@ -58,6 +108,18 @@ const app = createApp({
   jobs: createJobsPort({ sql, enqueue }),
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
+  ...(connections
+    ? {
+        oauth: {
+          connections,
+          redirectUris: {
+            ...(configured.instagram ? { instagram: env.META_REDIRECT_URI! } : {}),
+            ...(configured.linkedin ? { linkedin: env.LINKEDIN_REDIRECT_URI! } : {}),
+          },
+          metaAppSecret: env.META_APP_SECRET ?? null,
+        },
+      }
+    : {}),
 })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

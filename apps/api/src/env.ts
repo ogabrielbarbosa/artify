@@ -49,8 +49,27 @@ export const envSchema = z
           .filter(Boolean),
       )
       .pipe(z.array(z.string()).min(1)),
+    // D — conexão oficial e publicação (todas opcionais: sem elas as conexões respondem 503 not_configured)
+    /** Instagram app ID / secret do produto "Instagram API with Instagram Login" (não os do Facebook). */
+    META_APP_ID: z.string().optional(),
+    META_APP_SECRET: z.string().optional(),
+    /** `https://<api>/v1/connections/instagram/callback`; a origem dele também monta o `authorizeUrl`. */
+    META_REDIRECT_URI: z.url().optional(),
+    LINKEDIN_CLIENT_ID: z.string().optional(),
+    LINKEDIN_CLIENT_SECRET: z.string().optional(),
+    LINKEDIN_REDIRECT_URI: z.url().optional(),
+    /** 32 bytes em base64 (AES-256-GCM dos tokens); outro tamanho derruba a subida. */
+    CONNECTION_ENCRYPTION_KEY: z.string().optional(),
+    /** Só durante a rotação da chave. */
+    CONNECTION_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    for (const key of ['CONNECTION_ENCRYPTION_KEY', 'CONNECTION_ENCRYPTION_KEY_PREVIOUS'] as const) {
+      const v = env[key]
+      if (v && Buffer.from(v.trim(), 'base64').length !== 32) {
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} precisa de 32 bytes em base64 (openssl rand -base64 32)` })
+      }
+    }
     if (!env.ENABLE_WORKERS) return
     for (const key of WORKER_KEYS) {
       if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} é obrigatório com ENABLE_WORKERS=true` })
@@ -69,5 +88,14 @@ export function geminiOptions(env: Env): GeminiOptions | undefined {
   return {
     apiKey: env.GEMINI_API_KEY,
     models: { analysis: env.GEMINI_MODEL_ANALYSIS ?? '', embedding: env.GEMINI_MODEL_EMBEDDING },
+  }
+}
+
+/** Uma rede está configurada quando as três variáveis dela **e** a chave de cifra existem. */
+export function connectionsConfigured(env: Env): { instagram: boolean; linkedin: boolean } {
+  const key = Boolean(env.CONNECTION_ENCRYPTION_KEY)
+  return {
+    instagram: key && Boolean(env.META_APP_ID && env.META_APP_SECRET && env.META_REDIRECT_URI),
+    linkedin: key && Boolean(env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET && env.LINKEDIN_REDIRECT_URI),
   }
 }

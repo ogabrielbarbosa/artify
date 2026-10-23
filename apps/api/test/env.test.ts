@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { envSchema, geminiOptions } from '../src/env.js'
+import { connectionsConfigured, envSchema, geminiOptions } from '../src/env.js'
 
 const base = {
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',
@@ -68,5 +68,20 @@ describe('env', () => {
     expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k' }))).toBeUndefined()
     // Como no .env.example: variáveis presentes, mas vazias.
     expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: '', GEMINI_MODEL_EMBEDDING: '' }))).toBeUndefined()
+  })
+
+  it('D: chave de cifra precisa de 32 bytes; rede configurada só com as três e a chave', () => {
+    const off = { ...base, ENABLE_WORKERS: 'false' }
+    const bad = envSchema.safeParse({ ...off, CONNECTION_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') })
+    expect(bad.success).toBe(false)
+    expect(bad.error!.issues[0]!.message).toMatch(/32 bytes/)
+    const key = Buffer.alloc(32, 1).toString('base64')
+    const meta = { META_APP_ID: 'a', META_APP_SECRET: 's', META_REDIRECT_URI: 'https://api.test/v1/connections/instagram/callback' }
+    expect(connectionsConfigured(envSchema.parse(off))).toEqual({ instagram: false, linkedin: false })
+    expect(connectionsConfigured(envSchema.parse({ ...off, ...meta }))).toEqual({ instagram: false, linkedin: false })
+    expect(connectionsConfigured(envSchema.parse({ ...off, ...meta, CONNECTION_ENCRYPTION_KEY: key }))).toEqual({
+      instagram: true,
+      linkedin: false,
+    })
   })
 })

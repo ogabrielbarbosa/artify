@@ -15,13 +15,23 @@ import { pipelineRoutes } from './routes/pipeline.js'
 import { postRoutes } from './routes/posts.js'
 import { researchRoutes } from './routes/research.js'
 import { workspaceRoutes } from './routes/workspace.js'
+import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
  * `not_configured`). `webOrigins` são as origens do app web liberadas no CORS
  * (env `WEB_ORIGIN`, lista separada por vírgula; padrão `DEFAULT_WEB_ORIGIN`).
  */
-export type AppDeps = { sql: Sql; supabase: SupabaseClient; jobs: JobsPort; ai?: AiPort; webOrigins?: string[] }
+export type AppDeps = {
+  sql: Sql
+  supabase: SupabaseClient
+  jobs: JobsPort
+  ai?: AiPort
+  webOrigins?: string[]
+  // D — conexão oficial e publicação
+  /** Redes oficiais configuradas; sem ele as conexões respondem `503 not_configured`. */
+  oauth?: OAuthHttpDeps
+}
 
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:3000'
 export type AppEnv = { Variables: { userId: string; ctx: RequestContext } }
@@ -43,8 +53,16 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   app.get('/v1/health', (c) => c.json({ ok: true }))
 
-  // Tudo em /v1 exige usuário e company, menos o health.
-  app.use('/v1/*', except('/v1/health', auth(deps.supabase), company(deps.sql)))
+  // Tudo em /v1 exige usuário e company, menos o health e as rotas públicas do OAuth
+  // (authorize, callback, deauthorize e data-deletion: quem chama é o navegador vindo da rede ou a Meta).
+  app.use(
+    '/v1/*',
+    except(
+      (c) => c.req.path === '/v1/health' || PUBLIC_CONNECTION_PATHS.test(c.req.path),
+      auth(deps.supabase),
+      company(deps.sql),
+    ),
+  )
   app.route('/v1/me', meRoutes(deps.sql))
   const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
   app.route('/v1', accountRoutes(actions))
@@ -54,6 +72,11 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', researchRoutes(actions))
   app.route('/v1', workspaceRoutes(actions))
   app.route('/v1', adminRoutes())
+  // D — conexão oficial e publicação
+  app.route(
+    '/v1',
+    connectionRoutes({ sql: deps.sql, actions, oauth: deps.oauth, webOrigins: [...allowed], media: false }),
+  )
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)
