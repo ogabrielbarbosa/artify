@@ -5,6 +5,7 @@ import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons, txDb } from '../src/boss.js'
 import {
   ANALYZE_EXPIRE_SECONDS,
+  BRIEF_EXPIRE_SECONDS,
   ANALYZE_HEARTBEAT_SECONDS,
   APIFY_ACTOR_TIMEOUT_SECS,
   APIFY_QUEUE_EXPIRE_SECONDS,
@@ -15,6 +16,7 @@ import {
   JOB_RETRY_LIMIT,
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
+  WEEKLY_BRIEF_CRON,
 } from '../src/config.js'
 import { enqueueIngest, enqueueResearch } from '../src/enqueue.js'
 import { endTestSql, fakeAI, fakeDeps, fakeInstagram, testSql } from './fakes.js'
@@ -195,6 +197,29 @@ describe('pg-boss', () => {
     expect(schedules.get('daily_profiles')).toMatchObject({ cron: '0 4 * * *', timezone: 'America/Sao_Paulo' })
     expect(DAILY_PROFILES_CRON).toBe('0 4 * * *')
     expect(CRON_TZ).toBe('America/Sao_Paulo')
+  })
+
+  // A — ciclo de aprendizado: brief semanal.
+  it('weekly_brief e weekly_brief_company: config, singletonKey por company e cron de segunda 5h', async () => {
+    await createQueues(boss)
+    expect(await boss.getQueue('weekly_brief')).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, retryBackoff: true })
+    const perCompany = await boss.getQueue('weekly_brief_company')
+    expect(perCompany).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, policy: 'exclusive', expireInSeconds: BRIEF_EXPIRE_SECONDS })
+    expect(perCompany!.deadLetter ?? null).toBeNull()
+    expect(BRIEF_EXPIRE_SECONDS).toBe(600)
+
+    const enqueue = bossEnqueue(boss)
+    const companyId = crypto.randomUUID()
+    await enqueue('weekly_brief_company', { companyId })
+    await enqueue('weekly_brief_company', { companyId })
+    const jobs = await boss.findJobs('weekly_brief_company', { data: { companyId } })
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]!.singletonKey).toBe(companyId)
+
+    await scheduleCrons(boss)
+    const schedules = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
+    expect(schedules.get('weekly_brief')).toMatchObject({ cron: '0 5 * * 1', timezone: 'America/Sao_Paulo' })
+    expect(WEEKLY_BRIEF_CRON).toBe('0 5 * * 1')
   })
 
   it('scheduleCrons remove o agendamento antigo daily_reddit e tolera a ausência dele', async () => {

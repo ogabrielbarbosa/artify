@@ -5,6 +5,7 @@ import {
   ANALYZE_EXPIRE_SECONDS,
   ANALYZE_HEARTBEAT_SECONDS,
   APIFY_QUEUE_EXPIRE_SECONDS,
+  BRIEF_EXPIRE_SECONDS,
   CRON_TZ,
   DAILY_PROFILES_CRON,
   DAILY_RESEARCH_CRON,
@@ -12,6 +13,7 @@ import {
   JOB_RETRY_LIMIT,
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
+  WEEKLY_BRIEF_CRON,
 } from './config.js'
 import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
@@ -23,6 +25,7 @@ import { reanalyzePost, type ReanalyzePostData } from './handlers/reanalyze-post
 import { dailyResearch, researchDay, type ResearchJobData } from './handlers/research.js'
 import { syncAccount } from './handlers/sync-account.js'
 import { syncProfile } from './handlers/sync-profile.js'
+import { weeklyBrief, weeklyBriefCompany, type WeeklyBriefData } from './handlers/weekly-brief.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
 
@@ -93,6 +96,9 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['daily_profiles', retries],
   // Um só na fila ou rodando: cada subida dos workers enfileira, e o que já está lá basta.
   ['embed_hooks', { ...retries, policy: 'singleton' }],
+  // A — ciclo de aprendizado: sem linha em `job` nem dead letter; com `exclusive`, um por company na fila ou rodando.
+  ['weekly_brief', retries],
+  ['weekly_brief_company', { ...retries, policy: 'exclusive', expireInSeconds: BRIEF_EXPIRE_SECONDS }],
 ]
 
 /**
@@ -140,6 +146,8 @@ export function bossEnqueue(boss: PgBoss): Enqueue {
       const d = data as AnalyzePostData
       options.singletonKey = d.jobId ? `${d.jobId}:${d.postId}` : d.postId
     }
+    // A — ciclo de aprendizado: um brief semanal por company.
+    if (queue === 'weekly_brief_company') options.singletonKey = (data as WeeklyBriefData).companyId
     await boss.send(queue, data, options)
   }
 }
@@ -175,6 +183,9 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work('daily_research', each(() => dailyResearch(deps)))
   await boss.work('daily_profiles', each(() => dailyProfiles(deps)))
   await boss.work('embed_hooks', each(async () => void (await embedHookLibrary(deps))))
+  // A — ciclo de aprendizado
+  await boss.work('weekly_brief', each(() => weeklyBrief(deps)))
+  await boss.work<WeeklyBriefData>('weekly_brief_company', each((j) => weeklyBriefCompany(deps, j.data)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -203,6 +214,8 @@ export async function scheduleCrons(boss: PgBoss): Promise<void> {
   await boss.schedule('daily_sync', DAILY_SYNC_CRON, null, { tz: CRON_TZ })
   await boss.schedule('daily_research', DAILY_RESEARCH_CRON, null, { tz: CRON_TZ })
   await boss.schedule('daily_profiles', DAILY_PROFILES_CRON, null, { tz: CRON_TZ })
+  // A — ciclo de aprendizado: brief semanal às segundas 5h.
+  await boss.schedule('weekly_brief', WEEKLY_BRIEF_CRON, null, { tz: CRON_TZ })
   // O sync de subreddits saiu: quem já tinha o cron antigo o perde; sem ele, nada a remover.
   try {
     await boss.unschedule('daily_reddit')

@@ -13,6 +13,9 @@ export const QUEUES = {
   daily_research: 'daily_research',
   daily_profiles: 'daily_profiles',
   embed_hooks: 'embed_hooks',
+  // A — ciclo de aprendizado
+  weekly_brief: 'weekly_brief',
+  weekly_brief_company: 'weekly_brief_company',
 } as const
 
 export type QueueName = keyof typeof QUEUES
