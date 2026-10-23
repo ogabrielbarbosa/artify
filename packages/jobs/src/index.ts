@@ -34,6 +34,7 @@ export {
   enqueueSyncProfile,
   enqueueVoiceGuide,
   enqueueCollectComments,
+  enqueueRenderCarousel,
   type EnqueueDeps,
 } from './enqueue.js'
 // B — configurar uma vez: guia de voz
@@ -111,3 +112,4 @@ export {
 export { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
 export { clusterComments, CommentClusters } from './comments/cluster.js'
 export { authorHash, discardReason, normalizeKeyword, type DiscardReason } from './comments/filter.js'
+export { renderCarousel, type RenderCarouselData } from './handlers/render-carousel.js'

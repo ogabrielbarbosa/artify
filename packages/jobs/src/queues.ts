@@ -29,6 +29,7 @@ export const QUEUES = {
   // E — comentários e carrossel
   collect_comments: 'collect_comments',
   daily_comments: 'daily_comments',
+  render_carousel: 'render_carousel',
 } as const
 
 export type QueueName = keyof typeof QUEUES

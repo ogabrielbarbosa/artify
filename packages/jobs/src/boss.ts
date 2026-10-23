@@ -18,6 +18,7 @@ import {
   PUBLISH_HEARTBEAT_SECONDS,
   PUBLISH_RETRY_LIMIT,
   REFRESH_CONNECTIONS_CRON,
+  RENDER_EXPIRE_SECONDS,
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
   WEEKLY_BRIEF_CRON,
@@ -49,6 +50,7 @@ import { syncProfile } from './handlers/sync-profile.js'
 import { weeklyBrief, weeklyBriefCompany, type WeeklyBriefData } from './handlers/weekly-brief.js'
 import { voiceGuide, type VoiceGuideJobData } from './handlers/voice-guide.js'
 import { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
+import { renderCarousel, type RenderCarouselData } from './handlers/render-carousel.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
 
@@ -146,6 +148,7 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   // C2 — métricas oficiais: sem linha em `job` nem dead letter; um por conta na fila ou rodando (`singletonKey = accountId`).
   ['daily_official_insights', retries],
   ['official_insights', { ...retries, policy: 'exclusive', expireInSeconds: OFFICIAL_INSIGHTS_EXPIRE_SECONDS }],
+  ['render_carousel', { ...retries, expireInSeconds: RENDER_EXPIRE_SECONDS, deadLetter: 'job_failed' }],
 ]
 
 /**
@@ -264,6 +267,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   // E — comentários e carrossel
   await boss.work<CollectCommentsData>('collect_comments', each((j) => collectComments(deps, j.data)))
   await boss.work('daily_comments', each(async () => void (await dailyComments(deps))))
+  await boss.work<RenderCarouselData>('render_carousel', { localConcurrency: 1 }, each((j) => renderCarousel(deps, j.data)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',

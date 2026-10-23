@@ -169,16 +169,23 @@ export function fakeTrends(
 }
 
 export type FakeAvatars = AvatarStore & {
+  reads: string[]
   downloads: string[]
   puts: { path: string; contentType: string }[]
 }
 
 /** Storage em memória: `download` devolve bytes fixos (ou lança com `failDownload`); `put` só registra. */
-export function fakeAvatars(opts: { failDownload?: boolean } = {}): FakeAvatars {
+export function fakeAvatars(opts: { failDownload?: boolean; readBytes?: Uint8Array | null } = {}): FakeAvatars {
   const downloads: string[] = []
+  const reads: string[] = []
   const puts: FakeAvatars['puts'] = []
   return {
+    reads,
     downloads,
+    async read(path) {
+      reads.push(path)
+      return opts.readBytes ?? null
+    },
     puts,
     async download(url) {
       downloads.push(url)

@@ -6,6 +6,7 @@ import type { ResearchJobData } from './handlers/research.js'
 import type { ReanalyzePostData } from './handlers/reanalyze-post.js'
 import type { VoiceGuideJobData } from './handlers/voice-guide.js'
 import type { CollectCommentsData } from './handlers/collect-comments.js'
+import type { RenderCarouselData } from './handlers/render-carousel.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 import { disconnectConnection } from './connections/store.js'
@@ -193,6 +194,26 @@ export function enqueueCollectComments(
   )
 }
 
+/** `render_carousel` do card (um ativo por card; grava `job.card_id`). */
+export function enqueueRenderCarousel(
+  deps: EnqueueDeps,
+  a: { companyId: string; cardId: string; template: RenderCarouselData['template'] } & JobOrigin,
+): Promise<{ jobId: string; existing: boolean }> {
+  const { template, ...rest } = a
+  return enqueueDeduped(
+    deps,
+    { ...rest, kind: 'render_carousel' },
+    'job_render_carousel_active_key',
+    async () => {
+      const [r] = await deps.sql<{ id: string }[]>`
+        select id from public.job where card_id = ${a.cardId} and kind = 'render_carousel'
+          and status in ('queued', 'running') limit 1`
+      return r?.id
+    },
+    (jobId): RenderCarouselData => ({ jobId, companyId: a.companyId, cardId: a.cardId, template }),
+  )
+}
+
 /**
  * As `enqueue*` ligadas a uma conexão e a uma fila. Tem a forma do
  * `JobsPort` do `@repo/core`, que este pacote não importa: quem liga os dois
@@ -216,5 +237,6 @@ export function createJobsPort(deps: EnqueueDeps) {
     cancelPublish: (a: Parameters<typeof cancelPublish>[1]) => cancelPublish(deps.sql, a),
     // E — comentários e carrossel
     enqueueCollectComments: (a: Parameters<typeof enqueueCollectComments>[1]) => enqueueCollectComments(deps, a),
+    enqueueRenderCarousel: (a: Parameters<typeof enqueueRenderCarousel>[1]) => enqueueRenderCarousel(deps, a),
   }
 }

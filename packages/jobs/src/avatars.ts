@@ -5,6 +5,8 @@
 export type AvatarStore = {
   download(url: string): Promise<{ bytes: Uint8Array; contentType: string }>
   put(path: string, bytes: Uint8Array, contentType: string): Promise<void>
+  /** E — lê a foto já guardada no bucket público `avatars` (carrossel); qualquer falha → `null`. */
+  read(path: string): Promise<Uint8Array | null>
 }
 
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024
@@ -57,6 +59,21 @@ export function createAvatarStore(o: { supabaseUrl: string; serviceRoleKey: stri
       const bytes = res.body ? await readCapped(res.body) : new Uint8Array()
       const header = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
       return { bytes, contentType: ALLOWED_TYPES.has(header) ? header : 'image/jpeg' }
+    },
+
+    async read(path) {
+      try {
+        const res = await fetch(`${base}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`, {
+          signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS),
+        })
+        if (!res.ok || !res.body) {
+          await res.body?.cancel()
+          return null
+        }
+        return await readCapped(res.body)
+      } catch {
+        return null
+      }
     },
 
     async put(path, bytes, contentType) {

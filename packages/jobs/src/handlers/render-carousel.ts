@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto'
+import {
+  DEFAULT_STYLE,
+  jpegsToPdf,
+  renderHash,
+  renderSlideSvgs,
+  svgToJpeg,
+  type CarouselStyle,
+  type CarouselTemplate,
+} from '@repo/render'
+import type { JobDeps } from '../deps.js'
+import { loadBrand } from '../render/brand.js'
+import { renderableFormat, SlideContent } from '../render/content.js'
+import { failJob, markJobRunning } from '../store/jobs.js'
+
+export type RenderCarouselData = { jobId: string; companyId: string; cardId: string; template: CarouselTemplate }
+
+const W = 1080
+const H = 1350
+
+/**
+ * Job `render_carousel` (spec E2): desenha os slides do card no template e
+ * visual da company, sobe os JPEGs (e o PDF do documento) no `card-media` e,
+ * numa transação, troca o render anterior e a mídia subida à mão. No documento
+ * do LinkedIn só o PDF vira `card_media` (a regra de D não aceita imagem); os
+ * JPEGs ficam em `carousel_render.slide_paths` (miniaturas). Os objetos das
+ * linhas apagadas vão para a lixeira de D (`card_media_trash`).
+ */
+export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): Promise<void> {
+  const { sql } = deps
+  const { jobId, companyId, cardId, template } = data
+  if (!deps.cardMedia) return failJob(sql, jobId, 'not_configured')
+  const store = deps.cardMedia
+
+  const [card] = await sql<{ platform: string; format: string; content: unknown; publish_status: string }[]>`
+    select platform, format, content, publish_status from public.pipeline_card where id = ${cardId} and company_id = ${companyId}`
+  if (!card) return failJob(sql, jobId, 'not_found')
+  const kind = renderableFormat(card.platform, card.format)
+  const parsed = SlideContent.safeParse(card.content ?? {})
+  const slides = parsed.success ? parsed.data.slides : []
+  if (!kind || slides.length === 0 || slides.some((s) => !s.title.trim() && !s.body.trim())) {
+    return failJob(sql, jobId, 'invalid_content')
+  }
+  if (card.publish_status === 'publishing' || card.publish_status === 'published') return failJob(sql, jobId, 'conflict')
+  const cta = parsed.success ? parsed.data.cta : null
+
+  const [st] = await sql<{ background: string; accent: string; font: string }[]>`
+    select background, accent, font from public.carousel_style where company_id = ${companyId}`
+  const style = (st ? { background: st.background, accent: st.accent, font: st.font } : DEFAULT_STYLE) as CarouselStyle
+  const [job] = await sql<{ origin: string; origin_detail: string | null; created_by: string | null }[]>`
+    select origin, origin_detail, created_by from public.job where id = ${jobId}`
+
+  await markJobRunning(sql, jobId)
+  await sql`update public.job set total = ${slides.length}, progress = 0 where id = ${jobId}`
+  const brand = await loadBrand(deps, companyId, card.platform)
+  const { svgs, warnings } = await renderSlideSvgs({ template, style, brand, slides, cta })
+
+  const renderId = randomUUID()
+  const base = `${companyId}/${cardId}/render-${renderId}`
+  const uploaded: string[] = []
+  const images: { path: string; bytes: number }[] = []
+  let pdf: { path: string; bytes: number } | null = null
+  try {
+    const jpegs: Uint8Array[] = []
+    for (const [i, svg] of svgs.entries()) {
+      const jpeg = await svgToJpeg(svg)
+      const path = `${base}-${String(i + 1).padStart(2, '0')}.jpg`
+      await store.put(path, jpeg, 'image/jpeg')
+      uploaded.push(path)
+      images.push({ path, bytes: jpeg.length })
+      if (kind === 'document') jpegs.push(jpeg)
+      await sql`update public.job set progress = progress + 1 where id = ${jobId}`
+    }
+    if (kind === 'document') {
+      const bytes = await jpegsToPdf(jpegs)
+      const path = `${base}.pdf`
+      await store.put(path, bytes, 'application/pdf')
+      uploaded.push(path)
+      pdf = { path, bytes: bytes.length }
+    }
+  } catch (err) {
+    await store.remove(uploaded).catch((e) => console.error('render_carousel: limpeza falhou', e))
+    throw err
+  }
+
+  const origin = job?.origin ?? 'web'
+  const originDetail = job?.origin_detail ?? null
+  const createdBy = job?.created_by ?? null
+  try {
+    await sql.begin(async (tx) => {
+      // O render anterior leva as mídias dele (cascade); a mídia subida à mão sai também. A lixeira de D apaga os objetos.
+      await tx`delete from public.carousel_render where card_id = ${cardId}`
+      await tx`
+        delete from public.card_media
+        where card_id = ${cardId} and render_id is null and kind in ('image', 'document')`
+      await tx`
+        insert into public.carousel_render (id, company_id, card_id, job_id, template, style, content_hash, slide_count,
+          slide_paths, warnings, origin, origin_detail, created_by)
+        values (${renderId}, ${companyId}, ${cardId}, ${jobId}, ${template}, ${JSON.stringify(style)}::jsonb,
+          ${renderHash({ template, style, slides, cta })}, ${slides.length}, ${`{${images.map((i) => `"${i.path}"`).join(',')}}`}::text[],
+          ${JSON.stringify(warnings)}::jsonb, ${origin}, ${originDetail}, ${createdBy})`
+      const rows =
+        kind === 'carousel'
+          ? images.map((img, position) => ({ ...img, kind: 'image', mime: 'image/jpeg', position, width: W, height: H }))
+          : [{ ...pdf!, kind: 'document', mime: 'application/pdf', position: 0, width: null, height: null }]
+      for (const r of rows) {
+        await tx`
+          insert into public.card_media (company_id, card_id, kind, path, mime, bytes, width, height, position, status,
+            origin, origin_detail, created_by, render_id)
+          values (${companyId}, ${cardId}, ${r.kind}, ${r.path}, ${r.mime}, ${r.bytes}, ${r.width}, ${r.height}, ${r.position},
+            'ready', ${origin}, ${originDetail}, ${createdBy}, ${renderId})`
+      }
+      await tx`
+        update public.job set status = 'succeeded', finished_at = now(), error = null,
+          started_at = coalesce(started_at, now())
+        where id = ${jobId}`
+    })
+  } catch (err) {
+    await store.remove(uploaded).catch((e) => console.error('render_carousel: limpeza falhou', e))
+    throw err
+  }
+}
