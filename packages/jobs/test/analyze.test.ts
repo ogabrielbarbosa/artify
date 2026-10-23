@@ -690,3 +690,25 @@ describe('markAnalysisFailed', () => {
     expect((await getJob(s.jobId)).progress).toBe(1)
   })
 })
+
+// --- B: gatilho do guia de voz ---------------------------------------------
+
+describe('analyzePost: gatilho do guia de voz', () => {
+  it('post de conta own enfileira voice_guide da company; de rival, não', async () => {
+    const own = await scenario('reel')
+    const { ai } = recordingAI(reelResult)
+    const depsOwn = fakeDeps({ ai, tmpDir: tmp })
+    await analyzePost(depsOwn, reelData(own, own.postIds[0]!))
+    expect(depsOwn.enqueued).toContainEqual({ queue: 'voice_guide', data: { companyId: own.companyId } })
+
+    const u = await newCompany()
+    const rival = await insertAccount(u, { kind: 'rival', handle: 'rivalvoz' })
+    const [p] = await db()
+      .insert(schema.post)
+      .values({ companyId: u.companyId, accountId: rival, platform: 'instagram', externalId: `r-${crypto.randomUUID()}`, format: 'reel', caption: 'x' })
+      .returning({ id: schema.post.id })
+    const depsRival = fakeDeps({ ai, tmpDir: tmp })
+    await analyzePost(depsRival, { postId: p!.id, companyId: u.companyId, jobId: null, media: { videoUrl: `${base}/ct/reel.mp4`, slideUrls: [] } })
+    expect(depsRival.enqueued.filter((e) => e.queue === 'voice_guide')).toEqual([])
+  })
+})

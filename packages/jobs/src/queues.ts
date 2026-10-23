@@ -16,6 +16,8 @@ export const QUEUES = {
   // A — ciclo de aprendizado
   weekly_brief: 'weekly_brief',
   weekly_brief_company: 'weekly_brief_company',
+  // B — configurar uma vez
+  voice_guide: 'voice_guide',
 } as const
 
 export type QueueName = keyof typeof QUEUES

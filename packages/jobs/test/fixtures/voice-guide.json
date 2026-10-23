@@ -1,0 +1,18 @@
+{
+  "summary": "Fala direto, em frases curtas, como quem mostra a tela para um amigo.",
+  "platforms": [
+    {
+      "platform": "instagram",
+      "rhythm": "Frases curtas, uma ideia por frase, pergunta logo no começo.",
+      "openings": ["Abre com uma pergunta sobre a dor do público"],
+      "closings": ["Fecha pedindo para comentar uma palavra-chave"],
+      "expressions": ["bora", "olha só isso", "sem enrolação"],
+      "vocabulary_use": ["automação", "n8n"],
+      "vocabulary_avoid": ["formal demais"],
+      "examples": [
+        { "post_id": "__POST_0__", "quote": "Olha só isso: automatizei meu atendimento inteiro" },
+        { "post_id": "__POST_1__", "quote": "Eu nunca disse essa frase em post nenhum" }
+      ]
+    }
+  ]
+}

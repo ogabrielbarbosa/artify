@@ -4,6 +4,7 @@ import type { AccountJobData } from './handlers/ingest-account.js'
 import type { AnalyzeUrlData } from './handlers/analyze-url.js'
 import type { ResearchJobData } from './handlers/research.js'
 import type { ReanalyzePostData } from './handlers/reanalyze-post.js'
+import type { VoiceGuideJobData } from './handlers/voice-guide.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 
@@ -126,6 +127,15 @@ export function enqueueReanalyze(
   })
 }
 
+/** B — "Gerar de novo" o guia de voz: job `voice_guide` com origem, forçado (sem espera nem gatilho). */
+export function enqueueVoiceGuide(deps: EnqueueDeps, a: { companyId: string } & JobOrigin): Promise<{ jobId: string }> {
+  return enqueueJob(deps, { ...a, kind: 'voice_guide' }, (jobId): VoiceGuideJobData => ({
+    companyId: a.companyId,
+    jobId,
+    force: true,
+  }))
+}
+
 /**
  * As `enqueue*` ligadas a uma conexão e a uma fila. Tem a forma do
  * `JobsPort` do `@repo/core`, que este pacote não importa: quem liga os dois
@@ -140,5 +150,6 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueAnalyzeUrl: (a: Parameters<typeof enqueueAnalyzeUrl>[1]) => enqueueAnalyzeUrl(deps, a),
     enqueueResearch: (a: Parameters<typeof enqueueResearch>[1]) => enqueueResearch(deps, a),
     enqueueReanalyze: (a: Parameters<typeof enqueueReanalyze>[1]) => enqueueReanalyze(deps, a),
+    enqueueVoiceGuide: (a: Parameters<typeof enqueueVoiceGuide>[1]) => enqueueVoiceGuide(deps, a),
   }
 }

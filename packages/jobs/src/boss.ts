@@ -14,6 +14,7 @@ import {
   RETRY_DELAY_MAX_SECONDS,
   RETRY_DELAY_SECONDS,
   WEEKLY_BRIEF_CRON,
+  VOICE_GUIDE_DEBOUNCE_S,
 } from './config.js'
 import type { AnalyzePostData, Enqueue, JobDeps } from './deps.js'
 import { analyzePost, markAnalysisFailed } from './handlers/analyze-post.js'
@@ -26,6 +27,7 @@ import { dailyResearch, researchDay, type ResearchJobData } from './handlers/res
 import { syncAccount } from './handlers/sync-account.js'
 import { syncProfile } from './handlers/sync-profile.js'
 import { weeklyBrief, weeklyBriefCompany, type WeeklyBriefData } from './handlers/weekly-brief.js'
+import { voiceGuide, type VoiceGuideJobData } from './handlers/voice-guide.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
 
@@ -99,6 +101,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   // A — ciclo de aprendizado: sem linha em `job` nem dead letter; com `exclusive`, um por company na fila ou rodando.
   ['weekly_brief', retries],
   ['weekly_brief_company', { ...retries, policy: 'exclusive', expireInSeconds: BRIEF_EXPIRE_SECONDS }],
+  // B — guia de voz: um na fila e um rodando por company (`singletonKey`); esgotou, `job_failed` fecha o job manual.
+  ['voice_guide', { ...retries, policy: 'stately', deadLetter: 'job_failed' }],
 ]
 
 /**
@@ -137,7 +141,11 @@ export function txDb(tx: TxSql): Db {
   }
 }
 
-/** `Enqueue` de produção. `analyze_post` leva `singletonKey` `${jobId}:${postId}` (ou só `postId` sem job). */
+/**
+ * `Enqueue` de produção. `analyze_post` leva `singletonKey` `${jobId}:${postId}` (ou só `postId` sem job).
+ * `voice_guide` automático leva `singletonKey = companyId` e espera `VOICE_GUIDE_DEBOUNCE_S` (a coleta de
+ * 50 posts vira um job só); o forçado ("Gerar de novo") leva `manual:${companyId}` e não espera.
+ */
 export function bossEnqueue(boss: PgBoss): Enqueue {
   return async (queue, data, opts = {}) => {
     const options: SendOptions = {}
@@ -148,6 +156,13 @@ export function bossEnqueue(boss: PgBoss): Enqueue {
     }
     // A — ciclo de aprendizado: um brief semanal por company.
     if (queue === 'weekly_brief_company') options.singletonKey = (data as WeeklyBriefData).companyId
+    let startAfter = opts.startAfterSeconds
+    if (queue === 'voice_guide') {
+      const d = data as VoiceGuideJobData
+      options.singletonKey = d.force ? `manual:${d.companyId}` : d.companyId
+      startAfter ??= d.force ? undefined : VOICE_GUIDE_DEBOUNCE_S
+    }
+    if (startAfter) options.startAfter = startAfter
     await boss.send(queue, data, options)
   }
 }
@@ -186,6 +201,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   // A — ciclo de aprendizado
   await boss.work('weekly_brief', each(() => weeklyBrief(deps)))
   await boss.work<WeeklyBriefData>('weekly_brief_company', each((j) => weeklyBriefCompany(deps, j.data)))
+  await boss.work<VoiceGuideJobData>('voice_guide', each(async (j) => void (await voiceGuide(deps, j.data))))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -195,18 +211,27 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     },
   )
   // Reanálise que esgotou as tentativas (o payload traz `postId`): o post sai do `pending`.
-  await boss.work<{ jobId: string; companyId?: string; postId?: string }, void, { includeMetadata: true }>(
+  await boss.work<{ jobId?: string; companyId?: string; postId?: string }, void, { includeMetadata: true }>(
     'job_failed',
     { includeMetadata: true },
     async (jobs) => {
-      for (const j of jobs) {
-        const error = `retries_exhausted: ${sourceError(j)}`
-        const { jobId, companyId, postId } = j.data
-        if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
-        await failJob(deps.sql, jobId, error)
-      }
+      for (const j of jobs) await onJobFailed(deps, j.data, `retries_exhausted: ${sourceError(j)}`)
     },
   )
+}
+
+/**
+ * Dead letter `job_failed`: fecha o job como `failed`. Reanálise (o payload traz `postId`) também tira o
+ * post do `pending`. Sem `jobId` (o `voice_guide` automático não tem linha de job) não há o que fechar.
+ */
+export async function onJobFailed(
+  deps: JobDeps,
+  data: { jobId?: string; companyId?: string; postId?: string },
+  error: string,
+): Promise<void> {
+  const { jobId, companyId, postId } = data
+  if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
+  if (jobId) await failJob(deps.sql, jobId, error)
 }
 
 /** Rotinas diárias no fuso de São Paulo. */

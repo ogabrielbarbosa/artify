@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import type { Enqueue, QueueName } from '../src/deps.js'
-import { enqueueAnalyzeUrl, enqueueIngest, enqueueResearch, enqueueSync, enqueueSyncProfile } from '../src/enqueue.js'
+import { enqueueAnalyzeUrl, enqueueIngest, enqueueResearch, enqueueSync, enqueueSyncProfile, enqueueVoiceGuide } from '../src/enqueue.js'
 import { dailySync } from '../src/handlers/daily.js'
 import { dailyResearch } from '../src/handlers/research.js'
 import { endTestSql, fakeDeps, testSql } from './fakes.js'
@@ -223,5 +223,18 @@ describe('rotinas diárias isolam falhas por item', () => {
     expect(job).toMatchObject({ kind: 'research_day', originDetail: 'daily_research' })
     expect(sent.filter((s) => s.data.companyId === good.companyId)).toHaveLength(1)
     expect(logged).toBeGreaterThan(0)
+  })
+})
+
+describe('enqueueVoiceGuide', () => {
+  it('grava job voice_guide queued com a origem e envia { companyId, jobId, force: true } na transação', async () => {
+    const u = await newCompany()
+    const { sent, enqueue } = recordingEnqueue()
+    const { jobId } = await enqueueVoiceGuide(
+      { sql: testSql(), enqueue },
+      { companyId: u.companyId, origin: 'web', originDetail: null, createdBy: u.userId },
+    )
+    expect(await getJob(jobId)).toMatchObject({ kind: 'voice_guide', status: 'queued', origin: 'web', createdBy: u.userId })
+    expect(sent).toEqual([{ queue: 'voice_guide', data: { companyId: u.companyId, jobId, force: true }, inTx: true }])
   })
 })

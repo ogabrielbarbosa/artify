@@ -12,7 +12,12 @@ export type JobOrigin = { origin: Origin; originDetail: string | null; createdBy
  * (commit ou rollback junto com o que mais foi gravado nela): é assim que
  * `enqueue*` grava a linha de `job` e o job do pg-boss atomicamente.
  */
-export type Enqueue = (queue: QueueName, data: object, opts?: { tx?: TxSql }) => Promise<void>
+export type Enqueue = (
+  queue: QueueName,
+  data: object,
+  /** `startAfterSeconds`: adia o job (ex.: o `voice_guide` reagendado enquanto a coleta própria roda). */
+  opts?: { tx?: TxSql; startAfterSeconds?: number },
+) => Promise<void>
 
 /**
  * `sql` é a conexão privilegiada (ignora a RLS): `packages/jobs` é o único

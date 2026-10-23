@@ -181,6 +181,14 @@ export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise
   // Job já fechado (succeeded/failed) não muda: `increment_job_progress` só
   // mexe em `queued`/`running`. Ver a janela de contagem em `collectAccount`.
   if (data.jobId) await incrementProgress(deps.sql, data.jobId)
+
+  // B — guia de voz: post próprio analisado dispara o `voice_guide` (debounce e singleton no envio).
+  const [acc] = await db
+    .select({ kind: schema.account.kind })
+    .from(schema.post)
+    .innerJoin(schema.account, eq(schema.account.id, schema.post.accountId))
+    .where(and(eq(schema.post.id, data.postId), eq(schema.post.companyId, data.companyId)))
+  if (acc?.kind === 'own') await deps.enqueue('voice_guide', { companyId: data.companyId })
 }
 
 /**

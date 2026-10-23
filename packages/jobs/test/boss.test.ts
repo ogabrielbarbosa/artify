@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PgBoss } from 'pg-boss'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { bossEnqueue, createBoss, createQueues, registerWorkers, scheduleCrons, txDb } from '../src/boss.js'
+import { bossEnqueue, createBoss, createQueues, onJobFailed, registerWorkers, scheduleCrons, txDb } from '../src/boss.js'
 import {
   ANALYZE_EXPIRE_SECONDS,
   BRIEF_EXPIRE_SECONDS,
@@ -252,4 +252,36 @@ describe('pg-boss', () => {
     )
     expect(job).toMatchObject({ status: 'failed', error: 'retries_exhausted: gemini fora do ar' })
   }, 45_000)
+
+  it('voice_guide: fila stately com dead letter job_failed', async () => {
+    await createQueues(boss)
+    expect(await boss.getQueue('voice_guide')).toMatchObject({ policy: 'stately', deadLetter: 'job_failed' })
+  })
+
+  it('voice_guide automático: singletonKey = company, espera de 15 min, um só na fila', async () => {
+    await createQueues(boss)
+    const enqueue = bossEnqueue(boss)
+    const companyId = crypto.randomUUID()
+    const before = Date.now()
+    await enqueue('voice_guide', { companyId })
+    await enqueue('voice_guide', { companyId })
+    const jobs = await boss.findJobs('voice_guide', { data: { companyId } })
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]!.singletonKey).toBe(companyId)
+    expect(new Date(jobs[0]!.startAfter).getTime()).toBeGreaterThanOrEqual(before + 890_000)
+  })
+
+  it('voice_guide forçado: singletonKey manual:<company>, sem espera', async () => {
+    await createQueues(boss)
+    const enqueue = bossEnqueue(boss)
+    const companyId = crypto.randomUUID()
+    await enqueue('voice_guide', { companyId, jobId: crypto.randomUUID(), force: true })
+    const [job] = await boss.findJobs('voice_guide', { data: { companyId } })
+    expect(job!.singletonKey).toBe(`manual:${companyId}`)
+    expect(new Date(job!.startAfter).getTime()).toBeLessThan(Date.now() + 60_000)
+  })
+
+  it('job_failed sem jobId (voice_guide automático) não quebra', async () => {
+    await expect(onJobFailed(fakeDeps(), { companyId: crypto.randomUUID() }, 'retries_exhausted: x')).resolves.toBeUndefined()
+  })
 })

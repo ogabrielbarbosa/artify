@@ -32,5 +32,10 @@ export {
   enqueueResearch,
   enqueueSync,
   enqueueSyncProfile,
+  enqueueVoiceGuide,
   type EnqueueDeps,
 } from './enqueue.js'
+// B — configurar uma vez: guia de voz
+export { voiceGuide, type VoiceGuideJobData, type VoiceGuideResult } from './handlers/voice-guide.js'
+export { countTextPosts, voiceGuideDue } from './voice/due.js'
+export { VoiceGuideOutput } from './voice/schema.js'
