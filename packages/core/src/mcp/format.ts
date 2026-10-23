@@ -91,6 +91,10 @@ const nf = new Intl.NumberFormat('pt-BR')
 /** Número para o texto do resumo (`1.234`); nulo vira "desconhecido". */
 export const fmtNumber = (n: number | null) => (n === null ? 'desconhecido' : nf.format(n))
 
+const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+/** Número curto para o texto do resumo (`1,2 mil`, com espaço comum); nulo vira "—". */
+export const fmtCompact = (n: number | null) => (n === null ? '—' : compact.format(n).replace(/\u00a0/g, ' '))
+
 // ---------------------------------------------------------------------------
 // Métricas nulas
 // ---------------------------------------------------------------------------

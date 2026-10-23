@@ -5,6 +5,7 @@ import { ActionError, isUuid } from '../../actions/deps.js'
 import { analyzePostUrl } from '../../actions/accounts.js'
 import { deletePosts, reanalyzePosts, searchPosts } from '../../actions/posts.js'
 import { detectPost } from '../../normalize.js'
+import { GROWTH_DAYS, readGrowth, type GrowthPoint } from '../../growth.js'
 import type { ToolDef } from '../define.js'
 import {
   CONFIRM_FIRST,
@@ -12,6 +13,7 @@ import {
   cursorArg,
   decodeCursor,
   encodeCursor,
+  fmtCompact,
   fmtNumber,
   jobQueuedLine,
   limitArg,
@@ -316,6 +318,38 @@ const GetPostInput = z.object({
 
 const Snapshot = z.object({ captured_at: z.string(), ...metricFields(POST_METRICS) })
 
+/** Marco da curva (`at_day` e `growth.points[].day`). */
+export const GrowthDayArg = z.union(GROWTH_DAYS.map((d) => z.literal(d)) as [z.ZodLiteral<1>, z.ZodLiteral<3>, z.ZodLiteral<7>, z.ZodLiteral<14>, z.ZodLiteral<28>])
+
+const GrowthPointSchema = z.object({
+  day: GrowthDayArg,
+  value: z.number().nullable().describe('Métrica do post (`score_metric`) no marco.'),
+  captured_at: z.string().nullable().describe('Quando foi o snapshot usado (São Paulo).'),
+  age_hours: z.number().nullable().describe('Idade real do post no snapshot usado, em horas.'),
+  missing: z
+    .enum(['not_reached', 'no_snapshot', 'metric_null'])
+    .nullable()
+    .describe('Por que `value` é nulo: o post ainda não tem essa idade, não houve coleta na faixa do marco ou o snapshot veio sem a métrica.'),
+  baseline_median: z.number().nullable().describe('Mediana da conta no mesmo marco (até 20 posts anteriores; nula com menos de 5).'),
+  baseline_posts: z.number().int().describe('Quantos posts anteriores tinham o marco.'),
+  ratio: z.number().nullable().describe('`value` ÷ `baseline_median`.'),
+})
+
+const Growth = z.object({ metric: ScoreMetric, points: z.array(GrowthPointSchema) })
+
+const MISSING_PT = { not_reached: 'ainda não', no_snapshot: '— (sem coleta)', metric_null: '— (sem métrica)' } as const
+
+/** "Curva (views): 1d 1,2 mil (0,8x) · 3d 4,5 mil (1,6x) · 7d — (sem coleta) · 14d ainda não · 28d ainda não." */
+export function growthLine(g: { metric: 'views' | 'engagement'; points: GrowthPoint[] }): string | null {
+  if (g.points.length === 0) return null
+  const parts = g.points.map((p) => {
+    if (p.missing) return `${p.day}d ${MISSING_PT[p.missing]}`
+    const ratio = p.ratio === null ? '' : ` (${String(p.ratio).replace('.', ',')}x)`
+    return `${p.day}d ${fmtCompact(p.value)}${ratio}`
+  })
+  return `Curva (${g.metric === 'engagement' ? 'engajamento' : 'views'}): ${parts.join(' · ')}.`
+}
+
 export const Analysis = z.object({
   model: z.string(),
   created_at: z.string(),
@@ -356,6 +390,7 @@ const GetPostOutput = PostSummary.extend({
   baseline_median: z.number().nullable().describe('Mediana da métrica (`score_metric`) dos 20 posts anteriores da conta.'),
   baseline_median_null_reason: NullReason.nullable(),
   snapshots: z.array(Snapshot).describe('Métricas ao longo do tempo, da mais antiga à mais recente.'),
+  growth: Growth.describe('Curva do post em 1, 3, 7, 14 e 28 dias, com a razão contra a mediana da conta na mesma idade.'),
   analysis: Analysis.nullable().describe('Análise mais recente (transcrição ou slides e todos os campos).'),
 })
 
@@ -411,6 +446,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
     'Use quando precisar do post inteiro (Instagram ou LinkedIn) para estudar ou se inspirar: métricas e histórico ' +
     '(`snapshots`), outlier com a mediana de base, legenda e a análise completa (transcrição, slides ou texto, ' +
     'hooks, estrutura, CTA). ' +
+    '`growth` traz a curva em 1/3/7/14/28 dias com a razão contra a conta na mesma idade: compare posts pela mesma idade, não pelo total. ' +
     'Passe `post_id` ou `url`. Post que não está na biblioteca → `not_found`; aí use `analyze_post_url`.',
   input: GetPostInput,
   output: GetPostOutput,
@@ -462,6 +498,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
       `)
       const baseline = toNumber(extra!.baseline_median)
       const analysis = await readLatestAnalysis(tx, ctx.companyId, id)
+      const growth = await readGrowth(tx, ctx.companyId, id)
       const data = {
         ...strip(summary),
         caption: extra!.caption,
@@ -479,8 +516,10 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
           ...metricWithReason('shares', s.shares),
         })),
         analysis,
+        growth,
       }
 
+      const curve = growthLine(growth)
       const lines = [
         `Post de @${data.account_handle} (${data.platform}/${data.format}, ${data.posted_at ?? 'sem data'}): ` +
           (data.platform === 'linkedin'
@@ -490,6 +529,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
         data.outlier_score === null
           ? 'Outlier: sem base suficiente (menos de 5 posts anteriores).'
           : `Outlier: ${String(data.outlier_score).replace('.', ',')}x (${data.outlier_tier}) sobre a mediana de ${fmtNumber(data.baseline_median)} ${data.score_metric === 'engagement' ? 'de engajamento' : 'views'}.`,
+        ...(curve ? [curve] : []),
         analysis
           ? `Análise (${analysis.model}): tema "${analysis.topic ?? '—'}"; hook "${data.spoken_hook ?? '—'}"` +
             `${analysis.hook_score !== null ? ` (nota ${analysis.hook_score}/10)` : ''}.` +

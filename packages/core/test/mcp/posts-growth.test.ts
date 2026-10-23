@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createSql, type Sql } from '@repo/db'
+import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import { account, makeCaller, type U } from './helpers.js'
+
+// Curva do post (C1): `get_post.growth` e `list_posts` com `at_day`.
+// Cenário próprio (company "Curva A"), conta @curva_eu no Instagram:
+// - 5 anteriores (40–36 dias): dia 1 = 100..500 views, dia 3 = 0 views.
+// - alvo (35 dias): dia 1 = 1200, dia 3 = 450, dia 14 com views nulas, sem coleta nos dias 7 e 28.
+// - recente (2 dias): dia 1 = 80.
+
+let sql: Sql
+let call: ReturnType<typeof makeCaller>
+let a: U
+let b: U
+const created: string[] = []
+let eu: string
+let alvo: string
+let recente: string
+const anteriores: string[] = []
+
+async function post(companyId: string, accountId: string, daysAgo: number) {
+  const code = `G${randomUUID().slice(0, 10)}`
+  const [row] = await adminSql<{ id: string }[]>`
+    insert into public.post (company_id, account_id, external_id, format, url, posted_at, views, likes, comments, analysis_status)
+    values (${companyId}, ${accountId}, ${code}, 'reel', ${`https://www.instagram.com/reel/${code}/`},
+            now() - make_interval(days => ${daysAgo}), 0, 1, 1, 'done')
+    returning id`
+  return row!.id
+}
+
+async function snap(companyId: string, postId: string, hours: number, views: number | null) {
+  await adminSql`
+    insert into public.post_snapshot (company_id, post_id, captured_at, views, likes, comments)
+    select ${companyId}, id, posted_at + make_interval(hours => ${hours}), ${views}, 1, 1
+    from public.post where id = ${postId}`
+}
+
+type Point = Record<string, unknown> & { day: number }
+const growthOf = (res: { structuredContent: Record<string, unknown> }) =>
+  (res.structuredContent.growth as { metric: string; points: Point[] })
+
+beforeAll(async () => {
+  sql = createSql(databaseUrl)
+  call = makeCaller(sql)
+  a = await createTestUser({ companyName: 'Curva A' })
+  b = await createTestUser({ companyName: 'Curva B' })
+  created.push(a.userId, b.userId)
+
+  eu = await account(a.companyId, 'own', `curva_eu_${a.userId.slice(0, 6)}`)
+  for (let i = 0; i < 5; i++) {
+    const id = await post(a.companyId, eu, 40 - i)
+    await snap(a.companyId, id, 23, (i + 1) * 100)
+    await snap(a.companyId, id, 60, 0)
+    anteriores.push(id)
+  }
+  alvo = await post(a.companyId, eu, 35)
+  await snap(a.companyId, alvo, 23, 1200)
+  await snap(a.companyId, alvo, 60, 450)
+  await snap(a.companyId, alvo, 13 * 24, null)
+  recente = await post(a.companyId, eu, 2)
+  await snap(a.companyId, recente, 23, 80)
+})
+
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await sql.end()
+  await adminSql.end()
+})
+
+describe('get_post.growth', () => {
+  it('growth: ponto com valor, idade, base e razão', async () => {
+    const res = await call('get_post', { post_id: alvo }, a)
+    expect(res.isError).toBeUndefined()
+    const g = growthOf(res)
+    expect(g.metric).toBe('views')
+    expect(g.points.map((p) => p.day)).toEqual([1, 3, 7, 14, 28])
+    expect(g.points[0]).toMatchObject({
+      day: 1,
+      value: 1200,
+      age_hours: 23,
+      missing: null,
+      baseline_median: 300,
+      baseline_posts: 5,
+      ratio: 4,
+    })
+    expect(g.points[0]!.captured_at).toMatch(/-03:00$/)
+  })
+
+  it('growth: os quatro estados de missing', async () => {
+    const g = growthOf(await call('get_post', { post_id: alvo }, a))
+    expect(g.points.find((p) => p.day === 7)).toMatchObject({ value: null, captured_at: null, age_hours: null, missing: 'no_snapshot', baseline_posts: 0, baseline_median: null, ratio: null })
+    expect(g.points.find((p) => p.day === 14)).toMatchObject({ value: null, missing: 'metric_null', age_hours: 312 })
+    const r = growthOf(await call('get_post', { post_id: recente }, a))
+    expect(r.points.find((p) => p.day === 1)).toMatchObject({ value: 80, missing: null, baseline_median: 350, ratio: 0.23 })
+    expect(r.points.find((p) => p.day === 3)).toMatchObject({ value: null, missing: 'not_reached' })
+  })
+
+  it('base 0 → ratio nulo', async () => {
+    const g = growthOf(await call('get_post', { post_id: alvo }, a))
+    expect(g.points.find((p) => p.day === 3)).toMatchObject({ value: 450, baseline_median: 0, baseline_posts: 5, ratio: null })
+  })
+
+  it('resumo traz a linha da curva', async () => {
+    const res = await call('get_post', { post_id: alvo }, a)
+    expect(res.content[0].text).toContain(
+      'Curva (views): 1d 1,2 mil (4x) · 3d 450 · 7d — (sem coleta) · 14d — (sem métrica) · 28d — (sem coleta).',
+    )
+    const rec = await call('get_post', { post_id: recente }, a)
+    expect(rec.content[0].text).toContain('3d ainda não')
+  })
+
+  it('post de outra company → not_found (a curva nunca vaza)', async () => {
+    const res = await call('get_post', { post_id: alvo }, b)
+    expect(res.errorCode).toBe('not_found')
+  })
+})
