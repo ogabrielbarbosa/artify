@@ -22,11 +22,13 @@ export type { OfficialErrorKind, OfficialPlatform } from './official/errors.js'
 export {
   createInstagramOAuth,
   createInstagramOfficial,
+  IG_COMMENTS_MAX_PER_MEDIA,
   IG_GRAPH_VERSION,
   INSTAGRAM_PUBLISH_SCOPE,
   INSTAGRAM_SCOPES,
 } from './official/instagram.js'
 export type {
+  IgComment,
   IgContainerInput,
   IgContainerStatus,
   IgIdentity,

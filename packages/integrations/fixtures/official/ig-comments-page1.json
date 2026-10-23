@@ -1,0 +1,59 @@
+{
+ "data": [
+  {
+   "id": "18010000000000001",
+   "text": "Como conecta o Claude no WhatsApp?",
+   "timestamp": "2026-10-22T10:00:00+0000",
+   "like_count": 7,
+   "hidden": false,
+   "from": {
+    "id": "9001",
+    "username": "ana.dev"
+   },
+   "username": "ana.dev",
+   "replies": {
+    "data": [
+     {
+      "id": "18010000000000002",
+      "text": "Também quero saber como faz isso",
+      "timestamp": "2026-10-22T11:00:00+0000",
+      "like_count": 2,
+      "hidden": false,
+      "from": {
+       "id": "9002",
+       "username": "bruno"
+      },
+      "username": "bruno"
+     },
+     {
+      "id": "18010000000000003",
+      "text": "Vou gravar um vídeo sobre isso",
+      "timestamp": "2026-10-22T12:00:00+0000",
+      "like_count": 0,
+      "hidden": false,
+      "from": {
+       "id": "17841400000000001",
+       "username": "ogabarbosa"
+      },
+      "username": "ogabarbosa"
+     }
+    ]
+   }
+  },
+  {
+   "id": "18010000000000004",
+   "text": "isso não funciona no plano grátis",
+   "timestamp": "2026-10-22T13:00:00+0000",
+   "like_count": 3,
+   "hidden": true,
+   "username": "carla"
+  }
+ ],
+ "paging": {
+  "cursors": {
+   "before": "a",
+   "after": "b"
+  },
+  "next": "https://graph.instagram.com/v24.0/17920000000000001/comments?access_token=IGQ-fixture-token&after=b&limit=50"
+ }
+}

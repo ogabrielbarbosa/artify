@@ -3,6 +3,7 @@ import { OfficialApiError } from '../src/official/errors.js'
 import {
   createInstagramOAuth,
   createInstagramOfficial,
+  IG_COMMENTS_MAX_PER_MEDIA,
   IG_GRAPH_VERSION,
   INSTAGRAM_SCOPES,
 } from '../src/official/instagram.js'
@@ -185,6 +186,89 @@ describe('createInstagramOfficial', () => {
     })
     const err = await ig.me().catch((e) => e)
     expect(err.kind).toBe('transient')
+    expect(err.message + JSON.stringify(err)).not.toContain(TOKEN)
+  })
+})
+
+describe('E — comentários', () => {
+  const client = (routes: Parameters<typeof fakeFetch>[0]) => {
+    const f = fakeFetch(routes)
+    return { ig: createInstagramOfficial(TOKEN, { fetch: f.fetch }), calls: f.calls }
+  }
+  const MEDIA = '17920000000000001'
+
+  it('listComments pede os campos, segue paging.next e achata as respostas', async () => {
+    const { ig, calls } = client([
+      ['after=b', { json: officialFixture('ig-comments-page2') }],
+      [`GET ${G}/${MEDIA}/comments`, { json: officialFixture('ig-comments-page1') }],
+    ])
+    const list = await ig.listComments(MEDIA)
+    expect(calls).toHaveLength(2)
+    const first = calls[0]!.url
+    expect(first.searchParams.get('fields')).toBe(
+      'id,text,timestamp,like_count,hidden,from{id,username},username,replies{id,text,timestamp,like_count,hidden,from{id,username},username}',
+    )
+    expect(first.searchParams.get('limit')).toBe('50')
+    expect(first.searchParams.get('access_token')).toBe(TOKEN)
+    expect(list.map((c) => c.id)).toEqual([
+      '18010000000000001',
+      '18010000000000002',
+      '18010000000000003',
+      '18010000000000004',
+      '18010000000000005',
+    ])
+    expect(list[0]).toEqual({
+      id: '18010000000000001',
+      text: 'Como conecta o Claude no WhatsApp?',
+      timestamp: new Date('2026-10-22T10:00:00Z'),
+      likeCount: 7,
+      hidden: false,
+      fromId: '9001',
+      username: 'ana.dev',
+      parentId: null,
+    })
+    expect(list[1]!.parentId).toBe('18010000000000001')
+    expect(list[3]).toMatchObject({ hidden: true, fromId: null, username: 'carla' })
+  })
+
+  it('teto de 500 por mídia: não pede a próxima página', async () => {
+    const many = (start: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: String(start + i),
+        text: 'comentário de teste',
+        timestamp: '2026-10-22T10:00:00+0000',
+        like_count: 0,
+        hidden: false,
+        username: 'u',
+      }))
+    let page = 0
+    const { ig, calls } = client([
+      [
+        'comments',
+        () => {
+          page++
+          return { json: { data: many(page * 1000, 250), paging: { next: `${G}/${MEDIA}/comments?after=p${page}` } } }
+        },
+      ],
+    ])
+    const list = await ig.listComments(MEDIA)
+    expect(list).toHaveLength(IG_COMMENTS_MAX_PER_MEDIA)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('listRecentMedia traz comments_count (ausente vira null)', async () => {
+    const { ig, calls } = client([[`GET ${G}/1784/media`, { json: officialFixture('ig-media-list') }]])
+    const list = await ig.listRecentMedia('1784', 100)
+    expect(list[0]!.commentsCount).toBe(12)
+    expect(list[1]!.commentsCount).toBeNull()
+    expect(calls[0]!.url.searchParams.get('fields')).toContain('comments_count')
+  })
+
+  it('token recusado no listComments vira auth sem vazar o token', async () => {
+    const { ig } = client([[`GET ${G}/${MEDIA}/comments`, { status: 400, json: officialFixture('ig-error-190-463') }]])
+    const err = await ig.listComments(MEDIA).catch((e) => e)
+    expect(err).toBeInstanceOf(OfficialApiError)
+    expect(err.kind).toBe('auth')
     expect(err.message + JSON.stringify(err)).not.toContain(TOKEN)
   })
 })

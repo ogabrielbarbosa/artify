@@ -17,7 +17,7 @@ export const INSTAGRAM_PUBLISH_SCOPE = 'instagram_business_content_publish'
 
 const GRAPH = 'https://graph.instagram.com'
 const MEDIA_FIELDS =
-  'id,shortcode,permalink,timestamp,caption,media_type,media_product_type,thumbnail_url,media_url'
+  'id,shortcode,permalink,timestamp,caption,media_type,media_product_type,thumbnail_url,media_url,comments_count'
 
 export type InstagramOAuth = {
   /** https://www.instagram.com/oauth/authorize?client_id&redirect_uri&response_type=code&scope&state&enable_fb_login=false */
@@ -52,7 +52,24 @@ export type IgMedia = {
   mediaProductType: string | null
   thumbnailUrl: string | null
   mediaUrl: string | null
+  /** E — `comments_count` (incremental da leitura de comentários); ausente = `null`. */
+  commentsCount: number | null
 }
+
+/** E — comentário (respostas achatadas com `parentId`). `fromId`/`username` só filtram e geram o hash; nunca gravados. */
+export type IgComment = {
+  id: string
+  text: string
+  timestamp: Date
+  likeCount: number
+  hidden: boolean
+  fromId: string | null
+  username: string | null
+  parentId: string | null
+}
+/** Teto de comentários lidos por mídia. */
+export const IG_COMMENTS_MAX_PER_MEDIA = 500
+const COMMENT_FIELDS = 'id,text,timestamp,like_count,hidden,from{id,username},username'
 
 export type InstagramOfficial = {
   me(): Promise<IgIdentity>
@@ -62,6 +79,8 @@ export type InstagramOfficial = {
   getMedia(mediaId: string): Promise<IgMedia>
   listRecentMedia(igUserId: string, limit: number): Promise<IgMedia[]>
   getPublishingLimit(igUserId: string): Promise<{ used: number; total: number }>
+  /** E — comentários da mídia (segue a paginação; teto `IG_COMMENTS_MAX_PER_MEDIA`). */
+  listComments(mediaId: string): Promise<IgComment[]>
   /** Chamada crua autenticada para C2 (insights) e E (comentários); mesmo mapa de erro. */
   request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, string | number | boolean>): Promise<T>
   // C2 — insights
@@ -183,6 +202,23 @@ function toMedia(m: Record<string, unknown>): IgMedia {
     mediaProductType: str(m.media_product_type),
     thumbnailUrl: str(m.thumbnail_url),
     mediaUrl: str(m.media_url),
+    commentsCount: m.comments_count === undefined || m.comments_count === null ? null : Number(m.comments_count),
+  }
+}
+
+const igDate = (v: unknown) => new Date(String(v).replace(/\+0000$/, 'Z'))
+
+function toComment(c: Record<string, unknown>, parentId: string | null): IgComment {
+  const from = (c.from ?? null) as { id?: unknown; username?: unknown } | null
+  return {
+    id: String(c.id),
+    text: String(c.text ?? ''),
+    timestamp: igDate(c.timestamp),
+    likeCount: Number(c.like_count ?? 0),
+    hidden: c.hidden === true,
+    fromId: str(from?.id),
+    username: str(from?.username) ?? str(c.username),
+    parentId,
   }
 }
 
@@ -306,5 +342,26 @@ export function createInstagramOfficial(token: string, opts: { fetch?: Fetch; ba
     },
 
     // E — comentários (acrescentar aqui, em cima do `request`)
+    async listComments(mediaId) {
+      type Page = { data?: Record<string, unknown>[]; paging?: { next?: string } }
+      const out: IgComment[] = []
+      let page = await request<Page>('GET', `/${mediaId}/comments`, {
+        fields: `${COMMENT_FIELDS},replies{${COMMENT_FIELDS}}`,
+        limit: 50,
+      })
+      for (;;) {
+        for (const c of page.data ?? []) {
+          const parent = toComment(c, null)
+          out.push(parent)
+          const replies = (c.replies as { data?: Record<string, unknown>[] } | undefined)?.data ?? []
+          for (const r of replies) out.push(toComment(r, parent.id))
+        }
+        const next = page.paging?.next
+        if (out.length >= IG_COMMENTS_MAX_PER_MEDIA || !next) break
+        // `next` é absoluta e já leva o token: mesmo mapa de erro do `request`.
+        page = (await call(f, new URL(next), { method: 'GET' })) as Page
+      }
+      return out.slice(0, IG_COMMENTS_MAX_PER_MEDIA)
+    },
   }
 }

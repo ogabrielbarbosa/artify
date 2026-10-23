@@ -1,0 +1,22 @@
+{
+ "data": [
+  {
+   "id": "18010000000000005",
+   "text": "PAID",
+   "timestamp": "2026-10-22T14:00:00+0000",
+   "like_count": 0,
+   "hidden": false,
+   "from": {
+    "id": "9005",
+    "username": "duda"
+   },
+   "username": "duda"
+  }
+ ],
+ "paging": {
+  "cursors": {
+   "before": "c",
+   "after": "d"
+  }
+ }
+}

@@ -49,6 +49,7 @@ const igMedia = (m: any): IgMedia => ({
   mediaProductType: m.media_product_type ?? null,
   thumbnailUrl: m.thumbnail_url ?? null,
   mediaUrl: m.media_url ?? null,
+  commentsCount: m.comments_count ?? null,
 })
 export const fixtureIgMedia = () => igMedia(official('ig-media'))
 
@@ -83,6 +84,7 @@ export function fakeInstagramOfficial(over: Partial<InstagramOfficial> = {}) {
     getMedia: async () => fixtureIgMedia(),
     listRecentMedia: async () => official('ig-media-list').data.map(igMedia),
     getPublishingLimit: async () => ({ used: 3, total: 100 }),
+    listComments: async () => [],
     request: async () => ({}) as never,
     // C2 — insights
     getProfileStats: async () => {
