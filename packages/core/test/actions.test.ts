@@ -69,6 +69,7 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
     schedulePublish: async () => {},
     cancelPublish: async () => {},
     enqueueCollectComments: record('enqueueCollectComments'),
+    enqueueRenderCarousel: record('enqueueRenderCarousel'),
   }
   const deps: ActionDeps = { sql, jobs }
   return { deps, calls }

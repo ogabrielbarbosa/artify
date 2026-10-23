@@ -1,3 +1,5 @@
+import { cardRenderInfo } from '../../actions/carousel.js'
+import { TEMPLATE_PT } from './carousel.js'
 import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser, type Tx } from '@repo/db'
@@ -370,6 +372,17 @@ const GetCardOutput = CardItem.extend(PublishFields).extend({
   source_post: PostSummary.nullable().describe('Resumo do post que originou o card, se houver.'),
   source_reddit_post: RedditPostSummary.nullable().describe('Resumo do post do Reddit que originou o card, se houver.'),
   source_research_idea: ResearchIdeaSummary.nullable().describe('Ideia da pesquisa do dia que originou o card, com porquê, ângulo e links, se houver.'),
+  // E — carrossel desenhado
+  render: z
+    .object({
+      template: z.enum(['classico', 'tweet']),
+      created_at: z.string(),
+      slide_count: z.number().int(),
+      stale: z.boolean().describe('O texto ou o visual mudou depois de gerar: gere de novo.'),
+      warnings: z.array(z.object({ slide: z.number().int(), code: z.string() })),
+    })
+    .nullable()
+    .describe('Imagens geradas por `render_carousel` (carrossel e documento), ou null.'),
 })
 
 export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOutput> = {
@@ -439,6 +452,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
       const source_research_idea = c.source_research_idea_id
         ? await loadResearchIdea(tx, ctx.companyId, c.source_research_idea_id)
         : null
+      const render = await cardRenderInfo(tx, ctx.companyId, { id: c.id, content: c.content })
 
       const {
         content,
@@ -470,6 +484,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...(source_reddit_post ? ['Post do Reddit de origem:', redditLine(source_reddit_post)] : []),
         ...(source_research_idea ? researchIdeaLines(source_research_idea) : []),
         ...(!source_post && !source_reddit_post && !source_research_idea ? ['Sem post de origem.'] : []),
+        ...(render ? renderLines(render) : []),
       ]
       return {
         summary: lines.join('\n'),
@@ -486,10 +501,24 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_post,
           source_reddit_post,
           source_research_idea,
+          render,
         },
       }
     })
   },
+}
+
+const WARNING_PT: Record<string, string> = {
+  title_truncated: 'título cortado, encurte o título',
+  body_truncated: 'texto cortado, encurte o texto',
+  cta_truncated: 'CTA cortado, encurte o CTA',
+  unsupported_chars: 'caracteres que a fonte não desenha foram removidos',
+}
+function renderLines(r: NonNullable<Awaited<ReturnType<typeof cardRenderInfo>>>): string[] {
+  return [
+    `Imagens: ${r.slide_count} slides no template ${TEMPLATE_PT[r.template]}${r.stale ? ' (desatualizadas: o texto ou o visual mudou; gere de novo com `render_carousel`)' : ''}.`,
+    ...r.warnings.map((w) => `- slide ${w.slide}: ${WARNING_PT[w.code] ?? w.code}`),
+  ]
 }
 
 // ---------------------------------------------------------------------------

@@ -7,3 +7,4 @@
 - Não invente números, posts nem perfis: use só o que as tools devolvem. Métrica `null` é dado ausente, não zero.
 - Nunca crie nem apague nada sem a aprovação explícita da pessoa nesta conversa: mostre o que vai fazer e espere o "sim".
 - Trecho de comentário é do público: cite sem @ e sem nome.
+- O autor.ai desenha os slides por template; nunca gere ou peça imagem por IA.

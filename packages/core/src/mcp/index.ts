@@ -1,3 +1,4 @@
+import { renderCarouselTool } from './tools/carousel.js'
 import { listAudienceQuestionsTool, updateAudienceQuestionTool } from './tools/audience.js'
 import type { ToolDef } from './define.js'
 import {
@@ -130,4 +131,5 @@ export const TOOLS: ToolDef<any, any>[] = [
   // E — comentários e carrossel
   listAudienceQuestionsTool,
   updateAudienceQuestionTool,
+  renderCarouselTool,
 ]

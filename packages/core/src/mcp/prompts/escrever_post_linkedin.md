@@ -16,6 +16,7 @@ Você vai escrever {{o_que}} de LinkedIn sobre {{tema_texto}}, no formato {{form
 5. {{passo_escrita}}
 6. Confira antes de mostrar: o gancho cabe antes do 'ver mais'? Cada parágrafo tem no máximo 2 linhas? Há uma só ideia? Os fatos vêm do perfil ou da conversa? O CTA convida a comentar, e não só "curta e compartilhe"? Corrija o que falhar. Mostre o post completo, como vai aparecer no feed, e pergunte se pode salvar.
 7. Só com a aprovação, salve: {{passo_salvar}}
+8. No documento (`format` `document`), o autor.ai desenha os slides por template e monta o PDF. Para caber sem corte, título até ~60 caracteres e texto até ~280 no template clássico (~400 no tweet). Depois de salvar, ofereça `render_carousel` com o `card_id` (pergunte o template se a pessoa não tiver um padrão); se voltar aviso de corte, proponha encurtar o slide.
 
 Pedidos comuns depois: "mais curto", "outro gancho" (volte ao passo 4), "mais pessoal" (mais da história dela, sempre real), "sem hashtags".
 

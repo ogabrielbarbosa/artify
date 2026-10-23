@@ -232,6 +232,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../db
+      '@repo/render':
+        specifier: workspace:*
+        version: link:../render
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(pg@8.23.1)(postgres@3.4.9)

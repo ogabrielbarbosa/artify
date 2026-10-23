@@ -38,6 +38,8 @@ export type JobsPort = {
   // E — comentários e carrossel
   /** `collect_comments` da conta (um ativo por conta: já na fila → o mesmo `jobId`). */
   enqueueCollectComments(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
+  /** `render_carousel` do card (um ativo por card: já na fila → o mesmo `jobId`). */
+  enqueueRenderCarousel(a: { companyId: string; cardId: string; template: 'classico' | 'tweet' } & JobOrigin): Promise<{ jobId: string }>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
