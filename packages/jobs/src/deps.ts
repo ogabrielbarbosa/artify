@@ -1,6 +1,7 @@
 import type { Origin, Sql, TxSql } from '@repo/db'
 import type { AI, Platforms, Post, RedditSource, TrendsSource } from '@repo/integrations'
 import type { AvatarStore } from './avatars.js'
+import type { ConnectionDeps } from './connections/complete.js'
 import type { QueueName } from './queues.js'
 
 export type { QueueName }
@@ -39,6 +40,9 @@ export type JobDeps = {
   tmpDir: string
   /** Teto do download de mídia (env `DOWNLOAD_MAX_BYTES` da api); padrão `DOWNLOAD_MAX_BYTES` de config.ts. */
   downloadMaxBytes?: number
+  // D — conexão oficial e publicação
+  /** Redes oficiais configuradas (OAuth + clientes); sem ele `publish_card` falha `not_configured` e as rotinas de D não sobem. */
+  connections?: ConnectionDeps
 }
 
 /** Payload de `analyze_post`. As URLs de mídia viajam só aqui, nunca no banco. */

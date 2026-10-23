@@ -56,3 +56,19 @@ export {
   verifyConnectionTicket,
   type OAuthPayload,
 } from './connections/oauth-state.js'
+export {
+  canPublishWith,
+  completeConnection,
+  ConnectionFlowError,
+  type ConnectionDeps,
+  type ConnectionFlowCode,
+  type ConnectionIdentity,
+} from './connections/complete.js'
+export {
+  disconnectByAppScopedUser,
+  disconnectConnection,
+  getConnectionToken,
+  reportConnectionFailure,
+  safeErrorText,
+  type ConnectionToken,
+} from './connections/store.js'
