@@ -121,14 +121,12 @@ export const schedulePublicationTool: ToolDef<typeof ScheduleInput, typeof Sched
   },
 }
 
-const PublishInput = CardIdInput.extend({
-  force: z
-    .boolean()
-    .optional()
-    .describe(
-      'Só depois de a pessoa confirmar que conferiu o perfil e o post NÃO saiu (quando a última tentativa ficou `publish_unconfirmed`).',
-    ),
-})
+/**
+ * Sem `force`: depois de `publish_unconfirmed` (pode ter saído), só a pessoa
+ * libera a nova tentativa, no app, marcando que conferiu o perfil. O modelo
+ * nunca pula essa checagem.
+ */
+const PublishInput = CardIdInput
 const PublishOutput = z.object({ card_id: z.string(), publish_status: PublishStatus, job_id: z.string() })
 
 export const publishNowTool: ToolDef<typeof PublishInput, typeof PublishOutput> = {
@@ -136,13 +134,14 @@ export const publishNowTool: ToolDef<typeof PublishInput, typeof PublishOutput> 
   title: 'Publicar agora',
   description:
     'Use para publicar o card agora na rede do card, pela conta conectada. Antes, chame `list_card_media` para conferir a mídia. ' +
+    'Se a última tentativa ficou sem confirmação (`publish_unconfirmed`), não insista: peça para a pessoa conferir o perfil e tentar de novo no app. ' +
     `Acompanhe com \`get_job\`. ${CONFIRM_PUBLISH}`,
   input: PublishInput,
   output: PublishOutput,
   annotations: { destructiveHint: true, openWorldHint: true },
   async handler(ctx, args, tc) {
     if (!isUuid(args.card_id)) throw new ActionError('not_found')
-    const { card, jobId } = await publishNow(tc.deps, ctx, args.card_id, { force: args.force === true })
+    const { card, jobId } = await publishNow(tc.deps, ctx, args.card_id)
     return {
       summary: `Publicando "${card.title}" no ${card.platform === 'instagram' ? 'Instagram' : 'LinkedIn'}. Job ${jobId}; ${FOLLOW_JOB}.`,
       data: { card_id: card.id, publish_status: card.publishStatus, job_id: jobId },

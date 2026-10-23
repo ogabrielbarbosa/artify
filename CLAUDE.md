@@ -404,7 +404,7 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   transições só pelo `JobsPort` (`requestPublish`, `schedulePublish`, `cancelPublish`, privilegiado).
   `publish_due` a cada 5 min → `publish_card` (exclusivo por card, lease, checkpoints em `publish_state`);
   nunca republica: container `PUBLISHED` recupera pela lista, ambíguo vira
-  `publish_unconfirmed` e só sai com `force`. Mais de 6 h atrasado → `missed_schedule`. No LinkedIn o post
+  `publish_unconfirmed` e só sai com `force`, que só o app dá (caixa "Conferi e o post não saiu"; o MCP não tem `force`). Mais de 6 h atrasado → `missed_schedule`. No LinkedIn o post
   entra pelo `sync_account` 20 min depois e `linkPublishedCards` liga ao card pelo texto e pela hora.
   Tools `list_card_media`, `schedule_publication`, `publish_now`, `cancel_publication` (confirmar com a pessoa);
   `get_workspace.connections`, `publish`/`media_count` no `get_pipeline_card`/`list_pipeline`.

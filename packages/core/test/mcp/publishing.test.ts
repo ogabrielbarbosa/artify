@@ -106,6 +106,19 @@ describe('tools de publicação', () => {
     expect(cancel.structuredContent).toMatchObject({ publish_status: 'none' })
   })
 
+  it('publish_now não aceita force: depois de publish_unconfirmed só a pessoa libera, no app', async () => {
+    const t = TOOLS.find((x) => x.name === 'publish_now')!
+    expect(Object.keys((t.input as unknown as { shape: Record<string, unknown> }).shape)).toEqual(['card_id'])
+    const s = await setup()
+    await adminSql`update pipeline_card set publish_status = 'failed', publish_error_code = 'publish_unconfirmed' where id = ${s.cardId}`
+    const res = await call('publish_now', { card_id: s.cardId, force: true }, s.u)
+    expect(res.isError).toBe(true)
+    expect(res._meta.code).toBe('conflict')
+    expect(res._meta.detail).toMatch(/no app/)
+    const [c] = await adminSql`select publish_status from pipeline_card where id = ${s.cardId}`
+    expect(c!.publish_status).toBe('failed')
+  })
+
   it('anotações e descrição pedem confirmação', () => {
     const t = (n: string) => TOOLS.find((x) => x.name === n)!
     expect(t('publish_now').annotations).toMatchObject({ destructiveHint: true, openWorldHint: true })

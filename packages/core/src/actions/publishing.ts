@@ -11,7 +11,7 @@ export const SCHEDULE_MAX_AHEAD_DAYS = 90
 
 const NETWORK = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
 const UNCONFIRMED =
-  'Não deu para confirmar se o post saiu da última vez; confira no seu perfil e, se não saiu, use "Publicar agora" marcando que conferiu'
+  'Não deu para confirmar se o post saiu da última vez; confira no seu perfil e, se não saiu, tente de novo no app ("Tentar de novo", marcando que conferiu)'
 
 /** O port privilegiado recusou a transição (o core não importa o `@repo/jobs`: compara pelo nome). */
 export function isPublishStateError(err: unknown): err is Error & { reason: 'wrong_state' | 'unconfirmed' } {
