@@ -89,4 +89,28 @@ describe('business-profile', () => {
     expect(hasAnyBusinessField({ ...EMPTY_BUSINESS_PROFILE, tones: ['Direto'] })).toBe(true)
     expect(hasAnyBusinessField({ ...EMPTY_BUSINESS_PROFILE, market: 'b2b' })).toBe(true)
   })
+
+  it('toText ends with the full voice guide section', () => {
+    const guide = '## Instagram\n**Ritmo:** frases curtas.'
+    const text = businessProfileToText({ ...EMPTY_BUSINESS_PROFILE, what_you_do: 'X', voice_guide: guide })
+    expect(text.endsWith(`## Guia de voz\n${guide}`)).toBe(true)
+    expect(businessProfileToText({ ...EMPTY_BUSINESS_PROFILE, what_you_do: 'X' })).not.toContain('Guia de voz')
+  })
+
+  it('automatic voice guide does not count as a filled business field', () => {
+    expect(
+      hasAnyBusinessField({
+        ...EMPTY_BUSINESS_PROFILE,
+        voice_guide: 'x',
+        voice_guide_source: 'auto',
+        voice_guide_updated_at: '2026-10-23T12:00:00.000Z',
+      }),
+    ).toBe(false)
+  })
+
+  it('patch accepts voice_guide up to 4000 and never the source', () => {
+    expect(BusinessProfilePatch.safeParse({ voice_guide: 'x'.repeat(4000) }).success).toBe(true)
+    expect(BusinessProfilePatch.safeParse({ voice_guide: 'x'.repeat(4001) }).success).toBe(false)
+    expect(BusinessProfilePatch.safeParse({ voice_guide_source: 'manual' }).success).toBe(false)
+  })
 })

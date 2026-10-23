@@ -7,7 +7,7 @@ import {
   normalizePatch,
   type BusinessProfile,
 } from '../business-profile.js'
-import { ActionError, type ActionDeps } from './deps.js'
+import { ActionError, originOf, type ActionDeps } from './deps.js'
 
 /** Chave do patch (snake_case) → propriedade do Drizzle (camelCase). `niche` fica em `company`. */
 const COLS = {
@@ -44,7 +44,13 @@ export async function readBusinessProfile(tx: Tx, companyId: string): Promise<Bu
     .where(eq(schema.businessProfile.companyId, companyId))
   const niche = c?.niche ?? null
   if (!row) return { ...EMPTY_BUSINESS_PROFILE, niche }
-  const out: Record<string, unknown> = { niche, updated_at: row.updatedAt.toISOString() }
+  const out: Record<string, unknown> = {
+    niche,
+    updated_at: row.updatedAt.toISOString(),
+    voice_guide: row.voiceGuide,
+    voice_guide_source: row.voiceGuideSource,
+    voice_guide_updated_at: row.voiceGuideUpdatedAt?.toISOString() ?? null,
+  }
   for (const [snake, camel] of Object.entries(COLS)) out[snake] = row[camel]
   return out as BusinessProfile
 }
@@ -71,6 +77,12 @@ export async function updateBusinessProfile(
   const { niche, ...rest } = clean as Record<string, unknown>
   const values: Record<string, unknown> = {}
   for (const [snake, camel] of Object.entries(COLS)) if (snake in rest) values[camel] = rest[snake]
+  // Guia de voz: a fonte nunca vem do cliente. Texto = editado pela pessoa; `null` = volta ao automático.
+  if ('voice_guide' in rest) {
+    values.voiceGuide = rest.voice_guide
+    values.voiceGuideSource = rest.voice_guide === null ? null : 'manual'
+    values.voiceGuideUpdatedAt = sql`now()`
+  }
 
   return withUser(deps.sql, ctx.userId, async (tx) => {
     if (niche !== undefined) {
@@ -90,4 +102,18 @@ export async function updateBusinessProfile(
     }
     return readBusinessProfile(tx, ctx.companyId)
   })
+}
+
+/**
+ * "Gerar de novo" o guia de voz: volta a fonte para `auto` (cria a linha do perfil se faltar, sem mexer em
+ * `updated_at`/`updated_by`, que são da pessoa) e enfileira o job `voice_guide` forçado.
+ */
+export async function regenerateVoiceGuide(deps: ActionDeps, ctx: RequestContext): Promise<{ jobId: string }> {
+  await withUser(deps.sql, ctx.userId, (tx) =>
+    tx
+      .insert(schema.businessProfile)
+      .values({ companyId: ctx.companyId, voiceGuideSource: 'auto' })
+      .onConflictDoUpdate({ target: schema.businessProfile.companyId, set: { voiceGuideSource: 'auto' } }),
+  )
+  return deps.jobs.enqueueVoiceGuide({ companyId: ctx.companyId, ...originOf(ctx) })
 }

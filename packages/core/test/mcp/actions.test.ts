@@ -16,6 +16,7 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueResearch: 'research_day',
   enqueueReanalyze: 'reanalyze_post',
   enqueueSyncProfile: 'sync_profile',
+  enqueueVoiceGuide: 'voice_guide',
 }
 
 let sql: Sql

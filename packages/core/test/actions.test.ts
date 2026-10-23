@@ -63,6 +63,7 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
     enqueueResearch: record('enqueueResearch'),
     enqueueReanalyze: record('enqueueReanalyze'),
     enqueueSyncProfile: record('enqueueSyncProfile'),
+    enqueueVoiceGuide: record('enqueueVoiceGuide'),
   }
   const deps: ActionDeps = { sql, jobs }
   return { deps, calls }

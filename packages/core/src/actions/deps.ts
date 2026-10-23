@@ -19,6 +19,8 @@ export type JobsPort = {
   enqueueReanalyze(a: { companyId: string; postId: string } & JobOrigin): Promise<{ jobId: string }>
   /** Cria o job `sync_profile` (atualiza só o perfil da conta: bio, foto, seguidores). */
   enqueueSyncProfile(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
+  /** B — cria o job `voice_guide` (guia de voz forçado, "Gerar de novo"). */
+  enqueueVoiceGuide(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */

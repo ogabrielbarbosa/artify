@@ -6,6 +6,7 @@ import {
   CTA_KINDS,
   MARKETS,
   STAGES,
+  VOICE_GUIDE_SOURCES,
   WEEKLY_VIDEOS,
 } from '../../business-profile.js'
 import type { ToolDef } from '../define.js'
@@ -35,6 +36,15 @@ export const BusinessProfileOutput = z.object({
   current_situation: z.string().nullable(),
   story: z.string().nullable().describe('História e diferencial.'),
   updated_at: z.string().nullable().describe('Última alteração; nulo se o perfil nunca foi salvo.'),
+  voice_guide: z
+    .string()
+    .nullable()
+    .describe('Guia de voz (markdown): ritmo, como abre e fecha, expressões, vocabulário e trechos reais. Use o `voice_guide` para escrever como a pessoa fala. Nulo = ainda não gerado.'),
+  voice_guide_source: z
+    .enum(VOICE_GUIDE_SOURCES)
+    .nullable()
+    .describe('`auto` = gerado dos posts dela; `manual` = editado pela pessoa (o autor.ai não muda mais).'),
+  voice_guide_updated_at: z.string().nullable().describe('Quando o guia mudou por último.'),
 })
 
 export const getBusinessProfileTool: ToolDef<z.ZodObject<{}>, typeof BusinessProfileOutput> = {

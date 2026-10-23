@@ -21,6 +21,7 @@ const jobs: JobsPort = {
   enqueueResearch: async () => ({ jobId: randomUUID() }),
   enqueueReanalyze: async () => ({ jobId: randomUUID() }),
   enqueueSyncProfile: async () => ({ jobId: randomUUID() }),
+  enqueueVoiceGuide: async () => ({ jobId: randomUUID() }),
 }
 
 const NINETY = ['a', 'b', 'c', 'd', 'e', 'f']

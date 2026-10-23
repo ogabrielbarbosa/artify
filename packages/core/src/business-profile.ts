@@ -6,11 +6,14 @@ export const MARKETS = ['b2c', 'b2b', 'both'] as const
 export const CTA_KINDS = ['link_bio', 'dm_keyword', 'site', 'whatsapp', 'follow'] as const
 export const STAGES = ['starting', 'growing', 'scaling', 'established'] as const
 export const WEEKLY_VIDEOS = ['1', '2-3', '4-6', 'daily'] as const
+/** Guia de voz: `auto` (gerado dos posts pelo worker) ou `manual` (a pessoa editou; o worker não muda mais). */
+export const VOICE_GUIDE_SOURCES = ['auto', 'manual'] as const
 
 export type Market = (typeof MARKETS)[number]
 export type CtaKind = (typeof CTA_KINDS)[number]
 export type Stage = (typeof STAGES)[number]
 export type WeeklyVideos = (typeof WEEKLY_VIDEOS)[number]
+export type VoiceGuideSource = (typeof VOICE_GUIDE_SOURCES)[number]
 
 export const BUSINESS_LIMITS = {
   niche: 120,
@@ -30,6 +33,7 @@ export const BUSINESS_LIMITS = {
   goals: 5,
   always_do: 10,
   never_do: 10,
+  voice_guide: 4000,
 } as const
 
 export const OFFER_OPTIONS: readonly string[] = [
@@ -134,6 +138,9 @@ export const BusinessProfilePatch = z
     weekly_videos: z.enum(WEEKLY_VIDEOS).nullable(),
     current_situation: text(BUSINESS_LIMITS.current_situation),
     story: text(BUSINESS_LIMITS.story),
+    voice_guide: text(BUSINESS_LIMITS.voice_guide).describe(
+      'Guia de voz (markdown): como a pessoa fala. Gravar aqui marca como editado pela pessoa; `null` volta ao automático.',
+    ),
   })
   .partial()
   .strict()
@@ -161,6 +168,9 @@ export type BusinessProfile = {
   current_situation: string | null
   story: string | null
   updated_at: string | null
+  voice_guide: string | null
+  voice_guide_source: VoiceGuideSource | null
+  voice_guide_updated_at: string | null
 }
 
 export const EMPTY_BUSINESS_PROFILE: BusinessProfile = {
@@ -185,6 +195,9 @@ export const EMPTY_BUSINESS_PROFILE: BusinessProfile = {
   current_situation: null,
   story: null,
   updated_at: null,
+  voice_guide: null,
+  voice_guide_source: null,
+  voice_guide_updated_at: null,
 }
 
 /** Listas com opções fixas: o valor igual a uma opção (ignorando caixa) vira a opção canônica. */
@@ -229,10 +242,13 @@ export function isBusinessProfileFilled(p: BusinessProfile): boolean {
   return Boolean(p.what_you_do?.trim() && p.audience?.trim())
 }
 
-/** Algum campo do negócio preenchido (fora `niche` e `updated_at`); texto só com espaços não conta. */
+/** Chaves que não contam como "a pessoa preencheu" (o guia de voz pode ser automático). */
+const NOT_BUSINESS_FIELDS = new Set(['niche', 'updated_at', 'voice_guide', 'voice_guide_source', 'voice_guide_updated_at'])
+
+/** Algum campo do negócio preenchido (fora `niche`, `updated_at` e o guia de voz); texto só com espaços não conta. */
 export function hasAnyBusinessField(p: BusinessProfile): boolean {
   return Object.entries(p).some(([key, v]) => {
-    if (key === 'niche' || key === 'updated_at') return false
+    if (NOT_BUSINESS_FIELDS.has(key)) return false
     return Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v.trim() !== ''
   })
 }
@@ -304,6 +320,8 @@ export function businessProfileToText(p: BusinessProfile): string {
     .map(([title, lines]) => ({ title, lines: lines.filter((l): l is string => l !== null) }))
     .filter((s) => s.lines.length > 0)
     .map((s) => `## ${s.title}\n${s.lines.join('\n')}`)
+  const guide = p.voice_guide?.trim()
+  if (guide) blocks.push(`## Guia de voz\n${guide}`)
   return blocks.length > 0 ? blocks.join('\n\n') : 'Perfil de negócio não preenchido.'
 }
 

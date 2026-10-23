@@ -5,6 +5,7 @@ import {
   ActionError,
   EMPTY_BUSINESS_PROFILE,
   getBusinessProfile,
+  regenerateVoiceGuide,
   updateBusinessProfile,
   type ActionDeps,
   type JobsPort,
@@ -110,5 +111,54 @@ describe('business profile actions', () => {
     const rows = await adminSql`select company_id from public.business_profile where what_you_do = 'Do B'`
     expect(rows.map((r) => r.company_id)).toEqual([b.companyId])
     expect((await getBusinessProfile(deps, ctxOf(admin))).what_you_do).toBeNull()
+  })
+
+  it('voice_guide in the patch is saved as manual, with updated_at and updated_by', async () => {
+    const u = await user()
+    const p = await updateBusinessProfile(deps, ctxOf(u), { voice_guide: 'Fala direto.' })
+    expect(p).toMatchObject({ voice_guide: 'Fala direto.', voice_guide_source: 'manual' })
+    expect(p.voice_guide_updated_at).not.toBeNull()
+    const [row] = await adminSql`select updated_by from business_profile where company_id = ${u.companyId}`
+    expect(row!.updated_by).toBe(u.userId)
+  })
+
+  it('voice_guide null or blank clears it and the source', async () => {
+    const u = await user()
+    await updateBusinessProfile(deps, ctxOf(u), { voice_guide: 'Fala direto.' })
+    const p = await updateBusinessProfile(deps, ctxOf(u), { voice_guide: null })
+    expect(p).toMatchObject({ voice_guide: null, voice_guide_source: null })
+    await updateBusinessProfile(deps, ctxOf(u), { voice_guide: 'de novo' })
+    const q = await updateBusinessProfile(deps, ctxOf(u), { voice_guide: '   ' })
+    expect(q).toMatchObject({ voice_guide: null, voice_guide_source: null })
+  })
+
+  it('voice_guide over 4000 → invalid_body', async () => {
+    const u = await user()
+    await expectActionError(updateBusinessProfile(deps, ctxOf(u), { voice_guide: 'x'.repeat(4001) }), 'invalid_body')
+  })
+
+  it('regenerateVoiceGuide sets source auto and enqueues with the request origin', async () => {
+    const u = await user()
+    await updateBusinessProfile(deps, ctxOf(u), { voice_guide: 'meu' })
+    const calls: unknown[] = []
+    const jobs = {
+      enqueueVoiceGuide: async (a: unknown) => {
+        calls.push(a)
+        return { jobId: 'job-1' }
+      },
+    } as unknown as JobsPort
+    const res = await regenerateVoiceGuide({ sql, jobs }, { ...ctxOf(u), originDetail: 'Claude' })
+    expect(res).toEqual({ jobId: 'job-1' })
+    expect(calls).toEqual([{ companyId: u.companyId, origin: 'web', originDetail: 'Claude', createdBy: u.userId }])
+    const p = await getBusinessProfile(deps, ctxOf(u))
+    expect(p).toMatchObject({ voice_guide: 'meu', voice_guide_source: 'auto' })
+  })
+
+  it('regenerateVoiceGuide creates the row when missing', async () => {
+    const u = await user()
+    const jobs = { enqueueVoiceGuide: async () => ({ jobId: 'j' }) } as unknown as JobsPort
+    await regenerateVoiceGuide({ sql, jobs }, ctxOf(u))
+    const [row] = await adminSql`select voice_guide_source, voice_guide from business_profile where company_id = ${u.companyId}`
+    expect(row).toMatchObject({ voice_guide_source: 'auto', voice_guide: null })
   })
 })
