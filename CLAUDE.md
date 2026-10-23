@@ -288,6 +288,14 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `cuts_first_10s` e `energy`; carrossel grava `hook_structure` e `text_hook`.
   `list_posts`/`top_outliers` trazem estrutura do hook, formato visual, estrutura
   e duração; `get_post` traz a avaliação.
+- **Métricas de evolução (C1):** curva do post em 1/3/7/14/28 dias
+  (`post_growth`, `post_growth_baseline`, `post_value_at_day`; snapshot mais
+  recente dentro da tolerância do marco, senão nulo; base = mediana dos até 20
+  posts anteriores da conta com o marco, nula com menos de 5), em
+  `get_post.growth`, no `list_posts` com `at_day` (e `sort: at_day`) e no
+  detalhe do post. A janela do sync segue em 30 dias (decisão do Gabriel,
+  2026-10-23). Seguidores líquidos por dia em `followers_daily` (dashboard e
+  `get_account_overview.followers_by_day`).
 - **Pesquisa e variações:** `pipeline_card.research` (markdown, até 50 000
   caracteres) e `parent_card_id` (card de origem da variação). As tools de
   criar card aceitam os dois; `update_pipeline_card` aceita só
@@ -436,6 +444,12 @@ http://127.0.0.1:55323 ou o da nuvem),
   (`supabase db push`) antes do merge em `main` e do redeploy: só somam.
 - Depois do deploy da api, conferir que `embed_hooks` preencheu os embeddings
   da `hook_library` (`select count(*) from hook_library where embedding is null`).
+
+### Pendente antes de produção (métricas de evolução, C1)
+
+- Migrations `20261024000300_curva_post.sql` e
+  `20261024000301_seguidores_por_dia.sql` (`supabase db push`) antes do merge
+  em `main` e do redeploy de api, mcp e web: só somam (funções novas).
 
 ### Pendente antes de produção (pesquisa do dia)
 

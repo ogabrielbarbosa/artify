@@ -266,8 +266,8 @@ it('at_day filtra quem já tem a idade e traz at_day_value/at_day_ratio', ...)
 // list_posts { account: 'curva_eu', at_day: 7 } → o post de 2 dias não aparece; alvo traz at_day_value e _null_reason
 it('sort at_day ordena pelo valor no marco, nulos por último, com cursor estável', ...)
 // { at_day: 1, sort: 'at_day', limit: 2 } → página 1 [alvo 1200, 500]; next_cursor → página 2 começa em 400
-it('sort at_day sem at_day → invalid_args', ...)
-// errorCode 'invalid_args', texto contém 'passe `at_day` para ordenar por idade'
+it('sort at_day sem at_day → invalid_body', ...)
+// errorCode 'invalid_body' (decisão do Gabriel), texto contém 'passe `at_day` para ordenar por idade'
 it('cursor de outro marco → invalid_body', ...)
 // cursor de { at_day: 1, sort: 'at_day' } usado com { at_day: 7, sort: 'at_day' }
 it('sem at_day os itens não têm at_day_value (contrato antigo intacto)', ...)
@@ -278,7 +278,7 @@ it('sem at_day os itens não têm at_day_value (contrato antigo intacto)', ...)
 Run: `pnpm --filter @repo/core test test/mcp/posts-growth.test.ts`
 Expected: FAIL (`at_day` rejeitado pelo schema → `invalid_body`).
 
-- [ ] **Step 3: Implement.** No handler: `sort === 'at_day' && !args.at_day` → `throw new ActionError('invalid_args', 'passe \`at_day\` para ordenar por idade')`; com `at_day`, `where.push(dsql\`p.posted_at <= now() - make_interval(days => ${d})\`)`. Ratio via `left join lateral (select b.baseline_median from public.post_growth_baseline(p.id) b where b.day = d)`, só quando `atDay` vem. Descrição da tool ganha: "Com `at_day` (1, 3, 7, 14 ou 28) cada post traz o valor naquela idade e a razão contra a conta; `sort: at_day` mostra quem estava melhor no mesmo dia de vida."
+- [ ] **Step 3: Implement.** No handler: `sort === 'at_day' && !args.at_day` → `throw new ActionError('invalid_body', 'passe \`at_day\` para ordenar por idade')`; com `at_day`, `where.push(dsql\`p.posted_at <= now() - make_interval(days => ${d})\`)`. Ratio via `left join lateral (select b.baseline_median from public.post_growth_baseline(p.id) b where b.day = d)`, só quando `atDay` vem. Descrição da tool ganha: "Com `at_day` (1, 3, 7, 14 ou 28) cada post traz o valor naquela idade e a razão contra a conta; `sort: at_day` mostra quem estava melhor no mesmo dia de vida."
 
 - [ ] **Step 4: Run tests**
 

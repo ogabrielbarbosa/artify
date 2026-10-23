@@ -19,7 +19,7 @@ const uniq = (p: string) => `${p}_${a.userId.slice(0, 8)}_${++seq}`
 const FROM = '2026-09-01T03:00:00Z'
 const TO = '2026-09-08T03:00:00Z'
 
-async function newAccount(u: TestUser, platform: Platform = 'instagram', creatorId?: string): Promise<string> {
+async function newAccount(u: TestUser, platform: Platform = 'instagram', creatorId?: string | null): Promise<string> {
   const creator = creatorId ?? (await creatorFor(u.companyId, 'rival', `Pessoa ${uniq('p')}`))
   const [row] = await adminSql<{ id: string }[]>`
     insert into account (company_id, creator_id, kind, platform, handle, origin)
