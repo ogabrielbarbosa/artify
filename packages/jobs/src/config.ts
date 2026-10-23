@@ -104,3 +104,16 @@ export const EXPIRING_SOON_DAYS = 7
 export const LINKEDIN_SYNC_AFTER_PUBLISH_SECONDS = 1200
 /** Cards agendados por rodada do `publish_due`. */
 export const PUBLISH_DUE_BATCH = 50
+// C2 — métricas oficiais do Instagram (spec 2026-10-23-c-metricas-de-evolucao-design.md, seção C2)
+/** Junto do `daily_sync`, `daily_profiles` e `daily_research` das 4h. */
+export const OFFICIAL_INSIGHTS_CRON = '0 4 * * *'
+/** Mesma janela do sync do Apify (30 dias, decisão do Gabriel). */
+export const OFFICIAL_WINDOW_DAYS = SYNC_WINDOW_DAYS
+/** Mídias por leitura do `listRecentMedia` (sem paginação); veio cheio com a última ainda na janela → aviso no log. */
+export const OFFICIAL_MEDIA_LIMIT = 50
+/** Uso da cota (headers) a partir do qual a conta para por hoje. */
+export const OFFICIAL_USAGE_STOP_PCT = 90
+/** Oficial gravado há menos que isto: o sync do Apify não sobrescreve as métricas do post. */
+export const OFFICIAL_PREFERRED_HOURS = 72
+export const OFFICIAL_INSIGHTS_EXPIRE_SECONDS = 15 * 60
+export const OFFICIAL_INSIGHTS_CONCURRENCY = 2

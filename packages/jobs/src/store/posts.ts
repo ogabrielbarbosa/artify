@@ -1,11 +1,21 @@
 import { sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema, type Platform, type Sql } from '@repo/db'
 import type { Post, Profile } from '@repo/integrations'
+import { OFFICIAL_PREFERRED_HOURS } from '../config.js'
 import { linkPublishedCards } from '../publishing/link.js'
 
 const excluded = (column: string) => dsql.raw(`excluded.${column}`)
 /** Métrica nula no re-fetch (ex.: curtidas ocultadas) não apaga o último valor conhecido. */
-const keepKnown = (column: string) => dsql.raw(`coalesce(excluded.${column}, post.${column})`)
+const keepKnownSql = (column: string) => `coalesce(excluded.${column}, post.${column})`
+/**
+ * C2: métrica oficial gravada há menos de `OFFICIAL_PREFERRED_HOURS` vence o Apify
+ * (o post fica com o número oficial); passado o prazo (conexão caiu), volta `otherwise`.
+ */
+const officialHolds = (column: string, otherwise: string) =>
+  dsql.raw(
+    `case when post.official_metrics_at > excluded.metrics_updated_at - interval '${OFFICIAL_PREFERRED_HOURS} hours' ` +
+      `then post.${column} else ${otherwise} end`,
+  )
 
 /**
  * Upsert por (company_id, platform, external_id): atualiza metadados, métricas
@@ -63,11 +73,11 @@ export async function upsertPosts(
           durationSeconds: excluded('duration_seconds'),
           isPinned: excluded('is_pinned'),
           platformData: excluded('platform_data'),
-          views: keepKnown('views'),
-          likes: keepKnown('likes'),
-          comments: keepKnown('comments'),
-          shares: keepKnown('shares'),
-          metricsUpdatedAt: excluded('metrics_updated_at'),
+          views: officialHolds('views', keepKnownSql('views')),
+          likes: officialHolds('likes', keepKnownSql('likes')),
+          comments: officialHolds('comments', keepKnownSql('comments')),
+          shares: officialHolds('shares', keepKnownSql('shares')),
+          metricsUpdatedAt: officialHolds('metrics_updated_at', 'excluded.metrics_updated_at'),
         },
       })
       .returning({

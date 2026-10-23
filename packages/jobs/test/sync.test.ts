@@ -92,6 +92,55 @@ describe('syncAccount', () => {
   })
 })
 
+describe('oficial vence o Apify (C2)', () => {
+  /** Ingestão + post do fixture com métricas oficiais de `hoursAgo` horas atrás; depois o sync do Apify com views 4200. */
+  async function scenario(hoursAgo: number | null) {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const ingestJob = await newJob(u, accountId)
+    await ingestAccount(fakeDeps(), { accountId, companyId: u.companyId, jobId: ingestJob })
+    const base = fixturePosts()[0]!
+    const [post] = (await postsOf(u.companyId, accountId)).filter((p) => p.externalId === base.externalId)
+    const now = new Date(FIXED_NOW.getTime() + 2 * DAY)
+    const officialAt = hoursAgo === null ? null : new Date(now.getTime() - hoursAgo * 3600_000)
+    await adminSql`
+      update post set views = 5000, official_metrics_at = ${officialAt}, metrics_updated_at = ${officialAt ?? FIXED_NOW}
+      where id = ${post!.id}`
+    const served = [{ ...base, views: 4200 }]
+    const syncJob = await newJob(u, accountId, 'sync_account')
+    await syncAccount(fakeDeps({ instagram: fakeInstagram({ posts: served }), now: () => now }), {
+      accountId,
+      companyId: u.companyId,
+      jobId: syncJob,
+    })
+    const [after] = await adminSql<{ views: number; metrics_updated_at: Date }[]>`
+      select views, metrics_updated_at from post where id = ${post!.id}`
+    const snaps = await adminSql<{ views: number; source: string }[]>`
+      select views, source from post_snapshot where post_id = ${post!.id} and captured_at = ${now}`
+    return { after: after!, snaps, now, officialAt }
+  }
+
+  it('oficial com menos de 72h segura as métricas; o snapshot do Apify é gravado', async () => {
+    const { after, snaps, officialAt } = await scenario(10)
+    expect(after.views).toBe(5000)
+    expect(after.metrics_updated_at).toEqual(officialAt)
+    expect(snaps).toEqual([{ views: 4200, source: 'apify' }])
+  })
+
+  it('oficial com mais de 72h: o Apify volta a valer', async () => {
+    const { after, snaps, now } = await scenario(73)
+    expect(after.views).toBe(4200)
+    expect(after.metrics_updated_at).toEqual(now)
+    expect(snaps).toEqual([{ views: 4200, source: 'apify' }])
+  })
+
+  it('sem oficial: como antes', async () => {
+    const { after, now } = await scenario(null)
+    expect(after.views).toBe(4200)
+    expect(after.metrics_updated_at).toEqual(now)
+  })
+})
+
 describe('dailySync', () => {
   it('dailySync enfileira só own/rival active, com origin automation/daily_sync', async () => {
     const u = await newCompany()
