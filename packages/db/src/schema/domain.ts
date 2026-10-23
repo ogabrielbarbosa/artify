@@ -422,6 +422,8 @@ export const pipelineCard = pgTable(
       'set null',
     ),
     index('pipeline_card_source_research_idea_id_idx').on(t.sourceResearchIdeaId),
+    // A — ciclo de aprendizado: card parado (get_workspace).
+    index('pipeline_card_open_updated_idx').on(t.companyId, t.updatedAt).where(sql`status in ('idea', 'script', 'ready')`),
     check(
       'pipeline_card_single_source',
       sql`num_nonnulls(source_post_id, source_reddit_post_id, source_research_idea_id) <= 1`,
@@ -560,6 +562,8 @@ export const contentBrief = pgTable(
     platform: platform('platform').notNull(),
     body: text('body').notNull(),
     periodDays: integer('period_days'),
+    // A — ciclo de aprendizado: posts que geraram o brief automático (só os workers gravam).
+    inputFingerprint: text('input_fingerprint'),
     ...originColumns(),
   },
   (t) => [unique().on(t.companyId, t.id), index('content_brief_company_platform_idx').on(t.companyId, t.platform, t.createdAt.desc())],

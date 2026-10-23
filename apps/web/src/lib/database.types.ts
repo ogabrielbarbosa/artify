@@ -163,14 +163,14 @@ isOneToOne: false
                   ]
                 },"content_brief": {
                   Row: {
-                    "body": string,"company_id": string,"created_at": string,"created_by": string | null,"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"period_days": number | null,"platform": Database["public"]['Enums']["platform"]
+                    "body": string,"company_id": string,"created_at": string,"created_by": string | null,"id": string,"input_fingerprint": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"period_days": number | null,"platform": Database["public"]['Enums']["platform"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"company_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"period_days"?: number | null,"platform": Database["public"]['Enums']["platform"]
+                    "body": string,"company_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"input_fingerprint"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"period_days"?: number | null,"platform": Database["public"]['Enums']["platform"]
                   }
                   Update: {
-                    "body"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"period_days"?: number | null,"platform"?: Database["public"]['Enums']["platform"]
+                    "body"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"input_fingerprint"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"period_days"?: number | null,"platform"?: Database["public"]['Enums']["platform"]
                   }
                   Relationships: [
                     {
