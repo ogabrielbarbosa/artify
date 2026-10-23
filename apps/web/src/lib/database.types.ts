@@ -775,11 +775,6 @@ isOneToOne: false
               "company_id": string,"created_at": string,"last_job_at": string,"name": string,"own_followers": number,"own_handle": string,"own_status": Database["public"]['Enums']["account_status"],"owner_email": string,"owner_last_sign_in_at": string,"posts": number,"rivals": number
             }[]
                            },
-"week_quota":
-{ Args: { "p_company": string }; Returns: {
-              "planned": number,"published": number,"target": number | null,"week_end": string,"week_start": string
-            }[]
-                           },
 "current_company_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -831,7 +826,6 @@ isOneToOne: false
 { Args: { "p_action": string,"p_company_id": string }; Returns: undefined
                            },
 "post_growth":
-{ Args: { "p_post_ids": string[] }; Returns: {
 { Args: { "p_post_ids": (string)[] }; Returns: {
               "captured_at": string,"comments": number,"day": number,"likes": number,"post_id": string,"reached": boolean,"shares": number,"value": number,"views": number
             }[]
@@ -842,7 +836,6 @@ isOneToOne: false
             }[]
                            },
 "post_growth_tolerance":
-{ Args: { "p_day": number }; Returns: unknown
 { Args: { "p_day": number }; Returns: string
                            },
 "post_media_kind":

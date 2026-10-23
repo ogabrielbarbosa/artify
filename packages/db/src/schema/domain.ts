@@ -41,7 +41,6 @@ export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
 export const cardPublishStatus = pgEnum('card_publish_status', ['none', 'scheduled', 'publishing', 'published', 'failed'])
 
 // Lista única de kinds (roadmap da releitura do Noe, item 7): a mesma em toda migration que recria job_kind_check.
-// Lista única (roadmap, alinhamento 7): a mesma em toda migration que recria o `job_kind_check` (B, D e E).
 export const jobKinds = [
   'ingest_account',
   'sync_account',

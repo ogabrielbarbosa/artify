@@ -543,8 +543,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 35 tools (36 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
-  it('initialize + tools/list: as 37 tools (38 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 39 tools (40 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -555,8 +554,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(35)
-    expect(tools).toHaveLength(37)
+    expect(tools).toHaveLength(39)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -569,8 +567,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(36)
-    expect(adminTools).toHaveLength(38)
+    expect(adminTools).toHaveLength(40)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

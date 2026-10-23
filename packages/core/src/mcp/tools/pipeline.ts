@@ -329,7 +329,7 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
         ...(await tx.execute<CardItemRow & PublishRow>(dsql`
           select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
             (btrim(c.research) <> '') as has_research, c.planned_for, c.updated_at, c.updated_at::text as sort_t,
-            ${CARD_RESULT_COLUMNS}
+            ${CARD_RESULT_COLUMNS},
             ${PUBLISH_COLUMNS}
           from public.pipeline_card c
           ${cardResultJoin('c')}
@@ -399,8 +399,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
-          c.source_research_idea_id, c.published_post_id, c.planned_for, ${CARD_RESULT_COLUMNS}
-          c.source_research_idea_id, c.published_post_id, c.planned_for, ${PUBLISH_COLUMNS}
+          c.source_research_idea_id, c.published_post_id, c.planned_for, ${CARD_RESULT_COLUMNS},
+          ${PUBLISH_COLUMNS}
         from public.pipeline_card c
         ${cardResultJoin('c')}
         where c.id = ${args.card_id.toLowerCase()}::uuid and c.company_id = ${ctx.companyId}::uuid`)
@@ -450,18 +450,15 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         published_post_id,
         ...withPublish
       } = c
-      const item = toItem(rest)
+      const { rest, extra } = splitPublish(withPublish)
+      const item = { ...toItem(rest), ...extra }
       const result = item.result
       const lines = [
-        cardLine(item),
+        cardLine(item) + PUBLISH_PT[item.publish.status],
         ...(result ? [`Resultado: ${resultText(result)}`] : []),
         ...(result?.maturing && result.posted_at
           ? [`O post tem ${Math.floor((Date.now() - Date.parse(result.posted_at)) / DAY_MS)} dias: o número ainda sobe.`]
           : []),
-      const { rest, extra } = splitPublish(withPublish)
-      const item = { ...toItem(rest), ...extra }
-      const lines = [
-        cardLine(item) + PUBLISH_PT[item.publish.status],
         ...(item.publish.error ? [`Publicação falhou: ${item.publish.error}`] : []),
         ...(item.publish.published_url ? [`Publicado: ${item.publish.published_url}`] : []),
         `Mídia: ${item.media_count} arquivo(s)`,

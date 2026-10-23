@@ -191,7 +191,6 @@ export function bossEnqueue(boss: PgBoss): Enqueue {
     if (startAfter) options.startAfter = startAfter
     // D: um card na fila ou publicando por vez (fila `exclusive`).
     if (queue === 'publish_card') options.singletonKey = (data as { cardId: string }).cardId
-    if (opts.startAfterSeconds) options.startAfter = opts.startAfterSeconds
     await boss.send(queue, data, options)
   }
 }
@@ -245,43 +244,32 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     },
   )
   // Reanálise que esgotou as tentativas (o payload traz `postId`): o post sai do `pending`.
-  await boss.work<{ jobId?: string; companyId?: string; postId?: string }, void, { includeMetadata: true }>(
+  await boss.work<{ jobId?: string; companyId?: string; postId?: string; cardId?: string }, void, { includeMetadata: true }>(
     'job_failed',
     { includeMetadata: true },
     async (jobs) => {
-      for (const j of jobs) await onJobFailed(deps, j.data, `retries_exhausted: ${sourceError(j)}`)
-  await boss.work<{ jobId: string; companyId?: string; postId?: string; cardId?: string }, void, { includeMetadata: true }>(
-    'job_failed',
-    { includeMetadata: true },
-    async (jobs) => {
-      for (const j of jobs) {
-        const error = `retries_exhausted: ${sourceError(j)}`
-        const { jobId, companyId, postId, cardId } = j.data
-        if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
-        // D: publicação que esgotou as tentativas (ainda `publishing` com o mesmo job).
-        if (cardId) await markPublishFailedFromJob(deps, cardId, jobId, sourceError(j))
-        await failJob(deps.sql, jobId, error)
-      }
+      for (const j of jobs) await onJobFailed(deps, j.data, `retries_exhausted: ${sourceError(j)}`, sourceError(j))
     },
   )
 }
 
 /**
  * Dead letter `job_failed`: fecha o job como `failed`. Reanálise (o payload traz `postId`) também tira o
- * post do `pending`. Sem `jobId` (o `voice_guide` automático não tem linha de job) não há o que fechar.
+ * post do `pending`; publicação (traz `cardId`, D) marca o card `failed` se ainda é dele. Sem `jobId`
+ * (o `voice_guide` automático não tem linha de job) não há o que fechar.
  */
 export async function onJobFailed(
   deps: JobDeps,
-  data: { jobId?: string; companyId?: string; postId?: string },
+  data: { jobId?: string; companyId?: string; postId?: string; cardId?: string },
   error: string,
+  source = error,
 ): Promise<void> {
-  const { jobId, companyId, postId } = data
+  const { jobId, companyId, postId, cardId } = data
   if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
+  if (cardId && jobId) await markPublishFailedFromJob(deps, cardId, jobId, source)
   if (jobId) await failJob(deps.sql, jobId, error)
 }
 
-/** Rotinas diárias no fuso de São Paulo. */
-export async function scheduleCrons(boss: PgBoss): Promise<void> {
 /** `job_failed` de `publish_card`: processando demais vira `processing_timeout`; o resto, `retries_exhausted`. */
 export async function markPublishFailedFromJob(deps: Pick<JobDeps, 'sql'>, cardId: string, jobId: string, source: string) {
   const slow = source.includes('still_processing')

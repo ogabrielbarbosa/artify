@@ -2,8 +2,7 @@
 
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Clock, Eye, Heart } from 'lucide-react'
-import { Clock, Eye, LoaderCircle } from 'lucide-react'
+import { Clock, Eye, Heart, LoaderCircle } from 'lucide-react'
 import { useId, type KeyboardEvent } from 'react'
 import { Badge, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'

@@ -15,6 +15,7 @@ begin
     returns table (week_start date, week_end date, target int, planned int, published int)
     language sql
     stable
+    security invoker
     set search_path = ''
     as $body$
       with w as (

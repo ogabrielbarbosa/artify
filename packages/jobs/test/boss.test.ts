@@ -283,6 +283,8 @@ describe('pg-boss', () => {
 
   it('job_failed sem jobId (voice_guide automático) não quebra', async () => {
     await expect(onJobFailed(fakeDeps(), { companyId: crypto.randomUUID() }, 'retries_exhausted: x')).resolves.toBeUndefined()
+  })
+
   it('D: crons de publicação só com conexões e mídia configuradas', async () => {
     await createQueues(boss)
     await scheduleCrons(boss)

@@ -39,7 +39,6 @@ import {
   regenerateVoiceGuideTool,
   updateBusinessProfileTool,
 } from './tools/business-profile.js'
-import { BusinessProfileOutput, getBusinessProfileTool, updateBusinessProfileTool } from './tools/business-profile.js'
 // D — conexão oficial e publicação
 import { cancelPublicationTool, listCardMediaTool, publishNowTool, schedulePublicationTool } from './tools/publishing.js'
 

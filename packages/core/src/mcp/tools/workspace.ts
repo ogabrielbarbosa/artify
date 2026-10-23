@@ -405,6 +405,7 @@ export function summarizeWorkspace(w: Workspace): string {
       : w.business_profile.voice_guide === 'manual'
         ? 'Guia de voz: editado pela pessoa — está no `get_business_profile`.'
         : 'Guia de voz: ainda não gerado (precisa de 5 posts próprios analisados).',
+  )
   lines.push(
     w.connections.length
       ? `Redes conectadas para publicar: ${w.connections
