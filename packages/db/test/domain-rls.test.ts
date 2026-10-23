@@ -326,7 +326,8 @@ describe('integridade', () => {
   // social_profile é o catálogo global: RLS ligada e nenhuma policy de propósito
   // (só o trigger e os workers, que ignoram a RLS, leem e escrevem).
   // D: `card_media_trash` (lixeira do Storage) só a rotina `card_media_cleanup` lê, pela conexão privilegiada.
-  const semPolicy = ['social_profile', 'card_media_trash', 'data_deletion_request']
+  // E: comentário cru e estado da leitura são só dos workers.
+  const semPolicy = ['social_profile', 'card_media_trash', 'data_deletion_request', 'audience_comment', 'comment_media_state']
 
   it('toda tabela de public tem RLS ligada e ao menos uma policy', async () => {
     const rows = await adminSql`
