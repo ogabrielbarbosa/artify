@@ -140,7 +140,7 @@ describe('storeCardMedia e cleanupCardMedia', () => {
       await store.put(m!.path, new Uint8Array([1]), 'image/jpeg')
     }
     const trashed = `${u.companyId}/${cardId}/old.jpg`
-    await adminSql`insert into card_media_trash (path) values (${trashed})`
+    await adminSql`insert into card_media_trash (path, purge_after) values (${trashed}, now() - interval '1 minute')`
     await store.put(trashed, new Uint8Array([1]), 'image/jpeg')
 
     const first = await cleanupCardMedia({ sql: testSql(), cardMedia: store, now: () => new Date() }, { companyIds: [u.companyId] })
@@ -148,10 +148,32 @@ describe('storeCardMedia e cleanupCardMedia', () => {
     expect(store.objects.has(trashed)).toBe(false)
     expect(await adminSql`select 1 from card_media where path = ${paths[0]!}`).toHaveLength(0)
     expect(await adminSql`select 1 from card_media where path = ${paths[1]!}`).toHaveLength(1)
-    // O pending abandonado foi para a lixeira: sai na rodada seguinte.
+    // O pending abandonado foi para a lixeira: sai depois que a URL de upload dele vence (2 h).
+    const early = await cleanupCardMedia({ sql: testSql(), cardMedia: store, now: () => new Date() }, { companyIds: [u.companyId] })
+    expect(early.removed).toBe(0)
+    await adminSql`update card_media_trash set purge_after = now() - interval '1 minute' where path like ${`${u.companyId}/%`}`
     const second = await cleanupCardMedia({ sql: testSql(), cardMedia: store, now: () => new Date() }, { companyIds: [u.companyId] })
     expect(second.removed).toBe(1)
     expect(store.objects.has(paths[0]!)).toBe(false)
     expect(await adminSql`select 1 from card_media_trash where path like ${`${u.companyId}/%`}`).toHaveLength(0)
+  })
+
+  it('upload recusado e reenviado depois pela URL assinada ainda é apagado', async () => {
+    const u = await newCompany()
+    const cardId = await card(u.companyId)
+    const store = fakeCardMediaStore()
+    const path = `${u.companyId}/${cardId}/recusado.jpg`
+    await adminSql`
+      insert into card_media (company_id, card_id, kind, path, mime, bytes, origin)
+      values (${u.companyId}, ${cardId}, 'image', ${path}, 'image/jpeg', 10, 'web')`
+    // O complete recusou: a linha sai (e o objeto, na hora).
+    await adminSql`delete from card_media where path = ${path}`
+    const [t] = await adminSql`select purge_after > now() + interval '1 hour' as later from card_media_trash where path = ${path}`
+    expect(t!.later).toBe(true)
+    // O navegador reenviou pela URL ainda válida.
+    await store.put(path, new Uint8Array([1]), 'image/jpeg')
+    await adminSql`update card_media_trash set purge_after = now() - interval '1 minute' where path = ${path}`
+    await cleanupCardMedia({ sql: testSql(), cardMedia: store, now: () => new Date() }, { companyIds: [u.companyId] })
+    expect(store.objects.has(path)).toBe(false)
   })
 })

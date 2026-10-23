@@ -681,7 +681,23 @@ export const cardMedia = pgTable(
 )
 
 /** Lixeira do Storage: só a rotina `card_media_cleanup` lê (sem grants). */
-export const cardMediaTrash = pgTable('card_media_trash', {
-  path: text('path').primaryKey(),
-  deletedAt: timestamp('deleted_at', tz).notNull().defaultNow(),
+export const cardMediaTrash = pgTable(
+  'card_media_trash',
+  {
+    path: text('path').primaryKey(),
+    deletedAt: timestamp('deleted_at', tz).notNull().defaultNow(),
+    /** O objeto só sai do Storage depois disso (a URL de upload assinada já venceu). */
+    purgeAfter: timestamp('purge_after', tz).notNull().default(sql`(now() + interval '2 hours')`),
+  },
+  (t) => [index('card_media_trash_purge_idx').on(t.purgeAfter)],
+)
+
+// Espelho de supabase/migrations/20261024000404_lixeira_e_exclusao.sql: pedidos de exclusão de dados da Meta (sem grants).
+export const dataDeletionRequest = pgTable('data_deletion_request', {
+  confirmationCode: text('confirmation_code').primaryKey(),
+  platform: platform('platform').notNull(),
+  connections: integer('connections').notNull().default(0),
+  status: text('status', { enum: ['pending', 'completed'] }).notNull().default('completed'),
+  requestedAt: timestamp('requested_at', tz).notNull().defaultNow(),
+  completedAt: timestamp('completed_at', tz),
 })

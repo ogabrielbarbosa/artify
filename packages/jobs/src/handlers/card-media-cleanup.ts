@@ -5,7 +5,9 @@ const PENDING_MAX_HOURS = 24
 
 /**
  * Rotina diária (03:30): apaga do Storage os objetos da lixeira
- * (`card_media_trash`, em lotes de 100) e depois as linhas da lixeira; apaga as
+ * (`card_media_trash`, em lotes de 100) cujo `purge_after` passou (2 h depois
+ * de apagada a linha: a URL de upload assinada venceu, então um reenvio
+ * tardio também sai) e depois as linhas da lixeira; apaga as
  * linhas `pending` com mais de 24 h (o trigger joga o objeto, se houver, na
  * lixeira da rodada seguinte). `scope` limita às companies dadas (testes).
  */
@@ -20,7 +22,7 @@ export async function cleanupCardMedia(
   let removed = 0
   for (;;) {
     const rows = await sql<{ path: string }[]>`
-      select path from public.card_media_trash where true ${inScope} order by deleted_at limit ${BATCH}`
+      select path from public.card_media_trash where purge_after <= now() ${inScope} order by purge_after limit ${BATCH}`
     if (rows.length === 0) break
     const paths = rows.map((r) => r.path)
     await cardMedia.remove(paths)
