@@ -183,3 +183,19 @@ Nada. Nenhuma coluna sai, e não há migration (a faixa `202610250002xx` fica li
    torna o "pode pular" verdadeiro.
 5. **"Mais detalhes" sempre fechado ou aberto quando algo já está preenchido.** **Recomendo sempre
    fechado, com a contagem no título:** a tela fica curta para todo mundo.
+
+## Decisões do Gabriel, 2026-10-23
+
+Aprovadas todas as recomendações acima:
+
+1. Dois passos de negócio no onboarding (Negócio obrigatório; Conteúdo pode pular).
+2. `publish_platforms` e `tools` fora da tela (só MCP).
+3. "Sempre fazer" em "Mais detalhes".
+4. O assistente pede os campos vazios (linha em `_regras.md`).
+5. "Mais detalhes" sempre fechado, com a contagem de preenchidos no título.
+
+Coordenação com F: G entra primeiro com 6 passos (1 Conta, 2 Inspiração, 3 Negócio, 4 Conteúdo,
+5 Redes, 6 Assistente) e a constante `ONBOARDING_STEP` usada em todo lugar (página, `SetupChecklist`,
+`StepConnections`). Depois de F, o final é 5 passos (1 Conectar redes, 2 Inspiração, 3 Negócio,
+4 Conteúdo, 5 Assistente); F só tira o passo de redes. Em `StepConnections`/`StepOwnAccount`, G só
+renumera.
