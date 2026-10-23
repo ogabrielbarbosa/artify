@@ -20,6 +20,7 @@ import {
   uniqueIndex,
   uuid,
   vector,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { company, profile } from './tenancy.js'
 
@@ -185,6 +186,8 @@ export const job = pgTable(
     total: integer('total'),
     error: text('error'),
     accountId: uuid('account_id'),
+    // E — comentários e carrossel: card do `render_carousel` (dedupe por card).
+    cardId: uuid('card_id'),
     startedAt: timestamp('started_at', tz),
     finishedAt: timestamp('finished_at', tz),
     ...originColumns(),
@@ -687,6 +690,8 @@ export const cardMedia = pgTable(
     position: smallint('position').notNull().default(0),
     status: text('status', { enum: ['pending', 'ready'] }).notNull().default('pending'),
     ...originColumns(),
+    // E — comentários e carrossel: mídia gerada por um render (nula = subida à mão).
+    renderId: uuid('render_id').references((): AnyPgColumn => carouselRender.id, { onDelete: 'cascade' }),
   },
   (t) => [
     unique('card_media_path_key').on(t.path),
@@ -800,5 +805,46 @@ export const commentMediaState = pgTable(
     primaryKey({ columns: [t.accountId, t.mediaId] }),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete('cascade'),
     foreignKey({ columns: [t.companyId, t.postId], foreignColumns: [post.companyId, post.id] }),
+  ],
+)
+
+// Espelho de supabase/migrations/20261024000501_carrossel.sql.
+export const carouselStyle = pgTable('carousel_style', {
+  companyId: uuid('company_id')
+    .primaryKey()
+    .references(() => company.id, { onDelete: 'cascade' }),
+  defaultTemplate: text('default_template', { enum: ['classico', 'tweet'] }).notNull().default('classico'),
+  background: text('background', { enum: ['branco', 'creme', 'grafite', 'preto'] }).notNull().default('branco'),
+  accent: text('accent', {
+    enum: ['azul', 'verde', 'laranja', 'rosa', 'roxo', 'vermelho', 'amarelo', 'turquesa'],
+  })
+    .notNull()
+    .default('azul'),
+  font: text('font', { enum: ['inter', 'montserrat', 'lora'] }).notNull().default('inter'),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+})
+
+/** Último render de cada card; escrita só pelos workers. */
+export const carouselRender = pgTable(
+  'carousel_render',
+  {
+    ...common(),
+    cardId: uuid('card_id').notNull(),
+    jobId: uuid('job_id').references(() => job.id, { onDelete: 'set null' }),
+    template: text('template', { enum: ['classico', 'tweet'] }).notNull(),
+    style: jsonb('style').$type<{ background: string; accent: string; font: string }>().notNull(),
+    contentHash: text('content_hash').notNull(),
+    slideCount: smallint('slide_count').notNull(),
+    slidePaths: text('slide_paths').array().notNull().default(sql`'{}'`),
+    warnings: jsonb('warnings').$type<{ slide: number; code: string }[]>().notNull().default([]),
+    ...originColumns(),
+  },
+  (t) => [
+    unique('carousel_render_card_id_key').on(t.cardId),
+    unique('carousel_render_company_id_id_key').on(t.companyId, t.id),
+    foreignKey({ columns: [t.companyId, t.cardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }).onDelete(
+      'cascade',
+    ),
   ],
 )

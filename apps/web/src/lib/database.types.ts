@@ -95,6 +95,82 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"audience_comment": {
+                  Row: {
+                    "account_id": string,"author_hash": string,"clustered_at": string | null,"collected_at": string,"commented_at": string,"company_id": string,"external_id": string,"id": string,"like_count": number,"media_id": string,"parent_external_id": string | null,"platform": Database["public"]['Enums']["platform"],"post_id": string | null,"question_id": string | null,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"author_hash": string,"clustered_at"?: string | null,"collected_at"?: string,"commented_at": string,"company_id": string,"external_id": string,"id"?: string,"like_count"?: number,"media_id": string,"parent_external_id"?: string | null,"platform": Database["public"]['Enums']["platform"],"post_id"?: string | null,"question_id"?: string | null,"text": string
+                  }
+                  Update: {
+                    "account_id"?: string,"author_hash"?: string,"clustered_at"?: string | null,"collected_at"?: string,"commented_at"?: string,"company_id"?: string,"external_id"?: string,"id"?: string,"like_count"?: number,"media_id"?: string,"parent_external_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"post_id"?: string | null,"question_id"?: string | null,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audience_comment_account_fkey"
+      columns: ["company_id","account_id"]
+isOneToOne: false
+      referencedRelation: "account"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "audience_comment_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audience_comment_post_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "audience_comment_post_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "audience_comment_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "audience_question"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audience_question": {
+                  Row: {
+                    "company_id": string,"created_at": string,"examples": NonNullable<Json>,"first_seen": string,"id": string,"kind": string,"last_seen": string,"likes": number,"mentions": number,"platform": Database["public"]['Enums']["platform"],"post_ids": (string)[],"status": string,"status_changed_at": string | null,"status_changed_by": string | null,"text": string,"updated_at": string,"used_card_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"examples"?: NonNullable<Json>,"first_seen": string,"id"?: string,"kind": string,"last_seen": string,"likes"?: number,"mentions"?: number,"platform": Database["public"]['Enums']["platform"],"post_ids"?: (string)[],"status"?: string,"status_changed_at"?: string | null,"status_changed_by"?: string | null,"text": string,"updated_at"?: string,"used_card_id"?: string | null
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"examples"?: NonNullable<Json>,"first_seen"?: string,"id"?: string,"kind"?: string,"last_seen"?: string,"likes"?: number,"mentions"?: number,"platform"?: Database["public"]['Enums']["platform"],"post_ids"?: (string)[],"status"?: string,"status_changed_at"?: string | null,"status_changed_by"?: string | null,"text"?: string,"updated_at"?: string,"used_card_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audience_question_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audience_question_status_changed_by_fkey"
+      columns: ["status_changed_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audience_question_used_card_fkey"
+      columns: ["company_id","used_card_id"]
+isOneToOne: false
+      referencedRelation: "pipeline_card"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 },"business_profile": {
                   Row: {
                     "always_do": (string)[],"audience": string | null,"company_id": string,"cta_detail": string | null,"cta_kind": string | null,"current_situation": string | null,"desires": (string)[],"goals": (string)[],"market": string | null,"never_do": (string)[],"offers": (string)[],"pains": (string)[],"pillars": (string)[],"publish_platforms": (string)[],"stage": string | null,"story": string | null,"tones": (string)[],"tools": (string)[],"updated_at": string,"updated_by": string | null,"voice_guide": string | null,"voice_guide_post_count": number,"voice_guide_source": string | null,"voice_guide_updated_at": string | null,"weekly_videos": string | null,"what_you_do": string | null
@@ -123,14 +199,14 @@ isOneToOne: false
                   ]
                 },"card_media": {
                   Row: {
-                    "bytes": number,"card_id": string,"company_id": string,"created_at": string,"created_by": string | null,"duration_seconds": number | null,"height": number | null,"id": string,"kind": Database["public"]['Enums']["card_media_kind"],"mime": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"path": string,"position": number,"status": string,"width": number | null
+                    "bytes": number,"card_id": string,"company_id": string,"created_at": string,"created_by": string | null,"duration_seconds": number | null,"height": number | null,"id": string,"kind": Database["public"]['Enums']["card_media_kind"],"mime": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"path": string,"position": number,"render_id": string | null,"status": string,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bytes": number,"card_id": string,"company_id": string,"created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"height"?: number | null,"id"?: string,"kind": Database["public"]['Enums']["card_media_kind"],"mime": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path": string,"position"?: number,"status"?: string,"width"?: number | null
+                    "bytes": number,"card_id": string,"company_id": string,"created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"height"?: number | null,"id"?: string,"kind": Database["public"]['Enums']["card_media_kind"],"mime": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path": string,"position"?: number,"render_id"?: string | null,"status"?: string,"width"?: number | null
                   }
                   Update: {
-                    "bytes"?: number,"card_id"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"height"?: number | null,"id"?: string,"kind"?: Database["public"]['Enums']["card_media_kind"],"mime"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path"?: string,"position"?: number,"status"?: string,"width"?: number | null
+                    "bytes"?: number,"card_id"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"height"?: number | null,"id"?: string,"kind"?: Database["public"]['Enums']["card_media_kind"],"mime"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path"?: string,"position"?: number,"render_id"?: string | null,"status"?: string,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -151,6 +227,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profile"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "card_media_render_id_fkey"
+      columns: ["render_id"]
+isOneToOne: false
+      referencedRelation: "carousel_render"
+      referencedColumns: ["id"]
     }
                   ]
                 },"card_media_trash": {
@@ -166,6 +248,108 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"carousel_render": {
+                  Row: {
+                    "card_id": string,"company_id": string,"content_hash": string,"created_at": string,"created_by": string | null,"id": string,"job_id": string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"slide_count": number,"slide_paths": (string)[],"style": NonNullable<Json>,"template": string,"warnings": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "card_id": string,"company_id": string,"content_hash": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"slide_count": number,"slide_paths"?: (string)[],"style": NonNullable<Json>,"template": string,"warnings"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "card_id"?: string,"company_id"?: string,"content_hash"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"slide_count"?: number,"slide_paths"?: (string)[],"style"?: NonNullable<Json>,"template"?: string,"warnings"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "carousel_render_card_fkey"
+      columns: ["company_id","card_id"]
+isOneToOne: false
+      referencedRelation: "pipeline_card"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "carousel_render_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "carousel_render_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "carousel_render_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "job"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"carousel_style": {
+                  Row: {
+                    "accent": string,"background": string,"company_id": string,"default_template": string,"font": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accent"?: string,"background"?: string,"company_id": string,"default_template"?: string,"font"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "accent"?: string,"background"?: string,"company_id"?: string,"default_template"?: string,"font"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "carousel_style_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: true
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "carousel_style_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"comment_media_state": {
+                  Row: {
+                    "account_id": string,"collected_at": string,"comments_count": number | null,"company_id": string,"media_id": string,"post_id": string | null,"shortcode": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"collected_at"?: string,"comments_count"?: number | null,"company_id": string,"media_id": string,"post_id"?: string | null,"shortcode"?: string | null
+                  }
+                  Update: {
+                    "account_id"?: string,"collected_at"?: string,"comments_count"?: number | null,"company_id"?: string,"media_id"?: string,"post_id"?: string | null,"shortcode"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comment_media_state_account_fkey"
+      columns: ["company_id","account_id"]
+isOneToOne: false
+      referencedRelation: "account"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "comment_media_state_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comment_media_state_post_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "comment_media_state_post_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
+    }
                   ]
                 },"company": {
                   Row: {
@@ -289,17 +473,23 @@ isOneToOne: false
                   ]
                 },"job": {
                   Row: {
-                    "account_id": string | null,"company_id": string,"created_at": string,"created_by": string | null,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"progress": number,"started_at": string | null,"status": Database["public"]['Enums']["job_status"],"total": number | null
+                    "account_id": string | null,"card_id": string | null,"company_id": string,"created_at": string,"created_by": string | null,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"progress": number,"started_at": string | null,"status": Database["public"]['Enums']["job_status"],"total": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
+                    "account_id"?: string | null,"card_id"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
                   }
                   Update: {
-                    "account_id"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
+                    "account_id"?: string | null,"card_id"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "job_card_fkey"
+      columns: ["company_id","card_id"]
+isOneToOne: false
+      referencedRelation: "pipeline_card"
+      referencedColumns: ["company_id","id"]
+    },{
       foreignKeyName: "job_company_id_account_id_fkey"
       columns: ["company_id","account_id"]
 isOneToOne: false
@@ -839,6 +1029,7 @@ isOneToOne: false
 "increment_job_progress":
 { Args: { "p_job_id": string }; Returns: {
               "account_id": string | null,
+"card_id": string | null,
 "company_id": string,
 "created_at": string,
 "created_by": string | null,
