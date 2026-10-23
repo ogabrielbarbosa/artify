@@ -73,3 +73,13 @@ export {
   type ConnectionToken,
 } from './connections/store.js'
 export { refreshConnections, type RefreshResult } from './connections/refresh.js'
+export {
+  CARD_MEDIA_BUCKET,
+  CARD_MEDIA_FETCH_TTL_SECONDS,
+  CARD_MEDIA_UPLOAD_TTL_SECONDS,
+  cardMediaPath,
+  createCardMediaStore,
+  storeCardMedia,
+  type CardMediaStore,
+} from './card-media.js'
+export { cleanupCardMedia } from './handlers/card-media-cleanup.js'

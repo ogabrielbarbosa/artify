@@ -1,6 +1,7 @@
 import type { Origin, Sql, TxSql } from '@repo/db'
 import type { AI, Platforms, Post, RedditSource, TrendsSource } from '@repo/integrations'
 import type { AvatarStore } from './avatars.js'
+import type { CardMediaStore } from './card-media.js'
 import type { ConnectionDeps } from './connections/complete.js'
 import type { QueueName } from './queues.js'
 
@@ -43,6 +44,8 @@ export type JobDeps = {
   // D — conexão oficial e publicação
   /** Redes oficiais configuradas (OAuth + clientes); sem ele `publish_card` falha `not_configured` e as rotinas de D não sobem. */
   connections?: ConnectionDeps
+  /** Mídia do card no Storage (bucket `card-media`); sem ele `publish_card` falha `not_configured`. */
+  cardMedia?: CardMediaStore
 }
 
 /** Payload de `analyze_post`. As URLs de mídia viajam só aqui, nunca no banco. */

@@ -229,3 +229,46 @@ export function fakeDeps(
     enqueued,
   }
 }
+
+// D — mídia do card: Storage em memória.
+export type FakeCardMediaStore = import('../src/card-media.js').CardMediaStore & {
+  objects: Map<string, { bytes: Uint8Array; mime: string }>
+  calls: { method: string; args: unknown[] }[]
+}
+export function fakeCardMediaStore(): FakeCardMediaStore {
+  const objects = new Map<string, { bytes: Uint8Array; mime: string }>()
+  const calls: { method: string; args: unknown[] }[] = []
+  const rec = (method: string, args: unknown[]) => calls.push({ method, args })
+  return {
+    objects,
+    calls,
+    async createUploadUrl(path) {
+      rec('createUploadUrl', [path])
+      return { url: `https://storage.test/upload/${path}?token=t`, token: 't', expiresAt: new Date(Date.now() + 7200_000) }
+    },
+    async createDownloadUrl(path, ttl) {
+      rec('createDownloadUrl', [path, ttl])
+      return `https://storage.test/sign/${path}?ttl=${ttl}`
+    },
+    async stat(path) {
+      rec('stat', [path])
+      const o = objects.get(path)
+      return o ? { bytes: o.bytes.length, mime: o.mime } : null
+    },
+    async open(path, range) {
+      rec('open', [path, range])
+      const o = objects.get(path)
+      if (!o) throw new Error(`fake storage: ${path} não existe`)
+      const slice = range ? o.bytes.slice(range.start, range.end + 1) : o.bytes
+      return new Response(slice as Uint8Array<ArrayBuffer>).body!
+    },
+    async put(path, bytes, mime) {
+      rec('put', [path, bytes.length, mime])
+      objects.set(path, { bytes, mime })
+    },
+    async remove(paths) {
+      rec('remove', [paths])
+      for (const p of paths) objects.delete(p)
+    },
+  }
+}
