@@ -176,3 +176,84 @@ describe('official_summary', () => {
     expect([r!.prosecdef, r!.config, r!.anon]).toEqual([false, ['search_path=""'], false])
   })
 })
+
+describe('preferência de fonte', () => {
+  it('post_growth: marco 1 prefere apify, os outros preferem official', async () => {
+    const acc = await newAccount(a)
+    const p = await newPost(a, acc, 10)
+    await snap(a, p, 20, { source: 'apify', views: 100 })
+    await snap(a, p, 23, { source: 'official', views: 90 })
+    await snap(a, p, 7 * 24 - 10, { source: 'official', views: 700 })
+    await snap(a, p, 7 * 24 - 2, { source: 'apify', views: 650 })
+    const rows = await asUser<{ day: number; value: string | null; source: string | null }>(
+      a,
+      dsql`select day, value, source from post_growth(array[${p}::uuid]) order by day`,
+    )
+    expect(rows.find((r) => r.day === 1)).toMatchObject({ source: 'apify' })
+    expect(Number(rows.find((r) => r.day === 1)!.value)).toBe(100)
+    expect(rows.find((r) => r.day === 7)).toMatchObject({ source: 'official' })
+    expect(Number(rows.find((r) => r.day === 7)!.value)).toBe(700)
+    expect(rows.find((r) => r.day === 3)!.source).toBeNull()
+    const [v] = await asUser<{ v: string }>(a, dsql`select post_value_at_day(${p}::uuid, 7) as v`)
+    expect(Number(v!.v)).toBe(700)
+    const [v1] = await asUser<{ v: string }>(a, dsql`select post_value_at_day(${p}::uuid, 1) as v`)
+    expect(Number(v1!.v)).toBe(100)
+  })
+
+  it('post_growth: marco só com apify usa o apify', async () => {
+    const acc = await newAccount(a)
+    const p = await newPost(a, acc, 10)
+    await snap(a, p, 7 * 24 - 5, { source: 'apify', views: 500 })
+    const rows = await asUser<{ day: number; value: string | null; source: string | null }>(
+      a,
+      dsql`select day, value, source from post_growth(array[${p}::uuid]) where day = 7`,
+    )
+    expect(rows[0]).toMatchObject({ source: 'apify' })
+    expect(Number(rows[0]!.value)).toBe(500)
+  })
+
+  it('followers_daily e followers_series: no mesmo dia, official vence apify', async () => {
+    const acc = await newAccount(a)
+    // Dia D de SP: official às 04h e apify às 05h (SP = UTC−3); dia D+1 apify às 05h.
+    const [d] = await adminSql<{ base: Date }[]>`
+      select (date_trunc('day', now() at time zone 'America/Sao_Paulo') - interval '3 days') at time zone 'America/Sao_Paulo' as base`
+    const at = (h: number) => new Date(d!.base.getTime() + h * 3_600_000)
+    await adminSql`
+      insert into account_snapshot (company_id, account_id, captured_at, followers, source) values
+        (${a.companyId}, ${acc}, ${at(4)}, 1000, 'official'),
+        (${a.companyId}, ${acc}, ${at(5)}, 990, 'apify'),
+        (${a.companyId}, ${acc}, ${at(29)}, 1010, 'apify')`
+    const from = at(0).toISOString()
+    const to = at(48).toISOString()
+    const daily = await asUser<{ day: string; followers: number; net: number | null }>(
+      a,
+      dsql`select day::text, followers, net from followers_daily(${acc}::uuid, ${from}::timestamptz, ${to}::timestamptz) order by day`,
+    )
+    expect(daily.map((r) => [r.followers, r.net])).toEqual([
+      [1000, null],
+      [1010, 10],
+    ])
+    const series = await asUser<{ followers: number }>(
+      a,
+      dsql`select followers from followers_series(${acc}::uuid, ${from}::timestamptz, ${to}::timestamptz) order by day`,
+    )
+    expect(series.map((r) => r.followers)).toEqual([1000, 1010])
+  })
+
+  it('followers_daily: ponto anterior ao período também prefere official', async () => {
+    const acc = await newAccount(a)
+    const [d] = await adminSql<{ base: Date }[]>`
+      select (date_trunc('day', now() at time zone 'America/Sao_Paulo') - interval '3 days') at time zone 'America/Sao_Paulo' as base`
+    const at = (h: number) => new Date(d!.base.getTime() + h * 3_600_000)
+    await adminSql`
+      insert into account_snapshot (company_id, account_id, captured_at, followers, source) values
+        (${a.companyId}, ${acc}, ${at(4)}, 1000, 'official'),
+        (${a.companyId}, ${acc}, ${at(5)}, 990, 'apify'),
+        (${a.companyId}, ${acc}, ${at(29)}, 1010, 'apify')`
+    const daily = await asUser<{ followers: number; net: number | null }>(
+      a,
+      dsql`select followers, net from followers_daily(${acc}::uuid, ${at(24).toISOString()}::timestamptz, ${at(48).toISOString()}::timestamptz)`,
+    )
+    expect(daily.map((r) => [r.followers, r.net])).toEqual([[1010, 10]])
+  })
+})
