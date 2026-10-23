@@ -78,6 +78,16 @@ describe('summarizeResults', () => {
   })
 })
 
+describe('summarizeResults: amostra pequena', () => {
+  it('grupo com menos de 3 cards vai depois dos outros, mesmo com mediana maior', () => {
+    const rows = [
+      row({ source_type: 'research', outlier_score: 6 }),
+      ...[1, 1.2, 1.5].map((o) => row({ source_type: 'free', outlier_score: o })),
+    ]
+    expect(summarizeResults(rows).by_source.map((g) => g.key)).toEqual(['free', 'research'])
+  })
+})
+
 describe('getPipelineResults', () => {
   beforeAll(async () => {
     sql = createSql(databaseUrl)

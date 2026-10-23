@@ -101,7 +101,7 @@ const toBrief = (b: ContentBrief) => ({
   body: b.body,
   period_days: b.periodDays,
   created_at: toSaoPauloIso(b.createdAt)!,
-  automatic: b.originDetail === WEEKLY_BRIEF_DETAIL,
+  automatic: b.origin === 'automation' && b.originDetail === WEEKLY_BRIEF_DETAIL,
 })
 
 const WEEKLY_BRIEF_DETAIL = 'weekly_brief'

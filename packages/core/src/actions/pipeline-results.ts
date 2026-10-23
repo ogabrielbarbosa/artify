@@ -171,7 +171,8 @@ function groups(rows: Measured[], keysOf: (r: Measured) => [string, string][]): 
         best: { card_id: best.card_id, title: best.title, outlier_score: best.outlier_score },
       }
     })
-    .sort((x, y) => y.median_outlier - x.median_outlier || y.n - x.n)
+    // Amostra pequena (menos de 3) nunca é o melhor grupo: vai depois das outras.
+    .sort((x, y) => Number(x.small) - Number(y.small) || y.median_outlier - x.median_outlier || y.n - x.n)
 }
 
 /**

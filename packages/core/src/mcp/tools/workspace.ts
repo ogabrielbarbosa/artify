@@ -198,6 +198,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       .selectDistinctOn([schema.contentBrief.platform], {
         platform: schema.contentBrief.platform,
         createdAt: schema.contentBrief.createdAt,
+        origin: schema.contentBrief.origin,
         originDetail: schema.contentBrief.originDetail,
       })
       .from(schema.contentBrief)
@@ -273,7 +274,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       content_briefs: briefs.map((b) => ({
         platform: b.platform,
         created_at: toSaoPauloIso(b.createdAt)!,
-        automatic: b.originDetail === 'weekly_brief',
+        automatic: b.origin === 'automation' && b.originDetail === 'weekly_brief',
       })),
       stale_cards: {
         count: staleCount?.n ?? 0,

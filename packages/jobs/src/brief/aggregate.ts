@@ -103,7 +103,8 @@ function groupBy(posts: BriefPost[], keyOf: (p: BriefPost) => string | null): Br
   })
 }
 
-const byMedian = (a: BriefGroup, b: BriefGroup) => b.medianOutlier - a.medianOutlier || b.n - a.n
+/** Amostra pequena (menos de 3) nunca é o melhor grupo: vai depois das outras. */
+const byMedian = (a: BriefGroup, b: BriefGroup) => Number(a.small) - Number(b.small) || b.medianOutlier - a.medianOutlier || b.n - a.n
 
 /** Agregados do brief, puros: a seleção e os filtros já foram feitos em SQL. */
 export function aggregateBrief(input: BriefInput): BriefAggregates {

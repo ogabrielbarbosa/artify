@@ -340,7 +340,7 @@ describe('stale_cards e brief automático', () => {
     const u = await user('Briefs')
     await adminSql`
       insert into public.content_brief (company_id, platform, body, origin, origin_detail)
-      values (${u.companyId}, 'instagram', 'auto', 'automation', 'weekly_brief'), (${u.companyId}, 'linkedin', 'manual', 'mcp', 'Claude')`
+      values (${u.companyId}, 'instagram', 'auto', 'automation', 'weekly_brief'), (${u.companyId}, 'linkedin', 'manual', 'mcp', 'weekly_brief')`
     const data = await getWorkspace(deps, ctxOf(u))
     expect(data.content_briefs.map((b) => [b.platform, b.automatic])).toEqual([
       ['instagram', true],

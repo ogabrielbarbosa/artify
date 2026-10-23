@@ -104,6 +104,20 @@ describe('renderBrief', () => {
   })
 })
 
+describe('renderBrief: texto que vem de fora não quebra o markdown', () => {
+  it('legenda com quebra de linha e | vira uma linha só; chave de grupo com | é escapada', () => {
+    const posts = samplePosts().map((p, i) =>
+      i === 0 ? { ...p, outlierScore: 9, spokenHook: null, caption: '# Linha 1\nLinha 2 | x', topic: 'a|b' } : p,
+    )
+    const a = agg(posts)
+    const md = renderBrief('linkedin', a, { ...DRAFT, hooks: 'um\n\ndois' }, NOW)
+    expect(md).toContain('← "# Linha 1 Linha 2 \\| x"')
+    expect(md).toContain('- **Hooks que mais rendem:** um dois')
+    expect(md).toContain('| Tema | a\\|b |')
+    expect(md).not.toMatch(/^# Linha/m)
+  })
+})
+
 describe('cleanDraft', () => {
   it('tira refs inventados, derruba modelo sem ref e corta em 5 e 3', () => {
     const a = agg()

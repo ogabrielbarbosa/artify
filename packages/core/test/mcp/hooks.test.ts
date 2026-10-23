@@ -93,7 +93,7 @@ describe('content brief', () => {
     await adminSql`
       insert into public.content_brief (company_id, platform, body, origin, origin_detail, created_at)
       values (${x.companyId}, 'instagram', 'auto', 'automation', 'weekly_brief', '2026-10-26T08:00:00-03:00'),
-             (${x.companyId}, 'linkedin', 'manual', 'mcp', 'Claude', '2026-10-22T10:00:00-03:00')`
+             (${x.companyId}, 'linkedin', 'manual', 'mcp', 'weekly_brief', '2026-10-22T10:00:00-03:00')`
     const res = await makeCaller(sql)('get_content_brief', {}, x)
     const briefs = (res.structuredContent as any).briefs as any[]
     expect(briefs.map((b) => [b.platform, b.automatic])).toEqual([

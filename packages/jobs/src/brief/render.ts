@@ -18,6 +18,10 @@ const DIMENSION_LABEL: Record<BriefDimension, string> = {
 }
 
 const nf = new Intl.NumberFormat('pt-BR')
+/** Texto de fora (legenda, Gemini) numa linha só: quebra de linha não abre título nem lista nova. */
+const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim()
+/** Célula da tabela de evidência: uma linha e `|` escapado. */
+const cell = (t: string) => oneLine(t).replaceAll('|', '\\|')
 const mult = (x: number) => `${x.toFixed(1).replace('.', ',')}×`
 
 /** "segunda 26/10/2026" no fuso de São Paulo. */
@@ -45,25 +49,25 @@ export function renderBrief(platform: Platform, agg: BriefAggregates, draft: Wee
 
   const templates = draft.hook_templates.flatMap((t) => {
     const r = byRef.get(t.ref)
-    return r ? [`- "${t.template}" ← "${hookOf(r.post) ?? '(sem hook)'}" (${postCite(r.post)})`] : []
+    return r ? [`- "${oneLine(t.template)}" ← "${cell(hookOf(r.post) ?? '(sem hook)')}" (${postCite(r.post)})`] : []
   })
   const recs = draft.recommendations.map((rec, i) => {
     const cites = rec.refs.flatMap((ref) => {
       const r = byRef.get(ref)
       return r ? [`${mult(r.post.outlierScore)} ${r.post.url ?? `id ${r.post.postId}`}`] : []
     })
-    return `${i + 1}. ${rec.text}${cites.length ? ` (posts: ${cites.join('; ')})` : ''}`
+    return `${i + 1}. ${oneLine(rec.text)}${cites.length ? ` (posts: ${cites.join('; ')})` : ''}`
   })
 
   const top = [
     `## Brief para roteiro — ${NETWORK[platform]}`,
     `_Automático, ${dayLabel(now)} · ${o.posts} posts de ${BRIEF_WINDOW_DAYS} dias${left} · ${metric} · ${o.hits} acertos (≥2×)_`,
     '',
-    `- **Hooks que mais rendem:** ${draft.hooks}`,
-    `- **Formato visual:** ${draft.visual_format}`,
-    `- **Duração ideal:** ${draft.duration}`,
-    `- **Temas fortes:** ${draft.topics}`,
-    `- **Evitar:** ${draft.avoid}`,
+    `- **Hooks que mais rendem:** ${oneLine(draft.hooks)}`,
+    `- **Formato visual:** ${oneLine(draft.visual_format)}`,
+    `- **Duração ideal:** ${oneLine(draft.duration)}`,
+    `- **Temas fortes:** ${oneLine(draft.topics)}`,
+    `- **Evitar:** ${oneLine(draft.avoid)}`,
     '',
     '### Modelos de hook',
     ...(templates.length ? templates : ['- (nenhum modelo com post de apoio)']),
@@ -79,10 +83,10 @@ export function renderBrief(platform: Platform, agg: BriefAggregates, draft: Wee
   const rows = DIMENSIONS.flatMap((d) =>
     agg.dimensions[d].map(
       (g) =>
-        `| ${DIMENSION_LABEL[d]} | ${d === 'duration' ? `${g.key} s` : g.key} | ${g.n}${g.small ? ' ⚠' : ''} | ${mult(g.medianOutlier)} | ${g.hits} de ${g.n} |`,
+        `| ${DIMENSION_LABEL[d]} | ${d === 'duration' ? `${g.key} s` : cell(g.key)} | ${g.n}${g.small ? ' ⚠' : ''} | ${mult(g.medianOutlier)} | ${g.hits} de ${g.n} |`,
     ),
   )
-  const footer = `\n\n_⚠ = menos de 3 posts: não é padrão._${draft.caveat ? ` ${draft.caveat}` : ''}`
+  const footer = `\n\n_⚠ = menos de 3 posts: não é padrão._${draft.caveat ? ` ${oneLine(draft.caveat)}` : ''}`
 
   // Acima do teto, a evidência perde linhas do fim para o começo; o topo nunca é cortado.
   let kept = rows.length

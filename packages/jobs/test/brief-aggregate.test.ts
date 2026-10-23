@@ -108,6 +108,16 @@ describe('aggregateBrief', () => {
   })
 })
 
+describe('amostra pequena nunca vem primeiro', () => {
+  it('grupo com menos de 3 posts vai depois dos outros, mesmo com mediana maior', () => {
+    const posts = [
+      post({ hookStructure: 'Raro', outlierScore: 6 }),
+      ...[1, 1.2, 1.5].map((o) => post({ hookStructure: 'Comum', outlierScore: o })),
+    ]
+    expect(aggregateBrief({ posts, maturingCount: 0 }).dimensions.hook_structure.map((g) => g.key)).toEqual(['Comum', 'Raro'])
+  })
+})
+
 describe('briefFingerprint', () => {
   it('estável à ordem; muda com outlier e modelo', () => {
     const a = post({ outlierScore: 2.004 })
