@@ -73,6 +73,7 @@ import { useResearchIdea } from '@/lib/queries/research'
 import { useWorkspace } from '@/lib/workspace'
 import { SourceLink } from '@/components/library/ResearchIdeaCard'
 import { AdaptDialog } from './AdaptDialog'
+import { MediaSection } from './MediaSection'
 import { CarouselFields, DocumentFields } from './CarouselFields'
 import { ImageFields } from './ImageFields'
 import { TextFields } from './TextFields'
@@ -254,6 +255,7 @@ function EditorBody({
 }) {
   const { toast } = useToast()
   const router = useRouter()
+  const { companyId } = useWorkspace()
   const create = useCreateCard()
   const update = useUpdateCard()
   const del = useDeleteCard()
@@ -675,6 +677,8 @@ function EditorBody({
         {format === 'document' && <DocumentFields content={content as DocumentContent} onChange={changeContent} />}
         {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
         {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}
+
+        {savedId && <MediaSection companyId={companyId} cardId={savedId} platform={platform} format={format} />}
       </div>
 
       <footer className="flex h-16 shrink-0 items-center gap-3 border-t border-border bg-surface px-4 md:px-6">
