@@ -1,5 +1,5 @@
 import type { Sql } from '@repo/db'
-import { avatarToPng, type Brand } from '@repo/render'
+import type { Brand } from '@repo/render/hash'
 import type { AvatarStore } from '../avatars.js'
 
 /**
@@ -19,6 +19,7 @@ export async function loadBrand(
   let avatarPng: Uint8Array | null = null
   if (acc?.avatar_path) {
     const raw = await deps.avatars.read(acc.avatar_path)
+    const { avatarToPng } = await import('@repo/render')
     avatarPng = raw ? await avatarToPng(raw) : null
     if (!avatarPng) console.warn(`render_carousel: foto da conta não carregou (${acc.avatar_path}); usando iniciais`)
   }

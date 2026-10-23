@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import {
   DEFAULT_STYLE,
-  jpegsToPdf,
   renderContentProblem,
   renderHash,
-  renderSlideSvgs,
-  svgToJpeg,
   type CarouselStyle,
   type CarouselTemplate,
-} from '@repo/render'
+} from '@repo/render/hash'
 import type { JobDeps } from '../deps.js'
 import { loadBrand } from '../render/brand.js'
 import { renderableFormat, SlideContent } from '../render/content.js'
@@ -65,6 +62,9 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
   await markJobRunning(sql, jobId)
   await sql`update public.job set total = ${slides.length}, progress = 0 where id = ${jobId}`
   const brand = await loadBrand(deps, companyId, card.platform)
+  // satori/sharp só carregam aqui: o MCP na Vercel importa `@repo/jobs` só
+  // para enfileirar e não leva o `hb.wasm` do harfbuzz no pacote da função.
+  const { renderSlideSvgs, svgToJpeg, jpegsToPdf } = await import('@repo/render')
   const { svgs, warnings } = await renderSlideSvgs({ template, style, brand, slides, cta })
 
   const renderId = randomUUID()
