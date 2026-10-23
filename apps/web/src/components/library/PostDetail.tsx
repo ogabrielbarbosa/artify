@@ -15,12 +15,14 @@ import {
   useCreateCardFromSource,
   useDeletePosts,
   usePost,
+  usePostGrowth,
   usePostsRealtime,
   useReanalyzePosts,
   type PostDetailData,
 } from '@/lib/queries/posts'
 import { useWorkspace } from '@/lib/workspace'
 import { AnalysisSections } from './AnalysisSections'
+import { GrowthCurve } from './GrowthCurve'
 import { tabLabel } from './LibraryTabs'
 import { OutlierPanel } from './OutlierPanel'
 import { PostCover, PostIdentity } from './PostHeader'
@@ -164,6 +166,7 @@ export function PostDetail({ id }: { id: string }) {
   const { toast } = useToast()
   usePostsRealtime(companyId)
   const query = usePost(companyId, id)
+  const growth = usePostGrowth(companyId, id)
   const reanalyze = useReanalyzePosts()
   const del = useDeletePosts()
   const createFromSource = useCreateCardFromSource()
@@ -271,6 +274,7 @@ export function PostDetail({ id }: { id: string }) {
                 <PostMetrics post={post} />
                 <OutlierPanel post={post} />
                 <SnapshotChart snapshots={post.snapshots} />
+                {!growth.isError && <GrowthCurve points={growth.data} />}
               </div>
             ) : (
               <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -283,6 +287,7 @@ export function PostDetail({ id }: { id: string }) {
                   <PostMetrics post={post} />
                   <OutlierPanel post={post} />
                   <SnapshotChart snapshots={post.snapshots} />
+                  {!growth.isError && <GrowthCurve points={growth.data} />}
                 </div>
               </div>
             )}

@@ -664,6 +664,11 @@ isOneToOne: false
               "comments": number,"followers_now": number,"followers_start": number,"likes": number,"posts": number,"prev_comments": number,"prev_likes": number,"prev_shares": number,"prev_views": number,"shares": number,"views": number
             }[]
                            },
+"followers_daily":
+{ Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
+              "day": string,"days_since_previous": number,"followers": number,"net": number,"platform": Database["public"]['Enums']["platform"]
+            }[]
+                           },
 "followers_series":
 { Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {
               "day": string,"followers": number,"platform": Database["public"]['Enums']["platform"]
@@ -698,11 +703,27 @@ isOneToOne: false
 "log_admin_access":
 { Args: { "p_action": string,"p_company_id": string }; Returns: undefined
                            },
+"post_growth":
+{ Args: { "p_post_ids": string[] }; Returns: {
+              "captured_at": string,"comments": number,"day": number,"likes": number,"post_id": string,"reached": boolean,"shares": number,"value": number,"views": number
+            }[]
+                           },
+"post_growth_baseline":
+{ Args: { "p_post_id": string }; Returns: {
+              "baseline_median": number,"day": number,"posts": number
+            }[]
+                           },
+"post_growth_tolerance":
+{ Args: { "p_day": number }; Returns: unknown
+                           },
 "post_media_kind":
 { Args: { "p_format": Database["public"]['Enums']["post_format"],"p_platform": Database["public"]['Enums']["platform"] }; Returns: string
                            },
 "post_score_metric":
 { Args: { "p_comments": number,"p_likes": number,"p_platform": Database["public"]['Enums']["platform"],"p_shares": number,"p_views": number }; Returns: number
+                           },
+"post_value_at_day":
+{ Args: { "p_day": number,"p_post_id": string }; Returns: number
                            },
 "posting_heatmap":
 { Args: { "p_account_id": string,"p_from": string,"p_platform"?: Database["public"]['Enums']["platform"],"p_to": string }; Returns: {

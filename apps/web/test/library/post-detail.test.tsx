@@ -23,7 +23,11 @@ vi.mock('../../src/components/library/SnapshotChart', () => ({
 }))
 
 type Row = Record<string, unknown>
-const db = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, filters: [] as [string, string, unknown][] }))
+const db = vi.hoisted(() => ({
+  tables: {} as Record<string, Row[]>,
+  filters: [] as [string, string, unknown][],
+  rpc: {} as Record<string, Row[]>,
+}))
 
 vi.mock('../../src/lib/supabase-browser', () => {
   function builder(table: string) {
@@ -55,6 +59,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
         refreshSession: async () => ({ data: { session: null }, error: new Error('no') }),
       },
       from: (table: string) => builder(table),
+      rpc: async (name: string) => ({ data: db.rpc[name] ?? [], error: null }),
       channel: () => channel,
       removeChannel: async () => {},
     }),
@@ -171,6 +176,7 @@ beforeEach(() => {
   setActingCompany(null)
   db.tables = { post_with_score: [], post: [], job: [] }
   db.filters = []
+  db.rpc = {}
   nav.push.mockReset()
   nav.replace.mockReset()
   nav.notFound.mockClear()
@@ -196,6 +202,23 @@ async function renderDetail(row: Row) {
 }
 
 describe('Detalhe do post', () => {
+  it('mostra a curva de crescimento contra a conta', async () => {
+    db.rpc.post_growth = [1, 3, 7, 14, 28].map((day) => ({
+      post_id: POST_ID,
+      day,
+      reached: day <= 7,
+      captured_at: day === 1 ? '2026-10-08T07:00:00Z' : null,
+      value: day === 1 ? 12_300 : null,
+    }))
+    db.rpc.post_growth_baseline = [{ day: 1, baseline_median: 6150, posts: 5 }]
+    await renderDetail(post())
+    const region = await screen.findByRole('region', { name: 'Curva de crescimento' })
+    expect(await within(region).findByText('12,3 mil')).toBeInTheDocument()
+    expect(within(region).getByText('2x')).toBeInTheDocument()
+    expect(within(region).getAllByText('sem coleta')).toHaveLength(2)
+    expect(within(region).getAllByText('ainda não')).toHaveLength(2)
+  })
+
   it('reel mostra transcrição com copiar e seções de hook visual e áudio', async () => {
     const user = await renderDetail(post())
     expect(screen.getByRole('heading', { name: 'Transcrição' })).toBeInTheDocument()

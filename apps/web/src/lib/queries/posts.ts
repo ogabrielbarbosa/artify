@@ -377,6 +377,72 @@ export function usePost(companyId: string, id: string): UseQueryResult<PostDetai
   })
 }
 
+/** Marcos da curva do post, em dias (espelho do `GROWTH_DAYS` do core e do SQL). */
+export const GROWTH_DAYS = [1, 3, 7, 14, 28] as const
+/** Por que o ponto é nulo: idade não alcançada, sem coleta na faixa do marco ou snapshot sem a métrica. */
+export type GrowthMissing = 'not_reached' | 'no_snapshot' | 'metric_null'
+export type PostGrowthPoint = {
+  day: number
+  value: number | null
+  missing: GrowthMissing | null
+  /** Mediana da conta no mesmo marco; nula com menos de 5 posts anteriores com o marco. */
+  baseline_median: number | null
+  baseline_posts: number
+  /** `value / baseline_median`, 2 casas; nula sem base ou com base 0. */
+  ratio: number | null
+}
+
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))
+
+/** Junta `post_growth` e `post_growth_baseline` por marco, na ordem de `GROWTH_DAYS` (mesma regra do core). */
+export function toGrowthPoints(growth: Record<string, unknown>[], baseline: Record<string, unknown>[]): PostGrowthPoint[] {
+  const byDay = new Map(growth.map((g) => [Number(g.day), g]))
+  const baseByDay = new Map(baseline.map((b) => [Number(b.day), b]))
+  if (byDay.size === 0) return []
+  return GROWTH_DAYS.map((day) => {
+    const g = byDay.get(day)
+    const b = baseByDay.get(day)
+    const value = numOrNull(g?.value)
+    const median = numOrNull(b?.baseline_median)
+    const missing: GrowthMissing | null = !g?.reached
+      ? 'not_reached'
+      : g.captured_at === null || g.captured_at === undefined
+        ? 'no_snapshot'
+        : value === null
+          ? 'metric_null'
+          : null
+    return {
+      day,
+      value,
+      missing,
+      baseline_median: median,
+      baseline_posts: Number(b?.posts ?? 0),
+      ratio: value === null || median === null || median === 0 ? null : Math.round((value / median) * 100) / 100,
+    }
+  })
+}
+
+/** Curva do post em 1/3/7/14/28 dias contra a conta; sob `postsKey` (o Realtime de `post` recarrega). */
+export function usePostGrowth(companyId: string, postId: string): UseQueryResult<PostGrowthPoint[]> {
+  return useQuery({
+    queryKey: [...postsKey(companyId), 'growth', postId],
+    queryFn: async () => {
+      const supabase = getSupabaseBrowser()
+      const [growth, baseline] = await Promise.all([
+        supabase.rpc('post_growth', { p_post_ids: [postId] }),
+        supabase.rpc('post_growth_baseline', { p_post_id: postId }),
+      ])
+      if (growth.error) throw growth.error
+      if (baseline.error) throw baseline.error
+      return toGrowthPoints(
+        (growth.data ?? []) as unknown as Record<string, unknown>[],
+        (baseline.data ?? []) as unknown as Record<string, unknown>[],
+      )
+    },
+    enabled: Boolean(companyId && UUID.test(postId)),
+  })
+}
+
 /** Job de um link em análise (o card provisório). */
 export type TrackedJob = {
   id: string
