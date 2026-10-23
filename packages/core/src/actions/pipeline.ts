@@ -13,6 +13,20 @@ type CardPatch = Partial<typeof schema.pipelineCard.$inferInsert>
 const card = schema.pipelineCard
 /** Máximo de cards por `createPipelineCards` (o schema da tool usa o mesmo). */
 export const MAX_BATCH = 10
+/** Publicação agendada: de agora + 2 min a + 90 dias (vale para agendar e para mudar a data de um agendado). */
+export const SCHEDULE_MIN_AHEAD_MS = 2 * 60_000
+export const SCHEDULE_MAX_AHEAD_DAYS = 90
+
+/** Data de um card agendado fora da janela → `invalid_body`. */
+export function assertScheduleWindow(when: Date, now = Date.now()): void {
+  if (when.getTime() < now + SCHEDULE_MIN_AHEAD_MS) {
+    throw new ActionError('invalid_body', 'agende para daqui a pelo menos 2 minutos (ou cancele o agendamento; no MCP, use schedule_publication)')
+  }
+  if (when.getTime() > now + SCHEDULE_MAX_AHEAD_DAYS * 86_400_000) {
+    throw new ActionError('invalid_body', `agende para no máximo ${SCHEDULE_MAX_AHEAD_DAYS} dias (no MCP, use schedule_publication)`)
+  }
+}
+
 /** Máximo de caracteres de `research` (também vale para o texto após um append). */
 export const MAX_RESEARCH = 50_000
 /** Separador entre blocos de pesquisa acrescentados por `appendResearch`. */
@@ -295,6 +309,8 @@ export async function updatePipelineCard(
     if (plannedFor === null && current.publishStatus === 'scheduled') {
       throw new ActionError('invalid_body', 'cancele o agendamento antes de tirar a data')
     }
+    // Agendado: a data nova é o horário em que o worker publica; mesma janela do `schedulePublication`.
+    if (plannedFor instanceof Date && current.publishStatus === 'scheduled') assertScheduleWindow(plannedFor)
 
     const patch: CardPatch = {}
     if (a.title !== undefined) patch.title = cleanTitle(a.title)

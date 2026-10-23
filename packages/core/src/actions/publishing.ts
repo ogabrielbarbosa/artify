@@ -3,11 +3,17 @@ import { schema, withUser, type Platform, type Tx } from '@repo/db'
 import { checkPublishable, type PublishPlatform } from '@repo/db/publishing'
 import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, originOf, type ActionDeps } from './deps.js'
-import { lockCard, parsePlannedFor, type PipelineCardRow } from './pipeline.js'
+import {
+  assertScheduleWindow,
+  lockCard,
+  parsePlannedFor,
+  SCHEDULE_MAX_AHEAD_DAYS,
+  SCHEDULE_MIN_AHEAD_MS,
+  type PipelineCardRow,
+} from './pipeline.js'
 
-/** Agendar a partir de agora + 2 min e até 90 dias. */
-export const SCHEDULE_MIN_AHEAD_MS = 2 * 60_000
-export const SCHEDULE_MAX_AHEAD_DAYS = 90
+export { SCHEDULE_MAX_AHEAD_DAYS, SCHEDULE_MIN_AHEAD_MS }
+
 
 const NETWORK = { instagram: 'Instagram', linkedin: 'LinkedIn' } as const
 const UNCONFIRMED =
@@ -117,11 +123,7 @@ export async function schedulePublication(
     if (r.card.publishStatus === 'published') throw new ActionError('conflict', 'o card já foi publicado')
     const when = given ?? r.card.plannedFor
     if (!when) throw new ActionError('invalid_body', 'informe a data e a hora de publicação (plannedFor)')
-    const now = Date.now()
-    if (when.getTime() < now + SCHEDULE_MIN_AHEAD_MS) throw new ActionError('invalid_body', 'agende para daqui a pelo menos 2 minutos')
-    if (when.getTime() > now + SCHEDULE_MAX_AHEAD_DAYS * 86_400_000) {
-      throw new ActionError('invalid_body', `agende para no máximo ${SCHEDULE_MAX_AHEAD_DAYS} dias`)
-    }
+    assertScheduleWindow(when)
     assertPublishable(r)
     const w = [...r.check.warnings]
     const exp = r.connection?.expiresAt

@@ -201,4 +201,26 @@ describe('travas do card', () => {
     const ok = await updatePipelineCard(deps(), ctxOf(s.u), s.cardId, { title: 'Novo título' })
     expect(ok.publishStatus).toBe('scheduled')
   })
+
+  it('agendado: mudar a data respeita de 2 min a 90 dias', async () => {
+    const s = await setup()
+    await schedulePublication(deps(), ctxOf(s.u), s.cardId, { plannedFor: inHours(2) })
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+    for (const when of [at(-60_000), at(30_000), at(91 * 86_400_000)]) {
+      const err = (await updatePipelineCard(deps(), ctxOf(s.u), s.cardId, { plannedFor: when }).catch((e) => e)) as ActionError
+      expect(err.code).toBe('invalid_body')
+      expect(err.detail).toMatch(/schedule_publication|agende/)
+    }
+    const [before] = await adminSql`select planned_for from pipeline_card where id = ${s.cardId}`
+    const moved = await updatePipelineCard(deps(), ctxOf(s.u), s.cardId, { plannedFor: inHours(5) })
+    expect(moved.plannedFor!.getTime()).toBeGreaterThan(new Date(before!.planned_for).getTime())
+    expect(moved.publishStatus).toBe('scheduled')
+  })
+
+  it('não agendado: a data do calendário continua livre (passado inclusive)', async () => {
+    const s = await setup()
+    const past = new Date(Date.now() - 86_400_000).toISOString()
+    const r = await updatePipelineCard(deps(), ctxOf(s.u), s.cardId, { plannedFor: past })
+    expect(r.plannedFor!.toISOString()).toBe(past)
+  })
 })
