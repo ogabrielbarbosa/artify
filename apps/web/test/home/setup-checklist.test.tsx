@@ -12,6 +12,8 @@ const sb = vi.hoisted(() => ({
   grants: [] as Row[],
   audit: [] as Row[],
   actingAsAdmin: false,
+  listGrants: 0,
+  audits: 0,
 }))
 vi.mock('../../src/lib/supabase-browser', () => {
   function builder(table: string) {
@@ -27,7 +29,10 @@ vi.mock('../../src/lib/supabase-browser', () => {
           return Promise.resolve(
             sb.connectionsError ? { data: null, error: sb.connectionsError } : { data: sb.connections, error: null },
           ).then(resolve)
-        if (table === 'mcp_audit_log') return Promise.resolve({ data: sb.audit, error: null }).then(resolve)
+        if (table === 'mcp_audit_log') {
+          sb.audits += 1
+          return Promise.resolve({ data: sb.audit, error: null }).then(resolve)
+        }
         return Promise.resolve({ data: [], error: null }).then(resolve)
       },
     }
@@ -35,7 +40,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
   return {
     getSupabaseBrowser: () => ({
-      auth: { oauth: { listGrants: async () => ({ data: sb.grants, error: null }) } },
+      auth: { oauth: { listGrants: async () => ((sb.listGrants += 1), { data: sb.grants, error: null }) } },
       from: builder,
     }),
   }
@@ -75,6 +80,8 @@ beforeEach(() => {
   sb.grants = []
   sb.audit = []
   sb.actingAsAdmin = false
+  sb.listGrants = 0
+  sb.audits = 0
   localStorage.clear()
 })
 afterEach(() => vi.restoreAllMocks())
@@ -145,4 +152,18 @@ describe('SetupChecklist', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('escondido (superadmin ou fechado): não consulta o Auth nem a auditoria', async () => {
+    sb.actingAsAdmin = true
+    const first = renderChecklist()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(sb.listGrants + sb.audits).toBe(0)
+    first.unmount()
+    sb.actingAsAdmin = false
+    localStorage.setItem(KEY, '1')
+    renderChecklist()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(sb.listGrants + sb.audits).toBe(0)
+  })
 })
+

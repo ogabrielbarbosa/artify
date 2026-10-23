@@ -83,7 +83,11 @@ export const assistantStatusKey = (userId: string) => ['assistant-status', userI
  * Assistente conectado? Concessão OAuth (`listGrants`) e a primeira linha da pessoa no `mcp_audit_log`
  * (`profile_id`: a concessão é da pessoa). Consulta a cada 5 s até a primeira chamada chegar.
  */
-export function useAssistantStatus(userId: string): UseQueryResult<AssistantStatus> {
+export function useAssistantStatus(
+  userId: string,
+  opts: { enabled?: boolean; poll?: boolean } = {},
+): UseQueryResult<AssistantStatus> {
+  const { enabled = true, poll = true } = opts
   return useQuery({
     queryKey: assistantStatusKey(userId),
     queryFn: async (): Promise<AssistantStatus> => {
@@ -101,7 +105,8 @@ export function useAssistantStatus(userId: string): UseQueryResult<AssistantStat
       if (error) throw error
       return (data ?? []).length > 0 ? { state: 'authorized' } : { state: 'waiting' }
     },
-    enabled: Boolean(userId),
-    refetchInterval: (q) => (q.state.data?.state === 'connected' ? false : 5000),
+    enabled: Boolean(userId) && enabled,
+    // Só o passo 8 do onboarding espera a primeira chamada; a home lê uma vez.
+    refetchInterval: (q) => (poll && q.state.data?.state !== 'connected' ? 5000 : false),
   })
 }

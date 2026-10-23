@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import {
@@ -109,11 +109,34 @@ export async function updateBusinessProfile(
  * `updated_at`/`updated_by`, que são da pessoa) e enfileira o job `voice_guide` forçado.
  */
 export async function regenerateVoiceGuide(deps: ActionDeps, ctx: RequestContext): Promise<{ jobId: string }> {
-  await withUser(deps.sql, ctx.userId, (tx) =>
-    tx
+  const running = await withUser(deps.sql, ctx.userId, async (tx) => {
+    // Já há um guia sendo gerado: devolve o mesmo job (o envio repetido seria descartado pela fila e o
+    // job novo ficaria `queued` para sempre).
+    const [active] = await tx
+      .select({ id: schema.job.id })
+      .from(schema.job)
+      .where(
+        and(
+          eq(schema.job.companyId, ctx.companyId),
+          eq(schema.job.kind, 'voice_guide'),
+          inArray(schema.job.status, ['queued', 'running']),
+        ),
+      )
+      .orderBy(desc(schema.job.createdAt))
+      .limit(1)
+    if (active) return active.id
+    // Fonte `auto` só com texto: sem guia ela fica nula (nada de "automático" sem guia).
+    await tx
       .insert(schema.businessProfile)
-      .values({ companyId: ctx.companyId, voiceGuideSource: 'auto' })
-      .onConflictDoUpdate({ target: schema.businessProfile.companyId, set: { voiceGuideSource: 'auto' } }),
-  )
+      .values({ companyId: ctx.companyId })
+      .onConflictDoUpdate({
+        target: schema.businessProfile.companyId,
+        set: {
+          voiceGuideSource: sql`case when ${schema.businessProfile.voiceGuide} is null then null else 'auto' end`,
+        },
+      })
+    return null
+  })
+  if (running) return { jobId: running }
   return deps.jobs.enqueueVoiceGuide({ companyId: ctx.companyId, ...originOf(ctx) })
 }

@@ -159,6 +159,17 @@ describe('business profile actions', () => {
     const jobs = { enqueueVoiceGuide: async () => ({ jobId: 'j' }) } as unknown as JobsPort
     await regenerateVoiceGuide({ sql, jobs }, ctxOf(u))
     const [row] = await adminSql`select voice_guide_source, voice_guide from business_profile where company_id = ${u.companyId}`
-    expect(row).toMatchObject({ voice_guide_source: 'auto', voice_guide: null })
+    // Sem guia, a fonte fica nula (o resumo do workspace não diz "automático" sem texto).
+    expect(row).toMatchObject({ voice_guide_source: null, voice_guide: null })
+  })
+
+  it('regenerateVoiceGuide com um voice_guide já na fila ou rodando devolve o mesmo job, sem outro', async () => {
+    const u = await user()
+    const [existing] = await adminSql<{ id: string }[]>`
+      insert into job (company_id, kind, origin, status) values (${u.companyId}, 'voice_guide', 'web', 'running') returning id`
+    let calls = 0
+    const jobs = { enqueueVoiceGuide: async () => (calls++, { jobId: 'novo' }) } as unknown as JobsPort
+    expect(await regenerateVoiceGuide({ sql, jobs }, ctxOf(u))).toEqual({ jobId: existing!.id })
+    expect(calls).toBe(0)
   })
 })

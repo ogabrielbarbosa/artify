@@ -1,6 +1,6 @@
 import { EMPTY_BUSINESS_PROFILE } from '@repo/core/business-profile'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -60,13 +60,14 @@ vi.mock('../../src/lib/workspace', () => ({
 
 import { VoiceGuideSection } from '../../src/components/business/BusinessSections'
 import { ToastProvider } from '../../src/components/ui'
+import { activeJobsKey } from '../../src/lib/queries/jobs'
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 function renderSection() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
   render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
@@ -74,6 +75,7 @@ function renderSection() {
       </ToastProvider>
     </QueryClientProvider>,
   )
+  return qc
 }
 
 const calls = (suffix: string) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith(suffix))
@@ -163,4 +165,17 @@ describe('Guia de voz', () => {
     await waitFor(() => expect(calls('/v1/business-profile')).toHaveLength(2))
     expect(JSON.parse(String(calls('/v1/business-profile')[1]![1]?.body))).toEqual({ voice_guide: null })
   })
+
+  it('quando o job sai da fila, relê o guia (texto novo) e o último job (falhou)', async () => {
+    db.profile = guide({ voice_guide: 'antigo', voice_guide_source: 'auto', voice_guide_updated_at: '2026-10-20T15:00:00Z' })
+    db.activeJobs = [{ id: 'j', kind: 'voice_guide', status: 'running', progress: 0, total: null, account_id: null, created_at: '2026-10-23T15:00:00Z', account: null }]
+    const qc = renderSection()
+    expect(await screen.findByText('Gerando a partir dos seus posts…')).toBeInTheDocument()
+    db.profile = guide({ voice_guide: 'novo guia', voice_guide_source: 'auto', voice_guide_updated_at: '2026-10-23T16:00:00Z' })
+    db.activeJobs = []
+    act(() => qc.setQueryData(activeJobsKey('c-1'), []))
+    expect(await screen.findByText('Gerado dos seus posts em 23/10')).toBeInTheDocument()
+    expect(screen.getByLabelText('Guia de voz')).toHaveValue('novo guia')
+  })
 })
+

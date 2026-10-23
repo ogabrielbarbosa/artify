@@ -400,7 +400,10 @@ function isMissingRelation(error: { code?: string; status?: number } | null): bo
  * Status das conexões oficiais da company. A view não está nos tipos gerados deste branch (é de D),
  * então a consulta vai por um client sem tipo. Por rede, `active` se alguma linha está ativa.
  */
-export function usePlatformConnections(companyId: string): UseQueryResult<ConnectionStatus> {
+export function usePlatformConnections(
+  companyId: string,
+  opts: { enabled?: boolean } = {},
+): UseQueryResult<ConnectionStatus> {
   return useQuery({
     queryKey: platformConnectionsKey(companyId),
     queryFn: async (): Promise<ConnectionStatus> => {
@@ -422,7 +425,7 @@ export function usePlatformConnections(companyId: string): UseQueryResult<Connec
       }
       return { state: 'ready', instagram: of('instagram'), linkedin: of('linkedin') }
     },
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && (opts.enabled ?? true),
     refetchOnWindowFocus: true,
     retry: false,
   })

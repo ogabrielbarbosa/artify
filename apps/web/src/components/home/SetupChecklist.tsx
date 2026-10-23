@@ -38,13 +38,14 @@ type Item = { label: string; href: string; done: boolean }
  */
 export function SetupChecklist() {
   const { companyId, userId, actingAsAdmin } = useWorkspace()
-  const profile = useBusinessProfile()
-  const assistant = useAssistantStatus(userId)
-  const networks = usePlatformConnections(companyId)
   const [dismissedIn, setDismissedIn] = useState<string | null>(null)
+  const hidden = actingAsAdmin || dismissedIn === companyId || readDismissed(companyId)
+  const profile = useBusinessProfile()
+  // Escondido não consulta o Auth nem a auditoria; visível, lê uma vez (sem polling na home).
+  const assistant = useAssistantStatus(userId, { enabled: !hidden, poll: false })
+  const networks = usePlatformConnections(companyId, { enabled: !hidden })
 
-  if (actingAsAdmin) return null
-  if (dismissedIn === companyId || readDismissed(companyId)) return null
+  if (hidden) return null
   if (!profile.data || assistant.isPending || networks.isPending) return null
 
   const items: Item[] = [

@@ -21,9 +21,12 @@ import {
   type BusinessProfile,
   type BusinessProfilePatch,
 } from '@repo/core/business-profile'
-import { useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Alert, Badge, Button, ChipGroup, ConfirmDialog, Input, ListInput, Skeleton, Textarea, useToast } from '@/components/ui'
 import {
+  businessProfileKey,
+  latestVoiceGuideJobKey,
   useBusinessProfile,
   useLatestVoiceGuideJob,
   useRegenerateVoiceGuide,
@@ -272,9 +275,20 @@ export function VoiceGuideSection() {
   const profile = useBusinessProfile()
   const { jobs } = useActiveJobs(companyId)
   const last = useLatestVoiceGuideJob(companyId)
+  const qc = useQueryClient()
+  const generating = jobs.some((j) => j.kind === 'voice_guide')
+  // O job saiu da fila (concluiu ou falhou): relê o guia e o último job, que o cache ainda tem de antes.
+  const wasGenerating = useRef(generating)
+  useEffect(() => {
+    if (wasGenerating.current && !generating) {
+      void qc.invalidateQueries({ queryKey: businessProfileKey(companyId) })
+      void qc.invalidateQueries({ queryKey: latestVoiceGuideJobKey(companyId) })
+    }
+    wasGenerating.current = generating
+  }, [generating, companyId, qc])
   if (!profile.data) return <Skeleton className="h-40 w-full" />
   const p = profile.data
-  const state: GuideState = jobs.some((j) => j.kind === 'voice_guide')
+  const state: GuideState = generating
     ? 'generating'
     : !p.voice_guide && last.data?.status === 'failed' && last.data.error === 'not_enough_posts'
       ? 'failed'
