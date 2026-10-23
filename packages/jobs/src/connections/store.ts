@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Platform, Sql } from '@repo/db'
 import { OfficialApiError, redactSecrets } from '@repo/integrations'
 import { ConnectionKeyError, decryptToken } from './crypto.js'
@@ -129,7 +130,7 @@ export async function disconnectConnection(
 /**
  * Deauthorize / exclusão de dados da Meta: revoga toda conexão com aquele
  * `app_scoped_user_id` (pode estar em mais de uma company). `data_deletion`
- * também apaga `username` e `display_name`.
+ * também anonimiza: tira @, nome, escopos, o app-scoped id e o id da conta.
  */
 export async function disconnectByAppScopedUser(
   sql: Sql,
@@ -141,8 +142,38 @@ export async function disconnectByAppScopedUser(
     set status = 'revoked', revoked_reason = ${a.reason}, revoked_at = coalesce(revoked_at, now()),
         token_ciphertext = null, refresh_token_ciphertext = null, token_key_id = null,
         username = case when ${wipe} then null else username end,
-        display_name = case when ${wipe} then null else display_name end
+        display_name = case when ${wipe} then null else display_name end,
+        scopes = case when ${wipe} then '{}'::text[] else scopes end,
+        external_user_id = case when ${wipe} then 'deleted:' || id::text else external_user_id end,
+        last_error = case when ${wipe} then null else last_error end,
+        app_scoped_user_id = case when ${wipe} then null else app_scoped_user_id end
     where platform = 'instagram' and app_scoped_user_id = ${a.appScopedUserId}
     returning id`
   return { disconnected: rows.length }
+}
+
+export type DataDeletion = { confirmationCode: string; status: 'pending' | 'completed'; connections: number; requestedAt: Date; completedAt: Date | null }
+
+/** Pedido de exclusão de dados da Meta: anonimiza as conexões e guarda o código e o status (a URL de status lê). */
+export async function recordDataDeletion(sql: Sql, a: { appScopedUserId: string }): Promise<DataDeletion> {
+  const { disconnected } = await disconnectByAppScopedUser(sql, { appScopedUserId: a.appScopedUserId, reason: 'data_deletion' })
+  const code = randomUUID()
+  await sql`
+    insert into public.data_deletion_request (confirmation_code, platform, connections, status, completed_at)
+    values (${code}, 'instagram', ${disconnected}, 'completed', now())`
+  return (await getDataDeletion(sql, code))!
+}
+
+export async function getDataDeletion(sql: Sql, confirmationCode: string): Promise<DataDeletion | null> {
+  const [r] = await sql<{ confirmation_code: string; status: 'pending' | 'completed'; connections: number; requested_at: string; completed_at: string | null }[]>`
+    select confirmation_code, status, connections, requested_at, completed_at
+    from public.data_deletion_request where confirmation_code = ${confirmationCode}`
+  if (!r) return null
+  return {
+    confirmationCode: r.confirmation_code,
+    status: r.status,
+    connections: r.connections,
+    requestedAt: new Date(r.requested_at),
+    completedAt: r.completed_at ? new Date(r.completed_at) : null,
+  }
 }

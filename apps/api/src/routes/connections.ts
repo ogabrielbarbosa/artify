@@ -14,7 +14,9 @@ import {
   completeConnection,
   ConnectionFlowError,
   disconnectByAppScopedUser,
+  getDataDeletion,
   OAuthStateError,
+  recordDataDeletion,
   peekConnectionState,
   signConnectionState,
   verifyConnectionState,
@@ -214,12 +216,32 @@ export function connectionRoutes(a: {
     return c.json({ ok: true })
   })
 
+  /**
+   * Exclusão de dados da Meta: anonimiza as conexões daquele app-scoped id e
+   * guarda o código; a URL devolvida é a de status, que a Meta e a pessoa consultam.
+   */
   app.post('/connections/instagram/data-deletion', async (c) => {
     if (!a.oauth?.metaAppSecret) return c.json({ error: 'not_configured' }, 503)
     const userId = await signedUser(c)
     if (!userId) return c.json({ error: 'invalid_body' }, 400)
-    await disconnectByAppScopedUser(a.sql, { appScopedUserId: userId, reason: 'data_deletion' })
-    return c.json({ url: `${firstWeb}/conectar/redes`, confirmation_code: randomUUID() })
+    const req = await recordDataDeletion(a.sql, { appScopedUserId: userId })
+    const apiOrigin = new URL(a.oauth.redirectUris.instagram ?? c.req.url).origin
+    return c.json({
+      url: `${apiOrigin}/v1/connections/instagram/data-deletion/${req.confirmationCode}`,
+      confirmation_code: req.confirmationCode,
+    })
+  })
+
+  app.get('/connections/instagram/data-deletion/:code', async (c) => {
+    const code = c.req.param('code')
+    const req = /^[A-Za-z0-9-]{1,64}$/.test(code) ? await getDataDeletion(a.sql, code) : null
+    if (!req) return c.json({ error: 'not_found' }, 404)
+    return c.json({
+      confirmation_code: req.confirmationCode,
+      status: req.status,
+      requested_at: req.requestedAt.toISOString(),
+      completed_at: req.completedAt?.toISOString() ?? null,
+    })
   })
 
   return app

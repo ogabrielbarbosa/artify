@@ -5,6 +5,8 @@ import { completeConnection, ConnectionFlowError, type ConnectionIdentity } from
 import {
   disconnectByAppScopedUser,
   disconnectConnection,
+  getDataDeletion,
+  recordDataDeletion,
   getConnectionToken,
   reportConnectionFailure,
 } from '../src/connections/store.js'
@@ -302,5 +304,28 @@ describe('disconnect', () => {
       disconnected: 2,
     })
     expect(await connRow(two.u.companyId)).toMatchObject({ status: 'revoked', revoked_reason: 'data_deletion', username: null })
+  })
+
+  it('exclusão de dados: anonimiza, guarda o código e o status responde', async () => {
+    const a = await setup()
+    const appId = `del-${Math.random()}`
+    const f = fakeConnections({
+      igOAuth: fakeInstagramOAuth({ exchangeCode: async () => ({ shortLivedToken: 's', appScopedUserId: appId, permissions: [] }) }),
+    })
+    await completeConnection(f.deps, { platform: 'instagram', companyId: a.u.companyId, userId: a.u.userId, code: 'c', resolveAccount: a.resolveAccount })
+    const req = await recordDataDeletion(f.deps.sql, { appScopedUserId: appId })
+    expect(req).toMatchObject({ connections: 1, status: 'completed' })
+    expect(req.confirmationCode).toMatch(/^[A-Za-z0-9-]{20,}$/)
+    expect(await connRow(a.u.companyId)).toMatchObject({
+      status: 'revoked',
+      revoked_reason: 'data_deletion',
+      username: null,
+      display_name: null,
+      app_scoped_user_id: null,
+      token_ciphertext: null,
+    })
+    expect((await connRow(a.u.companyId))!.scopes).toEqual([])
+    expect(await getDataDeletion(f.deps.sql, req.confirmationCode)).toMatchObject({ status: 'completed', connections: 1 })
+    expect(await getDataDeletion(f.deps.sql, 'nao-existe')).toBeNull()
   })
 })
