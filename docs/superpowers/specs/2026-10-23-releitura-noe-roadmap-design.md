@@ -31,7 +31,7 @@ aparecem para quem conectou; (5) o onboarding deixa tudo pronto numa sessão.
   voltou atrás no cross-post porque derrubava o alcance).
 - **Imagem só por template, nunca por IA.** A regra "o backend não gera
   imagem" vira "não gera imagem com IA": o carrossel desenhado (E) renderiza os
-  slides do card num layout fixo.
+  slides do card num layout fixo, em JPEG (a Meta só aceita JPEG).
 - **Fora deste roadmap** (cada um terá spec própria depois): DMs, TikTok,
   YouTube Shorts, X e Threads.
 
@@ -88,7 +88,7 @@ Toda migration só soma (código antigo segue funcionando depois do push).
 
 `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI`, `LINKEDIN_CLIENT_ID`,
 `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI`, `CONNECTION_ENCRYPTION_KEY`
-(32 bytes base64, AES-256-GCM). Todas de D. Sem elas a api sobe e as conexões
+(32 bytes base64, AES-256-GCM) e a opcional `CONNECTION_ENCRYPTION_KEY_PREVIOUS` (rotação). Todas de D. A api passa a usar também a `SUPABASE_SERVICE_ROLE_KEY` (mídia do card no Storage). Sem elas a api sobe e as conexões
 respondem `503 not_configured`.
 
 ### Arquivos compartilhados (pontos de conflito)
@@ -134,3 +134,36 @@ criado, Apify e Gemini (e agora Meta/LinkedIn) **nunca chamados em teste**
 2. Criar o app no LinkedIn Developers com *Sign In with LinkedIn using OpenID
    Connect* e *Share on LinkedIn*.
 3. Gerar a `CONNECTION_ENCRYPTION_KEY` e pôr os segredos no `fly secrets`.
+
+## Alinhamento final dos contratos (vale sobre os specs A–E)
+
+Revisado pelo coordenador depois dos cinco specs. Onde um spec disser outra
+coisa, vale isto:
+
+1. **Falha de conexão:** a função é `reportConnectionFailure(sql, connectionId, err)`
+   de `@repo/jobs` (spec D). C2 e E usam ela, não `setConnectionStatus`.
+2. **Cliente oficial do Instagram:** D entrega `createInstagramOfficial` com
+   `listRecentMedia` e `request`. C2 acrescenta `getMediaInsights` e E acrescenta
+   `listComments`, cada um no próprio bloco do arquivo; ninguém cria um segundo
+   `listMedia`. A fábrica nos jobs é a de D (`JobDeps.connections`); C2 não cria
+   `JobDeps.instagramOfficial`.
+3. **Volta do OAuth para o onboarding:** o parâmetro é `returnTo` (spec D), com
+   `/onboarding` aceito; B usa `returnTo`, não `voltar`.
+4. **Publicado na cota da semana:** `week_quota` é de B (mergeia antes de D);
+   o plano de D inclui atualizar a função para contar primeiro
+   `pipeline_card.published_at`.
+5. **Colunas de E em tabelas de D** (`card_media.render_id`, `job.card_id`):
+   entram na migration de E (`2026102400050x`), depois das de D. O tipo
+   `document` do `card_media` já vem de D.
+6. **Post publicado pela api:** `post.external_id` = shortcode do Instagram (o
+   mesmo do Apify), media id em `platform_data` (spec D).
+
+## Decisões abertas para o Gabriel (respostas mudam os planos)
+
+- **Vídeos grandes:** o upload do Supabase Free vai até 50 MB; reels de até
+  300 MB pedem o plano Pro do Supabase. Sem Pro, o limite de mídia do card é 50 MB.
+- **Janela de 90 dias também para os perfis de inspiração** (C1): triplica o
+  custo do Apify por conta. Alternativa: 90 dias só para a conta própria e 30
+  para os rivais.
+- **Comentários às 3h** (E), antes da pesquisa das 4h, em vez de "depois do sync".
+- **Card atrasado mais de 6 h** falha (`missed_schedule`) em vez de publicar tarde (D).
