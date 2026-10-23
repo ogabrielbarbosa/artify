@@ -161,6 +161,21 @@ describe('get_account_overview', () => {
     expect(res.content[0].text).toMatch(/\+250/)
   })
 
+  it('followers_by_day: líquido por dia com o ponto anterior ao período e melhor/pior dia no resumo', async () => {
+    const res = await call('get_account_overview', { account: '@fulano' }, a)
+    const days = res.structuredContent.followers_by_day as { day: string; followers: number; net: number | null; days_since_previous: number | null }[]
+    expect(days.map((d) => [d.followers, d.net])).toEqual([
+      [1100, 100],
+      [1250, 150],
+    ])
+    expect(days[0]!.days_since_previous).toBe(20)
+    // −20 dias e −1 hora: 20 dias de SP, ou 19 logo depois da meia-noite.
+    expect(days[1]!.days_since_previous).toBeGreaterThanOrEqual(19)
+    for (const d of days) expect(d.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(res.content[0].text).toMatch(/melhor dia \+150/)
+    expect(res.content[0].text).toMatch(/pior dia \+100/)
+  })
+
   it('sem snapshots e sem posts → nulos com null_reason, nunca 0', async () => {
     const res = await call('get_account_overview', { account: eu, period_days: 7 }, a)
     expect(res.structuredContent).toMatchObject({
@@ -174,6 +189,7 @@ describe('get_account_overview', () => {
       likes: null,
       likes_null_reason: 'not_provided',
       top_posts: [],
+      followers_by_day: [],
     })
   })
 

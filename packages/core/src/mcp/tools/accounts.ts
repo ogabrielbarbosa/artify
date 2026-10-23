@@ -133,6 +133,22 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
 // get_account_overview
 // ---------------------------------------------------------------------------
 
+type FollowersDay = { day: string; followers: number; net: number | null; days_since_previous: number | null }
+
+/** "Seguidores por dia: melhor dia +150 (12/10), pior dia −12 (08/10)." (vazio sem nenhum líquido). */
+function followersByDayLine(days: FollowersDay[]): string[] {
+  const withNet = days.filter((d): d is FollowersDay & { net: number } => d.net !== null)
+  if (withNet.length === 0) return []
+  const best = withNet.reduce((x, y) => (y.net > x.net ? y : x))
+  const worst = withNet.reduce((x, y) => (y.net < x.net ? y : x))
+  const fmt = (d: FollowersDay & { net: number }) => {
+    const n = `${d.net < 0 ? '−' : '+'}${fmtNumber(Math.abs(d.net))}`
+    const span = d.days_since_previous !== null && d.days_since_previous > 1 ? ` em ${d.days_since_previous} dias` : ''
+    return `${n}${span} (${d.day.slice(8, 10)}/${d.day.slice(5, 7)})`
+  }
+  return [`Seguidores por dia: melhor dia ${fmt(best)}, pior dia ${fmt(worst)}.`]
+}
+
 const OverviewInput = z.object({
   account: z.string().min(1).describe('Conta: id, @ do Instagram ou link `/in/` do LinkedIn.'),
   platform: platformArg
@@ -149,6 +165,19 @@ const OverviewOutput = z.object({
   ...metricFields(['followers_start', 'followers_end', 'followers_change', 'median_views', 'views', 'likes', 'comments', 'engagement', 'median_engagement'] as const),
   posts: z.number().int().describe('Posts publicados no período.'),
   top_posts: z.array(PostSummary).describe('Os 3 melhores posts do período: por views no Instagram, por outlier de engajamento no LinkedIn.'),
+  followers_by_day: z
+    .array(
+      z.object({
+        day: z.string().describe('Dia de São Paulo (`YYYY-MM-DD`).'),
+        followers: z.number(),
+        net: z.number().nullable().describe('Seguidores ganhos (ou perdidos) desde o ponto anterior com dado.'),
+        days_since_previous: z
+          .number()
+          .nullable()
+          .describe('Dias desde o ponto anterior: acima de 1, faltou coleta e o líquido cobre mais de um dia.'),
+      }),
+    )
+    .describe('Seguidores por dia (último snapshot do dia) e o líquido, só na rede da conta.'),
 })
 
 export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof OverviewOutput> = {
@@ -157,7 +186,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
   description:
     'Use para avaliar como uma conta do Instagram ou do LinkedIn (a sua ou de um perfil de inspiração) foi no período: seguidores ' +
     'no início e no fim e a variação, posts publicados, mediana de views, somas de views, curtidas e comentários e ' +
-    'os 3 melhores posts. O LinkedIn não expõe views: as métricas de views vêm nulas (`not_exposed_by_platform`) e valem `engagement` e `median_engagement`.',
+    'os 3 melhores posts, e os seguidores por dia com o líquido (`followers_by_day`). O LinkedIn não expõe views: as métricas de views vêm nulas (`not_exposed_by_platform`) e valem `engagement` e `median_engagement`.',
   input: OverviewInput,
   output: OverviewOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -207,6 +236,13 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         limit: 3,
       })
 
+      const byDay = [
+        ...(await tx.execute<{ day: string; followers: number; net: number | null; days_since_previous: number | null }>(dsql`
+          select day::text as day, followers, net, days_since_previous
+          from public.followers_daily(${acc.id}::uuid, ${from}::timestamptz, ${to}::timestamptz, ${acc.platform}::public.platform)
+        `)),
+      ].map((r) => ({ day: r.day, followers: r.followers, net: r.net, days_since_previous: r.days_since_previous }))
+
       const start = s?.followers_start ?? null
       const end = s?.followers_now ?? null
       const change = start !== null && end !== null ? end - start : null
@@ -238,11 +274,13 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         ...metricWithReason('comments', toNumber(s?.comments)),
         posts: s?.posts ?? 0,
         top_posts: top.map(({ cursorKey: _c, ...p }) => p),
+        followers_by_day: byDay,
       }
 
       const signed = (n: number | null) => (n === null ? 'desconhecida' : `${n > 0 ? '+' : ''}${fmtNumber(n)}`)
       const lines = [
         `@${acc.handle} (${NETWORK_PT[acc.platform]}) nos últimos ${days} dias: seguidores ${fmtNumber(start)} → ${fmtNumber(end)} (variação ${signed(change)}).`,
+        ...followersByDayLine(byDay),
         acc.platform === 'linkedin'
           ? `${data.posts} posts; mediana de engajamento ${fmtNumber(data.median_engagement)}; soma ${fmtNumber(data.engagement)} ` +
             `(curtidas + 2×comentários + 3×compartilhamentos; o LinkedIn não expõe views); ` +
