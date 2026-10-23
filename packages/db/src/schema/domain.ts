@@ -12,6 +12,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -718,3 +719,86 @@ export const dataDeletionRequest = pgTable('data_deletion_request', {
   requestedAt: timestamp('requested_at', tz).notNull().defaultNow(),
   completedAt: timestamp('completed_at', tz),
 })
+
+// E — comentários e carrossel
+// Espelho de supabase/migrations/20261024000500_comentarios.sql.
+export const audienceQuestion = pgTable(
+  'audience_question',
+  {
+    ...common(),
+    platform: platform('platform').notNull(),
+    text: text('text').notNull(),
+    kind: text('kind', { enum: ['question', 'request', 'objection', 'praise'] }).notNull(),
+    mentions: integer('mentions').notNull().default(0),
+    likes: integer('likes').notNull().default(0),
+    firstSeen: timestamp('first_seen', tz).notNull(),
+    lastSeen: timestamp('last_seen', tz).notNull(),
+    examples: jsonb('examples')
+      .$type<{ comment_id: string; post_id: string | null; excerpt: string; like_count: number }[]>()
+      .notNull()
+      .default([]),
+    postIds: uuid('post_ids').array().notNull().default(sql`'{}'`),
+    status: text('status', { enum: ['open', 'used', 'dismissed'] }).notNull().default('open'),
+    usedCardId: uuid('used_card_id'),
+    statusChangedAt: timestamp('status_changed_at', tz),
+    statusChangedBy: uuid('status_changed_by').references(() => profile.id, { onDelete: 'set null' }),
+    updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('audience_question_company_id_id_key').on(t.companyId, t.id),
+    foreignKey({ columns: [t.companyId, t.usedCardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }),
+    index('audience_question_list_idx').on(t.companyId, t.status, t.mentions, t.lastSeen),
+  ],
+)
+
+/** Comentário cru (só workers; sem autor em claro; apagado depois de 90 dias). */
+export const audienceComment = pgTable(
+  'audience_comment',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').notNull(),
+    platform: platform('platform').notNull(),
+    externalId: text('external_id').notNull(),
+    parentExternalId: text('parent_external_id'),
+    mediaId: text('media_id').notNull(),
+    postId: uuid('post_id'),
+    text: text('text').notNull(),
+    likeCount: integer('like_count').notNull().default(0),
+    authorHash: text('author_hash').notNull(),
+    commentedAt: timestamp('commented_at', tz).notNull(),
+    collectedAt: timestamp('collected_at', tz).notNull().defaultNow(),
+    clusteredAt: timestamp('clustered_at', tz),
+    questionId: uuid('question_id').references(() => audienceQuestion.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    unique('audience_comment_external_key').on(t.companyId, t.platform, t.externalId),
+    foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete('cascade'),
+    foreignKey({ columns: [t.companyId, t.postId], foreignColumns: [post.companyId, post.id] }),
+    index('audience_comment_commented_at_idx').on(t.commentedAt),
+    index('audience_comment_post_id_idx').on(t.postId),
+  ],
+)
+
+/** Última leitura de cada mídia (incremental pelo `comments_count`); só workers. */
+export const commentMediaState = pgTable(
+  'comment_media_state',
+  {
+    accountId: uuid('account_id').notNull(),
+    mediaId: text('media_id').notNull(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    shortcode: text('shortcode'),
+    postId: uuid('post_id'),
+    commentsCount: integer('comments_count'),
+    collectedAt: timestamp('collected_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.mediaId] }),
+    foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete('cascade'),
+    foreignKey({ columns: [t.companyId, t.postId], foreignColumns: [post.companyId, post.id] }),
+  ],
+)
