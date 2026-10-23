@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { parseInsights } from '@repo/integrations'
 import type {
   IgMedia,
   InstagramOAuth,
@@ -83,6 +84,21 @@ export function fakeInstagramOfficial(over: Partial<InstagramOfficial> = {}) {
     listRecentMedia: async () => official('ig-media-list').data.map(igMedia),
     getPublishingLimit: async () => ({ used: 3, total: 100 }),
     request: async () => ({}) as never,
+    // C2 — insights
+    getProfileStats: async () => {
+      const st = official('ig-profile-stats')
+      return {
+        userId: st.user_id,
+        username: st.username,
+        name: st.name,
+        followers: st.followers_count,
+        follows: st.follows_count,
+        mediaCount: st.media_count,
+      }
+    },
+    getMediaInsights: async (_id: string, metrics: readonly string[]) =>
+      parseInsights(official(metrics.includes('ig_reels_avg_watch_time') ? 'ig-insights-reel' : 'ig-insights-feed'), metrics),
+    usage: () => ({ appPct: null, bucPct: null }),
     ...over,
   })
 }
