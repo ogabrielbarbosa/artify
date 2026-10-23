@@ -2,7 +2,7 @@
 
 import { ChartLine } from 'lucide-react'
 import { useId } from 'react'
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PLATFORM_LABEL, type Platform } from '@/lib/platform'
 import { formatDelta, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -25,7 +25,35 @@ function ticks(days: string[]): string[] {
 
 /** Uma linha por rede (Todas com mais de uma rede); a rede única usa a chave `followers`. */
 const PLATFORM_COLOR: Record<Platform, string> = { instagram: 'var(--color-brand)', linkedin: 'var(--color-accent-blue)' }
-type Row = { day: string } & Partial<Record<Platform | 'followers', number>>
+type Row = { day: string; net?: number | null; netDays?: number | null } & Partial<Record<Platform | 'followers', number>>
+
+const integer = new Intl.NumberFormat('pt-BR')
+
+/** "+37 no dia", "+52 em 2 dias", "−12 no dia" (o líquido cobre mais de um dia quando faltou coleta). */
+export function netLabel(net: number, days: number | null): string {
+  const sign = net > 0 ? '+' : net < 0 ? '−' : ''
+  const span = days !== null && days > 1 ? `em ${days} dias` : 'no dia'
+  return `${sign}${integer.format(Math.abs(net))} ${span}`
+}
+
+/** Linhas do gráfico por dia: uma chave por rede com mais de uma rede; senão `followers` com o líquido do dia. */
+export function followerRows(pts: FollowersPoint[]): { rows: Row[]; series: Platform[]; multi: boolean } {
+  const series = (['instagram', 'linkedin'] as const).filter((pl) => pts.some((p) => p.platform === pl))
+  const multi = series.length > 1
+  const rows = new Map<string, Row>()
+  for (const p of pts) {
+    const row = rows.get(p.day) ?? { day: p.day }
+    if (multi && p.platform) {
+      row[p.platform] = p.followers
+    } else {
+      row.followers = p.followers
+      row.net = p.net
+      row.netDays = p.days_since_previous
+    }
+    rows.set(p.day, row)
+  }
+  return { rows: [...rows.values()].sort((a, b) => a.day.localeCompare(b.day)), series, multi }
+}
 
 function ChartTooltip({ active, payload, series }: { active?: boolean; payload?: { payload?: Row }[]; series: Platform[] }) {
   const p = payload?.[0]?.payload
@@ -43,7 +71,14 @@ function ChartTooltip({ active, payload, series }: { active?: boolean; payload?:
             ),
         )
       ) : (
-        <span className="text-caption font-medium text-text-primary">{formatCompact(p.followers ?? 0)} seguidores</span>
+        <>
+          <span className="text-caption font-medium text-text-primary">{formatCompact(p.followers ?? 0)} seguidores</span>
+          {p.net !== null && p.net !== undefined && (
+            <span className={cn('text-caption font-medium', p.net < 0 ? 'text-error' : 'text-success')}>
+              {netLabel(p.net, p.netDays ?? null)}
+            </span>
+          )}
+        </>
       )}
     </div>
   )
@@ -62,16 +97,7 @@ export type FollowersChartProps = {
 /** Seguidores ao longo do tempo: um ponto por dia de coleta (`followers_series`). */
 export function FollowersChart({ points, loading, followersNow, followersStart, span, className }: FollowersChartProps) {
   const fillId = `followers-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const pts = points ?? []
-  const series = (['instagram', 'linkedin'] as const).filter((pl) => pts.some((p) => p.platform === pl))
-  const multi = series.length > 1
-  const rows = new Map<string, Row>()
-  for (const p of pts) {
-    const row = rows.get(p.day) ?? { day: p.day }
-    row[multi && p.platform ? p.platform : 'followers'] = p.followers
-    rows.set(p.day, row)
-  }
-  const data = [...rows.values()].sort((a, b) => a.day.localeCompare(b.day))
+  const { rows: data, series, multi } = followerRows(points ?? [])
   const lines = multi ? series : []
   const delta = data.length < 2 ? null : variation(followersNow, followersStart)
   const diff = followersNow !== null && followersStart !== null && data.length >= 2 ? followersNow - followersStart : null
@@ -91,7 +117,7 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
   return (
     <Panel
       title="Seguidores ao longo do tempo"
-      description={<span className="hidden md:inline">Um ponto por coleta diária{multi ? ', uma linha por rede' : ''} · {span}</span>}
+      description={<span className="hidden md:inline">Um ponto por coleta diária{multi ? ', uma linha por rede' : ', barras com o líquido do dia'} · {span}</span>}
       aside={aside}
       className={className}
     >
@@ -121,7 +147,7 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
         )}
         <div className="h-36 w-full md:h-72" role="img" aria-label={`Gráfico de seguidores por dia, ${span}`}>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.18} />
@@ -137,7 +163,9 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
                 tickLine={false}
                 axisLine={false}
               />
+              {!multi && <YAxis yAxisId="net" orientation="right" hide domain={[(min: number) => Math.min(min, 0), (max: number) => Math.max(max, 0) * 3]} />}
               <YAxis
+                yAxisId="followers"
                 domain={['auto', 'auto']}
                 tickFormatter={(v: number) => formatCompact(v)}
                 tick={axisTick}
@@ -150,6 +178,7 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
                 lines.map((pl) => (
                   <Area
                     key={pl}
+                    yAxisId="followers"
                     type="monotone"
                     dataKey={pl}
                     name={PLATFORM_LABEL[pl]}
@@ -163,7 +192,15 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
                   />
                 ))
               ) : (
-                <Area
+                [
+                  <Bar key="net" yAxisId="net" dataKey="net" name="Líquido do dia" barSize={6} isAnimationActive={false}>
+                    {data.map((r) => (
+                      <Cell key={r.day} fill={(r.net ?? 0) < 0 ? 'var(--color-error)' : 'var(--color-success)'} fillOpacity={0.5} />
+                    ))}
+                  </Bar>,
+                  <Area
+                  key="followers"
+                  yAxisId="followers"
                   type="monotone"
                   dataKey="followers"
                   stroke="var(--color-brand)"
@@ -172,9 +209,10 @@ export function FollowersChart({ points, loading, followersNow, followersStart, 
                   dot={false}
                   activeDot={{ r: 4, fill: 'var(--color-brand)' }}
                   isAnimationActive={false}
-                />
+                />,
+                ]
               )}
-            </AreaChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
         </div>

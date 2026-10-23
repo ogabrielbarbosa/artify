@@ -43,8 +43,16 @@ export type DashboardSummary = {
   posts: number
 }
 
-/** Um ponto por dia e rede (`followers_series.platform`). */
-export type FollowersPoint = { day: string; followers: number; platform?: Platform }
+/** Um ponto por dia e rede (`followers_daily`), com o líquido contra o ponto anterior com dado. */
+export type FollowersPoint = {
+  day: string
+  followers: number
+  platform?: Platform
+  /** Seguidores ganhos desde o ponto anterior; nulo sem ponto anterior. */
+  net: number | null
+  /** Dias desde o ponto anterior (> 1 quando faltou coleta). */
+  days_since_previous: number | null
+}
 export type PerformancePost = {
   id: string
   posted_at: string
@@ -169,12 +177,24 @@ export function useFollowersSeries(
   return useQuery({
     queryKey: dashboardKey(companyId, 'followers', accountId, platform, ...rangeKey(range)),
     queryFn: async () => {
-      const rows = await rpc<{ day: string; followers: number; platform?: Platform }>('followers_series', {
+      const rows = await rpc<{
+        day: string
+        followers: number
+        platform?: Platform
+        net: number | null
+        days_since_previous: number | null
+      }>('followers_daily', {
         p_account_id: accountId,
         p_platform: platform,
         ...rangeArgs(range),
       })
-      return rows.map((r) => ({ day: r.day, followers: Number(r.followers), platform: r.platform }))
+      return rows.map((r) => ({
+        day: r.day,
+        followers: Number(r.followers),
+        platform: r.platform,
+        net: r.net === null ? null : Number(r.net),
+        days_since_previous: r.days_since_previous === null ? null : Number(r.days_since_previous),
+      }))
     },
     enabled: Boolean(companyId && accountId),
   })

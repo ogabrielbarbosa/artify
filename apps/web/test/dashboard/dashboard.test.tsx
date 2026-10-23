@@ -376,7 +376,7 @@ describe('Dashboard', () => {
       db.rpc.dashboard_summary = () => [summary({ views: null, prev_views: null, likes: 300, comments: 50, shares: 10, prev_likes: 200, prev_comments: 50, prev_shares: 0 })]
       await renderPage()
       await waitFor(() => {
-        for (const fn of ['dashboard_summary', 'followers_series', 'posting_heatmap', 'rivals_summary']) {
+        for (const fn of ['dashboard_summary', 'followers_daily', 'posting_heatmap', 'rivals_summary']) {
           expect(db.rpcCalls).toContainEqual([fn, expect.objectContaining({ p_platform: 'linkedin' })])
         }
       })
