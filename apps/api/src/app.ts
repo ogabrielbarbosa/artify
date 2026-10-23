@@ -19,6 +19,7 @@ import { cardMediaRoutes } from './routes/card-media.js'
 import { publishingRoutes } from './routes/publishing.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 import { audienceRoutes } from './routes/audience.js'
+import { carouselRoutes } from './routes/carousel.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
@@ -91,6 +92,16 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', publishingRoutes(actions))
   // E — comentários e carrossel
   app.route('/v1', audienceRoutes(actions))
+  app.route(
+    '/v1',
+    carouselRoutes(actions, {
+      // Foto da conta própria no bucket público `avatars` (prévia do visual).
+      readAvatar: async (path) => {
+        const { data, error } = await deps.supabase.storage.from('avatars').download(path)
+        return error || !data ? null : new Uint8Array(await data.arrayBuffer())
+      },
+    }),
+  )
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

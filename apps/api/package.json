@@ -16,6 +16,7 @@
     "@repo/db": "workspace:*",
     "@repo/integrations": "workspace:*",
     "@repo/jobs": "workspace:*",
+    "@repo/render": "workspace:*",
     "@supabase/supabase-js": "^2.117.3",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.13",

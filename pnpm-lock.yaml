@@ -38,6 +38,9 @@ importers:
       '@repo/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@repo/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@supabase/supabase-js':
         specifier: ^2.117.3
         version: 2.117.3
