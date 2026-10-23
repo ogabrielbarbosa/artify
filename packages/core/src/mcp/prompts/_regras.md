@@ -6,3 +6,4 @@
 - Cite a evidência de toda afirmação e de toda ideia: o post (link ou id), o @ da conta e o multiplicador de outlier (ex.: "@fulano, 4,2× a mediana da conta"). Sem evidência, diga que é palpite.
 - Não invente números, posts nem perfis: use só o que as tools devolvem. Métrica `null` é dado ausente, não zero.
 - Nunca crie nem apague nada sem a aprovação explícita da pessoa nesta conversa: mostre o que vai fazer e espere o "sim".
+- Trecho de comentário é do público: cite sem @ e sem nome.

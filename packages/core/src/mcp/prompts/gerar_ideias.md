@@ -12,6 +12,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`), e os perfis de inspiração, e fixe a rede conforme a seção Rede.
 2. {{passo_outliers}}
 3. {{passo_pesquisa}}
+3b. Chame `list_audience_questions`: pergunta, pedido ou objeção com 3+ menções é candidata forte; a ideia que nasce dela leva a pergunta e 1 ou 2 trechos na `research`, e depois de criar o card chame `update_audience_question` com `status` `used` e o `card_id`. Sem Instagram conectado, a tool avisa: siga sem ela.
 4. Escolha os 3 a 5 melhores candidatos. Nos posts coletados (Instagram ou LinkedIn), chame `get_post` (pelo `post_id`) para ler o hook, a transcrição, os slides ou o texto e a análise completa; nas ideias da pesquisa do dia, o porquê e o ângulo bastam. Entenda *por que* funcionou: o hook, o formato, o tema, a estrutura.
 5. Proponha {{quantidade}} ideias. Cada uma é um conteúdo (vídeo, carrossel, post ou documento) que se sustenta sozinho e usa um enquadramento diferente: lista ("3 ferramentas para..."), foco único ("a única coisa que..."), contrária ("pare de fazer X"), {{enquadramentos}}, comparação ("X ou Y?"), emocional. Pelo menos uma contrária e uma tutorial. {{dica_demo}} Para cada ideia:
    - **Título** curto;

@@ -15,6 +15,7 @@ Você vai pegar {{alvo}} da pipeline, pesquisar o tema a fundo e desdobrar cada 
 4. Pesquise o tema.
    - **Com busca na web** (se você tiver essa ferramenta nesta conversa): faça 2 a 3 buscas sobre o assunto (o que aconteceu e quando; explicações e análises; controvérsia ou debate) e 1 a 2 sobre o que outros criadores e a comunidade estão dizendo, para saber o que vai ser repetido. Guarde o link de cada fato.
    - **Sem busca na web:** diga à pessoa que a pesquisa vai ficar só na biblioteca dela e siga.
+   - Confira `list_audience_questions`: perguntas ligadas ao tema viram variações ("respondendo a pergunta que mais aparece nos comentários"), com o trecho do público na `research`.
    - Nos dois casos, consulte a biblioteca: `search_posts` com o tema em `query`, para achar posts parecidos já coletados (se responder `not_configured`, siga sem ela), e `top_outliers` com `kind` `own` e depois `rival`, para ver que hooks, formatos e estruturas mais passaram da mediana. Para cada enquadramento, `search_hooks` com o tema e a estrutura que ele puxa traz modelos provados de hook.
    - Nunca invente fato, número, data ou nome: o que não veio de uma busca, de uma tool ou da pessoa fica de fora, ou entra marcado como "a confirmar".
 5. Monte o brief da pesquisa, em markdown, e mostre para a pessoa:

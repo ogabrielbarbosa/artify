@@ -26,6 +26,7 @@ const jobs: JobsPort = {
   requestPublish: async () => ({ jobId: randomUUID() }),
   schedulePublish: async () => {},
   cancelPublish: async () => {},
+  enqueueCollectComments: async () => ({ jobId: randomUUID() }),
 }
 
 const NINETY = ['a', 'b', 'c', 'd', 'e', 'f']

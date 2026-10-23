@@ -86,3 +86,16 @@ export {
   SCHEDULE_MAX_AHEAD_DAYS,
   SCHEDULE_MIN_AHEAD_MS,
 } from './actions/publishing.js'
+// E — comentários e carrossel
+export {
+  AUDIENCE_KINDS,
+  AUDIENCE_STATUSES,
+  collectComments,
+  listAudienceQuestions,
+  updateAudienceQuestion,
+  type AudienceConnection,
+  type AudienceExample,
+  type AudienceKind,
+  type AudienceQuestionOut,
+  type AudienceStatus,
+} from './actions/audience.js'

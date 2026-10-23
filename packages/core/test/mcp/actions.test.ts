@@ -22,6 +22,8 @@ const KIND: Record<keyof JobsPort, string> = {
   requestPublish: 'publish_card',
   schedulePublish: '',
   cancelPublish: '',
+  // E
+  enqueueCollectComments: 'collect_comments',
 }
 
 let sql: Sql

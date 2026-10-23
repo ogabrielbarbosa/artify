@@ -18,6 +18,7 @@ import { workspaceRoutes } from './routes/workspace.js'
 import { cardMediaRoutes } from './routes/card-media.js'
 import { publishingRoutes } from './routes/publishing.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
+import { audienceRoutes } from './routes/audience.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
@@ -88,6 +89,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   )
   app.route('/v1', cardMediaRoutes(actions))
   app.route('/v1', publishingRoutes(actions))
+  // E — comentários e carrossel
+  app.route('/v1', audienceRoutes(actions))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

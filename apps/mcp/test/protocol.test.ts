@@ -496,6 +496,8 @@ const READ_TOOLS = [
   'get_job',
   // D — conexão oficial e publicação
   'list_card_media',
+  // E — comentários e carrossel
+  'list_audience_questions',
 ]
 const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now']
 const WRITE_TOOLS = [
@@ -520,6 +522,8 @@ const WRITE_TOOLS = [
   'schedule_publication',
   'publish_now',
   'cancel_publication',
+  // E — comentários e carrossel
+  'update_audience_question',
 ]
 
 describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com dados)', () => {
@@ -543,7 +547,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 39 tools (40 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 41 tools (42 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -554,7 +558,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(39)
+    expect(tools).toHaveLength(41)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -567,7 +571,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(40)
+    expect(adminTools).toHaveLength(42)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

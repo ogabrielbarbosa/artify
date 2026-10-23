@@ -34,6 +34,10 @@ export type JobsPort = {
   schedulePublish(a: { companyId: string; cardId: string; plannedFor: Date } & JobOrigin): Promise<void>
   /** `scheduled|failed → none`. */
   cancelPublish(a: { companyId: string; cardId: string }): Promise<void>
+
+  // E — comentários e carrossel
+  /** `collect_comments` da conta (um ativo por conta: já na fila → o mesmo `jobId`). */
+  enqueueCollectComments(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
