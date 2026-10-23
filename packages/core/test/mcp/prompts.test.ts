@@ -17,7 +17,7 @@ const ROTEIROS: Record<string, string[]> = {
   escrever_roteiro_reel: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'update_pipeline_card', 'create_pipeline_cards'],
   escrever_carrossel: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'update_pipeline_card', 'create_pipeline_cards'],
   escrever_post_linkedin: ['get_workspace', 'get_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'adapt_pipeline_card', 'top_outliers', 'search_posts', 'search_hooks', 'create_pipeline_card', 'update_pipeline_card'],
-  analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance', 'save_content_brief'],
+  analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance', 'get_pipeline_results', 'update_pipeline_card', 'save_content_brief'],
   analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'list_posts', 'search_posts'],
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
   planejar_semana: ['get_workspace', 'get_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card'],
@@ -86,6 +86,16 @@ describe('prompts do MCP', () => {
       expect(p.whenToUse, p.name).toMatch(/^Use quando .{15,}\.$/)
       for (const a of p.arguments) expect(a.description.length).toBeGreaterThan(5)
     }
+  })
+
+  // A — ciclo de aprendizado
+  it('analisar_meu_conteudo lê os resultados da pipeline e avisa do brief automático', () => {
+    const text = getPrompt('analisar_meu_conteudo')!.render({})
+    expect(text).toContain('Chame `get_pipeline_results`')
+    expect(text).toContain('**De onde vêm os acertos:**')
+    expect(text).toContain('O autor.ai também atualiza este brief sozinho toda segunda; o que você guardar agora vale até a segunda seguinte.')
+    expect(text).toMatch(/\n6\. Entregue o diagnóstico/)
+    expect(text).toMatch(/\n8\. Ofereça transformar/)
   })
 
   it('escrever_roteiro_reel com card_id rende o texto com o id e a fórmula de hook embutida', () => {
