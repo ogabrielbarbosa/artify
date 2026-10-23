@@ -2,7 +2,8 @@ import { and, desc, eq, gte, isNotNull, lte } from 'drizzle-orm'
 import { createServiceDb, schema, type Sql } from '@repo/db'
 import { RESEARCH_DEDUP_DAYS } from '../config.js'
 import { addDays } from './dates.js'
-import type { ResearchBusiness, ResearchContext } from './types.js'
+import { loadResearchBusiness } from './business.js'
+import type { ResearchContext } from './types.js'
 
 const MAX_TOPICS = 30
 /** Caracteres de cada brief que entram nos prompts. */
@@ -16,7 +17,7 @@ const BRIEF_MAX = 2000
 export async function loadResearchContext(sql: Sql, companyId: string, today: string): Promise<ResearchContext | null> {
   const db = createServiceDb(sql)
   const [co] = await db.select({ niche: schema.company.niche }).from(schema.company).where(eq(schema.company.id, companyId))
-  const [bp] = await db.select().from(schema.businessProfile).where(eq(schema.businessProfile.companyId, companyId))
+  const business = await loadResearchBusiness(sql, companyId)
   const accounts = await db
     .select({
       platform: schema.account.platform,
@@ -51,23 +52,6 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     .where(eq(schema.contentBrief.companyId, companyId))
     .orderBy(schema.contentBrief.platform, desc(schema.contentBrief.createdAt))
 
-  const business: ResearchBusiness | null = bp
-    ? {
-        whatYouDo: bp.whatYouDo?.trim() || null,
-        audience: bp.audience?.trim() || null,
-        pains: bp.pains,
-        desires: bp.desires,
-        pillars: bp.pillars,
-        goals: bp.goals,
-        neverDo: bp.neverDo,
-      }
-    : null
-  // Linha existente mas toda vazia = não informado.
-  const hasBusiness =
-    !!business &&
-    (!!business.whatYouDo ||
-      !!business.audience ||
-      [business.pains, business.desires, business.pillars, business.goals, business.neverDo].some((l) => l.length > 0))
   const niche = co?.niche?.trim() || null
   // `post_analysis` é versionado por modelo: um post pode aparecer duas vezes. Vale a análise mais recente (a 1ª da ordenação).
   const latest = new Map<string, (typeof analyses)[number]>()
@@ -79,7 +63,7 @@ export async function loadResearchContext(sql: Sql, companyId: string, today: st
     accounts,
     topics,
     recentIdeaTitles: [...new Set(recent.map((r) => r.title))],
-    business: hasBusiness ? business : null,
+    business,
     briefs: briefRows.map((b) => ({ platform: b.platform, body: b.body.slice(0, BRIEF_MAX) })),
   }
 }

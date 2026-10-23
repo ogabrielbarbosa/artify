@@ -1,4 +1,27 @@
+import { eq } from "drizzle-orm";
+import { createServiceDb, schema, type Sql } from "@repo/db";
 import type { ResearchBusiness } from "./types.js";
+
+/** Perfil de negócio da company para os prompts; `null` sem linha ou com tudo vazio. */
+export async function loadResearchBusiness(sql: Sql, companyId: string): Promise<ResearchBusiness | null> {
+  const [bp] = await createServiceDb(sql).select().from(schema.businessProfile).where(eq(schema.businessProfile.companyId, companyId));
+  if (!bp) return null;
+  const business: ResearchBusiness = {
+    whatYouDo: bp.whatYouDo?.trim() || null,
+    audience: bp.audience?.trim() || null,
+    pains: bp.pains,
+    desires: bp.desires,
+    pillars: bp.pillars,
+    goals: bp.goals,
+    neverDo: bp.neverDo,
+  };
+  // Linha existente mas toda vazia = não informado.
+  const filled =
+    !!business.whatYouDo ||
+    !!business.audience ||
+    [business.pains, business.desires, business.pillars, business.goals, business.neverDo].some((l) => l.length > 0);
+  return filled ? business : null;
+}
 
 const EMPTY = "Negócio da pessoa: (não informado)";
 
