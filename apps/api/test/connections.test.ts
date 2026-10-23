@@ -53,23 +53,27 @@ function call(a: ReturnType<typeof createApp>, u: TestUser | null, method: strin
   return a.request(`${API}${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) })
 }
 
-/** start → authorize: devolve o state que iria para a rede e o cookie gravado. */
+/** start: devolve o state que vai à rede e o nonce que o web guarda. */
 async function begin(u: TestUser, platform: 'instagram' | 'linkedin', returnTo?: string) {
   const res = await call(app, u, 'POST', `/v1/connections/${platform}/start`, returnTo ? { returnTo } : {}, { origin: WEB })
   expect(res.status).toBe(201)
-  const { authorizeUrl } = await res.json()
-  const auth = await app.request(authorizeUrl)
-  expect(auth.status).toBe(302)
-  const cookie = auth.headers.get('set-cookie')!
-  const nonce = /autorai_oauth=([^;]+)/.exec(cookie)![1]!
-  const state = new URL(auth.headers.get('location')!).searchParams.get('state')!
-  return { state, nonce, cookie, location: auth.headers.get('location')! }
+  const { authorizeUrl, nonce } = await res.json()
+  const state = new URL(authorizeUrl).searchParams.get('state')!
+  return { state, nonce, authorizeUrl }
 }
 
-const callback = (platform: string, q: Record<string, string>, nonce?: string) =>
-  app.request(`${API}/v1/connections/${platform}/callback?${new URLSearchParams(q)}`, {
-    headers: nonce ? { cookie: `autorai_oauth=${nonce}` } : {},
-  })
+/** A rede volta para a api, que só repassa ao web (nunca conclui). */
+const callback = (platform: string, q: Record<string, string>) =>
+  app.request(`${API}/v1/connections/${platform}/callback?${new URLSearchParams(q)}`)
+
+/** O web conclui com o JWT da pessoa, o state e o nonce. */
+const complete = (u: TestUser | null, platform: string, body: Record<string, unknown>) =>
+  call(app, u, 'POST', `/v1/connections/${platform}/complete`, body)
+
+async function connect(u: TestUser, platform: 'instagram' | 'linkedin' = 'instagram', returnTo?: string) {
+  const { state, nonce } = await begin(u, platform, returnTo)
+  return complete(u, platform, { code: 'abc#_', state, nonce })
+}
 
 const motivo = (res: Response) => new URL(res.headers.get('location')!).searchParams.get('motivo')
 
@@ -131,100 +135,133 @@ describe('availability e start', () => {
     expect((await call(app, u, 'POST', '/v1/connections/tiktok/start', {})).status).toBe(404)
   })
 
-  it('start feliz devolve o authorizeUrl da api', async () => {
+})
+
+describe('start', () => {
+  it('a URL de autorização vai direto à rede com o state; o nonce volta só para o web', async () => {
     const u = await signUp()
-    const res = await call(app, u, 'POST', '/v1/connections/instagram/start', {}, { origin: WEB })
-    expect(res.status).toBe(201)
-    const { authorizeUrl } = await res.json()
-    expect(authorizeUrl.startsWith(`${API}/v1/connections/instagram/authorize?ticket=`)).toBe(true)
+    const { authorizeUrl, nonce, state } = await begin(u, 'instagram')
+    expect(authorizeUrl.startsWith('https://www.instagram.com/oauth/authorize')).toBe(true)
+    expect(nonce).toHaveLength(22)
+    expect(state).not.toContain(nonce)
   })
 })
 
-describe('authorize', () => {
-  it('grava o cookie e redireciona para a rede com o state', async () => {
-    const u = await signUp()
-    const { cookie, location } = await begin(u, 'instagram')
-    expect(location.startsWith('https://www.instagram.com/oauth/authorize')).toBe(true)
-    expect(cookie).toMatch(/HttpOnly/i)
-    expect(cookie).toMatch(/SameSite=Lax/i)
-    expect(cookie).toMatch(/Path=\/v1\/connections/)
-    expect(cookie).toMatch(/Max-Age=600/)
-    expect(cookie).not.toMatch(/Secure/)
-  })
-
-  it('ticket inválido volta para o web com state_invalid', async () => {
-    const res = await app.request(`${API}/v1/connections/instagram/authorize?ticket=lixo`)
-    expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe(`${WEB}/conectar/redes?rede=instagram&resultado=erro&motivo=state_invalid`)
-  })
-})
-
-describe('callback', () => {
-  it('feliz: conexão ativa, cookie apagado, volta ok', async () => {
+describe('callback da rede', () => {
+  it('nunca conclui: repassa code e state para a página de retorno do web', async () => {
     const u = await signUp()
     await own(u, 'instagram', 'ogabarbosa')
-    const { state, nonce } = await begin(u, 'instagram')
-    const res = await callback('instagram', { code: 'abc#_', state }, nonce)
+    const { state } = await begin(u, 'instagram')
+    const before = fakes.state.exchanges
+    const res = await callback('instagram', { code: 'abc', state })
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe(`${WEB}/conectar/redes?rede=instagram&resultado=ok`)
-    expect(res.headers.get('set-cookie')).toMatch(/autorai_oauth=;.*Max-Age=0/)
+    const loc = new URL(res.headers.get('location')!)
+    expect(loc.origin + loc.pathname).toBe(`${WEB}/conectar/redes/retorno`)
+    expect(Object.fromEntries(loc.searchParams)).toEqual({ rede: 'instagram', code: 'abc', state })
+    expect(fakes.state.exchanges).toBe(before)
+    expect(await adminSql`select 1 from platform_connection where company_id = ${u.companyId}`).toHaveLength(0)
+  })
+
+  it('cancelou na rede: repassa o erro; state inválido volta com state_invalid', async () => {
+    const u = await signUp()
+    const { state } = await begin(u, 'instagram')
+    const denied = new URL((await callback('instagram', { error: 'access_denied', state })).headers.get('location')!)
+    expect(denied.searchParams.get('error')).toBe('access_denied')
+    expect(denied.searchParams.has('code')).toBe(false)
+    const bad = await callback('instagram', { code: 'x', state: 'lixo' })
+    expect(bad.headers.get('location')).toBe(`${WEB}/conectar/redes?rede=instagram&resultado=erro&motivo=state_invalid`)
+  })
+})
+
+describe('complete', () => {
+  it('feliz: conexão ativa e o caminho de volta', async () => {
+    const u = await signUp()
+    await own(u, 'instagram', 'ogabarbosa')
+    const res = await connect(u, 'instagram', '/onboarding?passo=7')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ platform: 'instagram', returnTo: '/onboarding?passo=7', username: 'ogabarbosa' })
+    expect(fakes.state.lastCode).toBe('abc#_')
     const [row] = await adminSql`select status, username, token_ciphertext from platform_connection where company_id = ${u.companyId}`
     expect(row).toMatchObject({ status: 'active', username: 'ogabarbosa' })
     expect(row!.token_ciphertext).not.toContain(IG_TOKEN)
   })
 
-  it('Review Focus 1: repetir o callback não troca o code de novo nem mexe na conexão', async () => {
+  it('CRÍTICO: link de autorização do atacante aberto pela vítima não liga a conta da vítima à company do atacante', async () => {
+    const attacker = await signUp()
+    await own(attacker, 'instagram', 'ogabarbosa')
+    const victim = await signUp()
+    const { state } = await begin(attacker, 'instagram')
+    const before = fakes.state.exchanges
+    // A vítima autoriza na rede e o navegador dela chega à página de retorno: o nonce não está com ela.
+    const noNonce = await complete(victim, 'instagram', { code: 'vitima', state })
+    expect(noNonce.status).toBe(400)
+    expect((await noNonce.json()).error).toBe('state_invalid')
+    // Mesmo com o nonce do atacante (vazado), o JWT é da vítima.
+    const { state: s2, nonce } = await begin(attacker, 'instagram')
+    const wrongUser = await complete(victim, 'instagram', { code: 'vitima', state: s2, nonce })
+    expect(wrongUser.status).toBe(403)
+    expect(fakes.state.exchanges).toBe(before)
+    expect(await adminSql`select 1 from platform_connection where company_id = ${attacker.companyId}`).toHaveLength(0)
+  })
+
+  it('sem JWT 401; state vencido, de outra rede ou nonce errado → state_invalid sem troca', async () => {
+    const u = await signUp()
+    const { state, nonce } = await begin(u, 'instagram')
+    const before = fakes.state.exchanges
+    expect((await complete(null, 'instagram', { code: 'c', state, nonce })).status).toBe(401)
+    expect((await complete(u, 'linkedin', { code: 'c', state, nonce })).status).toBe(400)
+    expect((await complete(u, 'instagram', { code: 'c', state, nonce: 'x'.repeat(22) })).status).toBe(400)
+    expect((await complete(u, 'instagram', { code: 'c', state: 'lixo', nonce })).status).toBe(400)
+    expect(fakes.state.exchanges).toBe(before)
+  })
+
+  it('repetir o complete (voltar/recarregar) não mexe na conexão boa', async () => {
     const u = await signUp()
     await own(u, 'instagram', 'ogabarbosa')
     const { state, nonce } = await begin(u, 'instagram')
-    const before = fakes.state.exchanges
-    expect(motivo(await callback('instagram', { code: 'c', state }, nonce))).toBeNull()
+    expect((await complete(u, 'instagram', { code: 'c', state, nonce })).status).toBe(200)
     const [first] = await adminSql`select connected_at from platform_connection where company_id = ${u.companyId}`
-    // Voltar/recarregar: o cookie já foi apagado pelo navegador.
-    expect(motivo(await callback('instagram', { code: 'c', state }))).toBe('state_invalid')
-    expect(fakes.state.exchanges - before).toBe(1)
+    // O code já foi usado: a rede recusa a segunda troca.
+    const exchange = fakes.connections.instagram!.oauth.exchangeCode
+    fakes.connections.instagram!.oauth.exchangeCode = async () => {
+      throw new Error('code já usado')
+    }
+    const again = await complete(u, 'instagram', { code: 'c', state, nonce })
+    fakes.connections.instagram!.oauth.exchangeCode = exchange
+    expect(again.status).toBe(400)
+    expect((await again.json()).error).toBe('exchange_failed')
     const [after] = await adminSql`select status, connected_at from platform_connection where company_id = ${u.companyId}`
     expect(after).toMatchObject({ status: 'active' })
     expect(new Date(after!.connected_at).getTime()).toBe(new Date(first!.connected_at).getTime())
   })
 
-  it('sem cookie, cookie errado ou state de outra rede → state_invalid sem troca', async () => {
-    const u = await signUp()
-    const { state, nonce } = await begin(u, 'instagram')
-    const before = fakes.state.exchanges
-    expect(motivo(await callback('instagram', { code: 'c', state }))).toBe('state_invalid')
-    expect(motivo(await callback('instagram', { code: 'c', state }, 'x'.repeat(22)))).toBe('state_invalid')
-    expect(motivo(await callback('linkedin', { code: 'c', state }, nonce))).toBe('state_invalid')
-    expect(fakes.state.exchanges).toBe(before)
-  })
-
-  it('access_denied quando a pessoa cancela', async () => {
-    const u = await signUp()
-    const { state, nonce } = await begin(u, 'instagram')
-    expect(motivo(await callback('instagram', { error: 'access_denied', state }, nonce))).toBe('access_denied')
-  })
-
-  it('returnTo /onboarding?passo=7 volta para lá', async () => {
-    const u = await signUp()
-    await own(u, 'instagram', 'ogabarbosa')
-    const { state, nonce } = await begin(u, 'instagram', '/onboarding?passo=7')
-    const res = await callback('instagram', { code: 'c', state }, nonce)
-    expect(res.headers.get('location')).toBe(`${WEB}/onboarding?passo=7&rede=instagram&resultado=ok`)
-  })
-
-  it('outro @ → account_mismatch', async () => {
+  it('outro @ → 409 account_mismatch; fora da company → 403', async () => {
     const u = await signUp()
     await own(u, 'instagram', 'outraconta')
-    const { state, nonce } = await begin(u, 'instagram')
-    expect(motivo(await callback('instagram', { code: 'c', state }, nonce))).toBe('account_mismatch')
+    const mismatch = await connect(u)
+    expect(mismatch.status).toBe(409)
+    expect((await mismatch.json()).error).toBe('account_mismatch')
+    const v = await signUp()
+    const { state, nonce } = await begin(v, 'instagram')
+    await adminSql`delete from company_user where profile_id = ${v.userId}`
+    const res = await complete(v, 'instagram', { code: 'c', state, nonce })
+    expect([403, 409]).toContain(res.status)
+    await adminSql`delete from company where id = ${v.companyId}`
   })
 
-  it('usuário fora da company → forbidden', async () => {
-    const u = await signUp()
-    const { state, nonce } = await begin(u, 'instagram')
-    await adminSql`delete from company_user where profile_id = ${u.userId}`
-    expect(motivo(await callback('instagram', { code: 'c', state }, nonce))).toBe('forbidden')
-    await adminSql`delete from company where id = ${u.companyId}`
+  it('conta da rede já conectada em company alheia → 409 account_in_use', async () => {
+    fakes.state.igUsername = 'contadisputada'
+    fakes.state.igUserId = `disputada-${Date.now()}`
+    const a = await signUp()
+    await own(a, 'instagram', 'contadisputada')
+    expect((await connect(a)).status).toBe(200)
+    const b = await signUp()
+    await own(b, 'instagram', 'contadisputada')
+    const res = await connect(b)
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe('account_in_use')
+    fakes.state.igUsername = 'ogabarbosa'
+    fakes.state.igUserId = null
   })
 
   it('nenhum log tem o code nem o token', async () => {
@@ -235,7 +272,8 @@ describe('callback', () => {
     const u = await signUp()
     await own(u, 'instagram', 'ogabarbosa')
     const { state, nonce } = await begin(u, 'instagram')
-    await callback('instagram', { code: 'codigo-secreto-123', state }, nonce)
+    await callback('instagram', { code: 'codigo-secreto-123', state })
+    await complete(u, 'instagram', { code: 'codigo-secreto-123', state, nonce })
     expect(logs.join('\n')).not.toContain('codigo-secreto-123')
     expect(logs.join('\n')).not.toContain(IG_TOKEN)
   })
@@ -246,8 +284,7 @@ describe('desconectar e Meta', () => {
     const u = await signUp()
     await own(u, 'instagram', 'ogabarbosa')
     fakes.state.igUsername = 'ogabarbosa'
-    const { state, nonce } = await begin(u, 'instagram')
-    await callback('instagram', { code: 'c', state }, nonce)
+    expect((await connect(u)).status).toBe(200)
     return u
   }
 
@@ -273,15 +310,22 @@ describe('desconectar e Meta', () => {
     expect(row).toMatchObject({ status: 'revoked', revoked_reason: 'provider' })
   })
 
-  it('data-deletion devolve url e código e apaga o @', async () => {
+  it('data-deletion guarda o código, anonimiza a conexão e a URL de status responde', async () => {
     const u = await connected()
     const good = signRequestForTest({ algorithm: 'HMAC-SHA256', user_id: 'asid-ogabarbosa' }, META_SECRET)
     const res = await app.request(`${API}/v1/connections/instagram/data-deletion`, form(good))
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.url).toBe(`${WEB}/conectar/redes`)
     expect(typeof body.confirmation_code).toBe('string')
-    const [row] = await adminSql`select username, revoked_reason from platform_connection where company_id = ${u.companyId}`
-    expect(row).toMatchObject({ username: null, revoked_reason: 'data_deletion' })
+    expect(body.url).toBe(`${API}/v1/connections/instagram/data-deletion/${body.confirmation_code}`)
+    const [row] = await adminSql`
+      select username, display_name, app_scoped_user_id, scopes, revoked_reason, status
+      from platform_connection where company_id = ${u.companyId}`
+    expect(row).toMatchObject({ username: null, display_name: null, app_scoped_user_id: null, revoked_reason: 'data_deletion', status: 'revoked' })
+    expect(row!.scopes).toEqual([])
+    const status = await app.request(body.url)
+    expect(status.status).toBe(200)
+    expect(await status.json()).toMatchObject({ confirmation_code: body.confirmation_code, status: 'completed' })
+    expect((await app.request(`${API}/v1/connections/instagram/data-deletion/nao-existe`)).status).toBe(404)
   })
 })

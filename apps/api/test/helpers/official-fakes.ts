@@ -7,7 +7,7 @@ export const LI_TOKEN = 'AQV-api-fixture-token'
 
 /** OAuth e clientes falsos (nada de Meta/LinkedIn em teste); `state.igUsername` muda o @ devolvido. */
 export function fakeOAuthDeps(sql: Sql) {
-  const state = { igUsername: 'ogabarbosa', exchanges: 0, lastCode: '' as string }
+  const state = { igUsername: 'ogabarbosa', igUserId: null as string | null, exchanges: 0, lastCode: '' as string }
   const igOAuth: InstagramOAuth = {
     authorizeUrl: (s) => `https://www.instagram.com/oauth/authorize?client_id=app&state=${encodeURIComponent(s)}`,
     exchangeCode: async (code) => {
@@ -23,8 +23,9 @@ export function fakeOAuthDeps(sql: Sql) {
     refresh: async () => ({ accessToken: IG_TOKEN, expiresIn: 5184000 }),
   }
   const ig = {
+    // Cada troca é uma conta nova, salvo `state.igUserId` (a mesma conta em duas companies vira `account_in_use`).
     me: async () => ({
-      userId: '17841400000000001',
+      userId: state.igUserId ?? `ig-${Math.random().toString(36).slice(2)}`,
       username: state.igUsername,
       name: 'Gabriel',
       accountType: 'BUSINESS',

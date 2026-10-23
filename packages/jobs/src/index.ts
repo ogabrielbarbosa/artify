@@ -50,10 +50,10 @@ export {
 } from './connections/crypto.js'
 export {
   OAuthStateError,
+  peekConnectionState,
   signConnectionState,
-  signConnectionTicket,
+  STATE_TTL_SECONDS,
   verifyConnectionState,
-  verifyConnectionTicket,
   type OAuthPayload,
 } from './connections/oauth-state.js'
 export {

@@ -10,10 +10,9 @@ import {
 } from '../src/connections/crypto.js'
 import {
   OAuthStateError,
+  peekConnectionState,
   signConnectionState,
-  signConnectionTicket,
   verifyConnectionState,
-  verifyConnectionTicket,
 } from '../src/connections/oauth-state.js'
 
 const KEY = randomBytes(32).toString('base64')
@@ -87,45 +86,48 @@ describe('cifra', () => {
   })
 })
 
-describe('ticket e state', () => {
+describe('state do OAuth', () => {
   const base = { p: 'instagram' as const, c: 'c1', u: 'u1', r: 'http://localhost:3000', t: '/conectar/redes' }
 
-  it('ticket válido e vencido', () => {
-    const t = signConnectionTicket(base, NOW)
-    const p = verifyConnectionTicket(t, 'instagram', at(60))
-    expect(p).toMatchObject({ ...base, kind: 'ticket', v: 1 })
-    expect(p.n).toHaveLength(22)
-    expect(() => verifyConnectionTicket(t, 'instagram', at(121))).toThrow(OAuthStateError)
+  it('válido com o nonce que ficou no navegador; vencido falha', () => {
+    const { state, nonce } = signConnectionState(base, NOW)
+    expect(nonce).toHaveLength(22)
+    const p = verifyConnectionState(state, 'instagram', nonce, at(500))
+    expect(p).toMatchObject({ ...base, kind: 'state', v: 1, n: nonce })
+    expect(() => verifyConnectionState(state, 'instagram', nonce, at(601))).toThrow(OAuthStateError)
   })
 
-  it('assinatura trocada e plataforma trocada', () => {
-    const t = signConnectionTicket(base, NOW)
-    const [body] = t.split('.')
-    expect(() => verifyConnectionTicket(`${body}.AAAA`, 'instagram', NOW)).toThrow(OAuthStateError)
-    expect(() => verifyConnectionTicket(t, 'linkedin', NOW)).toThrow(OAuthStateError)
-    configureConnectionKeys({ current: OLD })
-    expect(() => verifyConnectionTicket(t, 'instagram', NOW)).toThrow(OAuthStateError)
+  it('sem nonce, nonce de outro navegador, assinatura ou plataforma trocada', () => {
+    const { state, nonce } = signConnectionState(base, NOW)
+    expect(() => verifyConnectionState(state, 'instagram', undefined, NOW)).toThrow(OAuthStateError)
+    expect(() => verifyConnectionState(state, 'instagram', signConnectionState(base, NOW).nonce, NOW)).toThrow(OAuthStateError)
+    const [body] = state.split('.')
+    expect(() => verifyConnectionState(`${body}.AAAA`, 'instagram', nonce, NOW)).toThrow(OAuthStateError)
+    expect(() => verifyConnectionState(state, 'linkedin', nonce, NOW)).toThrow(OAuthStateError)
   })
 
   it('payload alterado não passa', () => {
-    const [body, mac] = signConnectionTicket(base, NOW).split('.')
+    const { state, nonce } = signConnectionState(base, NOW)
+    const [body, mac] = state.split('.')
     const p = JSON.parse(Buffer.from(body!, 'base64url').toString())
-    p.c = 'outra'
+    p.u = 'atacante'
     const forged = `${Buffer.from(JSON.stringify(p)).toString('base64url')}.${mac}`
-    expect(() => verifyConnectionTicket(forged, 'instagram', NOW)).toThrow(OAuthStateError)
+    expect(() => verifyConnectionState(forged, 'instagram', nonce, NOW)).toThrow(OAuthStateError)
   })
 
-  it('state: kind, cookie e validade', () => {
-    const ticket = verifyConnectionTicket(signConnectionTicket(base, NOW), 'instagram', NOW)
-    const s = signConnectionState(ticket, NOW)
-    expect(verifyConnectionState(s, 'instagram', ticket.n, at(500)).kind).toBe('state')
-    expect(() => verifyConnectionState(s, 'instagram', ticket.n, at(601))).toThrow(OAuthStateError)
-    expect(() => verifyConnectionState(s, 'instagram', undefined, NOW)).toThrow(OAuthStateError)
-    expect(() => verifyConnectionState(s, 'instagram', 'x'.repeat(22), NOW)).toThrow(OAuthStateError)
-    // ticket usado como state e vice-versa
-    expect(() => verifyConnectionState(signConnectionTicket(base, NOW), 'instagram', ticket.n, NOW)).toThrow(
-      OAuthStateError,
-    )
-    expect(() => verifyConnectionTicket(s, 'instagram', NOW)).toThrow(OAuthStateError)
+  it('state assinado com a chave anterior ainda vale durante a rotação; chave desconhecida não', () => {
+    configureConnectionKeys({ current: OLD })
+    const { state, nonce } = signConnectionState(base, NOW)
+    configureConnectionKeys({ current: KEY, previous: OLD })
+    expect(verifyConnectionState(state, 'instagram', nonce, NOW).u).toBe('u1')
+    configureConnectionKeys({ current: KEY })
+    expect(() => verifyConnectionState(state, 'instagram', nonce, NOW)).toThrow(OAuthStateError)
+  })
+
+  it('peekConnectionState lê sem nonce só com assinatura e validade', () => {
+    const { state } = signConnectionState(base, NOW)
+    expect(peekConnectionState(state, 'instagram', NOW)).toMatchObject({ r: base.r, t: base.t })
+    expect(peekConnectionState('lixo', 'instagram', NOW)).toBeNull()
+    expect(peekConnectionState(state, 'instagram', at(601))).toBeNull()
   })
 })

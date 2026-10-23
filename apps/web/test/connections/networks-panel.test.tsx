@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), params: new URLSearchParams() }))
@@ -13,8 +14,10 @@ const ws = vi.hoisted(() => ({ actingAsAdmin: false }))
 vi.mock('@/lib/workspace', () => ({
   useWorkspace: () => ({ companyId: 'c1', companyName: 'Cliente X', actingAsAdmin: ws.actingAsAdmin }),
 }))
+const start = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('@/lib/queries/networks', async (orig) => ({
   ...(await orig<object>()),
+  startConnection: start,
   useAvailability: () => ({ isPending: false, data: { instagram: true, linkedin: true, media: true } }),
   useNetworks: () => ({ isPending: false, data: { connections: [], ownAccounts: [], scheduled: { instagram: 0, linkedin: 0 } } }),
   useDisconnect: () => ({ mutateAsync: vi.fn() }),
@@ -42,5 +45,18 @@ describe('NetworksPanel', () => {
     render(<NetworksPanel />)
     expect(screen.getByText('Você está no workspace de Cliente X')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Conectar Instagram' })).toBeInTheDocument()
+  })
+
+  it('returnTo do onboarding segue para o OAuth; valor fora da lista é ignorado', async () => {
+    ws.actingAsAdmin = false
+    nav.params = new URLSearchParams('returnTo=/onboarding?passo=7')
+    const { unmount } = render(<NetworksPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Conectar Instagram' }))
+    expect(start).toHaveBeenLastCalledWith('instagram', '/onboarding?passo=7')
+    unmount()
+    nav.params = new URLSearchParams('returnTo=https://evil.example')
+    render(<NetworksPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Conectar Instagram' }))
+    expect(start).toHaveBeenLastCalledWith('instagram', '/conectar/redes')
   })
 })

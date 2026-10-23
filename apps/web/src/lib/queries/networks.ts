@@ -68,12 +68,26 @@ export function useNetworks(companyId: string) {
   })
 }
 
-/** Começa o OAuth: a api devolve a URL de autorização (com o ticket) e o navegador vai para ela. */
+/** Onde a aba guarda o nonce do OAuth até a volta da rede (só este navegador conclui). */
+export const NONCE_KEY = 'autorai_oauth_nonce'
+
+/** Caminhos de volta aceitos pela api (lista fechada). */
+export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(\/conectar\/redes|\/onboarding(\?passo=\d{1,2})?)$/.test(v)
+
+/**
+ * Começa o OAuth: a api devolve a URL de autorização da rede e o nonce, que fica
+ * no `sessionStorage` desta aba até a página de retorno concluir.
+ */
 export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conectar/redes'): Promise<void> {
-  const { authorizeUrl } = await apiFetch<{ authorizeUrl: string }>(`/v1/connections/${platform}/start`, {
+  const { authorizeUrl, nonce } = await apiFetch<{ authorizeUrl: string; nonce: string }>(`/v1/connections/${platform}/start`, {
     method: 'POST',
     json: { returnTo },
   })
+  try {
+    sessionStorage.setItem(NONCE_KEY, nonce)
+  } catch {
+    // Sem storage (aba privada restrita): a volta cai em "link venceu".
+  }
   window.location.assign(authorizeUrl)
 }
 
@@ -95,6 +109,7 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   not_professional:
     'O Instagram precisa ser uma conta profissional (Empresa ou Criador de conteúdo). No app do Instagram: Configurações → Tipo de conta e ferramentas → Mudar para conta profissional.',
   account_mismatch: 'Você entrou com outra conta. Entre com a conta própria cadastrada em Conexões.',
+  account_in_use: 'Essa conta já está conectada em outro workspace. Desconecte lá ou peça acesso a ele.',
   own_account_required: 'Cadastre seu perfil do LinkedIn em Conexões antes de conectar.',
   not_configured: 'Conexão indisponível neste ambiente.',
   internal: 'Algo deu errado ao conectar. Tente de novo.',

@@ -54,6 +54,11 @@ export function currentKeyBytes(): Buffer {
   return configured().current.bytes
 }
 
+/** Chave anterior (rotação) em bytes, se houver: o state assinado antes do deploy ainda vale. */
+export function previousKeyBytes(): Buffer | null {
+  return configured().previous?.bytes ?? null
+}
+
 const aadOf = (a: TokenAad) => Buffer.from(`platform_connection:${a.companyId}:${a.platform}:${a.slot}`)
 
 export function encryptToken(plain: string, aad: TokenAad): { ciphertext: string; keyId: string } {

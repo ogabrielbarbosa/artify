@@ -14,27 +14,31 @@ import {
   completeConnection,
   ConnectionFlowError,
   disconnectByAppScopedUser,
+  OAuthStateError,
+  peekConnectionState,
   signConnectionState,
-  signConnectionTicket,
   verifyConnectionState,
-  verifyConnectionTicket,
   type ConnectionDeps,
 } from '@repo/jobs'
 import { Hono, type Context } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { z } from 'zod'
 import type { AppEnv } from '../app.js'
 import { readBody } from '../http.js'
 import { parseSignedRequest } from '../signed-request.js'
 
-export const OAUTH_COOKIE = 'autorai_oauth'
-export const OAUTH_COOKIE_PATH = '/v1/connections'
+/** Página do web que recebe a volta da rede e conclui com o JWT da pessoa. */
+export const RETURN_PAGE = '/conectar/redes/retorno'
 /** Volta do OAuth: lista fechada (B volta ao onboarding no passo certo). */
 export const RETURN_TO = /^(\/conectar\/redes|\/onboarding(\?passo=\d{1,2})?)$/
 const DEFAULT_RETURN_TO = '/conectar/redes'
 
-/** Rotas públicas (sem JWT): o navegador chega aqui vindo da rede ou a Meta chama. */
-export const PUBLIC_CONNECTION_PATHS = /^\/v1\/connections\/(instagram|linkedin)\/(authorize|callback)$|^\/v1\/connections\/instagram\/(deauthorize|data-deletion)$/
+/**
+ * Rotas públicas (sem JWT): o callback da rede (que só repassa ao web, nunca
+ * conclui) e as chamadas da Meta (deauthorize, exclusão de dados e o status dela).
+ */
+export const PUBLIC_CONNECTION_PATHS =
+  /^\/v1\/connections\/(instagram|linkedin)\/callback$|^\/v1\/connections\/instagram\/(deauthorize|data-deletion)(\/[A-Za-z0-9-]+)?$/
 
 export type OAuthHttpDeps = {
   connections: ConnectionDeps
@@ -46,10 +50,23 @@ export type OAuthHttpDeps = {
 
 const PlatformParam = z.enum(['instagram', 'linkedin'])
 const StartBody = z.object({ returnTo: z.string().regex(RETURN_TO).optional() })
+const CompleteBody = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(4000), nonce: z.string().max(64).optional() })
+
+/** Erro do `complete` → status HTTP. */
+const COMPLETE_STATUS: Record<string, ContentfulStatusCode> = {
+  state_invalid: 400,
+  forbidden: 403,
+  exchange_failed: 400,
+  not_professional: 400,
+  missing_scopes: 400,
+  account_mismatch: 409,
+  own_account_required: 409,
+  account_in_use: 409,
+  not_configured: 503,
+  internal: 500,
+}
 
 const oauthOf = (o: OAuthHttpDeps | undefined, p: Platform) => (p === 'instagram' ? o?.connections.instagram : o?.connections.linkedin)
-
-const isLocal = (c: Context) => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(c.req.url).hostname)
 
 /** Monta a volta para o web: `<origem><caminho>` + `rede`, `resultado` e `motivo`. */
 function backTo(origin: string, path: string, platform: Platform, motivo?: string): string {
@@ -91,54 +108,59 @@ export function connectionRoutes(a: {
     await prepareConnection(a.actions, ctx, platform)
     const origin = c.req.header('origin')
     const r = origin && a.webOrigins.includes(origin) ? origin : firstWeb
-    const ticket = signConnectionTicket(
+    const { state, nonce } = signConnectionState(
       { p: platform, c: ctx.companyId, u: ctx.userId, r, t: body.returnTo ?? DEFAULT_RETURN_TO },
       now(),
     )
-    const authorizeUrl = `${new URL(redirect).origin}/v1/connections/${platform}/authorize?ticket=${encodeURIComponent(ticket)}`
-    return c.json({ authorizeUrl }, 201)
+    // O nonce volta só para o web que pediu (ele guarda e manda no `complete`); a URL vai direto à rede.
+    return c.json({ authorizeUrl: oauthOf(a.oauth, platform)!.oauth.authorizeUrl(state), nonce }, 201)
   })
 
-  app.get('/connections/:platform/authorize', (c) => {
+  /**
+   * Volta da rede. Não conclui nada (o navegador que chega aqui pode ser de
+   * outra pessoa): só confere a assinatura do state para saber a origem do web
+   * e repassa `code`/`state` (ou o `error`) à página de retorno, que conclui
+   * com o JWT da pessoa em `POST …/complete`.
+   */
+  app.get('/connections/:platform/callback', (c) => {
     const parsed = PlatformParam.safeParse(c.req.param('platform'))
     if (!parsed.success) return c.json({ error: 'not_found' }, 404)
     const platform = parsed.data
-    const oauth = oauthOf(a.oauth, platform)
-    if (!oauth) return c.redirect(backTo(firstWeb, DEFAULT_RETURN_TO, platform, 'not_configured'), 302)
-    let ticket
-    try {
-      ticket = verifyConnectionTicket(c.req.query('ticket') ?? '', platform, now())
-    } catch {
+    const state = c.req.query('state') ?? ''
+    const peek = a.oauth ? peekConnectionState(state, platform, now()) : null
+    if (!peek || !a.webOrigins.includes(peek.r)) {
       return c.redirect(backTo(firstWeb, DEFAULT_RETURN_TO, platform, 'state_invalid'), 302)
     }
-    setCookie(c, OAUTH_COOKIE, ticket.n, {
-      httpOnly: true,
-      secure: !isLocal(c),
-      sameSite: 'Lax',
-      path: OAUTH_COOKIE_PATH,
-      maxAge: 600,
-    })
-    return c.redirect(oauth.oauth.authorizeUrl(signConnectionState(ticket, now())), 302)
+    const u = new URL(RETURN_PAGE, peek.r)
+    u.searchParams.set('rede', platform)
+    const code = c.req.query('code')
+    const error = c.req.query('error')
+    if (code && !error) u.searchParams.set('code', code)
+    else u.searchParams.set('error', error ?? 'access_denied')
+    u.searchParams.set('state', state)
+    return c.redirect(u.href, 302)
   })
 
-  app.get('/connections/:platform/callback', async (c) => {
+  /**
+   * Conclui a conexão: exige o JWT de quem começou o fluxo (`sub === state.u`),
+   * acesso à company do state e o nonce que só o web dessa pessoa recebeu.
+   */
+  app.post('/connections/:platform/complete', async (c) => {
     const parsed = PlatformParam.safeParse(c.req.param('platform'))
     if (!parsed.success) return c.json({ error: 'not_found' }, 404)
     const platform = parsed.data
-    const cookie = getCookie(c, OAUTH_COOKIE)
-    deleteCookie(c, OAUTH_COOKIE, { path: OAUTH_COOKIE_PATH, secure: !isLocal(c) })
+    const body = await readBody(c, CompleteBody)
+    if (!body) return c.json({ error: 'invalid_body' }, 400)
+    const fail = (code: string) => c.json({ error: code }, COMPLETE_STATUS[code] ?? 500)
+    if (!a.oauth || !oauthOf(a.oauth, platform)) return fail('not_configured')
     let state
     try {
-      state = verifyConnectionState(c.req.query('state') ?? '', platform, cookie, now())
-    } catch {
-      return c.redirect(backTo(firstWeb, DEFAULT_RETURN_TO, platform, 'state_invalid'), 302)
+      state = verifyConnectionState(body.state, platform, body.nonce, now())
+    } catch (err) {
+      if (err instanceof OAuthStateError) return fail('state_invalid')
+      throw err
     }
-    const back = (motivo?: string) => c.redirect(backTo(state.r, state.t, platform, motivo), 302)
-    if (c.req.query('error')) return back('access_denied')
-    const code = c.req.query('code')
-    if (!code) return back('access_denied')
-    if (!a.oauth) return back('not_configured')
-
+    if (c.get('userId') !== state.u) return fail('forbidden')
     try {
       const ctx = await resolveRequestContext(a.sql, {
         userId: state.u,
@@ -147,23 +169,22 @@ export function connectionRoutes(a: {
         origin: 'web',
         originDetail: `${platform}_oauth`,
       })
-      await completeConnection(a.oauth.connections, {
+      const done = await completeConnection(a.oauth.connections, {
         platform,
         companyId: ctx.companyId,
         userId: ctx.userId,
-        code,
+        code: body.code,
         resolveAccount: (identity) => linkOwnAccountForConnection(a.actions, ctx, identity),
       })
-      return back()
+      return c.json({ platform, returnTo: state.t, username: done.username, displayName: done.displayName })
     } catch (err) {
-      if (err instanceof ContextError) return back('forbidden')
-      if (err instanceof ActionError) {
-        const known = ['account_mismatch', 'own_account_required', 'forbidden', 'not_configured']
-        return back(known.includes(err.code) ? err.code : 'internal')
+      if (err instanceof ContextError) return fail('forbidden')
+      if (err instanceof ActionError && err.code in COMPLETE_STATUS) {
+        return c.json(err.detail ? { error: err.code, detail: err.detail } : { error: err.code }, COMPLETE_STATUS[err.code]!)
       }
-      if (err instanceof ConnectionFlowError) return back(err.code === 'missing_scopes' ? 'exchange_failed' : err.code)
-      console.error('callback da conexão:', redactSecrets(err instanceof Error ? `${err.name}: ${err.message}` : String(err)))
-      return back('internal')
+      if (err instanceof ConnectionFlowError) return fail(err.code)
+      console.error('complete da conexão:', redactSecrets(err instanceof Error ? `${err.name}: ${err.message}` : String(err)))
+      return fail('internal')
     }
   })
 

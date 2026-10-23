@@ -1,0 +1,66 @@
+import { render, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const nav = vi.hoisted(() => ({ replace: vi.fn(), params: new URLSearchParams() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
+  useSearchParams: () => nav.params,
+}))
+const api = vi.hoisted(() => ({ fetch: vi.fn() }))
+vi.mock('../../src/lib/api', async (orig) => ({ ...(await orig<object>()), apiFetch: api.fetch }))
+
+const { ConnectReturn } = await import('../../src/components/networks/ConnectReturn')
+const { ApiError } = await import('../../src/lib/api')
+const { NONCE_KEY, startConnection } = await import('../../src/lib/queries/networks')
+
+beforeEach(() => {
+  nav.replace.mockReset()
+  api.fetch.mockReset()
+  sessionStorage.clear()
+})
+
+describe('ConnectReturn', () => {
+  it('conclui com code, state e o nonce guardado; volta para o returnTo', async () => {
+    sessionStorage.setItem(NONCE_KEY, 'nonce-1')
+    nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
+    api.fetch.mockResolvedValue({ platform: 'instagram', returnTo: '/onboarding?passo=7' })
+    render(<ConnectReturn />)
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7&rede=instagram&resultado=ok'))
+    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/complete', {
+      method: 'POST',
+      json: { code: 'abc', state: 'st', nonce: 'nonce-1' },
+    })
+    expect(sessionStorage.getItem(NONCE_KEY)).toBeNull()
+  })
+
+  it('erro do complete volta com o motivo', async () => {
+    nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
+    api.fetch.mockRejectedValue(new ApiError(400, 'state_invalid'))
+    render(<ConnectReturn />)
+    await waitFor(() =>
+      expect(nav.replace).toHaveBeenCalledWith('/conectar/redes?rede=instagram&resultado=erro&motivo=state_invalid'),
+    )
+  })
+
+  it('cancelou na rede: não chama a api', async () => {
+    nav.params = new URLSearchParams('rede=linkedin&error=access_denied&state=st')
+    render(<ConnectReturn />)
+    await waitFor(() =>
+      expect(nav.replace).toHaveBeenCalledWith('/conectar/redes?rede=linkedin&resultado=erro&motivo=access_denied'),
+    )
+    expect(api.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('startConnection', () => {
+  it('guarda o nonce na aba e vai para a rede com o returnTo', async () => {
+    api.fetch.mockResolvedValue({ authorizeUrl: 'https://www.instagram.com/oauth/authorize?state=x', nonce: 'n-2' })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    await startConnection('instagram', '/onboarding?passo=7')
+    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=7' } })
+    expect(sessionStorage.getItem(NONCE_KEY)).toBe('n-2')
+    expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x')
+    vi.unstubAllGlobals()
+  })
+})

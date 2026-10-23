@@ -134,9 +134,20 @@ export function fakeConnections(o: {
   now?: () => Date
 } = {}) {
   const igOAuth = o.igOAuth ?? fakeInstagramOAuth()
-  const ig = o.ig ?? fakeInstagramOfficial()
+  // Cada instância é uma conta do Instagram diferente (a mesma conta em duas companies vira `account_in_use`).
+  const igUserId = `1784${Math.floor(Math.random() * 1e11)}`
+  const ig =
+    o.ig ??
+    fakeInstagramOfficial({
+      me: async () => ({ userId: igUserId, username: 'ogabarbosa', name: 'Gabriel Barbosa', accountType: 'MEDIA_CREATOR', profilePictureUrl: null }),
+    })
   const liOAuth = o.liOAuth ?? fakeLinkedInOAuth()
-  const li = o.li ?? fakeLinkedInOfficial()
+  const liSub = `sub-${Math.floor(Math.random() * 1e11)}`
+  const li =
+    o.li ??
+    fakeLinkedInOfficial({
+      me: async () => ({ sub: liSub, personUrn: `urn:li:person:${liSub}`, name: 'Gabriel Barbosa', email: null, pictureUrl: null }),
+    })
   const tokens: string[] = []
   const deps: ConnectionDeps = {
     sql: testSql(),

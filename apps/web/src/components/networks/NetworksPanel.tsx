@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, Skeleton, useToast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import type { Platform } from '@/lib/platform'
-import { CONNECTION_ERRORS, startConnection, useAvailability, useDisconnect, useNetworks } from '@/lib/queries/networks'
+import { CONNECTION_ERRORS, isReturnTo, startConnection, useAvailability, useDisconnect, useNetworks } from '@/lib/queries/networks'
 import { useWorkspace } from '@/lib/workspace'
 import { NetworkCard } from './NetworkCard'
 
@@ -38,7 +38,9 @@ export function NetworksPanel() {
   async function connect(platform: Platform) {
     setBusy(platform)
     try {
-      await startConnection(platform)
+      // O onboarding (B) manda `?returnTo=/onboarding?passo=7`: a volta do OAuth segue para lá.
+      const back = params.get('returnTo')
+      await startConnection(platform, isReturnTo(back) ? back : '/conectar/redes')
     } catch (err) {
       setBusy(null)
       toast({

@@ -385,8 +385,13 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   (`CONNECTION_ENCRYPTION_KEY`, rotação com `_PREVIOUS`); só `packages/jobs`
   lê e escreve (`getConnectionToken`, `completeConnection`, `reportConnectionFailure`); `authenticated`/
   `app_user` leem só colunas sem segredo e a view `platform_connection_public`.
-  Tela `/conectar/redes`; OAuth em `/v1/connections/:platform/{start,authorize,callback}`
-  (ticket + state assinados + cookie de nonce; `returnTo` só `/conectar/redes` ou `/onboarding[?passo=N]`);
+  Tela `/conectar/redes`. OAuth: `POST /v1/connections/:platform/start` (JWT) devolve a URL da rede com o
+  `state` assinado e um `nonce` que a aba guarda no `sessionStorage`; a rede volta para
+  `GET /v1/connections/:platform/callback`, que **só repassa** `code`/`state` para a página
+  `/conectar/redes/retorno` do web; quem conclui é `POST /v1/connections/:platform/complete`, com o JWT
+  de quem começou (`sub === state.u`), acesso à company do state e o mesmo `nonce` (contra login-CSRF).
+  A mesma conta da rede ativa em company alheia (sem ser membro nem superadmin) → `409 account_in_use`.
+  `returnTo` só `/conectar/redes` ou `/onboarding[?passo=N]`;
   deauthorize e exclusão de dados da Meta em `/v1/connections/instagram/{deauthorize,data-deletion}`.
   `refresh_connections` às 3h renova o Instagram 15 dias antes; LinkedIn pede reconexão (`expiring_soon`).
 - **Mídia do card** (`card_media`, bucket privado `card-media` de **50 MB**,

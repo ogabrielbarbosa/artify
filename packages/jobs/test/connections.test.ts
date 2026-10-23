@@ -57,7 +57,7 @@ describe('completeConnection (Instagram)', () => {
     expect(r).toMatchObject({ accountId, username: 'ogabarbosa', displayName: 'Gabriel Barbosa' })
     expect(seen[0]).toEqual({
       platform: 'instagram',
-      externalUserId: '17841400000000001',
+      externalUserId: expect.stringMatching(/^1784\d+$/),
       appScopedUserId: '9001001001',
       username: 'ogabarbosa',
       displayName: 'Gabriel Barbosa',
@@ -80,7 +80,7 @@ describe('completeConnection (Instagram)', () => {
     expect(ms).toBeGreaterThan(5183944 * 1000 - 60_000)
 
     const tok = await getConnectionToken(f.deps.sql, accountId, 'instagram')
-    expect(tok).toMatchObject({ accessToken: IG_TOKEN, externalUserId: '17841400000000001', username: 'ogabarbosa' })
+    expect(tok).toMatchObject({ accessToken: IG_TOKEN, externalUserId: seen[0]!.externalUserId, username: 'ogabarbosa' })
   })
 
   it('reconectar faz upsert e volta a active', async () => {
@@ -140,6 +140,56 @@ describe('completeConnection (Instagram)', () => {
   })
 })
 
+describe('account_in_use', () => {
+  it('a mesma conta da rede em outra company de que a pessoa não é membro é recusada', async () => {
+    const owner = await setup()
+    const f = fakeConnections()
+    await completeConnection(f.deps, {
+      platform: 'instagram',
+      companyId: owner.u.companyId,
+      userId: owner.u.userId,
+      code: 'c',
+      resolveAccount: owner.resolveAccount,
+    })
+    const other = await setup()
+    const err = await completeConnection(f.deps, {
+      platform: 'instagram',
+      companyId: other.u.companyId,
+      userId: other.u.userId,
+      code: 'c',
+      resolveAccount: other.resolveAccount,
+    }).catch((e) => e)
+    expect(err).toBeInstanceOf(ConnectionFlowError)
+    expect(err.code).toBe('account_in_use')
+    expect(await connRow(other.u.companyId)).toBeUndefined()
+  })
+
+  it('membro das duas companies (mentoria) ou superadmin conecta nas duas', async () => {
+    const a = await setup()
+    const b = await setup()
+    await adminSql`insert into company_user (company_id, profile_id, role) values (${b.u.companyId}, ${a.u.userId}, 'member')`
+    const f = fakeConnections()
+    await completeConnection(f.deps, { platform: 'instagram', companyId: a.u.companyId, userId: a.u.userId, code: 'c', resolveAccount: a.resolveAccount })
+    await completeConnection(f.deps, { platform: 'instagram', companyId: b.u.companyId, userId: a.u.userId, code: 'c', resolveAccount: b.resolveAccount })
+    expect((await connRow(b.u.companyId))!.status).toBe('active')
+
+    const c = await setup()
+    await adminSql`update profile set is_platform_admin = true where id = ${c.u.userId}`
+    await completeConnection(f.deps, { platform: 'instagram', companyId: c.u.companyId, userId: c.u.userId, code: 'c', resolveAccount: c.resolveAccount })
+    expect((await connRow(c.u.companyId))!.status).toBe('active')
+  })
+
+  it('conexão revogada em outra company não bloqueia', async () => {
+    const a = await setup()
+    const f = fakeConnections()
+    await completeConnection(f.deps, { platform: 'instagram', companyId: a.u.companyId, userId: a.u.userId, code: 'c', resolveAccount: a.resolveAccount })
+    await adminSql`update platform_connection set status = 'revoked', token_ciphertext = null where company_id = ${a.u.companyId}`
+    const b = await setup()
+    await completeConnection(f.deps, { platform: 'instagram', companyId: b.u.companyId, userId: b.u.userId, code: 'c', resolveAccount: b.resolveAccount })
+    expect((await connRow(b.u.companyId))!.status).toBe('active')
+  })
+})
+
 describe('completeConnection (LinkedIn)', () => {
   it('usa o sub e cifra o refresh token', async () => {
     const { u, accountId, seen, resolveAccount } = await setup('linkedin')
@@ -154,9 +204,9 @@ describe('completeConnection (LinkedIn)', () => {
     })
     const f = fakeConnections({ liOAuth })
     await completeConnection(f.deps, { platform: 'linkedin', companyId: u.companyId, userId: u.userId, code: 'c', resolveAccount })
-    expect(seen[0]).toMatchObject({ platform: 'linkedin', externalUserId: '782bbtaQ', username: null, displayName: 'Gabriel Barbosa' })
+    expect(seen[0]).toMatchObject({ platform: 'linkedin', externalUserId: expect.stringMatching(/^sub-/), username: null, displayName: 'Gabriel Barbosa' })
     const row = await connRow(u.companyId, 'linkedin')
-    expect(row).toMatchObject({ external_user_id: '782bbtaQ', username: null, display_name: 'Gabriel Barbosa', status: 'active' })
+    expect(row).toMatchObject({ username: null, display_name: 'Gabriel Barbosa', status: 'active' })
     expect(row!.refresh_token_ciphertext.startsWith('v1.')).toBe(true)
     expect(row!.refresh_token_ciphertext).not.toContain('rt-1')
     expect(row!.refresh_expires_at).not.toBeNull()
@@ -242,8 +292,10 @@ describe('disconnect', () => {
     const igOAuth = fakeInstagramOAuth({
       exchangeCode: async () => ({ shortLivedToken: 's', appScopedUserId: appId, permissions: [] }),
     })
-    const f = fakeConnections({ igOAuth })
+    let f = fakeConnections({ igOAuth })
     for (const s of [one, two]) {
+      // Duas contas do Instagram (ids diferentes) com o mesmo app-scoped id, só para o teste.
+      f = fakeConnections({ igOAuth })
       await completeConnection(f.deps, { platform: 'instagram', companyId: s.u.companyId, userId: s.u.userId, code: 'c', resolveAccount: s.resolveAccount })
     }
     expect(await disconnectByAppScopedUser(f.deps.sql, { appScopedUserId: appId, reason: 'data_deletion' })).toEqual({

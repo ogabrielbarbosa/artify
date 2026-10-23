@@ -26,7 +26,7 @@ export type ConnectionDeps = {
   linkedin?: { oauth: LinkedInOAuth; client: (token: string) => LinkedInOfficial }
 }
 
-export type ConnectionFlowCode = 'not_configured' | 'exchange_failed' | 'not_professional' | 'missing_scopes'
+export type ConnectionFlowCode = 'not_configured' | 'exchange_failed' | 'not_professional' | 'missing_scopes' | 'account_in_use'
 export class ConnectionFlowError extends Error {
   readonly code: ConnectionFlowCode
   constructor(code: ConnectionFlowCode) {
@@ -102,6 +102,23 @@ async function exchangeLinkedIn(deps: ConnectionDeps, code: string): Promise<Exc
   }
 }
 
+/**
+ * A mesma conta da rede só pode estar conectada em outra company se quem
+ * conecta é membro dela (mentoria: a company do cliente e a de teste) ou
+ * superadmin. Senão `account_in_use`: sem isso, alguém que entra com a conta de
+ * outra pessoa ligaria a conta dela à própria company.
+ */
+async function assertAccountFree(deps: ConnectionDeps, platform: Platform, externalUserId: string, companyId: string, userId: string) {
+  const [taken] = await deps.sql<{ company_id: string }[]>`
+    select pc.company_id from public.platform_connection pc
+    where pc.platform = ${platform} and pc.external_user_id = ${externalUserId}
+      and pc.company_id <> ${companyId} and pc.status = 'active' and pc.token_ciphertext is not null
+      and not exists (select 1 from public.company_user cu where cu.company_id = pc.company_id and cu.profile_id = ${userId})
+      and not exists (select 1 from public.profile p where p.id = ${userId} and p.is_platform_admin)
+    limit 1`
+  if (taken) throw new ConnectionFlowError('account_in_use')
+}
+
 /** A conexão permite publicar? (o web avisa "você desmarcou a permissão de publicar"). */
 export const canPublishWith = (platform: Platform, scopes: string[]) =>
   scopes.includes(platform === 'instagram' ? INSTAGRAM_PUBLISH_SCOPE : 'w_member_social')
@@ -122,6 +139,7 @@ export async function completeConnection(
   },
 ): Promise<{ connectionId: string; accountId: string; username: string | null; displayName: string | null }> {
   const ex = a.platform === 'instagram' ? await exchangeInstagram(deps, a.code) : await exchangeLinkedIn(deps, a.code)
+  await assertAccountFree(deps, a.platform, ex.identity.externalUserId, a.companyId, a.userId)
   const { accountId } = await a.resolveAccount(ex.identity)
   const now = deps.now()
   const access = encryptToken(ex.accessToken, { companyId: a.companyId, platform: a.platform, slot: 'access' })
