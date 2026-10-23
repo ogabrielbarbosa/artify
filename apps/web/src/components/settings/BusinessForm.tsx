@@ -2,7 +2,14 @@
 
 import type { BusinessProfile } from '@repo/core/business-profile'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { AudienceStep, BusinessStep, changedFields, MomentStep, VoiceStep } from '@/components/business/BusinessSections'
+import {
+  BusinessDetails,
+  BusinessEssentials,
+  changedFields,
+  ContentEssentials,
+  countFilled,
+  DETAIL_KEYS,
+} from '@/components/business/BusinessSections'
 import { Alert, Button, Skeleton, useToast } from '@/components/ui'
 import { useBusinessProfile, useUpdateBusinessProfile } from '@/lib/queries/business-profile'
 import { SettingsSection } from './SettingsSection'
@@ -10,7 +17,10 @@ import { SettingsSection } from './SettingsSection'
 const TITLE = 'Meu negócio'
 const DESCRIPTION = 'O que seu assistente usa para escrever com a sua cara.'
 
-/** Configurações → Meu negócio: os quatro blocos do perfil; salva só o que mudou (sem exigir obrigatórios). */
+/**
+ * Configurações → Meu negócio: os dois blocos do onboarding e "Mais detalhes" (fechado). `publish_platforms` e
+ * `tools` não aparecem (só pelo MCP); salva só o que mudou, então eles nunca vão no patch.
+ */
 export function BusinessForm() {
   const profile = useBusinessProfile()
   return (
@@ -33,6 +43,11 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </div>
   )
+}
+
+function detailsTitle(n: number): string {
+  if (n === 0) return 'Mais detalhes (opcional)'
+  return `Mais detalhes · ${n} ${n === 1 ? 'preenchido' : 'preenchidos'}`
 }
 
 function Editor({ initial }: { initial: BusinessProfile }) {
@@ -63,17 +78,20 @@ function Editor({ initial }: { initial: BusinessProfile }) {
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
       {failed && <Alert tone="error" title="Não foi possível salvar o perfil de negócio" description="Tente de novo em instantes." />}
       <Block title="Seu negócio">
-        <BusinessStep value={draft} onChange={onChange} />
+        <BusinessEssentials value={draft} onChange={onChange} />
       </Block>
-      <Block title="Seu público">
-        <AudienceStep value={draft} onChange={onChange} />
+      <Block title="Seu conteúdo">
+        <ContentEssentials value={draft} onChange={onChange} />
       </Block>
-      <Block title="Sua voz">
-        <VoiceStep value={draft} onChange={onChange} />
-      </Block>
-      <Block title="Seu momento">
-        <MomentStep value={draft} onChange={onChange} />
-      </Block>
+      <details className="group flex flex-col gap-4 rounded-md border border-border p-4">
+        <summary className="cursor-pointer rounded-xs text-sm font-medium tracking-wide text-text-tertiary uppercase outline-none focus-visible:outline-2 focus-visible:outline-ring">
+          {detailsTitle(countFilled(draft, DETAIL_KEYS))}
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+          <p className="text-sm text-text-secondary">Seu assistente também preenche estes campos na conversa.</p>
+          <BusinessDetails value={draft} onChange={onChange} />
+        </div>
+      </details>
       <div className="flex justify-end">
         <Button type="submit" disabled={!dirty} loading={update.isPending}>
           Salvar

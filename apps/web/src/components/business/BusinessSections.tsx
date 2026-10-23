@@ -11,15 +11,14 @@ import {
   MARKETS,
   NEVER_DO_SUGGESTIONS,
   OFFER_OPTIONS,
-  PUBLISH_PLATFORM_OPTIONS,
   STAGE_LABELS,
   STAGES,
   TONE_OPTIONS,
-  TOOL_OPTIONS,
   WEEKLY_VIDEOS,
   WEEKLY_VIDEOS_LABELS,
   type BusinessProfile,
   type BusinessProfilePatch,
+  type CtaKind,
 } from '@repo/core/business-profile'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -41,16 +40,13 @@ export type BusinessStepProps = {
   errors?: Partial<Record<keyof BusinessProfile, string>>
 }
 
-type Step = 'business' | 'audience'
-
-/** Obrigatórios do onboarding: passo 3 (nicho e o que faz) e passo 4 (público). */
-export function requiredErrors(step: Step, v: BusinessProfile): Partial<Record<keyof BusinessProfile, string>> {
+/** Obrigatórios do onboarding (passo 3): nicho, o que faz e público. */
+export function requiredErrors(v: BusinessProfile): Partial<Record<keyof BusinessProfile, string>> {
   const empty = (s: string | null) => !s?.trim()
   const out: Partial<Record<keyof BusinessProfile, string>> = {}
-  if (step === 'business') {
-    if (empty(v.niche)) out.niche = 'Informe seu nicho'
-    if (empty(v.what_you_do)) out.what_you_do = 'Conte o que você faz'
-  } else if (empty(v.audience)) out.audience = 'Descreva seu público'
+  if (empty(v.niche)) out.niche = 'Informe seu nicho'
+  if (empty(v.what_you_do)) out.what_you_do = 'Conte o que você faz'
+  if (empty(v.audience)) out.audience = 'Descreva seu público'
   return out
 }
 
@@ -77,8 +73,32 @@ const one = (v: string | null) => (v ? [v] : [])
 const pick = <T extends string>(values: readonly T[], v: string[]): T | null =>
   values.find((x) => x === v[0]) ?? null
 
-/** Passo "Seu negócio": nicho, o que faz, mercado, oferta, CTA, plataformas e ferramentas. */
-export function BusinessStep({ value, onChange, errors }: BusinessStepProps) {
+/** Rótulo do detalhe do CTA conforme o tipo; `null` quando o tipo não pede detalhe ("Seguir"). */
+export function ctaDetailLabel(kind: CtaKind): string | null {
+  const labels: Record<CtaKind, string | null> = {
+    dm_keyword: 'Palavra-chave',
+    site: 'Link',
+    whatsapp: 'Número ou link',
+    link_bio: 'O que tem no link',
+    follow: null,
+  }
+  return labels[kind]
+}
+
+/** Campos de "Mais detalhes": opcionais, também preenchidos pelo assistente via MCP. */
+export const DETAIL_KEYS = ['market', 'desires', 'goals', 'always_do', 'stage', 'current_situation', 'story'] as const
+
+/** Quantos dos `keys` estão preenchidos (lista não vazia, texto não só de espaços, enum não nulo). */
+export function countFilled(v: BusinessProfile, keys: readonly (keyof BusinessProfile)[]): number {
+  return keys.filter((k) => {
+    const x = v[k]
+    return Array.isArray(x) ? x.length > 0 : typeof x === 'string' ? x.trim() !== '' : x != null
+  }).length
+}
+
+/** Passo 3 e primeiro bloco de Meu negócio: nicho, o que faz, público, oferta e CTA. */
+export function BusinessEssentials({ value, onChange, errors }: BusinessStepProps) {
+  const detailLabel = value.cta_kind ? ctaDetailLabel(value.cta_kind) : null
   return (
     <div className="flex flex-col gap-5">
       <Input
@@ -93,16 +113,19 @@ export function BusinessStep({ value, onChange, errors }: BusinessStepProps) {
         label="O que você faz"
         value={value.what_you_do ?? ''}
         maxLength={BUSINESS_LIMITS.what_you_do}
+        rows={2}
+        placeholder="Ex.: ajudo dentistas a lotar a agenda com Instagram"
         onChange={(e) => onChange({ what_you_do: e.target.value })}
         error={errors?.what_you_do}
       />
-      <ChipGroup
-        label="Mercado"
-        multiple={false}
-        options={opts(MARKETS, MARKET_LABELS)}
-        value={one(value.market)}
-        onChange={(v) => onChange({ market: pick(MARKETS, v) })}
-        error={errors?.market}
+      <Textarea
+        label="Quem é o seu público"
+        value={value.audience ?? ''}
+        maxLength={BUSINESS_LIMITS.audience}
+        rows={2}
+        placeholder="Ex.: donos de clínica pequena que não têm tempo de postar"
+        onChange={(e) => onChange({ audience: e.target.value })}
+        error={errors?.audience}
       />
       <ChipGroup
         label="Oferta"
@@ -121,54 +144,25 @@ export function BusinessStep({ value, onChange, errors }: BusinessStepProps) {
         onChange={(v) => onChange({ cta_kind: pick(CTA_KINDS, v) })}
         error={errors?.cta_kind}
       />
-      <Input
-        label="Detalhe do CTA"
-        value={value.cta_detail ?? ''}
-        maxLength={BUSINESS_LIMITS.cta_detail}
-        onChange={(e) => onChange({ cta_detail: e.target.value })}
-        error={errors?.cta_detail}
-        autoComplete="off"
-      />
-      <ChipGroup
-        label="Plataformas onde publica"
-        options={PUBLISH_PLATFORM_OPTIONS}
-        value={value.publish_platforms}
-        max={BUSINESS_LIMITS.publish_platforms}
-        onChange={(publish_platforms) => onChange({ publish_platforms })}
-        error={errors?.publish_platforms}
-      />
-      <ChipGroup
-        label="Ferramentas"
-        options={TOOL_OPTIONS}
-        value={value.tools}
-        max={BUSINESS_LIMITS.tools}
-        allowOther
-        onChange={(tools) => onChange({ tools })}
-        error={errors?.tools}
-      />
+      {/* Trocar ou desmarcar o tipo esconde o campo, mas não apaga o detalhe. */}
+      {detailLabel && (
+        <Input
+          label={detailLabel}
+          value={value.cta_detail ?? ''}
+          maxLength={BUSINESS_LIMITS.cta_detail}
+          onChange={(e) => onChange({ cta_detail: e.target.value })}
+          error={errors?.cta_detail}
+          autoComplete="off"
+        />
+      )}
     </div>
   )
 }
 
-/** Passo "Seu público": quem é, dores, desejos e pilares. */
-export function AudienceStep({ value, onChange, errors }: BusinessStepProps) {
+/** Passo 4 e segundo bloco de Meu negócio: pilares, dores, tom, nunca fazer e vídeos por semana. */
+export function ContentEssentials({ value, onChange, errors }: BusinessStepProps) {
   return (
     <div className="flex flex-col gap-5">
-      <Textarea
-        label="Quem é o público"
-        value={value.audience ?? ''}
-        maxLength={BUSINESS_LIMITS.audience}
-        onChange={(e) => onChange({ audience: e.target.value })}
-        error={errors?.audience}
-      />
-      <ListInput label="Dores" value={value.pains} max={BUSINESS_LIMITS.pains} maxLength={BUSINESS_LIMITS.item} onChange={(pains) => onChange({ pains })} />
-      <ListInput
-        label="Desejos"
-        value={value.desires}
-        max={BUSINESS_LIMITS.desires}
-        maxLength={BUSINESS_LIMITS.item}
-        onChange={(desires) => onChange({ desires })}
-      />
       <ListInput
         label="Pilares de conteúdo"
         value={value.pillars}
@@ -176,14 +170,13 @@ export function AudienceStep({ value, onChange, errors }: BusinessStepProps) {
         maxLength={BUSINESS_LIMITS.item}
         onChange={(pillars) => onChange({ pillars })}
       />
-    </div>
-  )
-}
-
-/** Passo "Sua voz": tom, objetivo, sempre fazer e nunca fazer. */
-export function VoiceStep({ value, onChange, errors }: BusinessStepProps) {
-  return (
-    <div className="flex flex-col gap-5">
+      <ListInput
+        label="Dores do público"
+        value={value.pains}
+        max={BUSINESS_LIMITS.pains}
+        maxLength={BUSINESS_LIMITS.item}
+        onChange={(pains) => onChange({ pains })}
+      />
       <ChipGroup
         label="Tom"
         options={TONE_OPTIONS}
@@ -192,6 +185,45 @@ export function VoiceStep({ value, onChange, errors }: BusinessStepProps) {
         allowOther
         onChange={(tones) => onChange({ tones })}
         error={errors?.tones}
+      />
+      <ListInput
+        label="Nunca fazer"
+        value={value.never_do}
+        max={BUSINESS_LIMITS.never_do}
+        maxLength={BUSINESS_LIMITS.item}
+        suggestions={NEVER_DO_SUGGESTIONS}
+        onChange={(never_do) => onChange({ never_do })}
+      />
+      <ChipGroup
+        label="Vídeos por semana"
+        multiple={false}
+        options={opts(WEEKLY_VIDEOS, WEEKLY_VIDEOS_LABELS)}
+        value={one(value.weekly_videos)}
+        onChange={(v) => onChange({ weekly_videos: pick(WEEKLY_VIDEOS, v) })}
+        error={errors?.weekly_videos}
+      />
+    </div>
+  )
+}
+
+/** "Mais detalhes" de Meu negócio (só em Configurações): os opcionais que poucos leitores usam. */
+export function BusinessDetails({ value, onChange, errors }: BusinessStepProps) {
+  return (
+    <div className="flex flex-col gap-5">
+      <ChipGroup
+        label="Mercado"
+        multiple={false}
+        options={opts(MARKETS, MARKET_LABELS)}
+        value={one(value.market)}
+        onChange={(v) => onChange({ market: pick(MARKETS, v) })}
+        error={errors?.market}
+      />
+      <ListInput
+        label="Desejos do público"
+        value={value.desires}
+        max={BUSINESS_LIMITS.desires}
+        maxLength={BUSINESS_LIMITS.item}
+        onChange={(desires) => onChange({ desires })}
       />
       <ChipGroup
         label="Objetivo do conteúdo"
@@ -209,22 +241,6 @@ export function VoiceStep({ value, onChange, errors }: BusinessStepProps) {
         suggestions={ALWAYS_DO_SUGGESTIONS}
         onChange={(always_do) => onChange({ always_do })}
       />
-      <ListInput
-        label="Nunca fazer"
-        value={value.never_do}
-        max={BUSINESS_LIMITS.never_do}
-        maxLength={BUSINESS_LIMITS.item}
-        suggestions={NEVER_DO_SUGGESTIONS}
-        onChange={(never_do) => onChange({ never_do })}
-      />
-    </div>
-  )
-}
-
-/** Passo "Seu momento": fase, vídeos por semana, situação atual e história. */
-export function MomentStep({ value, onChange, errors }: BusinessStepProps) {
-  return (
-    <div className="flex flex-col gap-5">
       <ChipGroup
         label="Fase"
         multiple={false}
@@ -232,14 +248,6 @@ export function MomentStep({ value, onChange, errors }: BusinessStepProps) {
         value={one(value.stage)}
         onChange={(v) => onChange({ stage: pick(STAGES, v) })}
         error={errors?.stage}
-      />
-      <ChipGroup
-        label="Vídeos por semana"
-        multiple={false}
-        options={opts(WEEKLY_VIDEOS, WEEKLY_VIDEOS_LABELS)}
-        value={one(value.weekly_videos)}
-        onChange={(v) => onChange({ weekly_videos: pick(WEEKLY_VIDEOS, v) })}
-        error={errors?.weekly_videos}
       />
       <Textarea
         label="Situação atual"

@@ -87,8 +87,6 @@ describe('Meu negócio', () => {
     const whatYouDo = await screen.findByLabelText('O que você faz')
     expect(db.eq).toHaveBeenCalledWith('business_profile', 'company_id', 'c-1')
     expect(screen.getByLabelText('Nicho')).toHaveValue('Marketing para dentistas')
-    for (const h of ['Seu negócio', 'Seu público', 'Sua voz', 'Seu momento'])
-      expect(screen.getByRole('heading', { name: h })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
 
     await user.type(whatYouDo, 'Ajudo dentistas a lotar a agenda')
@@ -102,14 +100,69 @@ describe('Meu negócio', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me'] })
   })
 
+  it('shows two blocks and a closed Mais detalhes', async () => {
+    renderForm()
+    await screen.findByLabelText('O que você faz')
+    for (const h of ['Seu negócio', 'Seu conteúdo']) expect(screen.getByRole('heading', { name: h })).toBeInTheDocument()
+    for (const h of ['Seu público', 'Sua voz', 'Seu momento']) expect(screen.queryByRole('heading', { name: h })).not.toBeInTheDocument()
+    const details = screen.getByText(/^Mais detalhes/).closest('details')!
+    expect(details).not.toHaveAttribute('open')
+    expect(screen.getByText('Seu assistente também preenche estes campos na conversa.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Notion' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'TikTok' })).not.toBeInTheDocument()
+  })
+
+  it('does not send hidden fields', async () => {
+    db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', tools: ['Notion'], publish_platforms: ['TikTok'], audience: 'Dentistas' }
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(await screen.findByLabelText('O que você faz'), 'Ajudo dentistas')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(patchBody()).toEqual({ what_you_do: 'Ajudo dentistas' }))
+  })
+
+  it('CTA detail follows the kind', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await screen.findByLabelText('O que você faz')
+    expect(screen.queryByLabelText('Palavra-chave')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Link')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'DM/palavra-chave' }))
+    await user.type(screen.getByLabelText('Palavra-chave'), 'QUERO')
+    await user.click(screen.getByRole('button', { name: 'Site' }))
+    expect(screen.getByLabelText('Link')).toHaveValue('QUERO')
+    await user.click(screen.getByRole('button', { name: 'Site' }))
+    expect(screen.queryByLabelText('Link')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(patchBody()).toEqual({ cta_detail: 'QUERO' }))
+  })
+
+  it('Mais detalhes counts only its fields', async () => {
+    db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', story: 'Comecei em 2019', market: 'b2c', current_situation: '   ', tools: ['Notion'] }
+    renderForm()
+    expect(await screen.findByText('Mais detalhes · 2 preenchidos')).toBeInTheDocument()
+  })
+
+  it('Mais detalhes with one field uses the singular', async () => {
+    db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', always_do: ['Mostrar a tela'] }
+    renderForm()
+    expect(await screen.findByText('Mais detalhes · 1 preenchido')).toBeInTheDocument()
+  })
+
+  it('empty Mais detalhes says it is optional', async () => {
+    renderForm()
+    expect(await screen.findByText('Mais detalhes (opcional)')).toBeInTheDocument()
+  })
+
   it('shows saved values and sends single-choice chips as the enum value', async () => {
     db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', audience: 'Dentistas de clínica pequena', pains: ['Agenda vazia'], market: 'b2c' }
     const user = userEvent.setup()
     renderForm()
-    expect(await screen.findByLabelText('Quem é o público')).toHaveValue('Dentistas de clínica pequena')
+    expect(await screen.findByLabelText('Quem é o seu público')).toHaveValue('Dentistas de clínica pequena')
     expect(screen.getByText('Agenda vazia')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'B2C' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'B2C', hidden: true })).toHaveAttribute('aria-pressed', 'true')
 
+    await user.click(screen.getByText(/^Mais detalhes/))
     await user.click(screen.getByRole('button', { name: 'B2B' }))
     await user.click(screen.getByRole('button', { name: 'Todo dia' }))
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -120,7 +173,8 @@ describe('Meu negócio', () => {
     db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', story: 'Comecei em 2019' }
     const user = userEvent.setup()
     renderForm()
-    await user.clear(await screen.findByLabelText('História e diferencial'))
+    await user.click(await screen.findByText(/^Mais detalhes/))
+    await user.clear(screen.getByLabelText('História e diferencial'))
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(patchBody()).toEqual({ story: null }))
   })
@@ -137,15 +191,14 @@ describe('Meu negócio', () => {
 })
 
 describe('requiredErrors', () => {
-  it('requiredErrors flags empty required fields', () => {
-    expect(requiredErrors('business', EMPTY_BUSINESS_PROFILE)).toEqual({
+  it('requiredErrors flags the three required fields', () => {
+    expect(requiredErrors(EMPTY_BUSINESS_PROFILE)).toEqual({
       niche: 'Informe seu nicho',
       what_you_do: 'Conte o que você faz',
+      audience: 'Descreva seu público',
     })
-    expect(requiredErrors('business', { ...EMPTY_BUSINESS_PROFILE, niche: '  ', what_you_do: 'Algo' })).toEqual({
+    expect(requiredErrors({ ...EMPTY_BUSINESS_PROFILE, niche: '  ', what_you_do: 'Algo', audience: 'Dentistas' })).toEqual({
       niche: 'Informe seu nicho',
     })
-    expect(requiredErrors('audience', EMPTY_BUSINESS_PROFILE)).toEqual({ audience: 'Descreva seu público' })
-    expect(requiredErrors('audience', { ...EMPTY_BUSINESS_PROFILE, audience: 'Dentistas' })).toEqual({})
   })
 })
