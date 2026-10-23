@@ -24,9 +24,9 @@ async function editableCard(tx: Tx, ctx: RequestContext, cardId: string): Promis
   return card
 }
 
-/** Bloqueio por estado de publicação (as colunas chegam com a migration de publicação). */
+/** Mídia não muda com o card publicando ou publicado. */
 export function assertMediaEditable(card: PipelineCardRow): void {
-  const status = (card as { publishStatus?: string }).publishStatus
+  const status = card.publishStatus
   if (status === 'publishing') throw new ActionError('conflict', 'o card está publicando; espere terminar')
   if (status === 'published') throw new ActionError('conflict', 'o card já foi publicado')
 }
@@ -149,7 +149,7 @@ export async function deleteCardMedia(deps: ActionDeps, ctx: RequestContext, car
   const store = port(deps)
   const path = await withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockCard(tx, ctx, cardId)
-    if ((card as { publishStatus?: string }).publishStatus === 'publishing') {
+    if (card.publishStatus === 'publishing') {
       throw new ActionError('conflict', 'o card está publicando; espere terminar')
     }
     const row = await findMedia(tx, ctx, card.id, mediaId)

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 import { schema, withUser, type Platform } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { addAccount } from './accounts.js'
@@ -73,8 +73,20 @@ export async function linkOwnAccountForConnection(
 }
 
 /** Conta quantos cards da rede estão agendados (o aviso do web). */
-async function scheduledCardsOf(_deps: ActionDeps, _ctx: RequestContext, _platform: Platform): Promise<number> {
-  return 0
+async function scheduledCardsOf(deps: ActionDeps, ctx: RequestContext, platform: Platform): Promise<number> {
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const [row] = await tx
+      .select({ n: count() })
+      .from(schema.pipelineCard)
+      .where(
+        and(
+          eq(schema.pipelineCard.companyId, ctx.companyId),
+          eq(schema.pipelineCard.platform, platform),
+          eq(schema.pipelineCard.publishStatus, 'scheduled'),
+        ),
+      )
+    return row?.n ?? 0
+  })
 }
 
 /** Desconecta a rede da company: o token é apagado (pelo port privilegiado). */

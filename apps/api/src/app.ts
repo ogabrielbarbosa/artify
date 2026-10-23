@@ -16,6 +16,7 @@ import { postRoutes } from './routes/posts.js'
 import { researchRoutes } from './routes/research.js'
 import { workspaceRoutes } from './routes/workspace.js'
 import { cardMediaRoutes } from './routes/card-media.js'
+import { publishingRoutes } from './routes/publishing.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 
 /**
@@ -86,6 +87,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     connectionRoutes({ sql: deps.sql, actions, oauth: deps.oauth, webOrigins: [...allowed], media: Boolean(deps.media) }),
   )
   app.route('/v1', cardMediaRoutes(actions))
+  app.route('/v1', publishingRoutes(actions))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

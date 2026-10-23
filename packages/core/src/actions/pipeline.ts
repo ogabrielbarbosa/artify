@@ -101,7 +101,7 @@ export type NewPipelineCard = {
 }
 
 /** Data planejada: ISO 8601 com data e hora (ou só data); outra coisa → `invalid_body`. */
-function parsePlannedFor(v: string | null | undefined): Date | null | undefined {
+export function parsePlannedFor(v: string | null | undefined): Date | null | undefined {
   if (v === undefined || v === null) return v
   const ok = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/.test(v)
   const d = new Date(v.length === 10 ? `${v}T09:00:00-03:00` : v)
@@ -290,6 +290,11 @@ export async function updatePipelineCard(
   return withUser(deps.sql, ctx.userId, async (tx) => {
     const current = await lockCard(tx, ctx, cardId)
     if (expected !== undefined && expected !== current.updatedAt.getTime()) throw new ActionError('conflict')
+    // D: card publicando não muda; agendado precisa de data.
+    if (current.publishStatus === 'publishing') throw new ActionError('conflict', 'o card está publicando; espere terminar')
+    if (plannedFor === null && current.publishStatus === 'scheduled') {
+      throw new ActionError('invalid_body', 'cancele o agendamento antes de tirar a data')
+    }
 
     const patch: CardPatch = {}
     if (a.title !== undefined) patch.title = cleanTitle(a.title)
@@ -359,12 +364,14 @@ export async function updatePipelineCard(
 /** Apaga um card da company do contexto. */
 export async function deletePipelineCard(deps: ActionDeps, ctx: RequestContext, cardId: string): Promise<void> {
   if (!isUuid(cardId)) throw new ActionError('not_found')
-  const deleted = await withUser(deps.sql, ctx.userId, (tx) =>
-    tx
+  const deleted = await withUser(deps.sql, ctx.userId, async (tx) => {
+    const current = await lockCard(tx, ctx, cardId)
+    if (current.publishStatus === 'publishing') throw new ActionError('conflict', 'o card está publicando; espere terminar')
+    return tx
       .delete(card)
       .where(and(eq(card.id, cardId), eq(card.companyId, ctx.companyId)))
-      .returning({ id: card.id }),
-  )
+      .returning({ id: card.id })
+  })
   if (deleted.length === 0) throw new ActionError('not_found')
 }
 
