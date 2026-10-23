@@ -47,6 +47,8 @@ export type JobDeps = {
   connections?: ConnectionDeps
   /** Mídia do card no Storage (bucket `card-media`); sem ele `publish_card` falha `not_configured`. */
   cardMedia?: CardMediaStore
+  /** Espera entre consultas de status da publicação; nos testes, instantâneo. */
+  sleep?: (ms: number) => Promise<void>
 }
 
 /** Payload de `analyze_post`. As URLs de mídia viajam só aqui, nunca no banco. */
