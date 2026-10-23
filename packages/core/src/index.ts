@@ -61,3 +61,11 @@ export {
   type CompanyRow,
   type ProfileRow,
 } from './actions/workspace.js'
+
+// D — conexão oficial e publicação
+export {
+  disconnectPlatform,
+  linkOwnAccountForConnection,
+  prepareConnection,
+  type ConnectionIdentityInput,
+} from './actions/connections.js'

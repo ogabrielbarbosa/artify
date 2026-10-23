@@ -19,8 +19,15 @@ export type JobsPort = {
   enqueueReanalyze(a: { companyId: string; postId: string } & JobOrigin): Promise<{ jobId: string }>
   /** Cria o job `sync_profile` (atualiza só o perfil da conta: bio, foto, seguidores). */
   enqueueSyncProfile(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
+<<<<<<< HEAD
   /** B — cria o job `voice_guide` (guia de voz forçado, "Gerar de novo"). */
   enqueueVoiceGuide(a: { companyId: string } & JobOrigin): Promise<{ jobId: string }>
+=======
+
+  // D — conexão oficial e publicação (conexão privilegiada; o app_user não escreve nessas colunas)
+  /** Revoga a conexão da rede e apaga o token (só `packages/jobs` escreve em `platform_connection`). */
+  disconnectPlatform(a: { companyId: string; platform: Platform } & JobOrigin): Promise<{ disconnected: boolean }>
+>>>>>>> b1ebe8e (feat(core): ações de conexão e códigos de erro de publicação)
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
@@ -46,6 +53,11 @@ export type ActionErrorCode =
   | 'company_required'
   | 'forbidden'
   | 'rate_limited'
+  // D — conexão oficial e publicação
+  | 'not_connected'
+  | 'not_publishable'
+  | 'account_mismatch'
+  | 'own_account_required'
 
 /**
  * Erro de regra que o transporte traduz (HTTP: `invalid_*` e `company_required`
