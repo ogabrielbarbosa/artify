@@ -331,6 +331,29 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   Só dá depois do deploy (precisa de URL pública e das contas do Gabriel); o
   e2e local cobre o fluxo, não as manias de cada cliente.
 
+### Ciclo de aprendizado (sub-projeto A)
+
+Spec `docs/superpowers/specs/2026-10-23-a-ciclo-de-aprendizado-design.md`.
+
+- **Brief semanal automático:** cron `weekly_brief` às segundas 5h
+  (`America/Sao_Paulo`) → `weekly_brief_company` (`exclusive`, `singletonKey` =
+  company, sem linha em `job`) por company com ≥ 8 posts próprios maduros
+  (14 d, com outlier e análise vigente) numa rede, na janela de 90 d. O handler
+  agrega em TypeScript (`packages/jobs/src/brief/`), pede só o texto ao Gemini
+  (prompt em `packages/jobs/src/brief/prompts/`) e grava `content_brief` com
+  `origin 'automation'`/`origin_detail 'weekly_brief'`, `created_by` nulo e
+  `input_fingerprint`. Pula a rede se o fingerprint não mudou ou se há brief
+  manual de menos de 7 dias. `get_content_brief` e `get_workspace.content_briefs`
+  dizem `automatic`.
+- **Resultado do card:** `list_pipeline`/`get_pipeline_card` trazem `result`
+  (post ligado por `published_post_id`: multiplicador, faixa, views ou
+  engajamento, `maturing` com menos de 14 dias); tool `get_pipeline_results`
+  agrega por fonte, arquétipo, formato e original × variação. O web mostra o
+  multiplicador no card publicado e o bloco Resultado no editor.
+- **Card parado:** `get_workspace.stale_cards` (ideia/roteiro/pronto sem edição
+  há mais de 7 dias, sem contar card planejado para o futuro; até 5) e selo
+  "parado há N d" no quadro (`apps/web/src/lib/pipeline.ts`).
+
 ### Deploy (como está hoje)
 
 | Onde | O quê | URL |
@@ -459,6 +482,15 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Deploy de api, mcp e web a partir deste branch.
 - Gravar fixtures reais de tweets e do HTML do GitHub Trending (`TWEET_QUERY`).
 - Rodar "Pesquisar agora" com chaves reais e conferir o Top 10 e os links.
+
+### Pendente antes de produção (ciclo de aprendizado)
+
+- Migration `20261024000100_ciclo_aprendizado.sql` (`supabase db push`): só
+  soma, pode vir antes; depois redeploy da api (Fly: workers e cron novos), do
+  mcp e do web.
+- Primeira segunda depois do deploy: conferir
+  `select platform, count(*) from content_brief where origin_detail = 'weekly_brief' group by 1;`
+  e `fly logs -a autor-ai-api` por erro do `weekly_brief_company`.
 
 ## Processo de desenvolvimento (Superpowers)
 
