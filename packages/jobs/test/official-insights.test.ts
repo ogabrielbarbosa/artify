@@ -198,6 +198,28 @@ describe('officialInsights', () => {
     expect(await officialSnaps(goodId)).toHaveLength(1)
   })
 
+  it('mídia de antes da conversão para profissional (10/2108006) é pulada sem marcar a conexão', async () => {
+    const { u, accountId, connectionId } = await setup()
+    const old = code()
+    const good = code()
+    await insertPost(u.companyId, accountId, old)
+    const goodId = await insertPost(u.companyId, accountId, good)
+    const base = fakeInstagramOfficial()
+    const ig = fakeInstagramOfficial({
+      listRecentMedia: async () => [media({ shortcode: old }), media({ shortcode: good })],
+      getMediaInsights: async (id, metrics) => {
+        if (id === `id-${old}`) throw instagramError(400, official('ig-error-10-2108006'))
+        return base.getMediaInsights(id, metrics)
+      },
+    })
+    const r = await officialInsights(depsWith(ig), { companyId: u.companyId, accountId })
+    expect(r).toEqual({ outcome: 'done', written: 1, skipped: 1, remaining: 0 })
+    expect(await officialSnaps(goodId)).toHaveLength(1)
+    const [c] = await adminSql<{ status: string; last_error: string | null }[]>`
+      select status, last_error from platform_connection where id = ${connectionId}`
+    expect(c).toEqual({ status: 'active', last_error: null })
+  })
+
   it('token inválido (190) marca a conexão expired, sem lançar e sem o token no erro', async () => {
     const { u, accountId, connectionId } = await setup()
     const ig = fakeInstagramOfficial({

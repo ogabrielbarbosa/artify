@@ -27,6 +27,8 @@ export type OfficialInsightsResult = {
 }
 
 const DAY = 86_400_000
+/** `error_subcode` da Graph para mídia publicada antes da conversão para conta profissional. */
+const MEDIA_BEFORE_CONVERSION = '2108006'
 
 class StopToday extends Error {}
 
@@ -152,12 +154,15 @@ export async function officialInsights(deps: JobDeps, data: OfficialInsightsData
         console.warn(`official_insights: @${acc.handle} parou por hoje (${err.message}); faltaram ${result.remaining} mídias`)
         return { ...result, outcome: 'stopped' }
       }
-      const end = await connectionOrQuota(err)
+      // Mídia de antes da conversão para conta profissional: a Graph responde 10/2108006
+      // (permissão), mas é problema da mídia, não da conexão.
+      const beforeConversion = err instanceof OfficialApiError && err.code === '10' && err.subcode === MEDIA_BEFORE_CONVERSION
+      const end = beforeConversion ? null : await connectionOrQuota(err)
       if (end) {
         end.remaining = inWindow.length - i - 1
         return end
       }
-      if (err instanceof OfficialApiError && (err.kind === 'invalid' || err.kind === 'not_found')) {
+      if (beforeConversion || (err instanceof OfficialApiError && (err.kind === 'invalid' || err.kind === 'not_found'))) {
         // Mídia de antes da conta profissional, apagada ou sem suporte à métrica.
         result.skipped++
         continue

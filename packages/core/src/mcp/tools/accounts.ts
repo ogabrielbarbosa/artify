@@ -204,7 +204,10 @@ const OverviewOutput = z.object({
   followers_source: z
     .enum(['apify', 'official'])
     .nullable()
-    .describe('De onde veio `followers_end`: `official` = Instagram oficial; nula sem coleta.'),
+    .describe(
+      'De onde veio `followers_end` (o snapshot mais recente): `official` = Instagram oficial; nula sem coleta. ' +
+        '`followers_by_day` prefere o oficial dentro do dia, então o último ponto pode diferir alguns seguidores de `followers_end`.',
+    ),
 })
 
 export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof OverviewOutput> = {
