@@ -70,7 +70,7 @@ function Pipeline() {
 
   const columns = board.data
   const total = columns ? CARD_STATUSES.reduce((n, s) => n + columns[s].length, 0) : null
-  const filtered = Boolean(format || filters.sourceType || filters.origin)
+  const filtered = Boolean(format || filters.sourceType || filters.origin || filters.publishStatus)
 
   return (
     <>

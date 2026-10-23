@@ -1,7 +1,7 @@
 'use client'
 
 import type { LucideIcon } from 'lucide-react'
-import { Lightbulb, Shapes, UserRound } from 'lucide-react'
+import { CalendarClock, Lightbulb, Shapes, UserRound } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +20,7 @@ export const formatsFor = (platform: PlatformName | null): CardFormat[] =>
 /** `rival` responde pelos perfis de inspiração: no quadro, junta `rival` e `reference` (mesmo rótulo). */
 const SOURCES: CardSource[] = ['own', 'rival', 'research', 'reddit', 'free']
 const ORIGINS: Origin[] = ['web', 'mcp', 'automation', 'api']
+const PUBLISH_FILTERS: ('scheduled' | 'failed')[] = ['scheduled', 'failed']
 
 function OneOf<T extends string>({
   label,
@@ -103,6 +104,15 @@ export function PipelineFilters({
         allLabel="Todos"
         showAll
         onChange={(origin) => onChange({ ...value, origin })}
+      />
+      <OneOf
+        label="Publicação"
+        icon={CalendarClock}
+        options={PUBLISH_FILTERS}
+        value={value.publishStatus}
+        optionLabel={(p) => (p === 'scheduled' ? 'Agendados' : 'Com falha')}
+        allLabel="Todos"
+        onChange={(publishStatus) => onChange({ ...value, publishStatus })}
       />
       {total !== null && (
         <span className="ml-auto text-sm text-text-tertiary">

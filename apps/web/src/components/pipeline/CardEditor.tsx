@@ -74,6 +74,9 @@ import { useWorkspace } from '@/lib/workspace'
 import { SourceLink } from '@/components/library/ResearchIdeaCard'
 import { AdaptDialog } from './AdaptDialog'
 import { MediaSection } from './MediaSection'
+import { PublishBlock } from './PublishBlock'
+import type { CardMediaItem } from '@/lib/queries/card-media'
+import { useNetworks } from '@/lib/queries/networks'
 import { CarouselFields, DocumentFields } from './CarouselFields'
 import { ImageFields } from './ImageFields'
 import { TextFields } from './TextFields'
@@ -256,6 +259,8 @@ function EditorBody({
   const { toast } = useToast()
   const router = useRouter()
   const { companyId } = useWorkspace()
+  const networks = useNetworks(companyId)
+  const [mediaItems, setMediaItems] = useState<CardMediaItem[]>([])
   const create = useCreateCard()
   const update = useUpdateCard()
   const del = useDeleteCard()
@@ -657,6 +662,16 @@ function EditorBody({
           </dd>
         </dl>
 
+        {savedId && card && (
+          <PublishBlock
+            companyId={companyId}
+            card={{ ...card, content }}
+            media={mediaItems}
+            connection={networks.data?.connections.find((c) => c.platform === card.platform) ?? null}
+            onChanged={onReload}
+          />
+        )}
+
         <hr className="border-border" />
 
         <ResearchField value={research} onChange={changeResearch} />
@@ -678,7 +693,16 @@ function EditorBody({
         {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
         {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}
 
-        {savedId && <MediaSection companyId={companyId} cardId={savedId} platform={platform} format={format} />}
+        {savedId && (
+          <MediaSection
+            companyId={companyId}
+            cardId={savedId}
+            platform={platform}
+            format={format}
+            locked={card?.publish_status === 'publishing' || card?.publish_status === 'published'}
+            onChange={setMediaItems}
+          />
+        )}
       </div>
 
       <footer className="flex h-16 shrink-0 items-center gap-3 border-t border-border bg-surface px-4 md:px-6">

@@ -3,6 +3,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Clock, Eye, Heart } from 'lucide-react'
+import { Clock, Eye, LoaderCircle } from 'lucide-react'
 import { useId, type KeyboardEvent } from 'react'
 import { Badge, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -22,6 +23,45 @@ export function cardDateText(card: PipelineCardItem): string {
   }
   const edited = Date.parse(card.updated_at) - Date.parse(card.created_at) >= 60_000
   return edited ? `atualizado ${formatRelative(card.updated_at)}` : `criado ${formatRelative(card.created_at)}`
+}
+
+/** D: selo da publicação pela API oficial (agendado, publicando, falhou, publicado na rede). */
+export function PublishBadge({ card }: { card: PipelineCardItem }) {
+  const st = card.publish_status
+  if (st === 'scheduled' && card.planned_for) {
+    const local = toSaoPauloLocal(card.planned_for)
+    return (
+      <span className="inline-flex items-center gap-1 text-caption text-text-secondary">
+        <Clock aria-hidden className="size-3.5" />
+        Agendado {local.slice(8, 10)}/{local.slice(5, 7)} {local.slice(11, 16)}
+      </span>
+    )
+  }
+  if (st === 'publishing') {
+    return (
+      <span className="inline-flex items-center gap-1 text-caption text-text-secondary">
+        <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+        Publicando…
+      </span>
+    )
+  }
+  if (st === 'failed') {
+    return (
+      <span className="inline-flex items-center gap-1 text-caption text-error" title={card.publish_error ?? undefined}>
+        <span aria-hidden className="size-2 rounded-full bg-error" />
+        Falhou
+      </span>
+    )
+  }
+  if (st === 'published') {
+    return (
+      <span className="inline-flex items-center gap-1 text-caption text-text-secondary" title={`Publicado no ${LABELS.platform[card.platform]} pelo autor.ai`}>
+        <PlatformIcon platform={card.platform} className="size-3.5" />
+        Publicado pelo autor.ai
+      </span>
+    )
+  }
+  return null
 }
 
 /** "também no LinkedIn · Roteiro": o card irmão em outra rede; clicar abre o irmão. */
@@ -89,6 +129,7 @@ export function PipelineCardBody({
         <OriginBadge origin={card.origin} originDetail={card.origin_detail} />
       </div>
       {onOpenSibling && card.siblings.length > 0 && <SiblingChips siblings={card.siblings} onOpen={onOpenSibling} />}
+      {card.publish_status && card.publish_status !== 'none' && <PublishBadge card={card} />}
       <div className="flex w-full items-center justify-between gap-2 text-caption text-text-tertiary">
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <span>{cardDateText(card)}</span>

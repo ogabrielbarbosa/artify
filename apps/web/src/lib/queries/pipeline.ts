@@ -25,6 +25,9 @@ import { useWorkspace } from '../workspace'
 
 export const CARD_STATUSES: CardStatus[] = ['idea', 'script', 'ready', 'published']
 
+/** Estado da publicação pela API oficial (`pipeline_card.publish_status`). */
+export type PublishStatus = 'none' | 'scheduled' | 'publishing' | 'published' | 'failed'
+
 /** Conteúdo do card (chaves snake_case, como no `content` jsonb e nas tools do MCP). */
 export type ReelContent = {
   spoken_hook: string | null
@@ -44,7 +47,14 @@ export type DocumentContent = CarouselContent
 export type CardContent = ReelContent | CarouselContent | TextContent | ImageContent | DocumentContent
 
 /** `platform` vem da URL (`?rede=`); `null`/ausente = todas. */
-export type PipelineFilters = { format?: CardFormat; sourceType?: CardSource; origin?: Origin; platform?: PlatformName | null }
+export type PipelineFilters = {
+  format?: CardFormat
+  sourceType?: CardSource
+  origin?: Origin
+  platform?: PlatformName | null
+  /** D: "Agendados" e "Com falha". */
+  publishStatus?: 'scheduled' | 'failed'
+}
 
 /** Card irmão (mesmo `sibling_group_id`, outra rede): o que o chip mostra. */
 export type Sibling = { id: string; title: string; platform: PlatformName; status: CardStatus }
@@ -69,6 +79,14 @@ export type PipelineCardItem = {
   /** Quando a pessoa pretende publicar (calendário); `null` fora dele. */
   planned_for: string | null
   sibling_group_id: string | null
+  // D — publicação pela API oficial (só o worker muda).
+  publish_status: PublishStatus
+  auto_publish: boolean
+  publish_error_code: string | null
+  publish_error: string | null
+  published_at: string | null
+  published_url: string | null
+  publish_job_id: string | null
   /** Os outros cards do mesmo grupo (adaptações em outras redes). */
   siblings: Sibling[]
   /** "Inspiração · @fulano", "Reddit · r/x", "Livre". */
@@ -118,6 +136,7 @@ const boardKey = (companyId: string) => [...pipelineKey(companyId), 'board'] as 
 const CARD_COLUMNS =
   'id, title, format, platform, sibling_group_id, status, position, source_type, origin, origin_detail, created_at, updated_at, ' +
   'source_post_id, source_reddit_post_id, source_research_idea_id, published_post_id, planned_for, ' +
+  'publish_status, auto_publish, publish_error_code, publish_error, published_at, published_url, publish_job_id, ' +
   'source_post:post_with_score!pipeline_card_company_id_source_post_id_fkey(id, thumbnail_url, outlier_tier, outlier_score, ' +
   'account:account!post_company_id_account_id_fkey(handle)), ' +
   'source_reddit:reddit_post!pipeline_card_company_id_source_reddit_post_id_fkey(id, url, ' +
@@ -258,6 +277,7 @@ async function fetchBoard(companyId: string, f: PipelineFilters): Promise<Pipeli
   else if (f.sourceType) q = q.eq('source_type', f.sourceType)
   if (f.origin) q = q.eq('origin', f.origin)
   if (f.platform) q = q.eq('platform', f.platform)
+  if (f.publishStatus) q = q.eq('publish_status', f.publishStatus)
   const [cards, groups] = await Promise.all([
     q.order('position', { ascending: true }).order('created_at', { ascending: false }),
     // Irmãos de qualquer rede (o filtro de rede esconde o card, não o chip).
