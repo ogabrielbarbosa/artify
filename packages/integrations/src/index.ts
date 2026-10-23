@@ -15,3 +15,7 @@ export { createGemini, EMBEDDING_DIMENSIONS, GEMINI_INLINE_MAX_REQUEST_BYTES } f
 export type { AI, GeminiOptions, MediaInput } from './gemini/client.js'
 export { createTrendsSource, normalizeTweet, parseGithubTrending } from './trends/source.js'
 export type { TrendingRepo, TrendsSource, Tweet } from './trends/source.js'
+
+// D — conexão oficial e publicação
+export { instagramError, linkedinError, networkError, OfficialApiError, redactSecrets } from './official/errors.js'
+export type { OfficialErrorKind, OfficialPlatform } from './official/errors.js'
