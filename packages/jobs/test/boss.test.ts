@@ -300,4 +300,27 @@ describe('pg-boss', () => {
     names = new Set((await boss.getSchedules()).map((x) => x.name))
     expect(names.has('publish_due')).toBe(false)
   })
+  // C2 — métricas oficiais do Instagram
+  it('C2: official_insights exclusiva por conta, 15 min, cron das 4h só com o Instagram oficial', async () => {
+    await createQueues(boss)
+    expect(await boss.getQueue('daily_official_insights')).toMatchObject({ retryLimit: JOB_RETRY_LIMIT, retryBackoff: true })
+    expect(await boss.getQueue('official_insights')).toMatchObject({ policy: 'exclusive', expireInSeconds: 900 })
+
+    const enqueue = bossEnqueue(boss)
+    const accountId = crypto.randomUUID()
+    await enqueue('official_insights', { companyId: crypto.randomUUID(), accountId })
+    await enqueue('official_insights', { companyId: crypto.randomUUID(), accountId })
+    const jobs = await boss.findJobs('official_insights', { data: { accountId } })
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]!.singletonKey).toBe(accountId)
+
+    await scheduleCrons(boss)
+    expect(new Set((await boss.getSchedules()).map((x) => x.name)).has('daily_official_insights')).toBe(false)
+    const d = fakeDeps()
+    await scheduleCrons(boss, { connections: { sql: d.sql, now: d.now, instagram: {} as never } })
+    const schedules = new Map((await boss.getSchedules()).map((x) => [x.name, x]))
+    expect(schedules.get('daily_official_insights')).toMatchObject({ cron: '0 4 * * *', timezone: 'America/Sao_Paulo' })
+    await scheduleCrons(boss)
+    expect(new Set((await boss.getSchedules()).map((x) => x.name)).has('daily_official_insights')).toBe(false)
+  })
 })

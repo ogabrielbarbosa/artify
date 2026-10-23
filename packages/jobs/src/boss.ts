@@ -22,6 +22,14 @@ import {
   WEEKLY_BRIEF_CRON,
   VOICE_GUIDE_DEBOUNCE_S,
 } from './config.js'
+// C2 — métricas oficiais do Instagram
+import {
+  OFFICIAL_INSIGHTS_CONCURRENCY,
+  OFFICIAL_INSIGHTS_CRON,
+  OFFICIAL_INSIGHTS_EXPIRE_SECONDS,
+} from './config.js'
+import { dailyOfficialInsights } from './handlers/daily.js'
+import { officialInsights, type OfficialInsightsData } from './handlers/official-insights.js'
 import { refreshConnections } from './connections/refresh.js'
 import { cleanupCardMedia } from './handlers/card-media-cleanup.js'
 import { publishCard } from './publishing/publish-card.js'
@@ -129,6 +137,9 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['publish_due', { ...retries, policy: 'singleton' }],
   ['refresh_connections', { ...retries, policy: 'singleton' }],
   ['card_media_cleanup', { ...retries, policy: 'singleton' }],
+  // C2 — métricas oficiais: sem linha em `job` nem dead letter; um por conta na fila ou rodando (`singletonKey = accountId`).
+  ['daily_official_insights', retries],
+  ['official_insights', { ...retries, policy: 'exclusive', expireInSeconds: OFFICIAL_INSIGHTS_EXPIRE_SECONDS }],
 ]
 
 /**
@@ -191,6 +202,8 @@ export function bossEnqueue(boss: PgBoss): Enqueue {
     if (startAfter) options.startAfter = startAfter
     // D: um card na fila ou publicando por vez (fila `exclusive`).
     if (queue === 'publish_card') options.singletonKey = (data as { cardId: string }).cardId
+    // C2: um por conta na fila ou rodando (o "mesmo dia" o handler confere).
+    if (queue === 'official_insights') options.singletonKey = (data as OfficialInsightsData).accountId
     await boss.send(queue, data, options)
   }
 }
@@ -235,6 +248,13 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work('publish_due', each(async () => void (await publishDue(deps))))
   await boss.work('refresh_connections', each(async () => void (await refreshConnections(deps))))
   await boss.work('card_media_cleanup', each(async () => void (await cleanupCardMedia(deps))))
+  // C2 — métricas oficiais do Instagram
+  await boss.work('daily_official_insights', each(async () => void (await dailyOfficialInsights(deps))))
+  await boss.work<OfficialInsightsData>(
+    'official_insights',
+    { localConcurrency: OFFICIAL_INSIGHTS_CONCURRENCY },
+    each(async (j) => void (await officialInsights(deps, j.data))),
+  )
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -302,6 +322,16 @@ export async function scheduleCrons(boss: PgBoss, deps?: Pick<JobDeps, 'connecti
       } catch (err) {
         if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
       }
+    }
+  }
+  // C2 — métricas oficiais: só com o Instagram oficial configurado.
+  if (deps?.connections?.instagram) {
+    await boss.schedule('daily_official_insights', OFFICIAL_INSIGHTS_CRON, null, { tz: CRON_TZ })
+  } else {
+    try {
+      await boss.unschedule('daily_official_insights')
+    } catch (err) {
+      if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
     }
   }
   await boss.schedule('daily_sync', DAILY_SYNC_CRON, null, { tz: CRON_TZ })

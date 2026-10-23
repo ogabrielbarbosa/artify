@@ -23,6 +23,9 @@ export const QUEUES = {
   publish_due: 'publish_due',
   refresh_connections: 'refresh_connections',
   card_media_cleanup: 'card_media_cleanup',
+  // C2 — métricas oficiais do Instagram
+  daily_official_insights: 'daily_official_insights',
+  official_insights: 'official_insights',
 } as const
 
 export type QueueName = keyof typeof QUEUES

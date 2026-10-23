@@ -98,3 +98,11 @@ export {
 export { publishCard, PublishFailure, type PublisherCtx, type PublishResult } from './publishing/publish-card.js'
 export { linkPublishedCards } from './publishing/link.js'
 export { MISSED_SCHEDULE_MESSAGE, publishDue } from './publishing/publish-due.js'
+// C2 — métricas oficiais do Instagram
+export { dailyOfficialInsights } from './handlers/daily.js'
+export {
+  INSIGHTS_SCOPE,
+  officialInsights,
+  type OfficialInsightsData,
+  type OfficialInsightsResult,
+} from './handlers/official-insights.js'

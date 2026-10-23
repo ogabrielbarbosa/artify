@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MEDIA_METRICS, OfficialApiError, instagramError, type IgMedia } from '@repo/integrations'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
+import { dailyOfficialInsights } from '../src/handlers/daily.js'
 import { officialInsights } from '../src/handlers/official-insights.js'
 import { endTestSql, fakeDeps } from './fakes.js'
 import { callsTo, fakeConnections, fakeInstagramOfficial, official, useTestKeys } from './fakes-official.js'
@@ -282,5 +283,46 @@ describe('officialInsights', () => {
       },
     })
     await expect(officialInsights(depsWith(ig), { companyId: u.companyId, accountId })).rejects.toBeInstanceOf(OfficialApiError)
+  })
+})
+
+describe('dailyOfficialInsights', () => {
+  it('enfileira só own/instagram/active com conexão ativa e escopo de insights', async () => {
+    const ok = await setup()
+    const noScope = await setup({ scopes: ['instagram_business_content_publish'] })
+    const paused = await setup({ status: 'paused' })
+    const expired = await newCompany()
+    const expiredAcc = await insertAccount(expired)
+    await insertConnection(expired, expiredAcc, 'instagram', { scopes: [INSIGHTS], status: 'expired' })
+    const rivalCo = await newCompany()
+    await insertAccount(rivalCo, { kind: 'own' })
+    const rival = await insertAccount(rivalCo, { kind: 'rival', handle: 'rival_x' })
+    await insertConnection(rivalCo, rival, 'instagram', { scopes: [INSIGHTS] })
+    const li = await newCompany()
+    const liAcc = await insertAccount(li, { platform: 'linkedin', handle: 'li-x' })
+    await insertConnection(li, liAcc, 'linkedin', { scopes: [INSIGHTS] })
+
+    const deps = depsWith(fakeInstagramOfficial())
+    const companyIds = [ok, noScope, paused].map((s) => s.u.companyId).concat([expired.companyId, rivalCo.companyId, li.companyId])
+    const n = await dailyOfficialInsights(deps, { companyIds })
+    expect(n).toBe(1)
+    expect(deps.enqueued).toEqual([{ queue: 'official_insights', data: { companyId: ok.u.companyId, accountId: ok.accountId } }])
+  })
+
+  it('uma falha ao enfileirar não impede as outras; sem Instagram oficial não enfileira', async () => {
+    const a = await setup()
+    const b = await setup()
+    let calls = 0
+    const sent: unknown[] = []
+    const deps = fakeDeps({
+      connections: fakeConnections().deps,
+      enqueue: async (_q, data) => {
+        if (++calls === 1) throw new Error('boom')
+        sent.push(data)
+      },
+    })
+    expect(await dailyOfficialInsights(deps, { companyIds: [a.u.companyId, b.u.companyId] })).toBe(1)
+    expect(sent).toHaveLength(1)
+    expect(await dailyOfficialInsights(fakeDeps(), { companyIds: [a.u.companyId] })).toBe(0)
   })
 })
