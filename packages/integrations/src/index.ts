@@ -19,3 +19,18 @@ export type { TrendingRepo, TrendsSource, Tweet } from './trends/source.js'
 // D — conexão oficial e publicação
 export { instagramError, linkedinError, networkError, OfficialApiError, redactSecrets } from './official/errors.js'
 export type { OfficialErrorKind, OfficialPlatform } from './official/errors.js'
+export {
+  createInstagramOAuth,
+  createInstagramOfficial,
+  IG_GRAPH_VERSION,
+  INSTAGRAM_PUBLISH_SCOPE,
+  INSTAGRAM_SCOPES,
+} from './official/instagram.js'
+export type {
+  IgContainerInput,
+  IgContainerStatus,
+  IgIdentity,
+  IgMedia,
+  InstagramOAuth,
+  InstagramOfficial,
+} from './official/instagram.js'

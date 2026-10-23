@@ -1,0 +1,1 @@
+{ "error": { "message": "Application request limit reached", "type": "OAuthException", "code": 9, "error_subcode": 2207042, "error_user_msg": "Você atingiu o limite de publicações.", "fbtrace_id": "Def" } }
