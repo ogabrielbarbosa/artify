@@ -486,13 +486,24 @@ export const PROMPTS: PromptDef[] = [
     description:
       'Sugere perfis do Instagram ou do LinkedIn do mesmo nicho para acompanhar como perfis de inspiração e cadastra os que você aprovar.',
     arguments: [
-      { name: 'quantidade', description: 'Quantos perfis sugerir, de 1 a 20 (padrão 5).', required: false, parse: int(1, 20) },
+      { name: 'quantidade', description: 'Quantos perfis sugerir, de 1 a 20 (padrão 10).', required: false, parse: int(1, 20) },
       plataformaArg,
     ],
     vars(a) {
       const p = a.plataforma as Plataforma | undefined
+      // B — regra 5/3/2 do curso (micro, macro, outlier) e o mínimo de seguidores por rede.
+      const quantidade = (a.quantidade as number | undefined) ?? 10
+      const split = splitRivals(quantidade)
       return {
-        quantidade: a.quantidade ?? 5,
+        quantidade,
+        micro: split.micro,
+        macro: split.macro,
+        outlier: split.outlier,
+        min_seguidores: porRede(p, {
+          instagram: '25 mil',
+          linkedin: '10 mil',
+          ambas: '25 mil no Instagram, 10 mil no LinkedIn',
+        }),
         ...redeVars(a),
         rede_de: porRede(p, { instagram: 'do Instagram', linkedin: 'do LinkedIn', ambas: 'da rede escolhida' }),
         conteudo_frequente: porRede(p, {
@@ -510,5 +521,16 @@ export const PROMPTS: PromptDef[] = [
     },
   }),
 ]
+
+/**
+ * B — divisão dos perfis de inspiração em micro, macro e outlier (regra "5, 3, 2" do curso): piso de
+ * 50/30/20% e a sobra distribuída um a um em micro → macro → outlier (10 → 5/3/2; 5 → 3/1/1; 3 → 2/1/0).
+ */
+export function splitRivals(q: number): { micro: number; macro: number; outlier: number } {
+  const out = { micro: Math.floor(q * 0.5), macro: Math.floor(q * 0.3), outlier: Math.floor(q * 0.2) }
+  const order = ['micro', 'macro', 'outlier'] as const
+  for (let i = 0, left = q - out.micro - out.macro - out.outlier; left > 0; i++, left--) out[order[i % 3]!] += 1
+  return out
+}
 
 export const getPrompt = (name: string): PromptDef | undefined => PROMPTS.find((p) => p.name === name)

@@ -53,6 +53,11 @@ const AccountItem = z.object({
   last_synced_at: z.string().nullable(),
   origin: Origin,
   origin_detail: z.string().nullable(),
+  outliers_3x: z
+    .number()
+    .int()
+    .describe('Posts com score ≥3x entre os 30 mais recentes com score (o perfil posta outliers com frequência?).'),
+  scored_posts: z.number().int().describe('Quantos dos 30 posts mais recentes têm score (0 = ainda não dá para medir).'),
 })
 const ListAccountsOutput = z.object({ accounts: z.array(AccountItem) })
 
@@ -62,7 +67,8 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
   description:
     'Use para ver as contas acompanhadas no Instagram e no LinkedIn (a própria e os perfis de inspiração, acompanhados ou só com posts analisados) com rede, ' +
     'status, seguidores, quantos posts foram coletados, última sincronização e por onde foram adicionadas. Passe ' +
-    '`platform` para ver uma rede só. Bom antes de comparar perfis de inspiração ou ' +
+    '`platform` para ver uma rede só. Traz também `outliers_3x` de `scored_posts` (posts ≥3x entre os recentes). ' +
+    'Bom antes de comparar perfis de inspiração ou ' +
     'escolher uma conta para `get_account_overview`.',
   input: ListAccountsInput,
   output: ListAccountsOutput,
@@ -85,14 +91,25 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
         external_url: string | null
         is_verified: boolean
         category: string | null
+        outliers_3x: number
+        scored_posts: number
       }>(dsql`
         select a.id, a.platform, a.handle, a.kind, a.status, a.last_synced_at, a.origin, a.origin_detail,
           a.display_name, a.bio, a.external_url, a.is_verified, a.category,
           (select s.followers from public.account_snapshot s
            where s.account_id = a.id and s.company_id = a.company_id and s.followers is not null
            order by s.captured_at desc limit 1) as followers,
-          (select count(*)::int from public.post p where p.account_id = a.id and p.company_id = a.company_id) as posts_collected
+          (select count(*)::int from public.post p where p.account_id = a.id and p.company_id = a.company_id) as posts_collected,
+          sc.outliers_3x, sc.scored_posts
         from public.account a
+        cross join lateral (
+          select count(*) filter (where r.outlier_score >= 3)::int as outliers_3x, count(*)::int as scored_posts
+          from (
+            select s.outlier_score from public.post_with_score s
+            where s.account_id = a.id and s.company_id = a.company_id and s.outlier_score is not null
+            order by s.posted_at desc nulls last limit 30
+          ) r
+        ) sc
         where a.company_id = ${ctx.companyId}::uuid
           ${args.kind ? dsql`and a.kind = ${args.kind}::public.account_kind` : dsql``}
           ${args.platform ? dsql`and a.platform = ${args.platform}::public.platform` : dsql``}
@@ -115,6 +132,8 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
       last_synced_at: toSaoPauloIso(r.last_synced_at),
       origin: r.origin,
       origin_detail: r.origin_detail,
+      outliers_3x: r.outliers_3x,
+      scored_posts: r.scored_posts,
     }))
     const lines = [
       `${accounts.length} contas.`,
@@ -122,7 +141,8 @@ export const listAccountsTool: ToolDef<typeof ListAccountsInput, typeof ListAcco
         (a) =>
           `- @${a.handle} (${NETWORK_PT[a.platform]}, ${KIND_PT[a.kind]}, ${a.status}${a.is_verified ? ', verificado' : ''}): ` +
           `${a.followers === null ? 'seguidores desconhecidos' : `${fmtNumber(a.followers)} seguidores`}, ` +
-          `${a.posts_collected} posts coletados (id ${a.id})`,
+          `${a.posts_collected} posts coletados` +
+          `${a.scored_posts ? ` · ${a.outliers_3x} de ${a.scored_posts} posts ≥3x` : ''} (id ${a.id})`,
       ),
     ]
     return { summary: lines.join('\n'), data: { accounts } }

@@ -4,7 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import type { ActionDeps, JobsPort } from '../../src/index.js'
 import { readWorkspaceResource, RESOURCES, readFramework, TOOLS, type ToolContext } from '../../src/mcp/index.js'
-import { PromptArgumentError, PROMPTS, getPrompt } from '../../src/mcp/prompts.js'
+import { PromptArgumentError, PROMPTS, getPrompt, splitRivals } from '../../src/mcp/prompts.js'
 
 /**
  * Tools citadas em cada prompt, na ordem da 1ª menção: o roteiro do spec §4 (todos começam por
@@ -20,8 +20,8 @@ const ROTEIROS: Record<string, string[]> = {
   analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance', 'get_pipeline_results', 'update_pipeline_card', 'save_content_brief'],
   analisar_rivais: ['get_workspace', 'get_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'list_posts', 'search_posts'],
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
-  planejar_semana: ['get_workspace', 'get_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card'],
-  descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
+  planejar_semana: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card'],
+  descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts', 'remove_account'],
 }
 
 const TOOL_NAMES = TOOLS.map((t) => t.name)
@@ -451,5 +451,41 @@ describe('markdown embutido', () => {
       }
     }
     expect(MARKDOWN).toEqual(expected)
+  })
+})
+
+describe('B — configurar uma vez nos playbooks', () => {
+  it('splitRivals: piso de 50/30/20% e sobra em micro → macro → outlier', () => {
+    expect(splitRivals(1)).toEqual({ micro: 1, macro: 0, outlier: 0 })
+    expect(splitRivals(3)).toEqual({ micro: 2, macro: 1, outlier: 0 })
+    expect(splitRivals(5)).toEqual({ micro: 3, macro: 1, outlier: 1 })
+    expect(splitRivals(10)).toEqual({ micro: 5, macro: 3, outlier: 2 })
+    expect(splitRivals(20)).toEqual({ micro: 10, macro: 6, outlier: 4 })
+  })
+
+  it('descobrir_rivais: 10 por padrão em 5/3/2 e o mínimo de seguidores por rede', () => {
+    const text = getPrompt('descobrir_rivais')!.render({})
+    expect(text).toMatch(/\b10 perfis\b/)
+    expect(text).toContain('5 **micro**')
+    expect(text).toContain('3 **macro**')
+    expect(text).toContain('2 **outliers**')
+    expect(text).toContain('25 mil no Instagram, 10 mil no LinkedIn')
+    expect(getPrompt('descobrir_rivais')!.render({ plataforma: 'instagram' })).toContain('pelo menos 25 mil seguidores')
+    expect(getPrompt('descobrir_rivais')!.render({ plataforma: 'linkedin' })).toContain('pelo menos 10 mil seguidores')
+    expect(getPrompt('descobrir_rivais')!.render({ quantidade: '8' })).toMatch(/\b8 perfis\b/)
+    expect(text).toContain('`outliers_3x`')
+    expect(text).toContain('`scored_posts`')
+  })
+
+  it('roteiro, carrossel e LinkedIn usam o voice_guide; planejar_semana usa a cota', () => {
+    const reel = getPrompt('escrever_roteiro_reel')!.render({ card_id: 'c-1' })
+    expect(reel).toContain('`voice_guide`')
+    expect(reel).toContain('`top_outliers`')
+    expect(getPrompt('escrever_carrossel')!.render({ card_id: 'c-1' })).toContain('`voice_guide`')
+    expect(getPrompt('escrever_post_linkedin')!.render({ card_id: 'c-1' })).toContain('seção LinkedIn do `voice_guide`')
+    const semana = getPrompt('planejar_semana')!.render({})
+    expect(semana).toContain('`week_quota`')
+    expect(semana).toContain('`remaining`')
+    expect(semana).toContain('Respeite a cota (`remaining` desta semana e `target` das próximas)')
   })
 })

@@ -129,6 +129,21 @@ describe('list_accounts', () => {
   })
 })
 
+describe('list_accounts: outliers recentes (descobrir_rivais)', () => {
+  it('outliers_3x e scored_posts entre os 30 mais recentes com score; texto da linha', async () => {
+    const res = await call('list_accounts', { kind: 'rival' }, a)
+    const f = (res.structuredContent.accounts as Record<string, unknown>[]).find((x) => x.handle === 'fulano')!
+    // Com score: o 6º post de 100 views (5 anteriores), 600 (6x), 250 (2,5x) e 30; ≥3x só o de 600.
+    expect(f).toMatchObject({ outliers_3x: 1, scored_posts: 4 })
+    expect(res.content[0].text).toContain('· 1 de 4 posts ≥3x')
+    const all = await call('list_accounts', {}, a)
+    expect((all.structuredContent.accounts as Record<string, unknown>[]).find((x) => x.handle === 'eu')).toMatchObject({
+      outliers_3x: 0,
+      scored_posts: 0,
+    })
+  })
+})
+
 describe('get_account_overview', () => {
   it('get_account_overview por @ traz variação de seguidores e top 3', async () => {
     const res = await call('get_account_overview', { account: '@Fulano' }, a)
