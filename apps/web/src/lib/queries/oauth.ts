@@ -69,3 +69,39 @@ export function useRevokeGrant(userId: string): UseMutationResult<void, Error, s
     onSettled: () => qc.invalidateQueries({ queryKey: grantsKey(userId) }),
   })
 }
+
+// B — status do assistente no onboarding (passo 8) e no checklist da home -----------------------
+
+export type AssistantStatus =
+  | { state: 'waiting' }
+  | { state: 'authorized' }
+  | { state: 'connected'; firstCallAt: string }
+
+export const assistantStatusKey = (userId: string) => ['assistant-status', userId] as const
+
+/**
+ * Assistente conectado? Concessão OAuth (`listGrants`) e a primeira linha da pessoa no `mcp_audit_log`
+ * (`profile_id`: a concessão é da pessoa). Consulta a cada 5 s até a primeira chamada chegar.
+ */
+export function useAssistantStatus(userId: string): UseQueryResult<AssistantStatus> {
+  return useQuery({
+    queryKey: assistantStatusKey(userId),
+    queryFn: async (): Promise<AssistantStatus> => {
+      const supabase = getSupabaseBrowser()
+      const { data: rows, error: auditError } = await supabase
+        .from('mcp_audit_log')
+        .select('created_at')
+        .eq('profile_id', userId)
+        .order('created_at', { ascending: true })
+        .limit(1)
+      if (auditError) throw auditError
+      const first = rows?.[0]?.created_at
+      if (first) return { state: 'connected', firstCallAt: first }
+      const { data, error } = await supabase.auth.oauth.listGrants()
+      if (error) throw error
+      return (data ?? []).length > 0 ? { state: 'authorized' } : { state: 'waiting' }
+    },
+    enabled: Boolean(userId),
+    refetchInterval: (q) => (q.state.data?.state === 'connected' ? false : 5000),
+  })
+}

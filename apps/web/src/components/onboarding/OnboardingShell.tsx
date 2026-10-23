@@ -7,10 +7,11 @@ import { Logo } from '@/components/shell/Logo'
 import { Button, Input, Stepper } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 
-export const ONBOARDING_STEPS = ['Sua conta', 'Inspiração', 'Negócio', 'Público', 'Voz', 'Momento']
+// Rótulos curtos: oito passos cabem no Stepper a partir do xl.
+export const ONBOARDING_STEPS = ['Conta', 'Inspiração', 'Negócio', 'Público', 'Voz', 'Momento', 'Redes', 'Assistente']
 
 export type OnboardingShellProps = {
-  /** Passo atual, de 1 a 6. */
+  /** Passo atual, de 1 a 8. */
   step: number
   title: string
   subtitle: string
@@ -29,7 +30,7 @@ export function OnboardingShell({ step, title, subtitle, onBack, onSkip, primary
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <header className="relative flex h-18 shrink-0 items-center justify-between px-4 sm:px-10">
         <Logo />
-        {/* Seis passos com rótulo só cabem no topo a partir de xl; abaixo ficam o "PASSO N DE 6" e a barra. */}
+        {/* Os passos com rótulo só cabem no topo a partir de xl; abaixo ficam o "PASSO N DE 8" e a barra. */}
         <Stepper
           steps={ONBOARDING_STEPS}
           current={step}

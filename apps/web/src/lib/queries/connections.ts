@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useRef } from 'react'
 import { ApiError, apiFetch } from '../api'
 import type { Json } from '../database.types'
@@ -379,4 +380,50 @@ export function useRefreshOnJobChanges(companyId: string, activeJobs: JobRow[]):
     }
     if (finished || started) void qc.invalidateQueries({ queryKey: jobHistoryKey(companyId) })
   }, [ids, companyId, qc])
+}
+
+// B — status das conexões oficiais (view `platform_connection_public`, do sub-projeto D) ----------
+
+/** `unavailable`: a view de D ainda não existe (D fora da `main`). Por rede, o status ou `null` sem linha. */
+export type ConnectionStatus =
+  | { state: 'unavailable' }
+  | { state: 'ready'; instagram: string | null; linkedin: string | null }
+
+export const platformConnectionsKey = (companyId: string) => ['platform-connections', companyId] as const
+
+/** Relação inexistente no PostgREST (`PGRST205`), no Postgres (`42P01`) ou 404: a view de D não existe. */
+function isMissingRelation(error: { code?: string; status?: number } | null): boolean {
+  return Boolean(error && (error.code === 'PGRST205' || error.code === '42P01' || error.status === 404))
+}
+
+/**
+ * Status das conexões oficiais da company. A view não está nos tipos gerados deste branch (é de D),
+ * então a consulta vai por um client sem tipo. Por rede, `active` se alguma linha está ativa.
+ */
+export function usePlatformConnections(companyId: string): UseQueryResult<ConnectionStatus> {
+  return useQuery({
+    queryKey: platformConnectionsKey(companyId),
+    queryFn: async (): Promise<ConnectionStatus> => {
+      const untyped = getSupabaseBrowser() as unknown as SupabaseClient
+      const { data, error, status } = (await untyped
+        .from('platform_connection_public')
+        .select('*')
+        .eq('company_id', companyId)) as {
+        data: { platform: string; status: string }[] | null
+        error: { code?: string; message: string } | null
+        status?: number
+      }
+      if (isMissingRelation(error ? { ...error, status } : null)) return { state: 'unavailable' }
+      if (error) throw error
+      const of = (platform: Platform): string | null => {
+        const rows = (data ?? []).filter((r) => r.platform === platform)
+        if (rows.some((r) => r.status === 'active')) return 'active'
+        return rows[0]?.status ?? null
+      }
+      return { state: 'ready', instagram: of('instagram'), linkedin: of('linkedin') }
+    },
+    enabled: Boolean(companyId),
+    refetchOnWindowFocus: true,
+    retry: false,
+  })
 }

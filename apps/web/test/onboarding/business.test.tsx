@@ -121,7 +121,7 @@ async function renderStep(n: number, heading: string) {
 describe('Onboarding: perfil de negócio', () => {
   it('step 3 blocks without required fields', async () => {
     const user = await renderStep(3, 'Seu negócio')
-    expect(screen.getByText('PASSO 3 DE 6')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 3 DE 8')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
     expect(await screen.findByText('Conte o que você faz')).toBeInTheDocument()
     expect(screen.getByText('Informe seu nicho')).toBeInTheDocument()
@@ -171,15 +171,17 @@ describe('Onboarding: perfil de negócio', () => {
     await screen.findByRole('heading', { name: 'Seu momento' })
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=6')
     await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7'))
+    expect(nav.push).not.toHaveBeenCalledWith('/')
     expect(patches()).toHaveLength(0)
   })
 
-  it('step 6 Concluir saves and goes home', async () => {
+  it('step 6 Continuar saves and goes to step 7 (Suas redes)', async () => {
     const user = await renderStep(6, 'Seu momento')
     await user.click(await screen.findByRole('button', { name: 'Todo dia' }))
-    await user.click(screen.getByRole('button', { name: 'Concluir' }))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'))
+    expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7'))
     expect(patches()).toEqual([{ weekly_videos: 'daily' }])
   })
 })

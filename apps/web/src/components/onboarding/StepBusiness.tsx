@@ -1,7 +1,6 @@
 'use client'
 
 import type { BusinessProfile } from '@repo/core/business-profile'
-import { Check } from 'lucide-react'
 import { useState, type ComponentType, type FormEvent } from 'react'
 import {
   AudienceStep,
@@ -60,7 +59,6 @@ export function StepBusiness({ step, onDone, onBack }: StepBusinessProps) {
   const profile = useBusinessProfile()
   const update = useUpdateBusinessProfile()
   const { title, subtitle } = STEPS[step]
-  const last = step === 6
   const skippable = step === 5 || step === 6
 
   return (
@@ -74,11 +72,10 @@ export function StepBusiness({ step, onDone, onBack }: StepBusinessProps) {
         <Button
           type="submit"
           form={formId(step)}
-          icon={last ? Check : undefined}
           loading={update.isPending}
           disabled={!profile.data}
         >
-          {last ? 'Concluir' : 'Continuar'}
+          Continuar
         </Button>
       }
     >
