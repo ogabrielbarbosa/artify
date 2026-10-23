@@ -224,6 +224,54 @@ const cardLine = (c: Omit<z.infer<typeof CardItem>, 'result'> & { result?: CardR
   `- [${STATUS_PT[c.status]}]${c.planned_for ? ` ${plannedLabel(c.planned_for)}` : ''} ${c.title} (${c.platform}/${c.format}, fonte ${c.source_type}, id ${c.id})` +
   (c.result ? ` · rendeu ${resultText(c.result)}` : '')
 
+// D — publicação: estado de publicação e mídia do card em `list_pipeline` e `get_pipeline_card`.
+const PublishStatus = z.enum(['none', 'scheduled', 'publishing', 'published', 'failed'])
+const PublishInfo = z.object({
+  status: PublishStatus.describe('`none`, `scheduled` (agendado), `publishing`, `published` ou `failed`.'),
+  auto_publish: z.boolean().describe('Publica sozinho no `planned_for` (agendado).'),
+  planned_for: z.string().nullable(),
+  error_code: z.string().nullable().describe('Por que falhou (ex.: `not_connected`, `publish_unconfirmed`).'),
+  error: z.string().nullable(),
+  published_at: z.string().nullable(),
+  published_url: z.string().nullable().describe('Link do post na rede, depois de publicado.'),
+})
+const PublishFields = {
+  publish: PublishInfo,
+  media_count: z.number().int().describe('Arquivos de mídia prontos no card (veja com `list_card_media`).'),
+}
+type PublishRow = {
+  publish_status: z.infer<typeof PublishStatus>
+  auto_publish: boolean
+  publish_error_code: string | null
+  publish_error: string | null
+  published_at: Date | string | null
+  published_url: string | null
+  media_count: number
+}
+const PUBLISH_COLUMNS = dsql`c.publish_status, c.auto_publish, c.publish_error_code, c.publish_error, c.published_at,
+  c.published_url, (select count(*)::int from public.card_media m
+    where m.card_id = c.id and m.company_id = c.company_id and m.status = 'ready') as media_count`
+/** Separa as colunas de publicação da linha e devolve `{ publish, media_count }`. */
+function splitPublish<T extends PublishRow & { planned_for?: Date | string | null }>(row: T) {
+  const { publish_status, auto_publish, publish_error_code, publish_error, published_at, published_url, media_count, ...rest } = row
+  return {
+    rest,
+    extra: {
+      publish: {
+        status: publish_status,
+        auto_publish,
+        planned_for: toSaoPauloIso(row.planned_for ?? null),
+        error_code: publish_error_code,
+        error: publish_error,
+        published_at: toSaoPauloIso(published_at),
+        published_url,
+      },
+      media_count: Number(media_count),
+    },
+  }
+}
+const PUBLISH_PT = { none: '', scheduled: ' [agendado]', publishing: ' [publicando]', published: ' [publicado na rede]', failed: ' [publicação falhou]' } as const
+
 // ---------------------------------------------------------------------------
 // list_pipeline
 // ---------------------------------------------------------------------------
@@ -234,11 +282,13 @@ const ListPipelineInput = z.object({
   format: CardFormat.optional().describe('Só cards deste formato: `reel`, `carousel`, `text`, `image`, `document` ou `video`.'),
   planned_from: dateArg('Calendário: só cards planejados a partir de'),
   planned_to: dateArg('Calendário: só cards planejados antes de'),
+  publish_status: PublishStatus.optional().describe('Só cards neste estado de publicação (ex.: `scheduled`, `failed`).'),
   limit: limitArg,
   cursor: cursorArg,
 })
+const ListCardItem = CardItem.extend(PublishFields)
 const ListPipelineOutput = z.object({
-  cards: z.array(CardItem),
+  cards: z.array(ListCardItem),
   next_cursor: z.string().nullable().describe('Passe em `cursor` para a próxima página; nulo quando acabou.'),
 })
 
@@ -273,12 +323,14 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       if (args.status) conds.push(dsql`c.status = ${args.status}::public.card_status`)
       if (args.platform) conds.push(dsql`c.platform = ${args.platform}::public.platform`)
       if (args.format) conds.push(dsql`c.format = ${args.format}::public.card_format`)
+      if (args.publish_status) conds.push(dsql`c.publish_status = ${args.publish_status}::public.card_publish_status`)
       if (after) conds.push(dsql`(c.updated_at, c.id) < (${after.t}::timestamptz, ${after.id}::uuid)`)
       const rows = [
-        ...(await tx.execute<CardItemRow>(dsql`
+        ...(await tx.execute<CardItemRow & PublishRow>(dsql`
           select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
             (btrim(c.research) <> '') as has_research, c.planned_for, c.updated_at, c.updated_at::text as sort_t,
             ${CARD_RESULT_COLUMNS}
+            ${PUBLISH_COLUMNS}
           from public.pipeline_card c
           ${cardResultJoin('c')}
           where ${dsql.join(conds, dsql` and `)}
@@ -288,8 +340,11 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
       const page = rows.slice(0, limit)
       const last = page.at(-1)
       const next_cursor = rows.length > limit && last ? encodeCursor({ t: last.sort_t, id: last.id }) : null
-      const cards = page.map(toItem)
-      const lines = [`${cards.length} cards na pipeline.`, ...cards.map(cardLine)]
+      const cards = page.map((r) => {
+        const { rest, extra } = splitPublish(r)
+        return { ...toItem(rest), ...extra }
+      })
+      const lines = [`${cards.length} cards na pipeline.`, ...cards.map((c) => cardLine(c) + PUBLISH_PT[c.publish.status])]
       if (next_cursor) lines.push('Há mais: passe `next_cursor` em `cursor` para a próxima página.')
       return { summary: lines.join('\n'), data: { cards, next_cursor } }
     })
@@ -301,7 +356,7 @@ export const listPipelineTool: ToolDef<typeof ListPipelineInput, typeof ListPipe
 // ---------------------------------------------------------------------------
 
 const GetCardInput = z.object({ card_id: z.string().min(1).describe('Id do card (de `list_pipeline`).') })
-const GetCardOutput = CardItem.extend({
+const GetCardOutput = CardItem.extend(PublishFields).extend({
   content: z.record(z.string(), z.unknown()).describe('Roteiro do card, conforme a rede e o `format`.'),
   research: z.string().describe('Pesquisa do card em markdown; vazio se não houver.'),
   children: z
@@ -331,7 +386,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
     if (!isUuid(args.card_id)) throw new ActionError('not_found')
     return withUser(tc.deps.sql, ctx.userId, async (tx) => {
       const [c] = await tx.execute<
-        CardItemRow & {
+        CardItemRow & PublishRow & {
           content: Record<string, unknown>
           research: string
           created_at: Date | string
@@ -345,6 +400,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
           c.source_research_idea_id, c.published_post_id, c.planned_for, ${CARD_RESULT_COLUMNS}
+          c.source_research_idea_id, c.published_post_id, c.planned_for, ${PUBLISH_COLUMNS}
         from public.pipeline_card c
         ${cardResultJoin('c')}
         where c.id = ${args.card_id.toLowerCase()}::uuid and c.company_id = ${ctx.companyId}::uuid`)
@@ -392,7 +448,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         source_reddit_post_id,
         source_research_idea_id,
         published_post_id,
-        ...rest
+        ...withPublish
       } = c
       const item = toItem(rest)
       const result = item.result
@@ -402,6 +458,13 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...(result?.maturing && result.posted_at
           ? [`O post tem ${Math.floor((Date.now() - Date.parse(result.posted_at)) / DAY_MS)} dias: o número ainda sobe.`]
           : []),
+      const { rest, extra } = splitPublish(withPublish)
+      const item = { ...toItem(rest), ...extra }
+      const lines = [
+        cardLine(item) + PUBLISH_PT[item.publish.status],
+        ...(item.publish.error ? [`Publicação falhou: ${item.publish.error}`] : []),
+        ...(item.publish.published_url ? [`Publicado: ${item.publish.published_url}`] : []),
+        `Mídia: ${item.media_count} arquivo(s)`,
         `Conteúdo: ${Object.keys(content).length ? JSON.stringify(content) : 'vazio'}`,
         research.trim() ? `Pesquisa:\n${research}` : 'Sem pesquisa.',
         `Variações: ${children.length}`,

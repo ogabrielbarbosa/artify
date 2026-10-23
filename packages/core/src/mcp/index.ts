@@ -39,6 +39,9 @@ import {
   regenerateVoiceGuideTool,
   updateBusinessProfileTool,
 } from './tools/business-profile.js'
+import { BusinessProfileOutput, getBusinessProfileTool, updateBusinessProfileTool } from './tools/business-profile.js'
+// D — conexão oficial e publicação
+import { cancelPublicationTool, listCardMediaTool, publishNowTool, schedulePublicationTool } from './tools/publishing.js'
 
 export * from './define.js'
 export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
@@ -46,6 +49,7 @@ export { resolveAccountRef, resolveCreatorRef } from './refs.js'
 export { resolveToolCompany, type CompanyOption } from './company.js'
 export {
   CONFIRM_FIRST,
+  CONFIRM_PUBLISH,
   decodeCursor,
   encodeCursor,
   FOLLOW_JOB,
@@ -118,4 +122,9 @@ export const TOOLS: ToolDef<any, any>[] = [
   deletePipelineCardTool,
   // B — configurar uma vez
   regenerateVoiceGuideTool,
+  // D — conexão oficial e publicação
+  listCardMediaTool,
+  schedulePublicationTool,
+  publishNowTool,
+  cancelPublicationTool,
 ]

@@ -15,7 +15,13 @@ export type ToolContext = {
   clientId: string
 }
 
-export type ToolAnnotations = { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean }
+export type ToolAnnotations = {
+  readOnlyHint?: boolean
+  destructiveHint?: boolean
+  idempotentHint?: boolean
+  /** Fala com o mundo fora do autor.ai (D: publicar na rede da pessoa). */
+  openWorldHint?: boolean
+}
 
 /**
  * Uma tool do MCP: nome em inglês `snake_case`, descrição em português dizendo

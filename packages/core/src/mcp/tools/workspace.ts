@@ -113,6 +113,19 @@ export const WorkspaceOutput = z.object({
   playbooks: z
     .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
     .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
+  // D — conexão oficial e publicação
+  connections: z
+    .array(
+      z.object({
+        platform: platformArg,
+        status: z.string().describe('`active`, `expired`, `revoked` ou `error`.'),
+        username: z.string().nullable(),
+        can_publish: z.boolean().describe('Pode agendar e publicar por `schedule_publication`/`publish_now`.'),
+        expires_at: z.string().nullable(),
+        expiring_soon: z.boolean().describe('Vence em menos de 7 dias: peça para reconectar em Conectar → Redes.'),
+      }),
+    )
+    .describe('Redes conectadas pela API oficial (publicação). Sem a rede aqui, peça para conectar em Conectar → Redes no app.'),
 })
 export type Workspace = z.infer<typeof WorkspaceOutput>
 
@@ -244,6 +257,17 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       where ${staleWhere}
       order by c.updated_at asc, c.id
       limit ${STALE_ITEMS_MAX}`)
+    // D: conexões oficiais (view sem segredo).
+    const connectionRows = (await tx.execute(dsql`
+      select platform, status, username, can_publish, expires_at, expiring_soon
+      from public.platform_connection_public where company_id = ${cid} order by platform`)) as unknown as {
+      platform: 'instagram' | 'linkedin'
+      status: string
+      username: string | null
+      can_publish: boolean
+      expires_at: string | Date | null
+      expiring_soon: boolean
+    }[]
 
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
     const ownPerson = creators.find((c) => c.kind === 'own')
@@ -310,6 +334,14 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       },
       week_quota,
       playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
+      connections: [...connectionRows].map((c) => ({
+        platform: c.platform,
+        status: c.status,
+        username: c.username,
+        can_publish: c.can_publish,
+        expires_at: toSaoPauloIso(c.expires_at),
+        expiring_soon: c.expiring_soon,
+      })),
     }
   })
 }
@@ -373,6 +405,12 @@ export function summarizeWorkspace(w: Workspace): string {
       : w.business_profile.voice_guide === 'manual'
         ? 'Guia de voz: editado pela pessoa — está no `get_business_profile`.'
         : 'Guia de voz: ainda não gerado (precisa de 5 posts próprios analisados).',
+  lines.push(
+    w.connections.length
+      ? `Redes conectadas para publicar: ${w.connections
+          .map((c) => `${NETWORK_PT[c.platform]} (${c.can_publish ? 'publica' : c.status === 'active' ? 'sem permissão de publicar' : c.status}${c.expiring_soon ? ', vence em breve' : ''})`)
+          .join(', ')}.`
+      : 'Nenhuma rede conectada para publicar (Conectar → Redes no app).',
   )
   lines.push(`Playbooks (chame \`get_playbook\`): ${w.playbooks.map((x) => x.name).join(', ')}`)
   return lines.join('\n')

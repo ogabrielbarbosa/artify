@@ -494,8 +494,10 @@ const READ_TOOLS = [
   'get_pipeline_card',
   'get_pipeline_results',
   'get_job',
+  // D — conexão oficial e publicação
+  'list_card_media',
 ]
-const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card']
+const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now']
 const WRITE_TOOLS = [
   'update_business_profile',
   'regenerate_voice_guide',
@@ -514,6 +516,10 @@ const WRITE_TOOLS = [
   'adapt_pipeline_card',
   'update_pipeline_card',
   'delete_pipeline_card',
+  // D — conexão oficial e publicação
+  'schedule_publication',
+  'publish_now',
+  'cancel_publication',
 ]
 
 describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com dados)', () => {
@@ -538,6 +544,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
   })
 
   it('initialize + tools/list: as 35 tools (36 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 37 tools (38 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -549,6 +556,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
     expect(tools).toHaveLength(35)
+    expect(tools).toHaveLength(37)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -562,6 +570,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
     expect(adminTools).toHaveLength(36)
+    expect(adminTools).toHaveLength(38)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })
@@ -616,6 +625,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
       get_pipeline_card: { card_id: data.cardId },
       get_pipeline_results: {},
       get_job: { job_id: data.jobId },
+      list_card_media: { card_id: data.cardId },
     }
     const client = await mcpClient(srv.url, creatorToken)
     await client.listTools() // o SDK guarda os outputSchema e valida cada structuredContent

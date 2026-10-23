@@ -208,5 +208,9 @@ export const FOLLOW_JOB = 'use `get_job` com `wait_seconds: 60` para acompanhar'
 export const jobQueuedLine = (jobId: string) => `Job ${jobId} na fila; ${FOLLOW_JOB}`
 
 /** Frase final da descrição das tools destrutivas. */
+/** D: tools que publicam na rede da pessoa. */
+export const CONFIRM_PUBLISH =
+  'Publica na rede social da pessoa, em nome dela e à vista de todos: antes de chamar, mostre rede, conta, formato, legenda, mídia e horário e só chame depois que ela confirmar na conversa.'
+
 export const CONFIRM_FIRST =
   'Destrutiva e sem desfazer: antes de chamar, confirme com o usuário na conversa o que vai ser apagado.'

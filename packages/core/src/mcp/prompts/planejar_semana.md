@@ -17,5 +17,6 @@ Você vai montar o calendário de conteúdo dos próximos {{dias}} dias ({{rede_
 6. Mostre o calendário e pergunte se pode gravar. Espere o "sim" (a pessoa pode trocar dias, horários e cards).
 7. Só com a aprovação, chame `update_pipeline_card` em cada card com `planned_for` (ISO 8601 com fuso de São Paulo, ex. `2026-10-27T18:00:00-03:00`). Confirme o que foi agendado.
 8. Para as vagas, sugira o próximo passo: o playbook `pesquisa_do_dia` (pautas de hoje) ou `gerar_ideias` com o pilar da vaga; para cards em `script`, o roteiro que falta (`escrever_roteiro_reel`, `escrever_carrossel` ou `escrever_post_linkedin`). Não invoque nenhum sozinho.
+9. Publicação automática: se o `get_workspace` mostrar a rede em `connections` com `can_publish`, ofereça agendar a publicação dos cards do calendário que já têm mídia. Para cada um, chame `list_card_media` (sem mídia: peça para a pessoa subir os arquivos no app, no editor do card) e, só com a confirmação dela **para aquele card** (rede, conta, formato, legenda, mídia e horário), chame `schedule_publication`. Um card por vez; mostre os avisos que a tool devolver.
 
 Pedidos comuns depois: "troca o de quarta com o de sexta", "tira o de sábado" (`planned_for` `null`), "mais um na semana", "só o que está pronto".

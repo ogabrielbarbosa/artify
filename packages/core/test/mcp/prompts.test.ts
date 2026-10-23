@@ -22,6 +22,8 @@ const ROTEIROS: Record<string, string[]> = {
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'create_pipeline_cards'],
   planejar_semana: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card'],
   descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts', 'remove_account'],
+  planejar_semana: ['get_workspace', 'get_business_profile', 'get_content_brief', 'posting_time_performance', 'list_pipeline', 'update_pipeline_card', 'list_card_media', 'schedule_publication'],
+  descobrir_rivais: ['get_workspace', 'get_business_profile', 'add_account', 'list_creators', 'get_job', 'list_accounts'],
 }
 
 const TOOL_NAMES = TOOLS.map((t) => t.name)
