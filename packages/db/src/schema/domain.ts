@@ -38,7 +38,20 @@ export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded',
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
 export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
 
-export const jobKinds = ['ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day'] as const
+// Lista única de kinds (roadmap da releitura do Noe, item 7): a mesma em toda migration que recria job_kind_check.
+export const jobKinds = [
+  'ingest_account',
+  'sync_account',
+  'analyze_url',
+  'sync_reddit',
+  'reanalyze_post',
+  'sync_profile',
+  'research_day',
+  'voice_guide',
+  'publish_card',
+  'collect_comments',
+  'render_carousel',
+] as const
 
 const tz = { withTimezone: true } as const
 
@@ -489,8 +502,15 @@ export const businessProfile = pgTable(
     story: text('story'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+    // B — configurar uma vez (20261024000200): guia de voz gerado dos posts ou escrito pela pessoa.
+    voiceGuide: text('voice_guide'),
+    voiceGuideSource: text('voice_guide_source'),
+    voiceGuideUpdatedAt: timestamp('voice_guide_updated_at', { withTimezone: true }),
+    voiceGuidePostCount: integer('voice_guide_post_count').notNull().default(0),
   },
   (t) => [
+    check('business_profile_voice_guide_check', sql`char_length(${t.voiceGuide}) <= 4000`),
+    check('business_profile_voice_guide_source_check', sql`${t.voiceGuideSource} in ('auto', 'manual')`),
     check('business_profile_what_you_do_check', sql`char_length(${t.whatYouDo}) <= 500`),
     check('business_profile_audience_check', sql`char_length(${t.audience}) <= 500`),
     check('business_profile_current_situation_check', sql`char_length(${t.currentSituation}) <= 1000`),
