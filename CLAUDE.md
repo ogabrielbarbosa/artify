@@ -325,6 +325,24 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   máximo um minuto.
 - Cada `tools/call` grava `mcp_audit_log` (sem argumentos), indexado por
   `(profile_id, client_id, created_at)` para o histórico de Apps conectados.
+- **Configurar uma vez** (spec `2026-10-23-b-configurar-uma-vez-design.md`):
+  onboarding de 8 passos (os 6 do perfil + "Redes", status de
+  `platform_connection_public` de D ou "em breve" sem a view, link
+  `/conectar/redes?returnTo=/onboarding?passo=7`, e "Assistente", verde na
+  primeira linha do `mcp_audit_log` da pessoa); checklist na home para quem
+  pulou. **Guia de voz:** `business_profile.voice_guide` (≤4 000) com
+  `voice_guide_source` `auto`/`manual`; o job `voice_guide` (Gemini, prompt em
+  `packages/jobs/src/voice/prompts/`) roda depois da análise de posts `own`
+  (debounce de 15 min, singleton por company) e grava só se a pessoa nunca
+  editou; trechos citados são conferidos contra os posts. Tools:
+  `get_business_profile` traz o guia, `update_business_profile` aceita
+  `voice_guide` (vira `manual`), `regenerate_voice_guide` (job; no web,
+  `POST /v1/business-profile/voice-guide`). `voice_guide_post_count` é só do
+  worker (trigger zera no insert do `app_user`). **Cota:**
+  `public.week_quota(company)` (seg–dom SP, meta = piso de `weekly_videos`)
+  alimenta `get_workspace.week_quota` e o quadro. `descobrir_rivais` segue o
+  5/3/2 (micro/macro/outlier, ≥25k no Instagram e ≥10k no LinkedIn) e
+  `list_accounts` traz `outliers_3x`/`scored_posts`.
 - **Teste manual pendente:** conectar o ChatGPT (Developer Mode → conector com
   a URL pública `https://<mcp>/mcp`) e o Claude.ai (Settings → Connectors →
   custom connector com a mesma URL), fazer o OAuth e chamar `get_workspace`.
@@ -491,6 +509,15 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Primeira segunda depois do deploy: conferir
   `select platform, count(*) from content_brief where origin_detail = 'weekly_brief' group by 1;`
   e `fly logs -a autor-ai-api` por erro do `weekly_brief_company`.
+
+### Pendente antes de produção (configurar uma vez)
+
+- Migration `20261024000200_configurar_uma_vez.sql` (`supabase db push`) antes
+  do merge em `main` e do redeploy de api, mcp e web: só soma.
+- Depois do deploy, as companies ganham o guia no próximo post próprio
+  analisado; para não esperar, `POST /v1/business-profile/voice-guide` ou o
+  botão "Gerar de novo". Conferir `select count(*) from business_profile where
+  voice_guide is not null` no dia seguinte.
 
 ## Processo de desenvolvimento (Superpowers)
 
