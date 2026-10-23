@@ -1,0 +1,13 @@
+{
+  "data": [
+    { "name": "views", "period": "lifetime", "values": [{ "value": 9120 }], "title": "Views", "id": "17900000000000002/insights/views/lifetime" },
+    { "name": "reach", "period": "lifetime", "values": [{ "value": 8104 }], "title": "Accounts reached", "id": "17900000000000002/insights/reach/lifetime" },
+    { "name": "likes", "period": "lifetime", "values": [{ "value": 640 }], "title": "Likes", "id": "17900000000000002/insights/likes/lifetime" },
+    { "name": "comments", "period": "lifetime", "values": [{ "value": 33 }], "title": "Comments", "id": "17900000000000002/insights/comments/lifetime" },
+    { "name": "shares", "period": "lifetime", "values": [{ "value": 21 }], "title": "Shares", "id": "17900000000000002/insights/shares/lifetime" },
+    { "name": "saved", "period": "lifetime", "values": [{ "value": 188 }], "title": "Saved", "id": "17900000000000002/insights/saved/lifetime" },
+    { "name": "reposts", "period": "lifetime", "values": [{ "value": 4 }], "title": "Reposts", "id": "17900000000000002/insights/reposts/lifetime" },
+    { "name": "follows", "period": "lifetime", "values": [{ "value": 41 }], "title": "Follows", "id": "17900000000000002/insights/follows/lifetime" },
+    { "name": "profile_visits", "period": "lifetime", "values": [{ "value": 260 }], "title": "Profile visits", "id": "17900000000000002/insights/profile_visits/lifetime" }
+  ]
+}

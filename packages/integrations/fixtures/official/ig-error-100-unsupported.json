@@ -1,0 +1,1 @@
+{ "error": { "message": "(#100) The Media Insights API does not support the reels_skip_rate metric for this media product type.", "type": "OAuthException", "code": 100, "fbtrace_id": "Abe" } }

@@ -48,7 +48,8 @@ export function redactSecrets(text: string): string {
 
 const str = (v: unknown): string | null => (v === undefined || v === null || v === '' ? null : String(v))
 
-const IG_RATE = new Set([4, 9, 17, 32, 613])
+// 80002: limite de chamadas da conta do Instagram (C2, insights).
+const IG_RATE = new Set([4, 9, 17, 32, 613, 80002])
 
 function igKind(status: number, code: number | null, subcode: number | null): OfficialErrorKind {
   if (subcode === 2207042) return 'rate_limited'

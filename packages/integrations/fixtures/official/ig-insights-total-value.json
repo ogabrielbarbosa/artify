@@ -1,0 +1,7 @@
+{
+  "data": [
+    { "name": "views", "period": "lifetime", "total_value": { "value": 5300 }, "title": "Views", "id": "17900000000000003/insights/views/lifetime" },
+    { "name": "reach", "period": "lifetime", "total_value": { "value": 4100 }, "title": "Accounts reached", "id": "17900000000000003/insights/reach/lifetime" },
+    { "name": "reels_skip_rate", "period": "lifetime", "total_value": { "value": 38.5 }, "title": "Skip rate", "id": "17900000000000003/insights/reels_skip_rate/lifetime" }
+  ]
+}

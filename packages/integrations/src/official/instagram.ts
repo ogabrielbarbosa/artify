@@ -1,4 +1,5 @@
 import { instagramError, networkError, OfficialApiError } from './errors.js'
+import { parseInsights, parseUsage, type IgUsage } from './instagram-insights.js'
 
 /**
  * Instagram API with Instagram Login (host graph.instagram.com, token de
@@ -63,17 +64,35 @@ export type InstagramOfficial = {
   getPublishingLimit(igUserId: string): Promise<{ used: number; total: number }>
   /** Chamada crua autenticada para C2 (insights) e E (comentários); mesmo mapa de erro. */
   request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, string | number | boolean>): Promise<T>
+  // C2 — insights
+  /** Contadores do perfil (`/me`): seguidores, seguindo e posts. */
+  getProfileStats(): Promise<IgProfileStats>
+  /** `/{mediaId}/insights?metric=…` → `{ métrica: valor }` (ausente → `null`). */
+  getMediaInsights(mediaId: string, metrics: readonly string[]): Promise<Record<string, number | null>>
+  /** Uso da cota da última resposta (sucesso ou erro); sem header → nulos. */
+  usage(): IgUsage
+}
+
+export type IgProfileStats = {
+  userId: string
+  username: string
+  name: string | null
+  followers: number | null
+  follows: number | null
+  mediaCount: number | null
 }
 
 type Fetch = typeof fetch
 
-async function call(f: Fetch, url: URL, init: RequestInit): Promise<unknown> {
+async function call(f: Fetch, url: URL, init: RequestInit, onHeaders?: (h: Headers) => void): Promise<unknown> {
   let res: Response
   try {
     res = await f(url, init)
   } catch (err) {
     throw networkError('instagram', err)
   }
+  // C2: o uso da cota vem nos headers, também nas respostas de erro.
+  onHeaders?.(res.headers)
   const text = await res.text().catch(() => '')
   let body: unknown = null
   try {
@@ -170,6 +189,11 @@ function toMedia(m: Record<string, unknown>): IgMedia {
 export function createInstagramOfficial(token: string, opts: { fetch?: Fetch; baseUrl?: string } = {}): InstagramOfficial {
   const f = opts.fetch ?? fetch
   const base = (opts.baseUrl ?? `${GRAPH}/${IG_GRAPH_VERSION}`).replace(/\/+$/, '')
+  // C2: uso da cota da última resposta.
+  let lastUsage: IgUsage = { appPct: null, bucPct: null }
+  const onHeaders = (h: Headers) => {
+    lastUsage = parseUsage(h) ?? { appPct: null, bucPct: null }
+  }
 
   async function request<T>(
     method: 'GET' | 'POST' | 'DELETE',
@@ -180,15 +204,20 @@ export function createInstagramOfficial(token: string, opts: { fetch?: Fetch; ba
     const entries = Object.entries(params).map(([k, v]) => [k, String(v)] as [string, string])
     if (method === 'POST') {
       const body = new URLSearchParams([...entries, ['access_token', token]])
-      return (await call(f, u, {
-        method,
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body,
-      })) as T
+      return (await call(
+        f,
+        u,
+        {
+          method,
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body,
+        },
+        onHeaders,
+      )) as T
     }
     for (const [k, v] of entries) u.searchParams.set(k, v)
     u.searchParams.set('access_token', token)
-    return (await call(f, u, { method })) as T
+    return (await call(f, u, { method }, onHeaders)) as T
   }
 
   return {
@@ -254,6 +283,27 @@ export function createInstagramOfficial(token: string, opts: { fetch?: Fetch; ba
     },
 
     // C2 — insights (acrescentar aqui, em cima do `request`)
+    async getProfileStats() {
+      const m = await request<Record<string, unknown>>('GET', '/me', {
+        fields: 'user_id,username,name,followers_count,follows_count,media_count',
+      })
+      const n = (v: unknown) => (typeof v === 'number' ? v : null)
+      return {
+        userId: String(m.user_id ?? m.id),
+        username: String(m.username ?? ''),
+        name: str(m.name),
+        followers: n(m.followers_count),
+        follows: n(m.follows_count),
+        mediaCount: n(m.media_count),
+      }
+    },
+    async getMediaInsights(mediaId, metrics) {
+      const body = await request<unknown>('GET', `/${mediaId}/insights`, { metric: metrics.join(',') })
+      return parseInsights(body, metrics)
+    },
+    usage() {
+      return { ...lastUsage }
+    },
 
     // E — comentários (acrescentar aqui, em cima do `request`)
   }

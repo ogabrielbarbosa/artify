@@ -31,9 +31,13 @@ export type {
   IgContainerStatus,
   IgIdentity,
   IgMedia,
+  IgProfileStats,
   InstagramOAuth,
   InstagramOfficial,
 } from './official/instagram.js'
+// C2 — métricas oficiais do Instagram
+export { MEDIA_METRICS, mediaMetricsFor, parseInsights, parseUsage, toPostMetrics } from './official/instagram-insights.js'
+export type { IgUsage, OfficialPostMetrics } from './official/instagram-insights.js'
 export {
   createLinkedInOAuth,
   createLinkedInOfficial,
