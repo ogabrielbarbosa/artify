@@ -11,7 +11,9 @@ A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
 apagar e visualizar tudo) e o **servidor MCP** conectado ao próprio
 ChatGPT/Claude (as mesmas ações em conversa, e é lá que ideias e roteiros são
 gerados). Não há chat no app. O backend coleta, analisa (Gemini), guarda e
-publica pela API oficial nas contas conectadas; não gera vídeo nem imagem com IA.
+publica pela API oficial nas contas conectadas; não gera vídeo nem imagem com IA;
+slides por template (os slides de carrossel e documento saem de um layout fixo
+com a marca da pessoa, em `packages/render`).
 
 O Gabriel vende mentoria/implementação por cima do SaaS, por isso existe o
 **superadmin** que entra em qualquer company.
@@ -64,6 +66,7 @@ Superpowers, abaixo.
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
 | `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
+| `packages/render/` | Slides do carrossel por template (satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), fontes e Twemoji embutidos; puro, sem banco. O `core` e o web só importam `@repo/render/hash` |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
 
@@ -102,7 +105,7 @@ Superpowers, abaixo.
 - **IA é Gemini**, para analisar posts (vídeo inteiro, slides, embeddings de
   1536 dimensões) e, desde 2026-10-20 (decisão do Gabriel), para a pesquisa do
   dia: planejar buscas, pesquisar notícias com Google Search (grounding) e
-  avaliar/ranquear ideias. Nunca gera roteiro. Não há OpenAI, Mastra nem
+  avaliar/ranquear ideias. Nunca gera roteiro nem imagem. Não há OpenAI, Mastra nem
   ffmpeg. Não trocar de provedor sem decisão explícita do Gabriel.
 - **Ações em `packages/core/src/actions`**, recebendo `ActionDeps`; chegam à
   fila só pelo `JobsPort` (o `core` não importa `@repo/jobs`). O transporte liga
@@ -181,6 +184,24 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   `createTrendsSource(APIFY_TOKEN)` com `ENABLE_WORKERS=true`. Escrita só pelos
   workers; "Pesquisar agora" é `POST /v1/research/run` / `run_daily_research`.
   Ideia vira card por `pipeline_card.source_research_idea_id`.
+- **Perguntas do público** (`audience_question`, spec
+  `docs/superpowers/specs/2026-10-23-e-comentarios-e-carrossel-design.md`): cron
+  `daily_comments` às 3h enfileira `collect_comments` por conta `own` do
+  Instagram com conexão oficial e escopo de comentários; lê os comentários dos
+  posts dos últimos 30 dias (`listComments` do cliente oficial), guarda o
+  mínimo em `audience_comment` (sem autor, 90 dias, só workers veem) e o
+  Gemini agrupa em perguntas/pedidos/objeções/elogios. Entram na pesquisa do
+  dia ("Perguntas do seu público"), na tool `list_audience_questions` /
+  `update_audience_question` e no painel da aba Pesquisa do dia. LinkedIn
+  fora (sem API de comentários).
+- **Carrossel desenhado:** `render_carousel` (tool, `POST
+  /v1/pipeline/:id/render`, botão "Gerar imagens") renderiza os slides do card
+  nos templates `classico` ou `tweet` com o visual de `carousel_style`
+  (Configurações → Visual do carrossel) e grava os JPEGs (e o PDF do documento
+  do LinkedIn) em `card_media`, substituindo os anteriores. No documento só o
+  PDF vira `card_media` (a regra de publicação do LinkedIn não aceita imagem);
+  as miniaturas vêm de `carousel_render.slide_paths`. Texto que não cabe
+  desce a escada de tamanhos e, no fim, corta com aviso. Nunca IA de imagem.
 
 **Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são
 **sintéticas** (nomes de campo reais do actor). Para gravar reais (custa
@@ -579,6 +600,16 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Migrations `20261024000300_curva_post.sql` e
   `20261024000301_seguidores_por_dia.sql` (`supabase db push`) antes do merge
   em `main` e do redeploy de api, mcp e web: só somam (funções novas).
+
+### Pendente antes de produção (comentários e carrossel)
+
+- Migrations `20261024000500_comentarios.sql` e `20261024000501_carrossel.sql`
+  (`supabase db push`) antes do merge em `main` e do redeploy: só somam.
+- `fly deploy --remote-only`: conferir no log do build que
+  `@img/sharp-linux-x64` entrou e rodar "Gerar imagens" num card real
+  (fumaça local: `node packages/render/scripts/smoke.mjs` na imagem).
+- Gabriel confirma que o app da Meta pede `instagram_business_manage_comments`,
+  reconecta a própria conta e roda "Ler comentários agora".
 
 ### Pendente antes de produção (pesquisa do dia)
 
