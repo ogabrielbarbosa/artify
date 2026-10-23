@@ -162,6 +162,8 @@ export const accountSnapshot = pgTable(
     category: text('category'),
     avatarPath: text('avatar_path'),
     platformData: jsonb('platform_data').notNull().default({}),
+    // C2 — métricas oficiais (20261024000600_insights_oficiais.sql)
+    source: text('source', { enum: ['apify', 'official'] }).notNull().default('apify'),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -223,6 +225,8 @@ export const post = pgTable(
     analysisError: text('analysis_error'),
     firstJobId: uuid('first_job_id'),
     platformData: jsonb('platform_data').notNull().default({}),
+    // C2 — métricas oficiais: última gravação do oficial (por 72 h o Apify não sobrescreve as métricas)
+    officialMetricsAt: timestamp('official_metrics_at', tz),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -246,11 +250,24 @@ export const postSnapshot = pgTable(
     likes: integer('likes'),
     comments: integer('comments'),
     shares: integer('shares'),
+    // C2 — métricas oficiais (20261024000600_insights_oficiais.sql); nulas no Apify
+    source: text('source', { enum: ['apify', 'official'] }).notNull().default('apify'),
+    reach: integer('reach'),
+    saves: integer('saves'),
+    reposts: integer('reposts'),
+    follows: integer('follows'),
+    profileVisits: integer('profile_visits'),
+    avgWatchMs: integer('avg_watch_ms'),
+    totalWatchMs: bigint('total_watch_ms', { mode: 'number' }),
+    /** 0–100, como a API devolve. */
+    skipRate: numeric('skip_rate'),
   },
   (t) => [
     unique().on(t.companyId, t.id),
     foreignKey({ columns: [t.companyId, t.postId], foreignColumns: [post.companyId, post.id] }).onDelete('cascade'),
     index('post_snapshot_post_captured_idx').on(t.postId, t.capturedAt),
+    // C2
+    index('post_snapshot_official_idx').on(t.postId, t.capturedAt.desc()).where(sql`source = 'official'`),
   ],
 )
 
