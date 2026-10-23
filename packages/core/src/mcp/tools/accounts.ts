@@ -1,4 +1,5 @@
 import { sql as dsql } from 'drizzle-orm'
+import { OfficialAccount, officialAccountLine, readAccountOfficial } from '../../official.js'
 import { z } from 'zod'
 import { withUser } from '@repo/db'
 import type { ToolDef } from '../define.js'
@@ -198,6 +199,12 @@ const OverviewOutput = z.object({
       }),
     )
     .describe('Seguidores por dia (último snapshot do dia) e o líquido, só na rede da conta.'),
+  // C2 — métricas oficiais do Instagram
+  official: OfficialAccount.nullable(),
+  followers_source: z
+    .enum(['apify', 'official'])
+    .nullable()
+    .describe('De onde veio `followers_end`: `official` = Instagram oficial; nula sem coleta.'),
 })
 
 export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof OverviewOutput> = {
@@ -206,7 +213,7 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
   description:
     'Use para avaliar como uma conta do Instagram ou do LinkedIn (a sua ou de um perfil de inspiração) foi no período: seguidores ' +
     'no início e no fim e a variação, posts publicados, mediana de views, somas de views, curtidas e comentários e ' +
-    'os 3 melhores posts, e os seguidores por dia com o líquido (`followers_by_day`). O LinkedIn não expõe views: as métricas de views vêm nulas (`not_exposed_by_platform`) e valem `engagement` e `median_engagement`.',
+    'os 3 melhores posts, e os seguidores por dia com o líquido (`followers_by_day`). Com o Instagram próprio conectado, `official` resume os insights oficiais do período (alcance, salvamentos, compartilhamentos, seguidores pelos posts, tempo assistido; até 48h de atraso). O LinkedIn não expõe views: as métricas de views vêm nulas (`not_exposed_by_platform`) e valem `engagement` e `median_engagement`.',
   input: OverviewInput,
   output: OverviewOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -263,6 +270,16 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         `)),
       ].map((r) => ({ day: r.day, followers: r.followers, net: r.net, days_since_previous: r.days_since_previous }))
 
+      // C2: resumo oficial só da conta própria do Instagram; fonte do último snapshot de seguidores.
+      const official =
+        acc.kind === 'own' && acc.platform === 'instagram' ? await readAccountOfficial(tx, acc.id, from, to) : null
+      const [fsrc] = await tx.execute<{ source: 'apify' | 'official' }>(dsql`
+        select source from public.account_snapshot
+        where account_id = ${acc.id}::uuid and company_id = ${ctx.companyId}::uuid
+          and followers is not null and captured_at < ${to}::timestamptz
+        order by captured_at desc, id desc limit 1
+      `)
+
       const start = s?.followers_start ?? null
       const end = s?.followers_now ?? null
       const change = start !== null && end !== null ? end - start : null
@@ -295,12 +312,15 @@ export const getAccountOverviewTool: ToolDef<typeof OverviewInput, typeof Overvi
         posts: s?.posts ?? 0,
         top_posts: top.map(({ cursorKey: _c, ...p }) => p),
         followers_by_day: byDay,
+        official,
+        followers_source: fsrc?.source ?? null,
       }
 
       const signed = (n: number | null) => (n === null ? 'desconhecida' : `${n > 0 ? '+' : ''}${fmtNumber(n)}`)
       const lines = [
         `@${acc.handle} (${NETWORK_PT[acc.platform]}) nos últimos ${days} dias: seguidores ${fmtNumber(start)} → ${fmtNumber(end)} (variação ${signed(change)}).`,
         ...followersByDayLine(byDay),
+        ...(official ? [officialAccountLine(official)] : []),
         acc.platform === 'linkedin'
           ? `${data.posts} posts; mediana de engajamento ${fmtNumber(data.median_engagement)}; soma ${fmtNumber(data.engagement)} ` +
             `(curtidas + 2×comentários + 3×compartilhamentos; o LinkedIn não expõe views); ` +

@@ -29,6 +29,8 @@ export type GrowthPoint = {
   baseline_posts: number
   /** `value / baseline_median`, 2 casas; nula sem base ou com base 0. */
   ratio: number | null
+  /** C2: fonte do snapshot usado (`official` = Instagram oficial); nula sem snapshot. */
+  source: 'apify' | 'official' | null
 }
 
 export type PostGrowth = { metric: 'views' | 'engagement'; points: GrowthPoint[] }
@@ -61,8 +63,14 @@ export async function readGrowth(tx: Tx, companyId: string, postId: string): Pro
   const metric = post?.platform === 'linkedin' ? 'engagement' : 'views'
   if (!post?.posted_at) return { metric, points: [] }
 
-  const rows = await tx.execute<{ day: number; reached: boolean; captured_at: string | null; value: string | null }>(dsql`
-    select g.day, g.reached, g.captured_at, g.value
+  const rows = await tx.execute<{
+    day: number
+    reached: boolean
+    captured_at: string | null
+    value: string | null
+    source: 'apify' | 'official' | null
+  }>(dsql`
+    select g.day, g.reached, g.captured_at, g.value, g.source
     from public.post_growth(array[${postId}::uuid]) g
     order by g.day
   `)
@@ -88,6 +96,7 @@ export async function readGrowth(tx: Tx, companyId: string, postId: string): Pro
         baseline_median: median === null ? null : round(median, 2),
         baseline_posts: b?.posts ?? 0,
         ratio: growthRatio(value, median),
+        source: r.source ?? null,
       }
     }),
   }

@@ -6,6 +6,7 @@ import { analyzePostUrl } from '../../actions/accounts.js'
 import { deletePosts, reanalyzePosts, searchPosts } from '../../actions/posts.js'
 import { detectPost } from '../../normalize.js'
 import { GROWTH_DAYS, growthRatio, readGrowth, type GrowthDay, type GrowthPoint } from '../../growth.js'
+import { OfficialPost, officialPostLine, readPostOfficial, snapshotOfficialFields } from '../../official.js'
 import type { ToolDef } from '../define.js'
 import {
   CONFIRM_FIRST,
@@ -358,7 +359,20 @@ const GetPostInput = z.object({
   url: z.string().min(1).optional().describe('Link do post no Instagram (`/p/`, `/reel/`) ou no LinkedIn (`/posts/…`, `/feed/update/…`), se não tiver o id.'),
 })
 
-const Snapshot = z.object({ captured_at: z.string(), ...metricFields(POST_METRICS) })
+const Snapshot = z.object({
+  captured_at: z.string(),
+  ...metricFields(POST_METRICS),
+  // C2 — métricas oficiais (nulas nos snapshots do Apify)
+  source: z.enum(['apify', 'official']).describe('`official` = insights oficiais do Instagram (conta própria conectada).'),
+  reach: z.number().nullable(),
+  saves: z.number().nullable(),
+  reposts: z.number().nullable(),
+  follows: z.number().nullable(),
+  profile_visits: z.number().nullable(),
+  avg_watch_seconds: z.number().nullable(),
+  total_watch_seconds: z.number().nullable(),
+  skip_rate: z.number().nullable(),
+})
 
 const GrowthPointSchema = z.object({
   day: GrowthDayArg,
@@ -372,6 +386,7 @@ const GrowthPointSchema = z.object({
   baseline_median: z.number().nullable().describe('Mediana da conta no mesmo marco (até 20 posts anteriores; nula com menos de 5).'),
   baseline_posts: z.number().int().describe('Quantos posts anteriores tinham o marco.'),
   ratio: z.number().nullable().describe('`value` ÷ `baseline_median`.'),
+  source: z.enum(['apify', 'official']).nullable().describe('Fonte do snapshot usado: no marco 1 o Apify; nos outros, o oficial quando houver.'),
 })
 
 const Growth = z.object({ metric: ScoreMetric, points: z.array(GrowthPointSchema) })
@@ -430,6 +445,7 @@ const GetPostOutput = PostSummary.extend({
   baseline_median_null_reason: NullReason.nullable(),
   snapshots: z.array(Snapshot).describe('Métricas ao longo do tempo, da mais antiga à mais recente.'),
   growth: Growth.describe('Curva do post em 1, 3, 7, 14 e 28 dias, com a razão contra a mediana da conta na mesma idade.'),
+  official: OfficialPost.nullable(),
   analysis: Analysis.nullable().describe('Análise mais recente (transcrição ou slides e todos os campos).'),
 })
 
@@ -486,6 +502,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
     '(`snapshots`), outlier com a mediana de base, legenda e a análise completa (transcrição, slides ou texto, ' +
     'hooks, estrutura, CTA). ' +
     '`growth` traz a curva em 1/3/7/14/28 dias com a razão contra a conta na mesma idade: compare posts pela mesma idade, não pelo total. ' +
+    '`official` traz os insights oficiais do Instagram (alcance, salvamentos, compartilhamentos, tempo assistido; só a conta própria conectada, até 48h de atraso). ' +
     'Passe `post_id` ou `url`. Post que não está na biblioteca → `not_found`; aí use `analyze_post_url`.',
   input: GetPostInput,
   output: GetPostOutput,
@@ -530,8 +547,11 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
         likes: number | null
         comments: number | null
         shares: number | null
+        [k: string]: unknown
       }>(dsql`
-        select captured_at, views, likes, comments, shares from public.post_snapshot
+        select captured_at, views, likes, comments, shares, source, reach, saves, reposts, follows, profile_visits,
+          avg_watch_ms, total_watch_ms, skip_rate
+        from public.post_snapshot
         where post_id = ${id}::uuid and company_id = ${ctx.companyId}::uuid
         order by captured_at asc, id asc
       `)
@@ -553,9 +573,11 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
           ...metricWithReason('likes', s.likes),
           ...metricWithReason('comments', s.comments),
           ...metricWithReason('shares', s.shares),
+          ...snapshotOfficialFields(s),
         })),
         analysis,
         growth,
+        official: await readPostOfficial(tx, ctx.companyId, id, summary.format),
       }
 
       const curve = growthLine(growth)
@@ -569,6 +591,7 @@ export const getPostTool: ToolDef<typeof GetPostInput, typeof GetPostOutput> = {
           ? 'Outlier: sem base suficiente (menos de 5 posts anteriores).'
           : `Outlier: ${String(data.outlier_score).replace('.', ',')}x (${data.outlier_tier}) sobre a mediana de ${fmtNumber(data.baseline_median)} ${data.score_metric === 'engagement' ? 'de engajamento' : 'views'}.`,
         ...(curve ? [curve] : []),
+        ...(data.official ? [officialPostLine(data.official)] : []),
         analysis
           ? `Análise (${analysis.model}): tema "${analysis.topic ?? '—'}"; hook "${data.spoken_hook ?? '—'}"` +
             `${analysis.hook_score !== null ? ` (nota ${analysis.hook_score}/10)` : ''}.` +
