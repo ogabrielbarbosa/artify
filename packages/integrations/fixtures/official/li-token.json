@@ -1,0 +1,1 @@
+{ "access_token": "AQV-li-fixture-token", "expires_in": 5183999, "scope": "email,openid,profile,w_member_social", "token_type": "Bearer", "id_token": "eyJ.fixture.jwt" }

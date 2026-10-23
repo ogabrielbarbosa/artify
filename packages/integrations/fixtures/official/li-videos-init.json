@@ -1,0 +1,5 @@
+{ "value": { "uploadUrlsExpireAt": 1761300000000, "video": "urn:li:video:C5F10AQBar", "uploadInstructions": [
+  { "uploadUrl": "https://www.linkedin.com/dms-uploads/video-part-1", "firstByte": 0, "lastByte": 4194303 },
+  { "uploadUrl": "https://www.linkedin.com/dms-uploads/video-part-2", "firstByte": 4194304, "lastByte": 8388607 },
+  { "uploadUrl": "https://www.linkedin.com/dms-uploads/video-part-3", "firstByte": 8388608, "lastByte": 9437183 }
+], "uploadToken": "", "thumbnailUploadUrl": "" } }

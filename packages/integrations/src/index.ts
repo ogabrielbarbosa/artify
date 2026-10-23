@@ -34,3 +34,18 @@ export type {
   InstagramOAuth,
   InstagramOfficial,
 } from './official/instagram.js'
+export {
+  createLinkedInOAuth,
+  createLinkedInOfficial,
+  escapeLittleText,
+  LINKEDIN_API_VERSION,
+  LINKEDIN_SCOPES,
+} from './official/linkedin.js'
+export type {
+  LiAssetStatus,
+  LiIdentity,
+  LinkedInOAuth,
+  LinkedInOfficial,
+  LiPostInput,
+  UploadSource,
+} from './official/linkedin.js'
