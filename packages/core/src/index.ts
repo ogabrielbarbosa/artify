@@ -108,3 +108,16 @@ export {
   type CardRenderInfo,
   type CarouselStyleOut,
 } from './actions/carousel.js'
+export {
+  applyCarouselTemplate,
+  createCarouselTemplate,
+  deleteCarouselTemplate,
+  findTemplateRef,
+  listCarouselTemplates,
+  resolveCardTemplate,
+  resolvedOf,
+  setDefaultCarouselTemplate,
+  updateCarouselTemplate,
+  type CarouselTemplateOut,
+} from './actions/carousel-templates.js'
+export { isSlideCard, lockSlideCard } from './actions/carousel-card.js'

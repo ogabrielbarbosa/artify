@@ -6,6 +6,8 @@ import { renderHash } from '@repo/render/hash'
 import {
   ActionError,
   cardRenderInfo,
+  createCarouselTemplate,
+  setDefaultCarouselTemplate,
   getCarouselStyle,
   renderCarousel,
   updateCarouselStyle,
@@ -102,14 +104,15 @@ describe('renderCarousel', () => {
     const err = (await renderCarousel(deps(), ctxOf(u), { cardId: c }).catch((e) => e)) as ActionError
     expect(err.code).toBe('conflict')
     expect(err.detail).toBe('o card tem 2 imagens enviadas; gere com replace para substituir')
-    await updateCarouselStyle(deps(), ctxOf(u), { default_template: 'tweet' })
+    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Tweet da casa', base: 'tweet' })
+    await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
     calls.length = 0
     const r = await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true })
     expect(r).toMatchObject({ slideCount: 3, template: 'tweet' })
     expect(calls).toEqual([
       {
         method: 'enqueueRenderCarousel',
-        args: { companyId: u.companyId, cardId: c, template: 'tweet', replace: true, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
+        args: { companyId: u.companyId, cardId: c, template: 'tweet', templateId: t.id, replace: true, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
       },
     ])
     expect((await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true, template: 'classico' })).template).toBe('classico')
@@ -142,10 +145,12 @@ describe('cardRenderInfo', () => {
     await adminSql`
       insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
       values (${u.companyId}, ${c}, 'classico', '{}'::jsonb, ${hash}, 2, ${adminSql.json([{ slide: 2, code: 'body_truncated' }])}, 'web')`
-    const info = (cc: unknown) => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc }))
+    const info = (cc: unknown) => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc, carouselTemplateId: null }))
     expect(await info(content)).toMatchObject({ template: 'classico', slide_count: 2, stale: false, warnings: [{ slide: 2, code: 'body_truncated' }] })
     expect((await info({ ...content, slides: slides(2, { body: 'Outro' }) }))!.stale).toBe(true)
-    await updateCarouselStyle(deps(), ctxOf(u), { accent: 'verde' })
+    // H: o visual vem do template padrão da company (o `carousel_style` não conta mais).
+    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Verde', style: { background: 'branco', accent: 'verde', font: 'inter' } })
+    await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
     expect((await info(content))!.stale).toBe(true)
   })
 })

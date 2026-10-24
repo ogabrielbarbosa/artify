@@ -407,12 +407,13 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_reddit_post_id: string | null
           source_research_idea_id: string | null
           published_post_id: string | null
+          carousel_template_id: string | null
         }
       >(dsql`
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
-          c.source_research_idea_id, c.published_post_id, c.planned_for, ${CARD_RESULT_COLUMNS},
+          c.source_research_idea_id, c.published_post_id, c.planned_for, c.carousel_template_id, ${CARD_RESULT_COLUMNS},
           ${PUBLISH_COLUMNS}
         from public.pipeline_card c
         ${cardResultJoin('c')}
@@ -452,7 +453,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
       const source_research_idea = c.source_research_idea_id
         ? await loadResearchIdea(tx, ctx.companyId, c.source_research_idea_id)
         : null
-      const render = await cardRenderInfo(tx, ctx.companyId, { id: c.id, content: c.content })
+      const render = await cardRenderInfo(tx, ctx.companyId, { id: c.id, content: c.content, carouselTemplateId: c.carousel_template_id })
 
       const {
         content,

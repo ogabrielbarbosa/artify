@@ -59,6 +59,8 @@ describe('render_carousel', () => {
   it('get_pipeline_card mostra o render e os avisos', async () => {
     const u = await user()
     const c = await card(u)
+    // O card usa o Tweet do sistema: o render dele está em dia.
+    await adminSql`update pipeline_card set carousel_template_id = '00000000-0000-4000-8000-000000000002' where id = ${c}`
     const hash = renderHash({ template: { base: 'tweet', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: SLIDES, cta: null })
     await adminSql`
       insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)

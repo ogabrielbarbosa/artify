@@ -16,7 +16,8 @@ import {
 import type { RequestContext } from '../context.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 import { lockCard } from './pipeline.js'
-import { slidesOf } from './slides.js'
+import { findTemplateRef, resolveCardTemplate, resolvedOf } from './carousel-templates.js'
+import { logActivity, slidesOf } from './slides.js'
 
 /**
  * E — carrossel desenhado por template. O core valida e enfileira; quem desenha
@@ -86,10 +87,9 @@ export async function updateCarouselStyle(
 export async function renderCarousel(
   deps: ActionDeps,
   ctx: RequestContext,
-  a: { cardId: string; template?: CarouselTemplate; replace?: boolean },
-): Promise<{ jobId: string; slideCount: number; template: CarouselTemplate }> {
-  if (a.template !== undefined && !TEMPLATES.includes(a.template)) throw new ActionError('invalid_args', 'template: classico ou tweet')
-  const { template, slideCount, cardId } = await withUser(deps.sql, ctx.userId, async (tx) => {
+  a: { cardId: string; template?: string; replace?: boolean },
+): Promise<{ jobId: string; slideCount: number; template: CarouselTemplate; templateId: string }> {
+  const { template, templateId, slideCount, cardId } = await withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockCard(tx, ctx, a.cardId)
     const ok = (card.platform === 'instagram' && card.format === 'carousel') || (card.platform === 'linkedin' && card.format === 'document')
     if (!ok) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn viram imagens')
@@ -113,17 +113,20 @@ export async function renderCarousel(
     if (manual.length && !a.replace) {
       throw new ActionError('conflict', `o card tem ${manual.length} imagens enviadas; gere com replace para substituir`)
     }
-    const style = await styleOf(tx, ctx.companyId)
-    return { template: a.template ?? style.default_template, slideCount: slides.length, cardId: card.id }
+    // H: o template pedido (id, nome ou apelido) ou o do card → padrão → Clássico.
+    const t = a.template ? await findTemplateRef(tx, ctx.companyId, a.template) : await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
+    await logActivity(tx, ctx, { cardId: card.id, action: 'render_started' })
+    return { template: t.base, templateId: t.id, slideCount: slides.length, cardId: card.id }
   })
   const { jobId } = await deps.jobs.enqueueRenderCarousel({
     companyId: ctx.companyId,
     cardId,
     template,
+    templateId,
     replace: a.replace ?? false,
     ...originOf(ctx),
   })
-  return { jobId, slideCount, template }
+  return { jobId, slideCount, template, templateId }
 }
 
 export type CardRenderInfo = {
@@ -138,20 +141,17 @@ export type CardRenderInfo = {
 export async function cardRenderInfo(
   tx: Tx,
   companyId: string,
-  card: { id: string; content: unknown },
+  card: { id: string; content: unknown; carouselTemplateId: string | null },
 ): Promise<CardRenderInfo | null> {
   const [r] = await tx
     .select()
     .from(schema.carouselRender)
     .where(and(eq(schema.carouselRender.cardId, card.id), eq(schema.carouselRender.companyId, companyId)))
   if (!r) return null
-  const style = await styleOf(tx, companyId)
+  // Desatualizado = o texto ou o visual do template atual do card mudou depois do render.
+  const t = await resolveCardTemplate(tx, companyId, card.carouselTemplateId)
   const { slides, cta } = slidesOf(card.content)
-  const hash = renderHash({
-    template: { base: r.template, style: { background: style.background, accent: style.accent, font: style.font }, options: {} },
-    slides,
-    cta,
-  })
+  const hash = renderHash({ template: resolvedOf(t), slides, cta })
   return {
     template: r.template,
     created_at: new Date(r.createdAt).toISOString(),
