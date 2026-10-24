@@ -523,6 +523,7 @@ checklist usa).
 | Reconectou | o sync seguinte volta ao oficial; nada duplica (shortcode) |
 | Troca de @ no Instagram com conexão ativa | a coleta oficial segue (é por id); o `refreshProfile` oficial vê o `username` novo no `/me`, atualiza `account.handle` antes de chamar o Apify (o trigger do catálogo religa o `social_profile`) e o enriquecimento já usa o @ novo |
 | Reel com áudio licenciado | vídeo pelo Apify (`fetchPost`); sem ele, caminho atual de mídia ausente |
+| Post fixado/desafixado com a conta conectada | a API oficial não diz se o post está fixado: `is_pinned` congela no último valor do Apify (limitação aceita na revisão, 2026-10-23) |
 | LinkedIn: link de outra pessoa | conecta (o OAuth é dela), aviso de nome no cartão com "Trocar perfil" |
 | LinkedIn: cancelou o OAuth | nenhuma conta criada (só nasce no `complete`) |
 | Superadmin no workspace do cliente | faixa atual; pode conectar e desconectar (D) |

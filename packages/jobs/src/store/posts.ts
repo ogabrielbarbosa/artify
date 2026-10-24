@@ -88,6 +88,8 @@ export async function upsertPosts(
           postedAt: excluded('posted_at'),
           // F — o oficial não sabe a duração nem se o post está fixado: não apaga o que o Apify trouxe.
           durationSeconds: official ? dsql.raw(keepKnownSql('duration_seconds')) : excluded('duration_seconds'),
+          // Limitação aceita: com a conta conectada o Apify não coleta mais a lista, então `is_pinned`
+          // congela no último valor que ele trouxe (fixar/desafixar depois não aparece).
           isPinned: official ? dsql.raw('post.is_pinned') : excluded('is_pinned'),
           // Merge de jsonb nas duas fontes: o oficial guarda `ig_media_id`, o Apify as chaves dele; nenhuma apaga a outra.
           platformData: dsql.raw('post.platform_data || excluded.platform_data'),
