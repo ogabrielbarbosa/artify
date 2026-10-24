@@ -33,6 +33,11 @@ export const envSchema = z
           .map((h) => h.trim().toLowerCase())
           .filter(Boolean),
       ),
+    /** H — URL pública do app web (sem barra no fim): monta o link do editor de carrossel. */
+    WEB_PUBLIC_URL: z
+      .url()
+      .default('http://localhost:3100')
+      .transform((u) => u.replace(/\/+$/, '')),
     PORT: z.coerce.number().int().positive().default(8788),
     DB_POOL_MAX: z.coerce.number().int().positive().default(5),
     BOSS_POOL_MAX: z.coerce.number().int().positive().default(2),

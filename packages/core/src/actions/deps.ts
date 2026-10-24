@@ -52,7 +52,8 @@ export type CardMediaPort = {
   remove(paths: string[]): Promise<void>
 }
 
-export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort }
+/** `webUrl` (H): URL pública do app web, sem barra no fim (padrão `DEFAULT_WEB_URL`). */
+export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort; webUrl?: string }
 
 export type ActionErrorCode =
   | 'invalid_handle'
@@ -97,6 +98,10 @@ export class ActionError extends Error {
     this.data = data
   }
 }
+
+/** H — URL pública do app web (`WEB_PUBLIC_URL`), para o link do editor de carrossel. */
+export const DEFAULT_WEB_URL = 'http://localhost:3100'
+export const webUrlOf = (deps: Pick<ActionDeps, 'webUrl'>): string => deps.webUrl ?? DEFAULT_WEB_URL
 
 export const originOf = (ctx: RequestContext): JobOrigin => ({
   origin: ctx.origin,

@@ -1,4 +1,8 @@
 import { cardRenderInfo } from '../../actions/carousel.js'
+import { isSlideCard } from '../../actions/carousel-card.js'
+import { cardEditorUrl } from '../../actions/carousel-editor.js'
+import { resolveCardTemplate } from '../../actions/carousel-templates.js'
+import { webUrlOf } from '../../actions/deps.js'
 import { TEMPLATE_PT } from './carousel.js'
 import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
@@ -383,6 +387,12 @@ const GetCardOutput = CardItem.extend(PublishFields).extend({
     })
     .nullable()
     .describe('Imagens geradas por `render_carousel` (carrossel e documento), ou null.'),
+  // H — editor de carrossel
+  carousel_template: z
+    .object({ id: z.string(), name: z.string(), base: z.enum(['classico', 'tweet']) })
+    .nullable()
+    .describe('Template do carrossel/documento (o do card, o padrão ou o Clássico); null em outros formatos.'),
+  editor_url: z.string().nullable().describe('Editor do carrossel no app, para a pessoa acompanhar ao vivo; null em outros formatos.'),
 })
 
 export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOutput> = {
@@ -454,6 +464,9 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ? await loadResearchIdea(tx, ctx.companyId, c.source_research_idea_id)
         : null
       const render = await cardRenderInfo(tx, ctx.companyId, { id: c.id, content: c.content, carouselTemplateId: c.carousel_template_id })
+      const slideCard = isSlideCard(c)
+      const tpl = slideCard ? await resolveCardTemplate(tx, ctx.companyId, c.carousel_template_id) : null
+      const editor_url = slideCard ? cardEditorUrl(webUrlOf(tc.deps), c.id) : null
 
       const {
         content,
@@ -463,6 +476,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         source_reddit_post_id,
         source_research_idea_id,
         published_post_id,
+        carousel_template_id: _tpl,
         ...withPublish
       } = c
       const { rest, extra } = splitPublish(withPublish)
@@ -486,6 +500,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...(source_research_idea ? researchIdeaLines(source_research_idea) : []),
         ...(!source_post && !source_reddit_post && !source_research_idea ? ['Sem post de origem.'] : []),
         ...(render ? renderLines(render) : []),
+        ...(tpl ? [`Template: ${tpl.name}. Editor ao vivo: ${editor_url}`] : []),
       ]
       return {
         summary: lines.join('\n'),
@@ -503,6 +518,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_reddit_post,
           source_research_idea,
           render,
+          carousel_template: tpl ? { id: tpl.id, name: tpl.name, base: tpl.base } : null,
+          editor_url,
         },
       }
     })

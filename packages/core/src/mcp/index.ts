@@ -1,4 +1,5 @@
 import { renderCarouselTool } from './tools/carousel.js'
+import { applyCarouselTemplateTool, getCarouselKitTool, removeCarouselSlideTool, setCarouselSlideTool } from './tools/carousel-editor.js'
 import { listAudienceQuestionsTool, updateAudienceQuestionTool } from './tools/audience.js'
 import type { ToolDef } from './define.js'
 import {
@@ -132,4 +133,9 @@ export const TOOLS: ToolDef<any, any>[] = [
   listAudienceQuestionsTool,
   updateAudienceQuestionTool,
   renderCarouselTool,
+  // H — editor de carrossel
+  getCarouselKitTool,
+  setCarouselSlideTool,
+  removeCarouselSlideTool,
+  applyCarouselTemplateTool,
 ]

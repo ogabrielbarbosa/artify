@@ -115,6 +115,7 @@ const app = createApp({
   jobs: createJobsPort({ sql, enqueue }),
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
+  webUrl: env.WEB_PUBLIC_URL,
   ...(cardMedia ? { media: cardMedia } : {}),
   ...(connections
     ? {

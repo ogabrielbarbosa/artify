@@ -46,9 +46,9 @@ async function save(tx: Tx, ctx: RequestContext, card: CardRow, content: Record<
 }
 
 /** Avisos de corte do card no template dele (posição 1 = primeiro slide). */
-async function fitOf(tx: Tx, ctx: RequestContext, card: CardRow, slides: Slides, cta: string | null): Promise<SlideWarning[]> {
+async function fitOf(tx: Tx, ctx: RequestContext, card: CardRow, slides: Slides, cta: string | null) {
   const t = await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
-  return fitSlides({ template: resolvedOf(t), slides, cta })
+  return { warnings: fitSlides({ template: resolvedOf(t), slides, cta }), templateName: t.name }
 }
 
 /**
@@ -59,7 +59,7 @@ export async function setCarouselSlide(
   deps: ActionDeps,
   ctx: RequestContext,
   a: { cardId: string; slideId?: string; position?: number; title?: string; body?: string },
-): Promise<{ slide: EditorSlide; total: number; fit: SlideWarning[] }> {
+): Promise<{ slide: EditorSlide; total: number; fit: SlideWarning[]; templateName: string }> {
   if (a.slideId !== undefined && a.title === undefined && a.body === undefined && a.position === undefined) {
     throw new ActionError('missing_argument', 'mande title, body ou position')
   }
@@ -95,8 +95,9 @@ export async function setCarouselSlide(
       }
     }
     await save(tx, ctx, card, { ...base, slides })
-    const fit = (await fitOf(tx, ctx, card, slides, cta)).filter((w) => w.slide === index + 1)
-    return { slide: editorSlides(slides)[index]!, total: slides.length, fit }
+    const { warnings, templateName } = await fitOf(tx, ctx, card, slides, cta)
+    const fit = warnings.filter((w) => w.slide === index + 1)
+    return { slide: editorSlides(slides)[index]!, total: slides.length, fit, templateName }
   })
 }
 

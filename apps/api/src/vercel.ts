@@ -28,4 +28,5 @@ export default createApp({
   jobs: createJobsPort({ sql, enqueue: bossEnqueue(boss) }),
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
+  webUrl: env.WEB_PUBLIC_URL,
 })

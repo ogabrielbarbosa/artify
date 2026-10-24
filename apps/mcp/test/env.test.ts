@@ -39,4 +39,9 @@ describe('env do MCP', () => {
     ])
     expect(allowedHosts('http://localhost:8788')).toEqual(['localhost:8788', '127.0.0.1:8788'])
   })
+
+  it('WEB_PUBLIC_URL (H) cai em http://localhost:3100 e perde a barra do fim', () => {
+    expect(envSchema.parse(base).WEB_PUBLIC_URL).toBe('http://localhost:3100')
+    expect(envSchema.parse({ ...base, WEB_PUBLIC_URL: 'https://app.exemplo.dev/' }).WEB_PUBLIC_URL).toBe('https://app.exemplo.dev')
+  })
 })

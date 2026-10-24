@@ -498,8 +498,10 @@ const READ_TOOLS = [
   'list_card_media',
   // E — comentários e carrossel
   'list_audience_questions',
+  // H — editor de carrossel
+  'get_carousel_kit',
 ]
-const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now']
+const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now', 'remove_carousel_slide']
 const WRITE_TOOLS = [
   'update_business_profile',
   'regenerate_voice_guide',
@@ -525,6 +527,10 @@ const WRITE_TOOLS = [
   // E — comentários e carrossel
   'update_audience_question',
   'render_carousel',
+  // H — editor de carrossel
+  'set_carousel_slide',
+  'remove_carousel_slide',
+  'apply_carousel_template',
 ]
 
 describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com dados)', () => {
@@ -548,7 +554,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 42 tools (43 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 46 tools (47 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -559,7 +565,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(42)
+    expect(tools).toHaveLength(46)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -572,7 +578,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(43)
+    expect(adminTools).toHaveLength(47)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

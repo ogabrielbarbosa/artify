@@ -49,6 +49,11 @@ export const envSchema = z
           .filter(Boolean),
       )
       .pipe(z.array(z.string()).min(1)),
+    /** H — URL pública do app web (sem barra no fim): monta o link do editor de carrossel. */
+    WEB_PUBLIC_URL: z
+      .url()
+      .default('http://localhost:3100')
+      .transform((u) => u.replace(/\/+$/, '')),
     // D — conexão oficial e publicação (todas opcionais: sem elas as conexões respondem 503 not_configured)
     /** Instagram app ID / secret do produto "Instagram API with Instagram Login" (não os do Facebook). */
     META_APP_ID: z.string().optional(),

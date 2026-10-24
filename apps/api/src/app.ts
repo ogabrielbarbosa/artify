@@ -32,6 +32,8 @@ export type AppDeps = {
   jobs: JobsPort
   ai?: AiPort
   webOrigins?: string[]
+  /** H — URL pública do app web (`WEB_PUBLIC_URL`): link do editor de carrossel. */
+  webUrl?: string
   // D — conexão oficial e publicação
   /** Redes oficiais configuradas; sem ele as conexões respondem `503 not_configured`. */
   oauth?: OAuthHttpDeps
@@ -75,6 +77,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     jobs: deps.jobs,
     ...(deps.ai ? { ai: deps.ai } : {}),
     ...(deps.media ? { media: deps.media } : {}),
+    ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
   }
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', creatorRoutes(actions))
