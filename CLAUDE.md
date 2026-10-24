@@ -277,7 +277,10 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 - **Perfil de negócio** (tabela `business_profile`, 1:1 com company; o nicho
   segue em `company.niche`): tools `get_business_profile` e
   `update_business_profile` (patch parcial; `PATCH /v1/business-profile` no
-  web, onboarding de 6 passos e Configurações → Meu negócio). `get_workspace`
+  web; no onboarding, dois passos de negócio, Negócio e Conteúdo pulável;
+  Configurações → Meu negócio mostra 11 campos e "Mais detalhes" fechado;
+  `publish_platforms`/`tools` só pelo MCP; spec
+  `2026-10-23-g-negocio-enxuto-design.md`). `get_workspace`
   devolve `business_profile: { filled, summary }`; os playbooks começam por
   "0. Leia o perfil".
 - **Plataforma no MCP:** as tools aceitam `platform`; `get_workspace` devolve
@@ -350,9 +353,10 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 - Cada `tools/call` grava `mcp_audit_log` (sem argumentos), indexado por
   `(profile_id, client_id, created_at)` para o histórico de Apps conectados.
 - **Configurar uma vez** (spec `2026-10-23-b-configurar-uma-vez-design.md`):
-  onboarding de 8 passos (os 6 do perfil + "Redes", status de
+  onboarding de 6 passos (`ONBOARDING_STEP` em `OnboardingShell.tsx`: conta,
+  inspiração, negócio, conteúdo, "Redes", status de
   `platform_connection_public` de D ou "em breve" sem a view, link
-  `/conectar/redes?returnTo=/onboarding?passo=7`, e "Assistente", verde na
+  `/conectar/redes?returnTo=/onboarding?passo=5`, e "Assistente", verde na
   primeira linha do `mcp_audit_log` da pessoa); checklist na home para quem
   pulou. **Guia de voz:** `business_profile.voice_guide` (≤4 000) com
   `voice_guide_source` `auto`/`manual`; o job `voice_guide` (Gemini, prompt em
