@@ -241,6 +241,30 @@ describe('upsertPosts com source official_basic (F)', () => {
     expect(snaps).toEqual([{ source: 'official_basic', views: 900 }])
   })
 
+  it('o oficial não apaga a duração nem o fixado que o Apify trouxe', async () => {
+    const { u, accountId, jobId, base, postId } = await seeded()
+    await adminSql`update post set duration_seconds = 42, is_pinned = true where id = ${postId}`
+    await upsertPosts(testSql(), {
+      companyId: u.companyId, accountId, platform: 'instagram', jobId,
+      posts: [{ ...base, durationSeconds: null, isPinned: false, platformData: { source: 'official', ig_media_id: 'm1' } }],
+      capturedAt: new Date(FIXED_NOW.getTime() + DAY), source: 'official_basic',
+    })
+    const [row] = await adminSql<{ duration_seconds: string; is_pinned: boolean }[]>`select duration_seconds, is_pinned from post where id = ${postId}`
+    expect(Number(row!.duration_seconds)).toBe(42)
+    expect(row!.is_pinned).toBe(true)
+  })
+
+  it('o Apify depois do oficial mantém o ig_media_id (merge do platform_data)', async () => {
+    const { u, accountId, jobId, base, postId } = await seeded()
+    await adminSql`update post set platform_data = '{"source":"official","ig_media_id":"m1"}'::jsonb where id = ${postId}`
+    await upsertPosts(testSql(), {
+      companyId: u.companyId, accountId, platform: 'instagram', jobId,
+      posts: [{ ...base, platformData: { extra: 1 } }], capturedAt: new Date(FIXED_NOW.getTime() + DAY),
+    })
+    const [row] = await adminSql<{ platform_data: any }[]>`select platform_data from post where id = ${postId}`
+    expect(row!.platform_data).toEqual({ source: 'official', ig_media_id: 'm1', extra: 1 })
+  })
+
   it('post novo pelo oficial nasce sem official_metrics_at (só o C2 grava)', async () => {
     const u = await newCompany()
     const accountId = await insertAccount(u)
