@@ -66,7 +66,7 @@ Superpowers, abaixo.
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
 | `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
-| `packages/render/` | Slides do carrossel por template (satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), fontes e Twemoji embutidos; puro, sem banco. O `core` e o web só importam `@repo/render/hash` |
+| `packages/render/` | Slides do carrossel por template (satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), fontes e Twemoji embutidos; puro, sem banco. Entradas `@repo/render/browser` (prévia do editor, o mesmo desenho do worker) e `@repo/render/fit` (aviso de corte, sem satori). O `core` importa só `@repo/render/hash` e `@repo/render/fit`; o web, `hash` e `browser` (por `import()` dinâmico) |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
 
@@ -159,6 +159,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
 | `WEB_ORIGIN` | Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (padrão `http://localhost:3000`) |
+| `WEB_PUBLIC_URL` | URL pública do app web (padrão `http://localhost:3100`): o link do editor de carrossel que o MCP devolve (`editor_url`). Também no MCP |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as cinco abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
 | `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
@@ -195,13 +196,31 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   `update_audience_question` e no painel da aba Pesquisa do dia. LinkedIn
   fora (sem API de comentários).
 - **Carrossel desenhado:** `render_carousel` (tool, `POST
-  /v1/pipeline/:id/render`, botão "Gerar imagens") renderiza os slides do card
-  nos templates `classico` ou `tweet` com o visual de `carousel_style`
-  (Configurações → Visual do carrossel) e grava os JPEGs (e o PDF do documento
+  /v1/pipeline/:id/render`, botão "Gerar imagens" na aba Imagens do editor) renderiza os slides do card
+  no template dele (`carousel_template`, ver editor abaixo) e grava os JPEGs (e o PDF do documento
   do LinkedIn) em `card_media`, substituindo os anteriores. No documento só o
   PDF vira `card_media` (a regra de publicação do LinkedIn não aceita imagem);
   as miniaturas vêm de `carousel_render.slide_paths`. Texto que não cabe
   desce a escada de tamanhos e, no fim, corta com aviso. Nunca IA de imagem.
+- **Editor de carrossel** (`/carrosseis`, spec
+  `docs/superpowers/specs/2026-10-23-h-editor-de-carrossel-design.md`): lista
+  carrosséis (Instagram) e documentos (LinkedIn) e edita slide a slide com
+  prévia no navegador (`@repo/render/browser`: satori + harfbuzz em WASM, com o
+  `fs`/`harfbuzzjs` apelidados no `next.config.ts`, as TTF e o `hb.wasm` copiados
+  para `public/render/` pelo `scripts/copy-render-assets.mjs` e o Twemoji do
+  jsDelivr). Os slides têm `id` (`s_` + 8) e são editados um a um
+  (`set_carousel_slide`, `remove_carousel_slide`,
+  `PATCH /v1/pipeline/:id/slides/:slideId`), sem `expectedUpdatedAt`; o painel do
+  card na pipeline só mostra os slides. Cada edição grava `card_activity`
+  (Realtime, 30 dias): o editor aberto relê o card e mostra o Claude escrevendo.
+  Templates em `carousel_template` (sistema: Clássico e Tweet, só leitura; da
+  company: criados e editados só no app, em `/carrosseis/templates`, um padrão);
+  o card guarda `carousel_template_id` (nulo = padrão → Clássico). O "Visual do
+  carrossel" saiu de Configurações e `carousel_style` não é mais escrito (virou o
+  template "Meu visual"). Tools: `get_carousel_kit` (com o `editor_url`),
+  `set_carousel_slide`, `remove_carousel_slide`, `apply_carousel_template`;
+  `render_carousel` aceita o nome do template. `WEB_PUBLIC_URL` (api e MCP) monta
+  o `editor_url`.
 
 **Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são
 **sintéticas** (nomes de campo reais do actor). Para gravar reais (custa
@@ -610,6 +629,17 @@ http://127.0.0.1:55323 ou o da nuvem),
   (fumaça local: `node packages/render/scripts/smoke.mjs` na imagem).
 - Gabriel confirma que o app da Meta pede `instagram_business_manage_comments`,
   reconecta a própria conta e roda "Ler comentários agora".
+
+### Pendente antes de produção (editor de carrossel, H1)
+
+- `supabase db push` da `20261025000300_editor_carrossel.sql` antes do merge (só soma; o backfill dos `id` de
+  slide desliga o trigger de `updated_at` da `pipeline_card` por um instante). Código antigo que regravar um
+  carrossel tira os `id`; o novo os recria na próxima escrita.
+- `WEB_PUBLIC_URL` no `[env]` do `fly.toml` (já no arquivo) e na Vercel do MCP (`https://autor-ai-umber.vercel.app`).
+- Conferir que a Vercel do MCP leva as TTF do `@repo/render/fit` (o `core` mede o texto no `set_carousel_slide`);
+  se o rastreio de arquivos não pegar, `includeFiles` no `vercel.json` do MCP.
+- Teste manual: abrir `/carrosseis/<id>`, pedir no Claude.ai "faz o carrossel do card X" e ver os slides
+  nascendo; depois "Gerar imagens".
 
 ### Pendente antes de produção (pesquisa do dia)
 
