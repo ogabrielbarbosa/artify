@@ -1,0 +1,57 @@
+'use client'
+
+import type { El } from '@repo/render/layout'
+import type { ReactNode } from 'react'
+import { elToReact, type DeckEditing, type DeckField } from './elToReact'
+import { fontFaceCss } from './fonts.css'
+
+export const SLIDE_W = 1080
+export const SLIDE_H = 1350
+
+const FONT_CSS = fontFaceCss()
+
+/** Um `<style>` só na página: o React 19 deduplica pelo `href` e sobe para o `<head>`. */
+export function DeckFonts() {
+  return (
+    <style href="deck-fonts" precedence="default">
+      {FONT_CSS}
+    </style>
+  )
+}
+
+/**
+ * Slide desenhado em DOM a partir da árvore `El` da medida: caixa 1080×1350 com
+ * `transform: scale`, dentro de um invólucro do tamanho escalado.
+ */
+export function SlideView({
+  el,
+  scale,
+  editing,
+  onFieldClick,
+  renderEditor,
+  className,
+}: {
+  el: El
+  scale: number
+  editing?: DeckEditing
+  onFieldClick?: (field: DeckField) => void
+  renderEditor?: (field: DeckField, node: El) => ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      data-deck-slide=""
+      className={className}
+      style={{ position: 'relative', overflow: 'hidden', width: SLIDE_W * scale, height: SLIDE_H * scale, flexShrink: 0 }}
+    >
+      <DeckFonts />
+      <div style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+        {elToReact(el, {
+          ...(editing ? { editing } : {}),
+          ...(renderEditor ? { renderField: renderEditor } : {}),
+          ...(onFieldClick ? { onFieldClick: (f: DeckField) => onFieldClick(f) } : {}),
+        })}
+      </div>
+    </div>
+  )
+}
