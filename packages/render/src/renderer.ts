@@ -1,24 +1,29 @@
 import satori from 'satori'
-import { FONTS, type RenderInput, type SlideWarning } from './hash.js'
+import { layoutDeck } from './deck.js'
+import { FONTS, type CarouselDesign, type DeckInput, type FontKey, type RenderInput, type SlideWarning } from './hash.js'
 import { emojiSvg } from './emoji.js'
 import { fontBuffer } from './fonts.js'
 import { layoutSlides } from './layout-slides.js'
 import { H, W } from './templates/common.js'
 
-function fontsFor(input: RenderInput) {
-  const f = input.template.style.font
-  const list = [
-    { name: FONTS[f].family, data: fontBuffer(f, 400), weight: 400 as const, style: 'normal' as const },
-    { name: FONTS[f].family, data: fontBuffer(f, 700), weight: 700 as const, style: 'normal' as const },
-  ]
-  if (f !== 'inter') {
-    list.push(
-      { name: 'Inter', data: fontBuffer('inter', 400), weight: 400, style: 'normal' },
-      { name: 'Inter', data: fontBuffer('inter', 700), weight: 700, style: 'normal' },
-    )
-  }
-  return list
+/** As fontes pedidas mais a Inter de reserva, sem repetir família. */
+function fontsOf(keys: FontKey[]) {
+  return [...new Set<FontKey>([...keys, 'inter'])].flatMap((f) =>
+    ([400, 700] as const).map((weight) => ({ name: FONTS[f].family, data: fontBuffer(f, weight), weight, style: 'normal' as const })),
+  )
 }
+
+const fontsFor = (input: RenderInput) => fontsOf([input.template.style.font])
+/** Título, texto e a Inter. */
+const fontsForDesign = (d: CarouselDesign) => fontsOf([d.title_font, d.body_font])
+
+const toSvg = (el: unknown, fonts: ReturnType<typeof fontsOf>) =>
+  satori(el as never, {
+    width: W,
+    height: H,
+    fonts,
+    loadAdditionalAsset: async (code, segment) => (code === 'emoji' ? (emojiSvg(segment) ?? '') : []),
+  })
 
 /**
  * SVG de cada slide (texto em curvas), no template e visual pedidos. Uma
@@ -48,12 +53,32 @@ export async function renderSlideSvgsAt(
   for (const i of indices) {
     const el = els[i]
     if (!el) continue
-    svgs[i] = await satori(el as never, {
-      width: W,
-      height: H,
-      fonts,
-      loadAdditionalAsset: async (code, segment) => (code === 'emoji' ? (emojiSvg(segment) ?? '') : []),
-    })
+    svgs[i] = await toSvg(el, fonts)
+  }
+  return { svgs, warnings }
+}
+
+/** SVG de cada slide do formato único, no visual pedido (com as fotos de `photos`). */
+export async function renderDeckSvgs(input: DeckInput): Promise<{ svgs: string[]; warnings: SlideWarning[] }> {
+  const { svgs, warnings } = await renderDeckSvgsAt(
+    input,
+    input.slides.map((_, i) => i),
+  )
+  return { svgs: input.slides.map((_, i) => svgs[i]!), warnings }
+}
+
+/** Só os slides pedidos (índice a partir de 0), na posição real; avisos de todos. */
+export async function renderDeckSvgsAt(
+  input: DeckInput,
+  indices: number[],
+): Promise<{ svgs: Record<number, string>; warnings: SlideWarning[] }> {
+  const fonts = fontsForDesign(input.design)
+  const { els, warnings } = layoutDeck(input, { only: indices })
+  const svgs: Record<number, string> = {}
+  for (const i of indices) {
+    const el = els[i]
+    if (!el) continue
+    svgs[i] = await toSvg(el, fonts)
   }
   return { svgs, warnings }
 }

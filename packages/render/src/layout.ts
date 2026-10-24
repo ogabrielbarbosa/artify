@@ -102,15 +102,19 @@ function truncate(lines: Line[], n: number, o: Opts): Line[] {
   return kept
 }
 
-export type LadderResult = { sizes: number[]; lines: Run[][][]; truncated: boolean[] }
+/** `overflow` ≈ caracteres que não couberam, por bloco (0 sem corte). */
+export type LadderResult = { sizes: number[]; lines: Run[][][]; truncated: boolean[]; overflow: number[] }
+
+const charCount = (lines: Line[]): number => lines.reduce((n, l) => n + l.length, 0)
 
 /**
  * Escada de tamanhos: usa o maior degrau em que todos os blocos cabem na
  * caixa. No menor degrau, se ainda não cabe, corta (bloco com `maxLines` em
  * N linhas; o último bloco no que sobra da altura) e marca `truncated`.
+ * Cada bloco pode ter a própria fonte (`font`); sem ela, a de `o.font`.
  */
 export function fitLadder(
-  blocks: { text: string; weight: 400 | 700 }[],
+  blocks: { text: string; weight: 400 | 700; font?: FontKey }[],
   o: {
     font: FontKey
     steps: number[][]
@@ -131,13 +135,18 @@ export function fitLadder(
     })
     return h + Math.max(0, n - 1) * o.gap
   }
-  const optsOf = (i: number, sizes: number[]): Opts => ({ font: o.font, size: sizes[i]!, weight: blocks[i]!.weight, width: o.width })
+  const optsOf = (i: number, sizes: number[]): Opts => ({
+    font: blocks[i]!.font ?? o.font,
+    size: sizes[i]!,
+    weight: blocks[i]!.weight,
+    width: o.width,
+  })
 
   for (const [k, sizes] of o.steps.entries()) {
     const lines = blocks.map((b, i) => layoutLines(b.text, optsOf(i, sizes)))
     const withinMax = lines.every((ls, i) => ls.length <= (o.maxLines?.[i] ?? Infinity))
     if (withinMax && heightOf(lines, sizes) <= o.height) {
-      return { sizes, lines: lines.map((ls) => ls.map(toRuns)), truncated: blocks.map(() => false) }
+      return { sizes, lines: lines.map((ls) => ls.map(toRuns)), truncated: blocks.map(() => false), overflow: blocks.map(() => 0) }
     }
     if (k < o.steps.length - 1) continue
 
@@ -163,7 +172,9 @@ export function fitLadder(
         truncated[i] = true
       }
     }
-    return { sizes, lines: out.map((ls) => ls.map(toRuns)), truncated }
+    // O "…" não conta como texto que ficou.
+    const overflow = out.map((ls, i) => (truncated[i] ? Math.max(1, charCount(lines[i]!) - (charCount(ls) - 1)) : 0))
+    return { sizes, lines: out.map((ls) => ls.map(toRuns)), truncated, overflow }
   }
   throw new Error('fitLadder: escada vazia')
 }

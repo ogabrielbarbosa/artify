@@ -28,7 +28,8 @@ export type CarouselStyle = { background: Background; accent: Accent; font: Lega
 export const DEFAULT_STYLE: CarouselStyle = { background: 'branco', accent: 'azul', font: 'inter' }
 export const DEFAULT_TEMPLATE: CarouselTemplate = 'classico'
 
-export type Brand = { displayName: string; handle: string; avatarPng: Uint8Array | null; isVerified: boolean }
+/** `avatarUrl`: a foto por URL (o web); o worker passa `avatarPng`, que vence. */
+export type Brand = { displayName: string; handle: string; avatarPng: Uint8Array | null; avatarUrl?: string; isVerified: boolean }
 /** `id` é do editor (H): não desenha nem entra no hash. */
 export type SlideInput = { id?: string; title: string; body: string; photo_id?: string | null }
 

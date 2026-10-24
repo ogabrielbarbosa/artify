@@ -5,4 +5,5 @@ import { setSources } from './sources.js'
 setSources(nodeSources)
 
 export { fitSlides } from './layout-slides.js'
+export { fitDeck, layoutDeck } from './deck.js'
 export * from './hash.js'

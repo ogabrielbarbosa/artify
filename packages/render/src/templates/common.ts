@@ -43,14 +43,9 @@ export function initials(name: string): string {
   return (parts.length > 1 ? `${parts[0]![0]}${parts[1]![0]}` : (parts[0] ?? '?').slice(0, 2)).toUpperCase()
 }
 
-export function avatar(brand: Brand, size: number, p: Palette): El {
-  if (brand.avatarPng) {
-    return el('img', { width: size, height: size, borderRadius: size / 2 }, undefined, {
-      src: `data:image/png;base64,${toBase64(brand.avatarPng)}`,
-      width: size,
-      height: size,
-    })
-  }
+export function avatar(brand: Brand, size: number, p: Pick<Palette, 'accent' | 'onAccent'>): El {
+  const src = brand.avatarPng ? `data:image/png;base64,${toBase64(brand.avatarPng)}` : brand.avatarUrl
+  if (src) return el('img', { width: size, height: size, borderRadius: size / 2 }, undefined, { src, width: size, height: size })
   return el(
     'div',
     {
@@ -69,16 +64,17 @@ export function avatar(brand: Brand, size: number, p: Palette): El {
   )
 }
 
-const VERIFIED =
+const verified = (color: string) =>
   'data:image/svg+xml;base64,' +
   toBase64(
     new TextEncoder().encode(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#1D9BF0"/>' +
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${color}"/>` +
       '<path d="M7 12.5l3.2 3.2L17.5 8.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     ),
   )
 
-export const verifiedBadge = (size: number): El =>
-  el('img', { width: size, height: size }, undefined, { src: VERIFIED, width: size, height: size })
+/** Selo de verificado; `color` é o destaque (padrão, o azul de hoje). */
+export const verifiedBadge = (size: number, color = '#1D9BF0'): El =>
+  el('img', { width: size, height: size }, undefined, { src: verified(color), width: size, height: size })
 
 export const handleOf = (h: string) => `@${h.replace(/^@/, '')}`
