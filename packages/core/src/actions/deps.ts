@@ -39,7 +39,7 @@ export type JobsPort = {
   /** `collect_comments` da conta (um ativo por conta: já na fila → o mesmo `jobId`). */
   enqueueCollectComments(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
   /** `render_carousel` do card (um ativo por card: já na fila → o mesmo `jobId`). */
-  enqueueRenderCarousel(a: { companyId: string; cardId: string; template: 'classico' | 'tweet'; replace: boolean } & JobOrigin): Promise<{ jobId: string }>
+  enqueueRenderCarousel(a: { companyId: string; cardId: string; template: 'classico' | 'tweet'; templateId: string; replace: boolean } & JobOrigin): Promise<{ jobId: string }>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
@@ -52,7 +52,8 @@ export type CardMediaPort = {
   remove(paths: string[]): Promise<void>
 }
 
-export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort }
+/** `webUrl` (H): URL pública do app web, sem barra no fim (padrão `DEFAULT_WEB_URL`). */
+export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort; webUrl?: string }
 
 export type ActionErrorCode =
   | 'invalid_handle'
@@ -97,6 +98,10 @@ export class ActionError extends Error {
     this.data = data
   }
 }
+
+/** H — URL pública do app web (`WEB_PUBLIC_URL`), para o link do editor de carrossel. */
+export const DEFAULT_WEB_URL = 'http://localhost:3100'
+export const webUrlOf = (deps: Pick<ActionDeps, 'webUrl'>): string => deps.webUrl ?? DEFAULT_WEB_URL
 
 export const originOf = (ctx: RequestContext): JobOrigin => ({
   origin: ctx.origin,

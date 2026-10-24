@@ -4,6 +4,9 @@ import { schema, withUser, type Platform, type Tx } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, originOf, type ActionDeps } from './deps.js'
 import { assertFormat, parseContent, type CardFormat } from './pipeline-content.js'
+import { logActivity } from './slides.js'
+
+const SLIDE_FORMATS = new Set<string>(['carousel', 'document'])
 
 export type PipelineCardRow = typeof schema.pipelineCard.$inferSelect
 export type CardStatus = (typeof schema.cardStatus.enumValues)[number]
@@ -373,6 +376,13 @@ export async function updatePipelineCard(
       .set(patch)
       .where(and(eq(card.id, current.id), eq(card.companyId, ctx.companyId)))
       .returning()
+    // H: o editor aberto mostra o que o assistente mudou no carrossel.
+    if (ctx.origin === 'mcp' && a.content !== undefined && patch.format === undefined && SLIDE_FORMATS.has(current.format)) {
+      const fields = Object.keys(a.content)
+      if (fields.length) {
+        await logActivity(tx, ctx, { cardId: current.id, action: fields.includes('slides') ? 'slides_replaced' : 'meta_set', fields })
+      }
+    }
     return row!
   })
 }

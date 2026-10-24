@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { cardMediaPath, createCardMediaStore, storeCardMedia } from '../src/card-media.js'
-import { cleanupCardMedia } from '../src/handlers/card-media-cleanup.js'
+import { cleanupCardActivity, cleanupCardMedia } from '../src/handlers/card-media-cleanup.js'
 import { endTestSql, fakeCardMediaStore, testSql } from './fakes.js'
 import { created, newCompany } from './helpers.js'
 
@@ -175,5 +175,15 @@ describe('storeCardMedia e cleanupCardMedia', () => {
     await adminSql`update card_media_trash set purge_after = now() - interval '1 minute' where path = ${path}`
     await cleanupCardMedia({ sql: testSql(), cardMedia: store, now: () => new Date() }, { companyIds: [u.companyId] })
     expect(store.objects.has(path)).toBe(false)
+  })
+
+  it('cleanupCardActivity apaga a atividade com mais de 30 dias (H)', async () => {
+    const u = await newCompany()
+    const cardId = await card(u.companyId)
+    await adminSql`insert into card_activity (company_id, card_id, action, origin, created_at) values
+      (${u.companyId}, ${cardId}, 'slide_set', 'mcp', now() - interval '31 days'),
+      (${u.companyId}, ${cardId}, 'slide_set', 'mcp', now() - interval '29 days')`
+    expect(await cleanupCardActivity({ sql: testSql(), now: () => new Date() }, { companyIds: [u.companyId] })).toBe(1)
+    expect(await adminSql`select 1 from card_activity where card_id = ${cardId}`).toHaveLength(1)
   })
 })

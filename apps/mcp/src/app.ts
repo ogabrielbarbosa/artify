@@ -57,6 +57,8 @@ export type McpAppDeps = {
   port?: number
   /** `Host` extras aceitos (`host[:porta]`, do `MCP_ALLOWED_HOSTS`). */
   extraAllowedHosts?: string[]
+  /** H — URL pública do app web (`WEB_PUBLIC_URL`): link do editor de carrossel. */
+  webUrl?: string
 }
 
 /** Teto do corpo de `/mcp`: um JSON-RPC das tools nunca chega perto disso. */
@@ -173,7 +175,12 @@ export function createMcpApp(deps: McpAppDeps): Hono {
   const publicUrl = deps.publicUrl.replace(/\/+$/, '')
   const resourceMetadataUrl = `${publicUrl}/.well-known/oauth-protected-resource`
   const hosts = allowedHosts(publicUrl, deps.port, deps.extraAllowedHosts)
-  const actions: ActionDeps = { sql: deps.sql, jobs: deps.jobs, ...(deps.ai ? { ai: deps.ai } : {}) }
+  const actions: ActionDeps = {
+    sql: deps.sql,
+    jobs: deps.jobs,
+    ...(deps.ai ? { ai: deps.ai } : {}),
+    ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
+  }
   const sessionCheck = deps.sessionCheck ?? activeSession(deps.supabase)
 
   // Clientes no navegador (ex.: MCP Inspector) precisam ler o WWW-Authenticate.

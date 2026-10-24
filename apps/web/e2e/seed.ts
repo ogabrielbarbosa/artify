@@ -394,6 +394,13 @@ async function insertAudienceAndRender(
       insert into public.card_media (company_id, card_id, kind, path, mime, bytes, width, height, position, status, origin, created_by, render_id)
       values (${c}, ${cardId}, 'image', ${path}, 'image/jpeg', 300000, 1080, 1350, ${position}, 'ready', 'web', ${u.id}, ${r!.id})`
   }
+  // H — editor de carrossel: o visual da company como template padrão e o Claude escrevendo no card.
+  await tx`
+    insert into public.carousel_template (company_id, name, base, style, is_default, created_by, updated_by)
+    values (${c}, 'Meu visual', 'classico', ${tx.json({ background: 'branco', accent: 'azul', font: 'inter' })}, true, ${u.id}, ${u.id})`
+  await tx`
+    insert into public.card_activity (company_id, card_id, action, fields, origin, origin_detail, created_by, created_at)
+    values (${c}, ${cardId}, 'slides_replaced', '{slides}', 'mcp', 'Claude', ${u.id}, now() - interval '1 hour')`
   void f
   void carousel
 }

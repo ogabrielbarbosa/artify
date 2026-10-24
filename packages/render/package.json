@@ -11,6 +11,14 @@
     "./hash": {
       "types": "./dist/hash.d.ts",
       "default": "./dist/hash.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./fit": {
+      "types": "./dist/fit.d.ts",
+      "default": "./dist/fit.js"
     }
   },
   "files": [

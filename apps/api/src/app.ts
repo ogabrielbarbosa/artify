@@ -20,6 +20,7 @@ import { publishingRoutes } from './routes/publishing.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 import { audienceRoutes } from './routes/audience.js'
 import { carouselRoutes } from './routes/carousel.js'
+import { carouselEditorRoutes } from './routes/carousel-editor.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
@@ -32,6 +33,8 @@ export type AppDeps = {
   jobs: JobsPort
   ai?: AiPort
   webOrigins?: string[]
+  /** H — URL pública do app web (`WEB_PUBLIC_URL`): link do editor de carrossel. */
+  webUrl?: string
   // D — conexão oficial e publicação
   /** Redes oficiais configuradas; sem ele as conexões respondem `503 not_configured`. */
   oauth?: OAuthHttpDeps
@@ -75,10 +78,12 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     jobs: deps.jobs,
     ...(deps.ai ? { ai: deps.ai } : {}),
     ...(deps.media ? { media: deps.media } : {}),
+    ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
   }
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', creatorRoutes(actions))
   app.route('/v1', pipelineRoutes(actions))
+  app.route('/v1', carouselEditorRoutes(actions))
   app.route('/v1', postRoutes(actions))
   app.route('/v1', researchRoutes(actions))
   app.route('/v1', workspaceRoutes(actions))
@@ -92,16 +97,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', publishingRoutes(actions))
   // E — comentários e carrossel
   app.route('/v1', audienceRoutes(actions))
-  app.route(
-    '/v1',
-    carouselRoutes(actions, {
-      // Foto da conta própria no bucket público `avatars` (prévia do visual).
-      readAvatar: async (path) => {
-        const { data, error } = await deps.supabase.storage.from('avatars').download(path)
-        return error || !data ? null : new Uint8Array(await data.arrayBuffer())
-      },
-    }),
-  )
+  app.route('/v1', carouselRoutes(actions))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

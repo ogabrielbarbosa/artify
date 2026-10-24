@@ -84,4 +84,9 @@ describe('env', () => {
       linkedin: false,
     })
   })
+
+  it('WEB_PUBLIC_URL (H) cai em http://localhost:3100 e perde a barra do fim', () => {
+    expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).WEB_PUBLIC_URL).toBe('http://localhost:3100')
+    expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false', WEB_PUBLIC_URL: 'https://app.exemplo.dev/' }).WEB_PUBLIC_URL).toBe('https://app.exemplo.dev')
+  })
 })

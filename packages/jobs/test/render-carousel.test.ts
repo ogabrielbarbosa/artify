@@ -65,8 +65,7 @@ describe('renderCarousel', () => {
       origin: 'web',
       origin_detail: 'teste',
       content_hash: renderHash({
-        template: 'classico',
-        style: { background: 'branco', accent: 'azul', font: 'inter' },
+        template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} },
         slides: SLIDES,
         cta: 'Comenta PAID',
       }),
@@ -165,6 +164,33 @@ describe('renderCarousel', () => {
       cardId: t.cardId,
       template: 'classico',
     })
+    expect((await getJob(jobId)).status).toBe('succeeded')
+  })
+})
+
+describe('renderCarousel com o template do card (H)', () => {
+  it('template da company: opções no desenho, template_id e hash com as opções', async () => {
+    const s = await setup()
+    const style = { background: 'preto', accent: 'rosa', font: 'lora' }
+    const [t] = await adminSql<{ id: string }[]>`
+      insert into carousel_template (company_id, name, base, style, options)
+      values (${s.u.companyId}, 'Escuro', 'tweet', ${adminSql.json(style)}, ${adminSql.json({ show_counter: false })}) returning id`
+    const jobId = await s.job()
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', templateId: t!.id })
+    const r = await renderOf(s.cardId)
+    expect(r).toMatchObject({ template: 'tweet', template_id: t!.id, style: { ...style, options: { show_counter: false } } })
+    expect(r!.content_hash).toBe(
+      renderHash({ template: { base: 'tweet', style: style as never, options: { show_counter: false } }, slides: SLIDES, cta: 'Comenta PAID' }),
+    )
+  })
+
+  it('template apagado com o job na fila: desenha a base do payload no visual padrão (Review Focus 4)', async () => {
+    const s = await setup()
+    const jobId = await s.job()
+    const gone = '11111111-1111-4111-8111-111111111111'
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', templateId: gone })
+    const r = await renderOf(s.cardId)
+    expect(r).toMatchObject({ template: 'tweet', template_id: null, style: { background: 'branco', accent: 'azul', font: 'inter', options: {} } })
     expect((await getJob(jobId)).status).toBe('succeeded')
   })
 })

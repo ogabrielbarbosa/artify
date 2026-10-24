@@ -1,4 +1,4 @@
-import type { Brand, CarouselStyle, SlideWarningCode } from '../hash.js'
+import type { Brand, CarouselStyle, SlideWarningCode, TemplateOptions } from '../hash.js'
 import { fitLadder } from '../layout.js'
 import { avatar, el, H, handleOf, paletteOf, textLines, W, type El } from './common.js'
 
@@ -27,14 +27,21 @@ export type SlideCtx = {
   /** Só no último slide. */
   cta: string | null
   style: CarouselStyle
+  /** Com os padrões preenchidos (`optionsOf`). */
+  options: Required<TemplateOptions>
   brand: Brand
 }
+
+/** Altura que o cabeçalho ocupa (foto 72 + margem 64): sem ele, a caixa do texto cresce isso. */
+const HEADER_H = 72 + 64
 
 export function classicoSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode[] } {
   const p = paletteOf(s.style)
   const warnings: SlideWarningCode[] = []
   const cover = s.index === 0
   const font = s.style.font
+  const o = s.options
+  const numbered = !cover && o.number_style === 'numero'
 
   let ctaEl: El | null = null
   let ctaH = 0
@@ -77,7 +84,7 @@ export function classicoSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode
       lineHeights: [cover ? 1.05 : 1.15, 1.3],
       gap: 32,
       width: CONTENT_W,
-      height: BOX_H - ctaH - (cover ? 0 : 72),
+      height: BOX_H - ctaH - (numbered ? 72 : 0) + (o.show_brand ? 0 : HEADER_H),
       maxLines: [TITLE_MAX_LINES, Infinity],
     },
   )
@@ -94,7 +101,7 @@ export function classicoSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode
   ])
 
   const blocks: El[] = []
-  if (!cover) {
+  if (numbered) {
     blocks.push(
       el('div', { display: 'flex', fontSize: 40, fontWeight: 700, color: p.accent, marginBottom: 32 }, String(s.index + 1).padStart(2, '0')),
     )
@@ -121,8 +128,8 @@ export function classicoSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode
 
   const footer = el('div', { display: 'flex', justifyContent: 'flex-end', alignItems: 'center', height: 40 }, [
     cover
-      ? el('div', { display: 'flex', fontSize: 32, fontWeight: 700, color: p.accent }, 'Arrasta →')
-      : el('div', { display: 'flex', fontSize: 28, fontWeight: 400, color: p.muted }, `${s.index + 1}/${s.total}`),
+      ? el('div', { display: 'flex', fontSize: 32, fontWeight: 700, color: p.accent }, o.cover_hint)
+      : el('div', { display: 'flex', fontSize: 28, fontWeight: 400, color: p.muted }, o.show_counter ? `${s.index + 1}/${s.total}` : ''),
   ])
 
   return {
@@ -138,8 +145,12 @@ export function classicoSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode
         fontFamily: p.family,
       },
       [
-        header,
-        el('div', { display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: cover ? 'center' : 'flex-start', marginTop: cover ? 0 : 64 }, blocks),
+        ...(o.show_brand ? [header] : []),
+        el(
+          'div',
+          { display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: cover ? 'center' : 'flex-start', marginTop: cover || !o.show_brand ? 0 : 64 },
+          blocks,
+        ),
         footer,
       ],
     ),

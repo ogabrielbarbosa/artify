@@ -29,6 +29,7 @@ export default createMcpApp({
   jobs: createJobsPort({ sql, enqueue: bossEnqueue(boss) }),
   ...(ai ? { ai } : {}),
   publicUrl: env.MCP_PUBLIC_URL,
+  webUrl: env.WEB_PUBLIC_URL,
   extraAllowedHosts: env.MCP_ALLOWED_HOSTS,
   supabaseUrl: env.SUPABASE_URL,
   clientName: grantsClientName(env.SUPABASE_URL, env.SUPABASE_ANON_KEY),

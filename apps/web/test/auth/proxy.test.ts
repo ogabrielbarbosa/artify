@@ -25,7 +25,7 @@ vi.mock('@supabase/ssr', () => ({
   }),
 }))
 
-import { proxy } from '../../src/proxy'
+import { config, proxy } from '../../src/proxy'
 
 const req = (path: string) => new NextRequest(new URL(path, 'http://localhost:3000'))
 
@@ -99,5 +99,14 @@ describe('proxy', () => {
     expect(redirect.cookies.get('sb-token')?.value).toBe('novo')
     expect(redirect.headers.get('cache-control')).toMatch(/no-store/)
     expect(redirect.headers.get('expires')).toBe('0')
+  })
+})
+
+describe('matcher do proxy', () => {
+  const matches = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path))
+  it('não passa pelos arquivos da prévia do carrossel (/render/*, H)', () => {
+    expect(matches('/render/hb.wasm')).toBe(false)
+    expect(matches('/render/fonts/inter-400.ttf')).toBe(false)
+    expect(matches('/carrosseis')).toBe(true)
   })
 })

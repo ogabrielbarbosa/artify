@@ -14,11 +14,19 @@ describe('env do MCP', () => {
     expect(envSchema.parse({ ...base, NODE_ENV: 'development' }).MCP_PUBLIC_URL).toBe('http://localhost:8788')
   })
 
+  it('em produção, WEB_PUBLIC_URL é obrigatório (H: senão o editor_url do MCP aponta para localhost)', () => {
+    const r = envSchema.safeParse({ ...base, NODE_ENV: 'production', MCP_PUBLIC_URL: 'https://mcp.exemplo.dev' })
+    expect(r.success).toBe(false)
+    expect(r.error!.issues.map((i) => i.path[0])).toEqual(['WEB_PUBLIC_URL'])
+    const ok = envSchema.parse({ ...base, NODE_ENV: 'production', MCP_PUBLIC_URL: 'https://mcp.exemplo.dev', WEB_PUBLIC_URL: 'https://app.exemplo.dev/' })
+    expect(ok.WEB_PUBLIC_URL).toBe('https://app.exemplo.dev')
+  })
+
   it('em produção, MCP_PUBLIC_URL é obrigatório', () => {
-    const r = envSchema.safeParse({ ...base, NODE_ENV: 'production' })
+    const r = envSchema.safeParse({ ...base, NODE_ENV: 'production', WEB_PUBLIC_URL: 'https://app.exemplo.dev' })
     expect(r.success).toBe(false)
     expect(r.error!.issues.map((i) => i.path[0])).toEqual(['MCP_PUBLIC_URL'])
-    const ok = envSchema.parse({ ...base, NODE_ENV: 'production', MCP_PUBLIC_URL: 'https://mcp.exemplo.dev/' })
+    const ok = envSchema.parse({ ...base, NODE_ENV: 'production', MCP_PUBLIC_URL: 'https://mcp.exemplo.dev/', WEB_PUBLIC_URL: 'https://app.exemplo.dev' })
     expect(ok.MCP_PUBLIC_URL).toBe('https://mcp.exemplo.dev')
   })
 
@@ -38,5 +46,10 @@ describe('env do MCP', () => {
       'alias.exemplo.dev',
     ])
     expect(allowedHosts('http://localhost:8788')).toEqual(['localhost:8788', '127.0.0.1:8788'])
+  })
+
+  it('WEB_PUBLIC_URL (H) cai em http://localhost:3100 e perde a barra do fim', () => {
+    expect(envSchema.parse(base).WEB_PUBLIC_URL).toBe('http://localhost:3100')
+    expect(envSchema.parse({ ...base, WEB_PUBLIC_URL: 'https://app.exemplo.dev/' }).WEB_PUBLIC_URL).toBe('https://app.exemplo.dev')
   })
 })

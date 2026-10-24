@@ -1,19 +1,16 @@
-import { readFileSync } from 'node:fs'
 import opentype from 'opentype.js'
 import { FONTS, type FontKey } from './hash.js'
+import { sources } from './sources.js'
 import { graphemes, isEmoji, type Run } from './text.js'
 
-/** `fonts/` do pacote: `src/../fonts` nos testes e `dist/../fonts` no build. */
-const FONT_DIR = new URL('../fonts/', import.meta.url)
-
-const bufs = new Map<string, Buffer>()
+const bufs = new Map<string, ArrayBuffer>()
 const parsed = new Map<string, opentype.Font>()
 
-export function fontBuffer(font: FontKey, weight: 400 | 700): Buffer {
+export function fontBuffer(font: FontKey, weight: 400 | 700): ArrayBuffer {
   const file = weight === 700 ? FONTS[font].file700 : FONTS[font].file400
   let b = bufs.get(file)
   if (!b) {
-    b = readFileSync(new URL(file, FONT_DIR))
+    b = sources().font(file)
     bufs.set(file, b)
   }
   return b
@@ -23,8 +20,7 @@ function fontOf(font: FontKey, weight: 400 | 700): opentype.Font {
   const key = `${font}-${weight}`
   let f = parsed.get(key)
   if (!f) {
-    const b = fontBuffer(font, weight)
-    f = opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)
+    f = opentype.parse(fontBuffer(font, weight))
     parsed.set(key, f)
   }
   return f

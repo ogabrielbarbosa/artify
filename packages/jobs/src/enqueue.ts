@@ -197,9 +197,9 @@ export function enqueueCollectComments(
 /** `render_carousel` do card (um ativo por card; grava `job.card_id`). */
 export function enqueueRenderCarousel(
   deps: EnqueueDeps,
-  a: { companyId: string; cardId: string; template: RenderCarouselData['template']; replace?: boolean } & JobOrigin,
+  a: { companyId: string; cardId: string; template: RenderCarouselData['template']; templateId?: string; replace?: boolean } & JobOrigin,
 ): Promise<{ jobId: string; existing: boolean }> {
-  const { template, replace, ...rest } = a
+  const { template, templateId, replace, ...rest } = a
   return enqueueDeduped(
     deps,
     { ...rest, kind: 'render_carousel' },
@@ -210,7 +210,14 @@ export function enqueueRenderCarousel(
           and status in ('queued', 'running') limit 1`
       return r?.id
     },
-    (jobId): RenderCarouselData => ({ jobId, companyId: a.companyId, cardId: a.cardId, template, replace: replace ?? false }),
+    (jobId): RenderCarouselData => ({
+      jobId,
+      companyId: a.companyId,
+      cardId: a.cardId,
+      template,
+      ...(templateId ? { templateId } : {}),
+      replace: replace ?? false,
+    }),
   )
 }
 

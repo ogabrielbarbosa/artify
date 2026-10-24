@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-render-assets.mjs",
     "dev": "next dev -p ${WEB_PORT:-3100}",
+    "prebuild": "node scripts/copy-render-assets.mjs",
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "eslint .",
@@ -23,6 +25,7 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.3",
     "@tanstack/react-query": "5.104.2",
+    "harfbuzzjs": "0.10.0",
     "lucide-react": "1.57.0",
     "mediabunny": "1.61.3",
     "next": "16.4.1",

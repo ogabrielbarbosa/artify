@@ -17,14 +17,14 @@ const render = (ui: ReactElement) =>
     </QueryClientProvider>,
   )
 
-const STYLE = { default_template: 'tweet' as const, background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const }
+const TEMPLATE = { base: 'classico' as const, style: { background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const }, options: {} }
 const SLIDES = [
   { title: 'Capa', body: 'x' },
   { title: 'Meio', body: 'y' },
   { title: 'Fim', body: 'z' },
 ]
 const content = { slides: SLIDES, cta: null }
-const hash = renderHash({ template: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, slides: SLIDES, cta: null })
+const hash = renderHash({ template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: SLIDES, cta: null })
 
 function fakeApi(state: Partial<CardRenderState> = {}) {
   const api: RenderApi = {
@@ -37,6 +37,8 @@ function fakeApi(state: Partial<CardRenderState> = {}) {
 const rendered = (o: Record<string, unknown> = {}) => ({
   id: 'r-1',
   template: 'classico' as const,
+  template_id: null as string | null,
+  style: { background: 'branco', accent: 'azul', font: 'inter' } as Record<string, unknown>,
   content_hash: hash,
   slide_count: 3,
   slide_paths: ['c/k/render-r-1-01.jpg', 'c/k/render-r-1-02.jpg', 'c/k/render-r-1-03.jpg'],
@@ -44,15 +46,46 @@ const rendered = (o: Record<string, unknown> = {}) => ({
   created_at: '2026-10-23T12:00:00Z',
   ...o,
 })
-const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', style: STYLE }
+const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', template: TEMPLATE, templateId: 'sys-classico', templateExplicit: false }
 
 describe('RenderSection', () => {
-  it('gera com o template padrão da company', async () => {
+  it('gera no template do card, sem escolher aqui (H)', async () => {
     const api = fakeApi()
     render(<RenderSection {...props} api={api} />)
+    expect(screen.queryByRole('radiogroup', { name: 'Template' })).not.toBeInTheDocument()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Gerar imagens' }))
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { template: 'tweet', replace: false }))
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { replace: false }))
+  })
+
+  it('render legado (E2) com o visual gravado não aparece desatualizado mesmo com outro visual no card (H)', async () => {
+    const other = { ...TEMPLATE, style: { ...TEMPLATE.style, accent: 'verde' as const } }
+    render(<RenderSection {...props} template={other} api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
+    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
+  })
+
+  it('render legado: o template do card editado depois do render aparece desatualizado; sem edição, não (H)', async () => {
+    const created = '2026-10-25T00:00:00Z'
+    const { unmount } = render(<RenderSection {...props} templateCreatedAt={created} templateUpdatedAt={created} api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
+    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
+    unmount()
+    render(<RenderSection {...props} templateCreatedAt={created} templateUpdatedAt="2026-10-26T00:00:00Z" api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
+  })
+
+  it('render de outro template que o do card aparece desatualizado (H)', async () => {
+    render(<RenderSection {...props} api={fakeApi({ render: rendered({ template_id: 'outro' }) })} />)
+    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
+  })
+
+  it('aviso de corte chama onWarningClick com o slide (H)', async () => {
+    const onWarningClick = vi.fn()
+    render(<RenderSection {...props} onWarningClick={onWarningClick} api={fakeApi({ render: rendered({ warnings: [{ slide: 2, code: 'body_truncated' }] }) })} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Slide 2' }))
+    expect(onWarningClick).toHaveBeenCalledWith(2)
   })
 
   it('desabilitado sem card salvo, sem slides ou com publicação agendada (explica)', async () => {
@@ -86,7 +119,7 @@ describe('RenderSection', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Isto substitui as 2 imagens do card.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Gerar e substituir' }))
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { template: 'tweet', replace: true }))
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { replace: true }))
   })
 
   it('andamento do job', async () => {

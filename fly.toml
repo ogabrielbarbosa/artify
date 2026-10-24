@@ -13,6 +13,7 @@ primary_region = "gru"
   DB_POOL_MAX = "3"
   BOSS_POOL_MAX = "2"
   WEB_ORIGIN = "https://autor-ai-umber.vercel.app"
+  WEB_PUBLIC_URL = "https://autor-ai-umber.vercel.app"
 
 [http_service]
   internal_port = 8787

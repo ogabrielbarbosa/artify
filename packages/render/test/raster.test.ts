@@ -7,8 +7,7 @@ import { avatarToPng, svgToJpeg } from '../src/raster.js'
 import { renderSlideSvgs } from '../src/render.js'
 
 const input = (n: number): RenderInput => ({
-  template: 'classico',
-  style: { background: 'creme', accent: 'roxo', font: 'montserrat' },
+  template: { base: 'classico', style: { background: 'creme', accent: 'roxo', font: 'montserrat' }, options: {} },
   brand: { displayName: 'Ana', handle: 'ana', avatarPng: null, isVerified: false },
   slides: Array.from({ length: n }, (_, i) => ({ title: `Slide ${i + 1}`, body: 'Um texto de exemplo para o slide. '.repeat(6) })),
   cta: 'Comenta PAID',

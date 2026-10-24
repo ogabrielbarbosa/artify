@@ -3,6 +3,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ChevronsUpDown,
+  GalleryHorizontal,
   LayoutDashboard,
   LibraryBig,
   LogOut,
@@ -28,6 +29,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard, scoped: true },
   { href: '/biblioteca', label: 'Biblioteca', icon: LibraryBig, scoped: true },
   { href: '/pipeline', label: 'Pipeline', icon: SquareKanban, scoped: true },
+  { href: '/carrosseis', label: 'Carrosséis', icon: GalleryHorizontal, scoped: true },
   { href: '/conexoes', label: 'Conexões', icon: Plug, scoped: true },
 ]
 

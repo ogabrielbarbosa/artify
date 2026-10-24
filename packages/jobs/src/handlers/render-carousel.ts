@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import {
   DEFAULT_STYLE,
+  parseTemplateOptions,
   renderContentProblem,
   renderHash,
   type CarouselStyle,
   type CarouselTemplate,
+  type TemplateOptions,
 } from '@repo/render/hash'
 import type { JobDeps } from '../deps.js'
 import { loadBrand } from '../render/brand.js'
@@ -16,6 +18,8 @@ export type RenderCarouselData = {
   companyId: string
   cardId: string
   template: CarouselTemplate
+  /** H — template resolvido ao enfileirar; ausente = job antigo (usa o `carousel_style`). */
+  templateId?: string
   /** Substituir a mídia subida à mão (a pessoa confirmou). Ausente = `false`. */
   replace?: boolean
 }
@@ -37,7 +41,8 @@ const H = 1350
  */
 export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): Promise<void> {
   const { sql } = deps
-  const { jobId, companyId, cardId, template } = data
+  const { jobId, companyId, cardId } = data
+  let template = data.template
   if (!deps.cardMedia) return failJob(sql, jobId, 'not_configured')
   const store = deps.cardMedia
 
@@ -53,9 +58,29 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
   if (LOCKED.has(card.publish_status)) return failJob(sql, jobId, 'conflict')
   const cta = parsed.success ? parsed.data.cta : null
 
-  const [st] = await sql<{ background: string; accent: string; font: string }[]>`
-    select background, accent, font from public.carousel_style where company_id = ${companyId}`
-  const style = (st ? { background: st.background, accent: st.accent, font: st.font } : DEFAULT_STYLE) as CarouselStyle
+  let style: CarouselStyle = DEFAULT_STYLE
+  let options: TemplateOptions = {}
+  let templateId: string | null = null
+  if (data.templateId) {
+    // H: o template do card (sistema ou da company); apagado no meio → a base do payload no visual padrão.
+    const [t] = await sql<{ id: string; base: CarouselTemplate; style: CarouselStyle; options: unknown }[]>`
+      select id, base, style, options from public.carousel_template
+      where id = ${data.templateId} and (company_id is null or company_id = ${companyId})`
+    if (t) {
+      templateId = t.id
+      template = t.base
+      style = { ...DEFAULT_STYLE, ...t.style }
+      try {
+        options = parseTemplateOptions(t.options)
+      } catch {
+        options = {}
+      }
+    }
+  } else {
+    const [st] = await sql<{ background: string; accent: string; font: string }[]>`
+      select background, accent, font from public.carousel_style where company_id = ${companyId}`
+    if (st) style = { background: st.background, accent: st.accent, font: st.font } as CarouselStyle
+  }
   const [job] = await sql<{ origin: string; origin_detail: string | null; created_by: string | null }[]>`
     select origin, origin_detail, created_by from public.job where id = ${jobId}`
 
@@ -65,7 +90,7 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
   // satori/sharp só carregam aqui: o MCP na Vercel importa `@repo/jobs` só
   // para enfileirar e não leva o `hb.wasm` do harfbuzz no pacote da função.
   const { renderSlideSvgs, svgToJpeg, jpegsToPdf } = await import('@repo/render')
-  const { svgs, warnings } = await renderSlideSvgs({ template, style, brand, slides, cta })
+  const { svgs, warnings } = await renderSlideSvgs({ template: { base: template, style, options }, brand, slides, cta })
 
   const renderId = randomUUID()
   const base = `${companyId}/${cardId}/render-${renderId}`
@@ -117,10 +142,10 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
         delete from public.card_media
         where card_id = ${cardId} and render_id is null and kind in ('image', 'document')`
       await tx`
-        insert into public.carousel_render (id, company_id, card_id, job_id, template, style, content_hash, slide_count,
+        insert into public.carousel_render (id, company_id, card_id, job_id, template, template_id, style, content_hash, slide_count,
           slide_paths, warnings, origin, origin_detail, created_by)
-        values (${renderId}, ${companyId}, ${cardId}, ${jobId}, ${template}, ${JSON.stringify(style)}::jsonb,
-          ${renderHash({ template, style, slides, cta })}, ${slides.length}, ${`{${images.map((i) => `"${i.path}"`).join(',')}}`}::text[],
+        values (${renderId}, ${companyId}, ${cardId}, ${jobId}, ${template}, ${templateId}, ${JSON.stringify({ ...style, options })}::jsonb,
+          ${renderHash({ template: { base: template, style, options }, slides, cta })}, ${slides.length}, ${`{${images.map((i) => `"${i.path}"`).join(',')}}`}::text[],
           ${JSON.stringify(warnings)}::jsonb, ${origin}, ${originDetail}, ${createdBy})`
       const rows =
         kind === 'carousel'

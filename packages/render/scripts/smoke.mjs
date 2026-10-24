@@ -5,8 +5,7 @@ import { jpegsToPdf, renderSlideSvgs, svgToJpeg } from '../dist/index.js'
 
 const t0 = Date.now()
 const { svgs, warnings } = await renderSlideSvgs({
-  template: 'classico',
-  style: { background: 'creme', accent: 'roxo', font: 'lora' },
+  template: { base: 'classico', style: { background: 'creme', accent: 'roxo', font: 'lora' }, options: {} },
   brand: { displayName: 'Gabriel', handle: 'ogabarbosa', avatarPng: null, isVerified: false },
   slides: [
     { title: 'Ação, não é opção 🚀', body: 'Teste de fumaça do carrossel.' },

@@ -25,6 +25,7 @@ export {
   parseContent,
   type CardFormat,
 } from './actions/pipeline-content.js'
+export { logActivity, newSlideId, normalizeSlides, SLIDE_ID, slidesOf, type CardSlide } from './actions/slides.js'
 export {
   adaptPipelineCard,
   createPipelineCard,
@@ -101,9 +102,29 @@ export {
 } from './actions/audience.js'
 export {
   cardRenderInfo,
-  getCarouselStyle,
   renderCarousel,
-  updateCarouselStyle,
   type CardRenderInfo,
-  type CarouselStyleOut,
 } from './actions/carousel.js'
+export {
+  applyCarouselTemplate,
+  createCarouselTemplate,
+  deleteCarouselTemplate,
+  findTemplateRef,
+  listCarouselTemplates,
+  resolveCardTemplate,
+  resolvedOf,
+  setDefaultCarouselTemplate,
+  updateCarouselTemplate,
+  type CarouselTemplateOut,
+} from './actions/carousel-templates.js'
+export { isSlideCard, lockSlideCard } from './actions/carousel-card.js'
+export {
+  cardEditorUrl,
+  createCarouselFromCard,
+  getCarouselKit,
+  removeCarouselSlide,
+  setCarouselMeta,
+  setCarouselSlide,
+  type CarouselKit,
+  type EditorSlide,
+} from './actions/carousel-editor.js'
