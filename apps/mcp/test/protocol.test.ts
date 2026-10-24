@@ -529,7 +529,10 @@ const WRITE_TOOLS = [
   'get_carousel_kit',
   'set_carousel_slide',
   'remove_carousel_slide',
-  'apply_carousel_template',
+  // I — formato único
+  'set_carousel_outline',
+  'reorder_carousel_slides',
+  'set_carousel_design',
 ]
 
 describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com dados)', () => {
@@ -553,7 +556,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 46 tools (47 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 48 tools (49 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -564,7 +567,8 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(46)
+    expect(tools).toHaveLength(48)
+    expect(tools.map((t) => t.name)).not.toContain('apply_carousel_template')
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -577,9 +581,30 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(47)
+    expect(adminTools).toHaveLength(49)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
+  })
+
+  it('carrossel de formato único: outline, visual com valor fora e kit com as regras', async () => {
+    const [c] = await adminSql<{ id: string }[]>`
+      insert into public.pipeline_card (company_id, status, format, platform, title, content, origin, created_by)
+      values (${creator.companyId}, 'script', 'carousel', 'instagram', 'Carrossel da suite',
+        ${adminSql.json({ slides: [], cta: null, caption: null })}, 'web', ${creator.userId})
+      returning id`
+    const client = await mcpClient(srv.url, creatorToken)
+    await client.listTools()
+    const outline = await client.callTool({ name: 'set_carousel_outline', arguments: { card_id: c!.id, slides: [{ title: '5 erros' }, { title: 'Erro 1' }] } })
+    expect(outline.isError).toBeFalsy()
+    expect((outline.structuredContent as { slides: unknown[] }).slides).toHaveLength(2)
+    const design = await client.callTool({ name: 'set_carousel_design', arguments: { card_id: c!.id, scope: 'card', design: { title_size: 10 } } })
+    expect(design.isError).toBe(true)
+    expect(design._meta).toMatchObject({ code: 'invalid_args' })
+    expect((design.content as { text: string }[])[0]!.text).toMatch(/^\[invalid_args\]/)
+    const kit = await client.callTool({ name: 'get_carousel_kit', arguments: { card_id: c!.id } })
+    expect(kit.isError).toBeFalsy()
+    expect((kit.structuredContent as { rules: string }).rules).toMatch(/PALAVRA/)
+    await client.close()
   })
 
   it('anotações: leituras readOnlyHint, as 3 destrutivas destructiveHint', async () => {

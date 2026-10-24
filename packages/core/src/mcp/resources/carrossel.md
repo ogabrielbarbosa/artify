@@ -1,18 +1,26 @@
 # Framework de carrossel
 
-Um carrossel é um reel em slides: o mesmo hook, as mesmas batidas e o mesmo CTA, só que lidos em vez de ouvidos. Cada slide tem `title` (curto, lido em 1 segundo) e `body` (no máximo 2 a 3 frases).
+Um carrossel é uma lista que a pessoa arrasta: a capa promete, cada slide entrega um item e o último pede o comentário. Cada slide tem `title` (o item, lido em 1 segundo) e `body` (curto, com uma palavra em destaque).
+
+## Formatos
+
+- **Listicle** (o padrão): um item por slide, numerado.
+- **Workflow**: um passo por slide, na ordem em que a pessoa faz.
+- **Resource Reveal**: a visão geral do recurso e depois os trechos, um por slide.
+- **Comparison**: antes e depois (ou errado e certo) em cada slide.
 
 ## Estrutura
 
-1. **Slide 1, gancho.** É o hook: a fórmula em 3 passos condensada no `title` (tema claro + contraste) e, no `body`, a promessa do que a pessoa leva se passar para o lado. Nada de logo, introdução ou "neste post".
-2. **Slide 2, a dor ou o contexto.** Mostra o vão entre a dor e a solução, falando com "você", e dá o motivo para confiar (prova, número, resultado).
-3. **Slides do meio, o valor.** Um ponto por slide, numerados quando for lista ("1 de 5"). Comece pelo mais valioso e prometa mais à frente. Específico: nomes, números, exemplos. Valor, não processo.
-4. **Penúltimo slide, a virada ou o resumo.** Reacende a curiosidade (o equivalente ao rehook) ou recapitula em uma frase o que a pessoa aprendeu.
-5. **Último slide, o CTA.** Uma ação só, ligada ao valor mostrado (salvar, comentar uma palavra, seguir para a parte 2). Fecha o ciclo aberto no slide 1.
+1. **Capa (slide 1).** Até 10 palavras, com um número específico ("7 prompts", "em 15 minutos"). É o hook: tema claro + curiosidade. Nada de logo, introdução ou "neste post".
+2. **Slides do meio, o valor.** Um item por slide, todos com a mesma estrutura: `title` com o item e `body` com 10 a 15 palavras e uma `**palavra**` de destaque. Comece pelo mais forte.
+3. **Último slide, o CTA.** Uma pergunta + "Comenta **PALAVRA**" + o que a pessoa recebe. A palavra-gatilho tem 1 ou 2 sílabas, é específica do tema, não se repete entre carrosséis e nunca é "grátis" nem "free".
 
 ## Regras do carrossel
 
-- Cada slide precisa fazer a pessoa querer o próximo; se um slide não avança a história, corte.
-- Uma ideia por slide; texto que cabe na tela sem letra miúda.
+- De 5 a 7 slides; nunca mais de 8, a não ser que a pessoa peça.
+- A mesma estrutura em todos os slides do meio: mesmo tipo de título, mesmo tamanho de texto.
+- Benefício, não recurso: o que a pessoa ganha, não o que a coisa tem.
+- Mostre o real (o print, o número, o nome da ferramenta), nunca um exemplo inventado.
+- Uma ideia por slide; cada slide faz a pessoa querer o próximo. Se um slide não avança, corte.
 - O `title` de cada slide se entende sozinho, mesmo sem o `body`.
-- O CTA do card (`cta`) repete a ação do último slide em uma frase.
+- A legenda abre com uma linha forte, repete o CTA e leva no máximo 3 hashtags.

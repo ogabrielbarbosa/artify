@@ -53,7 +53,7 @@ describe('render_carousel', () => {
     expect(res.content[0].text).toContain('Gerando 3 imagens. Acompanhe com `get_job`')
     expect(res.content[0].text).toContain('a pessoa vê e baixa as imagens no card do app.')
     expect(res.content[0].text).not.toMatch(/https?:\/\//)
-    expect(res.structuredContent).toEqual({ job_id: jobId, slide_count: 3, template: 'classico' })
+    expect(res.structuredContent).toEqual({ job_id: jobId, slide_count: 3 })
   })
 
   it('get_pipeline_card mostra o render e os avisos', async () => {

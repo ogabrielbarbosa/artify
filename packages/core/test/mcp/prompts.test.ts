@@ -16,8 +16,8 @@ const ROTEIROS: Record<string, string[]> = {
   gerar_ideias: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'top_outliers', 'get_daily_research', 'list_audience_questions', 'update_audience_question', 'get_post', 'search_hooks', 'create_pipeline_cards', 'adapt_pipeline_card'],
   desenvolver_ideia: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'list_pipeline', 'get_pipeline_card', 'get_post', 'list_audience_questions', 'search_posts', 'top_outliers', 'search_hooks', 'create_pipeline_cards', 'update_pipeline_card'],
   escrever_roteiro_reel: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'update_pipeline_card', 'create_pipeline_cards'],
-  escrever_carrossel: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_carousel_kit', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'set_carousel_slide', 'remove_carousel_slide', 'apply_carousel_template', 'update_pipeline_card', 'create_pipeline_cards', 'render_carousel', 'get_job'],
-  escrever_post_linkedin: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'adapt_pipeline_card', 'top_outliers', 'search_posts', 'search_hooks', 'create_pipeline_card', 'update_pipeline_card', 'get_carousel_kit', 'set_carousel_slide', 'remove_carousel_slide', 'apply_carousel_template', 'render_carousel'],
+  escrever_carrossel: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'get_carousel_kit', 'get_pipeline_card', 'get_post', 'top_outliers', 'search_posts', 'search_hooks', 'set_carousel_outline', 'set_carousel_slide', 'remove_carousel_slide', 'reorder_carousel_slides', 'update_pipeline_card', 'create_pipeline_cards', 'set_carousel_design', 'render_carousel', 'get_job'],
+  escrever_post_linkedin: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_content_brief', 'get_pipeline_card', 'get_post', 'adapt_pipeline_card', 'top_outliers', 'search_posts', 'search_hooks', 'create_pipeline_card', 'update_pipeline_card', 'get_carousel_kit', 'set_carousel_outline', 'set_carousel_slide', 'remove_carousel_slide', 'set_carousel_design', 'render_carousel', 'get_job'],
   analisar_meu_conteudo: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_account_overview', 'list_posts', 'get_post', 'posting_time_performance', 'get_pipeline_results', 'update_pipeline_card', 'save_content_brief'],
   analisar_rivais: ['get_workspace', 'get_business_profile', 'update_business_profile', 'list_accounts', 'top_outliers', 'get_post', 'list_posts', 'search_posts'],
   pesquisa_do_dia: ['get_workspace', 'get_business_profile', 'update_business_profile', 'get_daily_research', 'run_daily_research', 'get_job', 'list_audience_questions', 'create_pipeline_cards'],
@@ -125,6 +125,23 @@ describe('prompts do MCP', () => {
     expect(carrossel).toMatch(/6 checkpoints/)
     expect(carrossel).toMatch(/aceitação da dor/i)
     expect(getPrompt('escrever_carrossel')!.render({ card_id: 'c', slides: '5' })).toMatch(/\b5 slides\b/)
+  })
+
+  it('carrossel pelo método do Noe: formatos, 3 capas e pare, plano, slide a slide, PALAVRA; sem templates', () => {
+    const car = getPrompt('escrever_carrossel')!.render({ card_id: 'c-1' })
+    for (const s of ['Listicle', 'Workflow', 'Resource Reveal', 'Comparison', '**Pare aqui**', '`set_carousel_outline`', 'Comenta **PALAVRA**', 'editor_url', '`rules`', '`photos`']) {
+      expect(car).toContain(s)
+    }
+    expect(car).toMatch(/até 10 palavras/)
+    expect(car).toMatch(/10 a 15 palavras/)
+    expect(car).toMatch(/nunca mais de 8/)
+    expect(readFramework('carrossel')).toMatch(/5 a 7 slides/)
+    for (const p of PROMPTS) {
+      for (const formato of [undefined, 'document']) {
+        const text = p.render(formato && p.name === 'escrever_post_linkedin' ? { formato } : {})
+        expect(text, p.name).not.toMatch(/template|fit_hints|Clássico|apply_carousel/i)
+      }
+    }
   })
 
   it('nenhum prompt repete um título de seção', () => {
@@ -351,7 +368,8 @@ describe('prompts por rede', () => {
     const doc = p.render({ card_id: 'card-7', formato: 'document' })
     expect(doc).toContain('`card-7`')
     for (const key of ['slides', 'caption', 'title']) expect(doc).toContain(key)
-    expect(doc).toMatch(/20 slides/)
+    expect(doc).toMatch(/nunca mais de 8/)
+    expect(doc).toContain('sem palavra-gatilho')
     expect(() => p.render({ formato: 'video' })).toThrow(PromptArgumentError)
   })
 })
