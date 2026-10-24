@@ -113,6 +113,11 @@ describe('prompts e o perfil de negócio', () => {
     }
     for (const p of PROMPTS) expect(p.render({}), p.name).toContain('Antes de gerar ideias, roteiros ou posts, chame `get_business_profile`')
   })
+
+  it('every playbook tells the assistant to ask for empty fields', () => {
+    for (const p of PROMPTS)
+      expect(p.render({}), p.name).toContain('Se o playbook precisa de um campo do perfil que está vazio')
+  })
 })
 
 describe('guia de voz no MCP', () => {
