@@ -36,6 +36,16 @@ describe('useConnectionResult', () => {
     expect(nav.replace).toHaveBeenCalledWith('/conexoes?returnTo=%2Fonboarding%3Fpasso%3D1')
   })
 
+  it('account_exists: o perfil já está em Inspiração', async () => {
+    nav.params = new URLSearchParams('rede=linkedin&resultado=erro&motivo=account_exists')
+    render(<Probe />)
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Esse perfil já está em Inspiração; remova de lá antes de conectar como seu.' }),
+      ),
+    )
+  })
+
   it('ok: toast de sucesso; sem resultado não faz nada', async () => {
     nav.params = new URLSearchParams('rede=linkedin&resultado=ok')
     render(<Probe />)

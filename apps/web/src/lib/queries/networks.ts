@@ -119,6 +119,7 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   own_account_required: 'Informe o link do seu perfil do LinkedIn para conectar.',
   invalid_handle: 'Esse link não é de um perfil do LinkedIn. Cole linkedin.com/in/seu-nome.',
   own_exists: 'Seu LinkedIn aqui é outro perfil. Use Trocar perfil antes de conectar um novo.',
+  account_exists: 'Esse perfil já está em Inspiração; remova de lá antes de conectar como seu.',
   not_configured: 'Conexão indisponível neste ambiente.',
   internal: 'Algo deu errado ao conectar. Tente de novo.',
 }

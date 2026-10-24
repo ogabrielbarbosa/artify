@@ -74,6 +74,7 @@ const COMPLETE_STATUS: Record<string, ContentfulStatusCode> = {
   account_in_use: 409,
   invalid_handle: 400,
   own_exists: 409,
+  account_exists: 409,
   not_configured: 503,
   internal: 500,
 }

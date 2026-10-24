@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, ne } from 'drizzle-orm'
 import { schema, withUser, type Platform } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { detectProfile } from '../normalize.js'
@@ -24,6 +24,24 @@ async function ownAccountOf(deps: ActionDeps, ctx: RequestContext, platform: Pla
         ),
       )
     return row ?? null
+  })
+}
+
+/** Perfil do LinkedIn já cadastrado na company como inspiração (rival ou referência)? */
+async function inspirationHas(deps: ActionDeps, ctx: RequestContext, handle: string): Promise<boolean> {
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const [row] = await tx
+      .select({ id: schema.account.id })
+      .from(schema.account)
+      .where(
+        and(
+          eq(schema.account.companyId, ctx.companyId),
+          eq(schema.account.platform, 'linkedin'),
+          eq(schema.account.handle, handle),
+          ne(schema.account.kind, 'own'),
+        ),
+      )
+    return row !== undefined
   })
 }
 
@@ -54,6 +72,10 @@ export async function prepareConnection(
   }
   if (ownAccount && ownAccount.handle.toLowerCase() !== detected.handle) {
     throw new ActionError('own_exists', `seu LinkedIn aqui é in/${ownAccount.handle}; use Trocar perfil em Conexões → Minhas redes`)
+  }
+  // O `addAccount own` do complete falharia com account_exists depois do OAuth: avisa antes.
+  if (!ownAccount && (await inspirationHas(deps, ctx, detected.handle))) {
+    throw new ActionError('account_exists', 'Esse perfil já está em Inspiração; remova de lá antes de conectar como seu')
   }
   return { ownAccount, handle: detected.handle }
 }

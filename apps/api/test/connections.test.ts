@@ -164,6 +164,16 @@ describe('availability e start', () => {
     expect(conn).toMatchObject({ account_id: acc!.id, status: 'active' })
   })
 
+  it('LinkedIn com o link de um perfil de Inspiração → 409 account_exists no start', async () => {
+    const u = await signUp()
+    await adminSql`
+      insert into account (company_id, creator_id, kind, platform, handle, origin)
+      values (${u.companyId}, ${await creatorFor(u.companyId, 'rival')}, 'rival', 'linkedin', 'fulana-rival', 'web')`
+    const res = await call(app, u, 'POST', '/v1/connections/linkedin/start', { profileUrl: 'linkedin.com/in/fulana-rival' }, { origin: WEB })
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe('account_exists')
+  })
+
   it('LinkedIn com conta e outro link → 409 own_exists', async () => {
     const u = await signUp()
     await own(u, 'linkedin', 'gabriel-li')

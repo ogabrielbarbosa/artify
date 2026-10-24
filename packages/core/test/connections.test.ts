@@ -78,6 +78,16 @@ describe('prepareConnection', () => {
     expect(await codeOf(prepareConnection(deps(), ctxOf(u), 'linkedin', { profileUrl: 'instagram.com/fulano' }))).toBe('invalid_handle')
   })
 
+  it('link de um perfil que já está em Inspiração (rival ou referência) → account_exists antes do OAuth', async () => {
+    const u = await user()
+    await adminSql`
+      insert into account (company_id, creator_id, kind, platform, handle, origin)
+      values (${u.companyId}, ${await creatorFor(u.companyId, 'rival')}, 'rival', 'linkedin', 'fulana-rival', 'web')`
+    const err = (await prepareConnection(deps(), ctxOf(u), 'linkedin', { profileUrl: 'linkedin.com/in/Fulana-Rival' }).catch((e) => e)) as ActionError
+    expect(err.code).toBe('account_exists')
+    expect(err.detail).toBe('Esse perfil já está em Inspiração; remova de lá antes de conectar como seu')
+  })
+
   it('com conta própria e outro link → own_exists; o mesmo link passa', async () => {
     const u = await user()
     const id = await own(u, 'linkedin', 'gabriel-li')
