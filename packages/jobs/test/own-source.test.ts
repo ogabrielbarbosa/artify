@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { instagramError, type IgMedia } from '@repo/integrations'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { ownSourceFor } from '../src/connections/own-source.js'
@@ -232,15 +232,36 @@ describe('refreshProfile pelo oficial', () => {
   it('@ novo que já é de outra conta da company: mantém o @ antigo, loga e não falha', async () => {
     const { u, accountId } = await connected()
     await insertAccount(u, { kind: 'rival', handle: 'gabriel.novo' })
+    await adminSql`update account set bio = 'Bio de antes', category = 'Criador' where id = ${accountId}`
     const renamed = fakeInstagramOfficial({
       getProfileStats: async () => ({ userId: '1', username: 'gabriel.novo', name: 'Gabriel', followers: 7, follows: 1, mediaCount: 1 }),
     })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const deps = depsWith(renamed)
     expect(await refreshProfile(deps, { companyId: u.companyId, accountId })).toBe('ok')
     expect((await getAccount(accountId))!.handle).toBe('ogabarbosa')
-    expect(deps.instagram.calls.fetchProfile).toEqual(['ogabarbosa'])
+    // O @ antigo pode já ser de outra pessoa: sem enriquecimento do Apify até resolver.
+    expect(deps.instagram.calls.fetchProfile).toEqual([])
+    expect((await getAccount(accountId))!.platformData).toMatchObject({ handle_conflict: 'gabriel.novo' })
+    // Sem o Apify, o que a conta já tinha (bio, categoria) fica.
+    expect((await getAccount(accountId))!.bio).toBe('Bio de antes')
+    expect((await getAccount(accountId))!.category).toBe('Criador')
     const [snap] = await adminSql<{ followers: number }[]>`select followers from account_snapshot where account_id = ${accountId}`
     expect(snap!.followers).toBe(7)
+    // Segunda rodada com o conflito: continua sem Apify e não loga de novo.
+    const deps2 = depsWith(renamed)
+    await refreshProfile(deps2, { companyId: u.companyId, accountId })
+    expect(deps2.instagram.calls.fetchProfile).toEqual([])
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('gabriel.novo'))).toHaveLength(1)
+    // Resolvido (o rival saiu): troca o @, limpa a marca e volta a enriquecer.
+    await adminSql`delete from account where company_id = ${u.companyId} and handle = 'gabriel.novo' and kind = 'rival'`
+    const deps3 = depsWith(renamed)
+    await refreshProfile(deps3, { companyId: u.companyId, accountId })
+    const acc = (await getAccount(accountId))!
+    expect(acc.handle).toBe('gabriel.novo')
+    expect(acc.platformData).not.toHaveProperty('handle_conflict')
+    expect(deps3.instagram.calls.fetchProfile).toEqual(['gabriel.novo'])
+    warn.mockRestore()
   })
 
   it('erro auth no oficial marca a conexão e segue pelo Apify', async () => {

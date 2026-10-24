@@ -54,6 +54,11 @@ export async function refreshProfile(
       avatarSourceId: schema.account.avatarSourceId,
       kind: schema.account.kind,
       externalId: schema.account.externalId,
+      platformData: schema.account.platformData,
+      bio: schema.account.bio,
+      externalUrl: schema.account.externalUrl,
+      isVerified: schema.account.isVerified,
+      category: schema.account.category,
     })
     .from(schema.account)
     .where(where)
@@ -62,6 +67,10 @@ export async function refreshProfile(
   // F — conta própria conectada: o oficial traz contadores, nome e foto; o Apify completa bio, link e catálogo.
   const own = await ownSourceFor(deps, { id: a.accountId, ...account })
   const official = own.kind === 'official' ? await officialProfileOf(deps, own, a.accountId) : null
+  // Troca de @ que colide com outra conta da company: o @ antigo pode já ser de outra pessoa, então o
+  // Apify não enriquece até resolver; `platform_data.handle_conflict` marca (e o log sai uma vez só).
+  const previousConflict = (account.platformData as { handle_conflict?: unknown } | null)?.handle_conflict ?? null
+  let handleConflict: string | null = null
   if (official && official.username.toLowerCase() !== account.handle.toLowerCase()) {
     const next = official.username.toLowerCase()
     try {
@@ -70,11 +79,22 @@ export async function refreshProfile(
     } catch (err) {
       // O @ novo já é de outra conta da company (ex.: um rival): fica o antigo; a conexão segue pelo id.
       if (pgCode(err) !== '23505') throw err
-      console.warn(`perfil: conta ${a.accountId} virou @${next} no Instagram, mas esse @ já existe na company; mantido @${account.handle}`)
+      handleConflict = next
+      if (previousConflict !== next) {
+        console.warn(
+          `perfil: conta ${a.accountId} virou @${next} no Instagram, mas esse @ já existe na company; mantido @${account.handle} e o Apify fica de fora até resolver`,
+        )
+      }
     }
   }
-  const fromApify = official ? await apifyProfileSafely(deps, account.handle) : await deps.platforms[account.platform].fetchProfile(account.handle)
-  const profile = official ? mergeOfficial(official, fromApify, account) : fromApify
+  const fromApify = official
+    ? handleConflict
+      ? null
+      : await apifyProfileSafely(deps, account.handle)
+    : await deps.platforms[account.platform].fetchProfile(account.handle)
+  const merged = official ? mergeOfficial(official, fromApify, account) : fromApify
+  const profile =
+    merged && handleConflict ? { ...merged, platformData: { ...merged.platformData, handle_conflict: handleConflict } } : merged
   if (!profile) {
     await db.update(schema.account).set({ status: 'not_found' }).where(where)
     return 'not_found'
@@ -161,7 +181,18 @@ async function apifyProfileSafely(deps: JobDeps, handle: string): Promise<Profil
 }
 
 /** O oficial vence nos campos que tem; o resto vem do Apify (ou do que a conta já guarda). */
-function mergeOfficial(o: OfficialProfile, apify: Profile | null, account: { handle: string; externalId: string | null }): Profile {
+function mergeOfficial(
+  o: OfficialProfile,
+  apify: Profile | null,
+  account: {
+    handle: string
+    externalId: string | null
+    bio: string | null
+    externalUrl: string | null
+    isVerified: boolean
+    category: string | null
+  },
+): Profile {
   const avatarUrl = o.pictureUrl ?? apify?.avatarUrl ?? null
   return {
     handle: account.handle,
@@ -169,11 +200,12 @@ function mergeOfficial(o: OfficialProfile, apify: Profile | null, account: { han
     displayName: o.name ?? apify?.displayName ?? null,
     avatarUrl,
     avatarSourceId: o.pictureUrl ? avatarSourceId(o.pictureUrl) : (apify?.avatarSourceId ?? null),
-    bio: apify?.bio ?? null,
-    externalUrl: apify?.externalUrl ?? null,
-    isVerified: apify?.isVerified ?? false,
+    // Sem o Apify nesta rodada (falhou, nulo ou @ em conflito), fica o que a conta já tinha.
+    bio: apify ? apify.bio : account.bio,
+    externalUrl: apify ? apify.externalUrl : account.externalUrl,
+    isVerified: apify ? apify.isVerified : account.isVerified,
     isBusiness: true,
-    category: apify?.category ?? null,
+    category: apify ? apify.category : account.category,
     followers: o.followers ?? apify?.followers ?? null,
     following: o.follows ?? apify?.following ?? null,
     postCount: o.mediaCount ?? apify?.postCount ?? null,
