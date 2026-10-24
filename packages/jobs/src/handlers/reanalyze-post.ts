@@ -51,7 +51,7 @@ export async function reanalyzePost(deps: JobDeps, data: ReanalyzePostData): Pro
     jobId: data.jobId,
     posts: [fresh],
     capturedAt: deps.now(),
-    ...(official ? { source: 'official' as const } : {}),
+    ...(official ? { source: 'official_basic' as const } : {}),
   })
 
   await startJob(deps.sql, data.jobId, 1)

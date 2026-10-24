@@ -5,6 +5,7 @@ import { ownSourceFor } from '../src/connections/own-source.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
 import { syncAccount } from '../src/handlers/sync-account.js'
 import { refreshProfile } from '../src/handlers/profile.js'
+import { officialInsights } from '../src/handlers/official-insights.js'
 import { reanalyzePost } from '../src/handlers/reanalyze-post.js'
 import { endTestSql, fakeDeps, fakeInstagram, fixturePosts, fixtureProfile, FIXED_NOW } from './fakes.js'
 import { callsTo, fakeConnections, fakeInstagramOfficial, fixtureIgMediaNamed, official, useTestKeys } from './fakes-official.js'
@@ -91,11 +92,27 @@ describe('collectAccount pelo oficial', () => {
     const reel = posts.find((p) => p.externalId === 'DRa3ReelAaa')!
     expect(reel.views).toBe(official('ig-insights-feed').data.find((d: any) => d.name === 'views').values[0].value)
     expect(reel.likes).toBe(120)
+    // Sem insights completos o sync não grava `official` (isso é do C2): grava `official_basic`.
     const snaps = await adminSql<{ source: string }[]>`select source from post_snapshot where post_id = ${reel.id}`
-    expect(snaps.map((s) => s.source)).toEqual(['official'])
+    expect(snaps.map((s) => s.source)).toEqual(['official_basic'])
+    const [p] = await adminSql<{ official_metrics_at: Date | null }[]>`select official_metrics_at from post where id = ${reel.id}`
+    expect(p!.official_metrics_at).toBeNull()
     const analyses = deps.enqueued.filter((e) => e.queue === 'analyze_post')
     expect(analyses).toHaveLength(2)
     expect(analyses.find((e) => e.data.postId === reel.id)!.data.media.videoUrl).toBe('https://scontent.cdninstagram.com/v3.mp4')
+  })
+
+  it('o sync oficial não faz o official_insights do mesmo dia pular o post', async () => {
+    const { u, accountId } = await connected()
+    const deps = depsWith(fakeInstagramOfficial({ listMedia: async () => page1() }))
+    await ingestAccount(deps, { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
+    const ig = fakeInstagramOfficial({ listRecentMedia: async () => page1() })
+    const r = await officialInsights(depsWith(ig), { companyId: u.companyId, accountId })
+    expect(r.written).toBe(2)
+    const latest = await adminSql<{ reach: number | null }[]>`
+      select l.reach from post_latest_official l join post p on p.id = l.post_id where p.account_id = ${accountId}`
+    expect(latest).toHaveLength(2)
+    expect(latest.every((l) => l.reach !== null)).toBe(true)
   })
 
   it('sync seguinte não pede insights de post já existente', async () => {
@@ -240,6 +257,11 @@ describe('reanalyzePost pelo oficial', () => {
     expect(callsTo(ig, 'getMedia').map((c) => c.args[0])).toEqual(['17930000000000003'])
     expect(deps.instagram.calls.fetchPost).toEqual([])
     expect(deps.enqueued.find((e) => e.queue === 'analyze_post')!.data.media.videoUrl).toBe('https://scontent.cdninstagram.com/v3.mp4')
+    // A reanálise não grava `official` nem renova `official_metrics_at` (o C2 não pode pular o post).
+    const snaps = await adminSql<{ source: string }[]>`select source from post_snapshot where post_id = ${reel.id} order by captured_at`
+    expect(snaps.map((s) => s.source).every((x) => x === 'official_basic')).toBe(true)
+    const [p] = await adminSql<{ official_metrics_at: Date | null }[]>`select official_metrics_at from post where id = ${reel.id}`
+    expect(p!.official_metrics_at).toBeNull()
   })
 })
 

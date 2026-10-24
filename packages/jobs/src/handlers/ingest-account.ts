@@ -59,7 +59,7 @@ export async function collectAccount(
     jobId: data.jobId,
     posts,
     capturedAt: deps.now(),
-    ...(officialPosts ? { source: 'official' as const } : {}),
+    ...(officialPosts ? { source: 'official_basic' as const } : {}),
   })
   const fresh = upserted.filter((u) => u.isNew)
 

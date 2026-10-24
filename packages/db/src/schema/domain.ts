@@ -255,7 +255,8 @@ export const postSnapshot = pgTable(
     comments: integer('comments'),
     shares: integer('shares'),
     // C2 — métricas oficiais (20261024000600_insights_oficiais.sql); nulas no Apify
-    source: text('source', { enum: ['apify', 'official'] }).notNull().default('apify'),
+    // F — `official_basic`: o sync da conta conectada, sem os insights do C2 (20261025000100_snapshot_official_basic.sql)
+    source: text('source', { enum: ['apify', 'official', 'official_basic'] }).notNull().default('apify'),
     reach: integer('reach'),
     saves: integer('saves'),
     reposts: integer('reposts'),

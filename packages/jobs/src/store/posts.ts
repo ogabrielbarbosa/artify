@@ -37,11 +37,15 @@ export async function upsertPosts(
     jobId: string
     posts: Post[]
     capturedAt: Date
-    /** F — `official`: os números vieram da API oficial (vencem o oficial anterior e marcam `official_metrics_at`). */
-    source?: 'apify' | 'official'
+    /**
+     * F — `official_basic`: lista de mídias da conta conectada (sem os insights completos). Os números
+     * dela valem (nulo mantém o anterior), mas o snapshot não é `official` nem renova
+     * `official_metrics_at`: isso é só do `official_insights` (C2), que senão pularia o post no dia.
+     */
+    source?: 'apify' | 'official_basic'
   },
 ): Promise<{ postId: string; isNew: boolean; post: Post }[]> {
-  const official = a.source === 'official'
+  const official = a.source === 'official_basic'
   // Oficial: o número novo vale (nulo mantém o anterior); Apify: a regra de C2 (oficial recente segura).
   const metric = (column: string) => (official ? dsql.raw(keepKnownSql(column)) : officialHolds(column, keepKnownSql(column)))
   // O mesmo shortCode duas vezes no lote (ex.: fixado repetido) quebraria o ON CONFLICT.
@@ -71,7 +75,6 @@ export async function upsertPosts(
           comments: p.comments,
           shares: p.shares,
           metricsUpdatedAt: a.capturedAt,
-          ...(official ? { officialMetricsAt: a.capturedAt } : {}),
           firstJobId: a.jobId,
         })),
       )
@@ -92,7 +95,6 @@ export async function upsertPosts(
           comments: metric('comments'),
           shares: metric('shares'),
           metricsUpdatedAt: official ? excluded('metrics_updated_at') : officialHolds('metrics_updated_at', 'excluded.metrics_updated_at'),
-          ...(official ? { officialMetricsAt: excluded('official_metrics_at') } : {}),
         },
       })
       .returning({
@@ -116,7 +118,7 @@ export async function upsertPosts(
         likes: post.likes,
         comments: post.comments,
         shares: post.shares,
-        ...(official ? { source: 'official' as const } : {}),
+        ...(official ? { source: 'official_basic' as const } : {}),
       })),
     )
     // D: post da conta própria publicado pelo autor.ai (LinkedIn) se liga ao card pelo texto e pela hora.
