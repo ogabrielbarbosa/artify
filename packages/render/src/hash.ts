@@ -197,7 +197,9 @@ export function renderContentProblem(platform: 'instagram' | 'linkedin', slides:
  *   template como está agora (editar o template desatualiza).
  * - Render legado (sem `template_id`, do E2 ou de template apagado): compara com o visual gravado no
  *   render (`template` + `style`, com `style.options`), a não ser que o card tenha ganhado um template
- *   escolhido depois; aí compara com o do card.
+ *   escolhido depois; aí compara com o do card. E fica desatualizado se o template que o card usa (o
+ *   padrão) foi editado ou virou padrão depois do render (`updated_at` além do `created_at` dele e do
+ *   render). O "Meu visual" criado pela migration e nunca editado não desatualiza nada.
  */
 export function renderStale(a: {
   contentHash: string
@@ -211,10 +213,18 @@ export function renderStale(a: {
   cardLook: ResolvedTemplate
   slides: SlideInput[]
   cta: string | null
+  /** Quando o render foi feito e quando o template do card nasceu e mudou (ISO); sem eles, só o visual conta. */
+  renderCreatedAt?: string
+  cardTemplateCreatedAt?: string
+  cardTemplateUpdatedAt?: string
 }): boolean {
   const same = (t: ResolvedTemplate) => renderHash({ template: t, slides: a.slides, cta: a.cta }) === a.contentHash
   if (a.renderTemplateId) return a.renderTemplateId !== a.cardTemplateId || !same(a.cardLook)
   if (a.cardTemplateExplicit) return !same(a.cardLook)
+  if (a.renderCreatedAt && a.cardTemplateCreatedAt && a.cardTemplateUpdatedAt) {
+    const changed = Date.parse(a.cardTemplateUpdatedAt)
+    if (changed > Date.parse(a.cardTemplateCreatedAt) && changed > Date.parse(a.renderCreatedAt)) return true
+  }
   const s = a.renderStored.style
   let options: TemplateOptions = {}
   try {

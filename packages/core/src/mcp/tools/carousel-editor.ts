@@ -24,7 +24,15 @@ const Slide = z.object({ id: z.string(), position: z.number().int(), title: z.st
 const Warning = z.object({ slide: z.number().int(), code: z.string() })
 const FitHint = z.object({ title: z.number().int(), body: z.number().int() })
 
-const toTemplate = (t: CarouselTemplateOut): z.infer<typeof Template> => ({ ...t, options: { ...t.options } })
+const toTemplate = (t: CarouselTemplateOut): z.infer<typeof Template> => ({
+  id: t.id,
+  name: t.name,
+  base: t.base,
+  style: t.style,
+  options: { ...t.options },
+  is_default: t.is_default,
+  system: t.system,
+})
 const look = (t: CarouselTemplateOut) =>
   `${TEMPLATE_PT[t.base]}, fundo ${BACKGROUNDS[t.style.background].label.toLowerCase()}, destaque ${ACCENTS[t.style.accent].label.toLowerCase()}, fonte ${FONTS[t.style.font].label}`
 

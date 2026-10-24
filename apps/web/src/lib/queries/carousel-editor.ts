@@ -29,6 +29,8 @@ export type TemplateRow = {
   options: TemplateOptions
   is_default: boolean
   system: boolean
+  created_at?: string
+  updated_at?: string
 }
 export type EditorSlide = { id: string; title: string; body: string }
 export type EditorCard = {
@@ -74,7 +76,17 @@ export type SlideSaved = { slide: { id: string; position: number; title: string;
 export const SYSTEM_IDS = new Set(Object.values(SYSTEM_TEMPLATE_IDS))
 export const CLAUDE_ACTIVE_MS = 60_000
 
-function toTemplate(r: { id: string; name: string; base: string; style: unknown; options: unknown; is_default: boolean; company_id: string | null }): TemplateRow {
+function toTemplate(r: {
+  id: string
+  name: string
+  base: string
+  style: unknown
+  options: unknown
+  is_default: boolean
+  company_id: string | null
+  created_at?: string
+  updated_at?: string
+}): TemplateRow {
   let options: TemplateOptions = {}
   try {
     options = parseTemplateOptions(r.options)
@@ -89,6 +101,8 @@ function toTemplate(r: { id: string; name: string; base: string; style: unknown;
     options,
     is_default: r.is_default,
     system: r.company_id === null,
+    ...(r.created_at ? { created_at: r.created_at } : {}),
+    ...(r.updated_at ? { updated_at: r.updated_at } : {}),
   }
 }
 
@@ -166,7 +180,7 @@ export type CarouselEditorApi = {
   setDefaultTemplate(companyId: string, id: string): Promise<void>
 }
 
-const TEMPLATE_COLUMNS = 'id, name, base, style, options, is_default, company_id'
+const TEMPLATE_COLUMNS = 'id, name, base, style, options, is_default, company_id, created_at, updated_at'
 const enc = encodeURIComponent
 
 export const carouselEditorApi: CarouselEditorApi = {
@@ -189,7 +203,7 @@ export const carouselEditorApi: CarouselEditorApi = {
       ? await Promise.all([
           supabase
             .from('carousel_render')
-            .select('card_id, template, template_id, style, content_hash, slide_paths')
+            .select('card_id, template, template_id, style, content_hash, slide_paths, created_at')
             .eq('company_id', companyId)
             .in('card_id', ids),
           supabase
@@ -222,6 +236,9 @@ export const carouselEditorApi: CarouselEditorApi = {
               cardLook: resolvedOf(t),
               slides,
               cta,
+              renderCreatedAt: rr.created_at,
+              ...(t.created_at ? { cardTemplateCreatedAt: t.created_at } : {}),
+              ...(t.updated_at ? { cardTemplateUpdatedAt: t.updated_at } : {}),
             })
           ? 'fresh'
           : 'stale'

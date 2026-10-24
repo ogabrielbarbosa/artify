@@ -65,6 +65,16 @@ describe('RenderSection', () => {
     expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
   })
 
+  it('render legado: o template do card editado depois do render aparece desatualizado; sem edição, não (H)', async () => {
+    const created = '2026-10-25T00:00:00Z'
+    const { unmount } = render(<RenderSection {...props} templateCreatedAt={created} templateUpdatedAt={created} api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
+    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
+    unmount()
+    render(<RenderSection {...props} templateCreatedAt={created} templateUpdatedAt="2026-10-26T00:00:00Z" api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
+  })
+
   it('render de outro template que o do card aparece desatualizado (H)', async () => {
     render(<RenderSection {...props} api={fakeApi({ render: rendered({ template_id: 'outro' }) })} />)
     expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()

@@ -27,6 +27,9 @@ export type CarouselTemplateOut = {
   options: TemplateOptions
   is_default: boolean
   system: boolean
+  /** ISO; o "Desatualizadas" do render legado olha se o template mudou depois do render. */
+  created_at: string
+  updated_at: string
 }
 
 const T = schema.carouselTemplate
@@ -47,6 +50,8 @@ function outOf(r: Row): CarouselTemplateOut {
     options,
     is_default: r.isDefault,
     system: r.companyId === null,
+    created_at: new Date(r.createdAt).toISOString(),
+    updated_at: new Date(r.updatedAt).toISOString(),
   }
 }
 

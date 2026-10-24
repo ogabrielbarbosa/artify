@@ -102,6 +102,9 @@ export async function cardRenderInfo(
     cardLook: resolvedOf(t),
     slides,
     cta,
+    renderCreatedAt: new Date(r.createdAt).toISOString(),
+    cardTemplateCreatedAt: t.created_at,
+    cardTemplateUpdatedAt: t.updated_at,
   })
   return {
     template: r.template,

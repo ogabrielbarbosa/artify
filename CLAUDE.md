@@ -226,7 +226,9 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   acento ("Tweet", "CLÁSSICO"); no empate de nome, o template da company vence o do sistema. "Desatualizadas" (`renderStale` em `@repo/render/hash`, igual no core e no
   web): render com `template_id` compara com aquele template e fica desatualizado se
   o card mudar de template; render legado (sem `template_id`) compara com o
-  `template` + `style` gravados nele. `WEB_PUBLIC_URL` (api e MCP) monta o
+  `template` + `style` gravados nele e fica desatualizado se o template que o card
+  usa foi editado ou virou padrão depois do render (`updated_at` além do `created_at`
+  do template e do render; o "Meu visual" da migration, sem edição, não desatualiza). `WEB_PUBLIC_URL` (api e MCP) monta o
   `editor_url`.
 
 **Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são

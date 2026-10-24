@@ -363,6 +363,8 @@ export function CarouselEditor({
                 template={template}
                 {...(tpl ? { templateId: tpl.id } : {})}
                 templateExplicit={data.templateId !== null}
+                {...(tpl?.created_at ? { templateCreatedAt: tpl.created_at } : {})}
+                {...(tpl?.updated_at ? { templateUpdatedAt: tpl.updated_at } : {})}
                 onWarningClick={(n) => setSelected(slides[n - 1]?.id ?? null)}
                 api={renderApi}
               />

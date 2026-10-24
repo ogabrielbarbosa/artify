@@ -8,6 +8,7 @@ import {
   cardRenderInfo,
   createCarouselTemplate,
   setDefaultCarouselTemplate,
+  updateCarouselTemplate,
   renderCarousel,
   type ActionDeps,
   type JobsPort,
@@ -130,8 +131,28 @@ describe('cardRenderInfo', () => {
     const info = (cc: unknown) => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc, carouselTemplateId: null }))
     expect(await info(content)).toMatchObject({ template: 'classico', slide_count: 2, stale: false, warnings: [{ slide: 2, code: 'body_truncated' }] })
     expect((await info({ ...content, slides: slides(2, { body: 'Outro' }) }))!.stale).toBe(true)
+    // "Meu visual" da migration (criado depois do render, nunca editado): segue atualizado.
+    const [mv] = await adminSql<{ id: string }[]>`
+      insert into carousel_template (company_id, name, base, style, is_default)
+      values (${u.companyId}, 'Meu visual', 'classico', ${adminSql.json(style)}, true) returning id`
+    expect((await info(content))!.stale).toBe(false)
+    // Editar o "Meu visual" depois do render desatualiza.
+    await updateCarouselTemplate(deps(), ctxOf(u), mv!.id, { style: { ...style, accent: 'verde' } })
+    expect((await info(content))!.stale).toBe(true)
+  })
+
+  it('render legado: trocar o padrão da company depois do render desatualiza', async () => {
+    const u = await user()
+    const content = { slides: slides(1), cta: null, caption: null }
+    const c = await card(u, { content })
+    const style = { background: 'branco', accent: 'azul', font: 'inter' } as const
+    const hash = renderHash({ template: { base: 'classico', style, options: {} }, slides: content.slides, cta: null })
+    await adminSql`insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, origin)
+      values (${u.companyId}, ${c}, 'classico', ${adminSql.json(style)}, ${hash}, 1, 'web')`
+    const info = () => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content, carouselTemplateId: null }))
+    expect((await info())!.stale).toBe(false)
     const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Verde', style: { background: 'branco', accent: 'verde', font: 'inter' } })
     await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
-    expect((await info(content))!.stale).toBe(false)
+    expect((await info())!.stale).toBe(true)
   })
 })

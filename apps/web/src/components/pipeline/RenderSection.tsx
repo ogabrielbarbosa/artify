@@ -63,6 +63,8 @@ export function RenderSection({
   template,
   templateId,
   templateExplicit = false,
+  templateCreatedAt,
+  templateUpdatedAt,
   onWarningClick,
   api = renderApi,
 }: {
@@ -78,6 +80,9 @@ export function RenderSection({
   templateId?: string
   /** O card tem template escolhido (`carousel_template_id`), não o padrão. */
   templateExplicit?: boolean
+  /** Quando o template do card nasceu e mudou (ISO): render legado fica desatualizado se ele mudou depois. */
+  templateCreatedAt?: string
+  templateUpdatedAt?: string
   /** Clique no aviso de corte de um slide (1 = primeiro). */
   onWarningClick?: (slide: number) => void
   api?: RenderApi
@@ -123,6 +128,9 @@ export function RenderSection({
           cardLook: template,
           slides: content.slides,
           cta: content.cta,
+          renderCreatedAt: render.created_at,
+          ...(templateCreatedAt ? { cardTemplateCreatedAt: templateCreatedAt } : {}),
+          ...(templateUpdatedAt ? { cardTemplateUpdatedAt: templateUpdatedAt } : {}),
         })
       : false
 

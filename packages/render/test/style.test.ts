@@ -122,6 +122,18 @@ describe('renderStale (H)', () => {
     expect(renderStale({ ...base, contentHash: hashOf(look()), renderTemplateId: null, renderStored: stored, slides: [{ title: 'Outra', body: 'x' }] })).toBe(true)
   })
 
+  it('render legado: template do card (padrão) editado ou trocado depois do render desatualiza; sem edição, não', () => {
+    const stored = { base: 'classico' as const, style: { ...style } }
+    const r = { ...base, contentHash: hashOf(look()), renderTemplateId: null, renderStored: stored, renderCreatedAt: '2026-10-20T10:00:00Z' }
+    // "Meu visual" criado pela migration depois do render e nunca editado: atualizadas.
+    const migrated = { cardTemplateCreatedAt: '2026-10-25T00:00:00Z', cardTemplateUpdatedAt: '2026-10-25T00:00:00Z' }
+    expect(renderStale({ ...r, ...migrated })).toBe(false)
+    // Editado (ou virou padrão) depois do render: desatualizadas.
+    expect(renderStale({ ...r, cardTemplateCreatedAt: '2026-10-25T00:00:00Z', cardTemplateUpdatedAt: '2026-10-26T00:00:00Z' })).toBe(true)
+    // Editado antes do render: conta o gravado.
+    expect(renderStale({ ...r, cardTemplateCreatedAt: '2026-10-01T00:00:00Z', cardTemplateUpdatedAt: '2026-10-19T00:00:00Z' })).toBe(false)
+  })
+
   it('render legado e card com template escolhido depois: compara com o do card', () => {
     const stored = { base: 'classico' as const, style: { ...style } }
     expect(renderStale({ ...base, cardTemplateExplicit: true, contentHash: hashOf(look()), renderTemplateId: null, renderStored: stored })).toBe(true)
