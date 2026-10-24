@@ -208,7 +208,7 @@ describe('render pelo template do card', () => {
   it('render_carousel com outro template grava esse template no card', async () => {
     const u = await user()
     const id = await card(u)
-    const r = await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'Tweet' })
+    const r = await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'tweet' })
     expect(r.templateId).toBe(SYSTEM_TEMPLATE_IDS.tweet)
     const [c] = await adminSql`select carousel_template_id from pipeline_card where id = ${id}`
     expect(c!.carousel_template_id).toBe(SYSTEM_TEMPLATE_IDS.tweet)
@@ -225,7 +225,16 @@ describe('render pelo template do card', () => {
     const v = await user()
     const other = await card(v)
     expect((await renderCarousel(deps(), ctxOf(v), { cardId: other, template: 'tweet' })).templateId).toBe(SYSTEM_TEMPLATE_IDS.tweet)
-    expect((await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'Tweet' })).templateId).toBe(SYSTEM_TEMPLATE_IDS.tweet)
+    // Apelido sem caixa: "Tweet" e "TWEET" também são a base (e ficam com o da company).
+    expect((await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'Tweet' })).templateId).toBe(escuro.id)
+    expect((await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'CLÁSSICO' })).templateId).toBe(meu.id)
+  })
+
+  it('empate de nome: o template da company vence o do sistema', async () => {
+    const u = await user()
+    const mine = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Clássico', style: { background: 'preto', accent: 'rosa', font: 'lora' } })
+    const f = (ref: string) => withUser(sql, u.userId, (tx) => findTemplateRef(tx, u.companyId, ref))
+    expect((await f('clássico')).id).toBe(mine.id)
   })
 })
 

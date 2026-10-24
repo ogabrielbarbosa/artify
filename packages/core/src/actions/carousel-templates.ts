@@ -217,11 +217,11 @@ export async function resolveCardTemplate(tx: Tx, companyId: string, templateId:
 }
 
 /**
- * Acha pelo id, pelo nome exato (sem caixa) ou pelos apelidos `classico`/`tweet`.
- * O apelido é a **base**, não o template do sistema: para não perder as cores da
- * company sem querer, ele fica com (1) o template atual do card, se tiver essa base;
- * (2) o padrão da company, se tiver; (3) o template da company com essa base, se só
- * houver um; (4) senão, o do sistema. O nome exato ("Tweet") é sempre aquele template.
+ * Acha pelo id, pelos apelidos `classico`/`tweet` (sem caixa nem acento: "Tweet",
+ * "Clássico") ou pelo nome. O apelido é a **base**, não o template do sistema: para não
+ * perder as cores da company sem querer, ele fica com (1) o template atual do card, se
+ * tiver essa base; (2) o padrão da company, se tiver; (3) o template da company com essa
+ * base, se só houver um; (4) senão, o do sistema. Empate de nome: o da company vence.
  */
 export async function findTemplateRef(
   tx: Tx,
@@ -233,20 +233,26 @@ export async function findTemplateRef(
   const all = await visible(tx, companyId)
   const byId = all.find((t) => t.id === r)
   if (byId) return byId
-  if (r === 'classico' || r === 'tweet') {
-    const mine = all.filter((t) => !t.system && t.base === r)
+  const base = ALIASES[fold(r)]
+  if (base) {
+    const mine = all.filter((t) => !t.system && t.base === base)
     const def = all.find((t) => t.is_default)
     const hit =
-      (o.current?.base === r ? o.current : undefined) ??
-      (def?.base === r ? def : undefined) ??
+      (o.current?.base === base ? o.current : undefined) ??
+      (def?.base === base ? def : undefined) ??
       (mine.length === 1 ? mine[0] : undefined) ??
-      all.find((t) => t.id === SYSTEM_TEMPLATE_IDS[r])
+      all.find((t) => t.id === SYSTEM_TEMPLATE_IDS[base])
     if (hit) return hit
   }
-  const named = all.find((t) => t.name.toLowerCase() === r.toLowerCase())
+  // Nome sem caixa nem acento; empate entre o da company e o do sistema: vence o da company.
+  const named = all.filter((t) => fold(t.name) === fold(r)).sort((a, b) => Number(a.system) - Number(b.system))[0]
   if (!named) throw new ActionError('not_found', `template "${r}" não existe`, { options: all.map((t) => t.name) })
   return named
 }
+
+/** Minúsculas e sem acento: "Clássico", "CLASSICO" e "classico" são o mesmo apelido. */
+const fold = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const ALIASES: Record<string, CarouselTemplate> = { classico: 'classico', tweet: 'tweet' }
 
 /** Aplica um template ao card de slides (H): grava `carousel_template_id` e a atividade. */
 export async function applyCarouselTemplate(
