@@ -133,8 +133,11 @@ export async function insertAccountSnapshot(
   p: Profile,
   avatarPath: string | null,
   capturedAt: Date,
+  /** F — `official` quando os contadores vieram da API oficial. */
+  source: 'apify' | 'official' = 'apify',
 ): Promise<void> {
   await createServiceDb(sql).insert(schema.accountSnapshot).values({
+    source,
     companyId,
     accountId,
     capturedAt,

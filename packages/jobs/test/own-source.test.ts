@@ -4,9 +4,11 @@ import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { ownSourceFor } from '../src/connections/own-source.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
 import { syncAccount } from '../src/handlers/sync-account.js'
-import { endTestSql, fakeDeps, fakeInstagram, fixturePosts, FIXED_NOW } from './fakes.js'
+import { refreshProfile } from '../src/handlers/profile.js'
+import { reanalyzePost } from '../src/handlers/reanalyze-post.js'
+import { endTestSql, fakeDeps, fakeInstagram, fixturePosts, fixtureProfile, FIXED_NOW } from './fakes.js'
 import { callsTo, fakeConnections, fakeInstagramOfficial, fixtureIgMediaNamed, official, useTestKeys } from './fakes-official.js'
-import { created, insertAccount, newCompany, newJob, postsOf } from './helpers.js'
+import { created, getAccount, insertAccount, newCompany, newJob, postsOf } from './helpers.js'
 import { insertConnection } from './publish-helpers.js'
 
 // F — conta própria conectada: o oficial é a fonte, o Apify só enriquece. Meta e Apify nunca chamados.
@@ -163,6 +165,81 @@ describe('collectAccount pelo oficial', () => {
     await ingestAccount(depsWith(ig), { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
     const posts = await postsOf(u.companyId, accountId)
     expect(posts.every((p) => p.views === null)).toBe(true)
+  })
+})
+
+describe('refreshProfile pelo oficial', () => {
+  it('junta o oficial (seguidores, nome, foto) e o Apify (bio, link, categoria); snapshot official', async () => {
+    const { u, accountId } = await connected()
+    const apify = { ...fixtureProfile(), handle: 'ogabarbosa', followers: 1, displayName: 'Nome do Apify', bio: 'Bio do Apify', category: 'Criador' }
+    const deps = depsWith(fakeInstagramOfficial(), fakeInstagram({ profile: apify }))
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId })).toBe('ok')
+    const acc = await getAccount(accountId)
+    expect(acc!.displayName).toBe('Gabriel Barbosa')
+    expect(acc!.bio).toBe('Bio do Apify')
+    expect(acc!.category).toBe('Criador')
+    expect(acc!.avatarSourceId).toBe('p')
+    const [snap] = await adminSql<{ followers: number; source: string; bio: string }[]>`
+      select followers, source, bio from account_snapshot where account_id = ${accountId}`
+    expect(snap).toEqual({ followers: 12873, source: 'official', bio: 'Bio do Apify' })
+  })
+
+  it('Apify nulo com a conexão ativa não marca not_found', async () => {
+    const { u, accountId } = await connected()
+    const deps = depsWith(fakeInstagramOfficial(), fakeInstagram({ profile: null }))
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId })).toBe('ok')
+    const acc = await getAccount(accountId)
+    expect(acc!.status).toBe('active')
+    expect(acc!.displayName).toBe('Gabriel Barbosa')
+  })
+
+  it('@ novo no /me troca o handle antes do Apify; só a caixa diferente não troca', async () => {
+    const { u, accountId } = await connected()
+    const renamed = fakeInstagramOfficial({
+      getProfileStats: async () => ({ userId: '1', username: 'gabriel.novo', name: 'Gabriel', followers: 1, follows: 1, mediaCount: 1 }),
+    })
+    const deps = depsWith(renamed)
+    await refreshProfile(deps, { companyId: u.companyId, accountId })
+    expect(deps.instagram.calls.fetchProfile).toEqual(['gabriel.novo'])
+    expect((await getAccount(accountId))!.handle).toBe('gabriel.novo')
+
+    const b = await connected()
+    const upper = fakeInstagramOfficial({
+      getProfileStats: async () => ({ userId: '1', username: 'OGabarbosa', name: 'G', followers: 1, follows: 1, mediaCount: 1 }),
+    })
+    const deps2 = depsWith(upper)
+    await refreshProfile(deps2, { companyId: b.u.companyId, accountId: b.accountId })
+    expect((await getAccount(b.accountId))!.handle).toBe('ogabarbosa')
+  })
+
+  it('erro auth no oficial marca a conexão e segue pelo Apify', async () => {
+    const { u, accountId, connectionId } = await connected()
+    const ig = fakeInstagramOfficial({
+      getProfileStats: async () => {
+        throw instagramError(400, official('ig-error-190-463'))
+      },
+    })
+    const deps = depsWith(ig)
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId })).toBe('ok')
+    expect(await connStatus(connectionId)).toBe('expired')
+    const [snap] = await adminSql<{ source: string }[]>`select source from account_snapshot where account_id = ${accountId}`
+    expect(snap!.source).toBe('apify')
+  })
+})
+
+describe('reanalyzePost pelo oficial', () => {
+  it('post com ig_media_id busca a mídia pelo oficial, não pelo Apify', async () => {
+    const { u, accountId } = await connected()
+    await ingestAccount(depsWith(fakeInstagramOfficial({ listMedia: async () => page1() })), {
+      accountId, companyId: u.companyId, jobId: await newJob(u, accountId),
+    })
+    const reel = (await postsOf(u.companyId, accountId)).find((p) => p.externalId === 'DRa3ReelAaa')!
+    const ig = fakeInstagramOfficial({ getMedia: async () => page1()[0]! })
+    const deps = depsWith(ig)
+    await reanalyzePost(deps, { companyId: u.companyId, jobId: await newJob(u, accountId, 'reanalyze_post'), postId: reel.id })
+    expect(callsTo(ig, 'getMedia').map((c) => c.args[0])).toEqual(['17930000000000003'])
+    expect(deps.instagram.calls.fetchPost).toEqual([])
+    expect(deps.enqueued.find((e) => e.queue === 'analyze_post')!.data.media.videoUrl).toBe('https://scontent.cdninstagram.com/v3.mp4')
   })
 })
 

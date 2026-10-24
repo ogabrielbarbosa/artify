@@ -1,6 +1,8 @@
 import { and, eq, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema } from '@repo/db'
-import type { Profile } from '@repo/integrations'
+import { avatarSourceId, OfficialApiError, type Profile } from '@repo/integrations'
+import { ownSourceFor, type OwnSource } from '../connections/own-source.js'
+import { reportConnectionFailure } from '../connections/store.js'
 import type { JobDeps } from '../deps.js'
 import { insertAccountSnapshot } from '../store/posts.js'
 import { catalogProfile } from '../store/social-profiles.js'
@@ -50,12 +52,22 @@ export async function refreshProfile(
       platform: schema.account.platform,
       avatarPath: schema.account.avatarPath,
       avatarSourceId: schema.account.avatarSourceId,
+      kind: schema.account.kind,
+      externalId: schema.account.externalId,
     })
     .from(schema.account)
     .where(where)
   if (!account) return 'account_deleted'
 
-  const profile = await deps.platforms[account.platform].fetchProfile(account.handle)
+  // F — conta própria conectada: o oficial traz contadores, nome e foto; o Apify completa bio, link e catálogo.
+  const own = await ownSourceFor(deps, { id: a.accountId, ...account })
+  const official = own.kind === 'official' ? await officialProfileOf(deps, own, a.accountId) : null
+  if (official && official.username.toLowerCase() !== account.handle.toLowerCase()) {
+    account.handle = official.username.toLowerCase()
+    await db.update(schema.account).set({ handle: account.handle }).where(where)
+  }
+  const fromApify = official ? await apifyProfileSafely(deps, account.handle) : await deps.platforms[account.platform].fetchProfile(account.handle)
+  const profile = official ? mergeOfficial(official, fromApify, account) : fromApify
   if (!profile) {
     await db.update(schema.account).set({ status: 'not_found' }).where(where)
     return 'not_found'
@@ -64,11 +76,11 @@ export async function refreshProfile(
   const avatar = await resolveAvatar(deps, a, { path: account.avatarPath, sourceId: account.avatarSourceId }, profile)
 
   const capturedAt = deps.now()
-  await insertAccountSnapshot(deps.sql, a.companyId, a.accountId, profile, avatar.path, capturedAt)
+  await insertAccountSnapshot(deps.sql, a.companyId, a.accountId, profile, avatar.path, capturedAt, official ? 'official' : 'apify')
   await db
     .update(schema.account)
     .set({
-      externalId: profile.externalId,
+      externalId: profile.externalId || account.externalId,
       displayName: profile.displayName,
       bio: profile.bio,
       externalUrl: profile.externalUrl,
@@ -84,6 +96,8 @@ export async function refreshProfile(
     })
     .where(where)
   await nameCreatorFromProfile(db, a.accountId, account.handle, profile.displayName)
+  // Sem o Apify não há o id do catálogo (pk): o catálogo espera a próxima coleta.
+  if (official && !fromApify) return 'ok'
   await catalogSafely(deps, {
     accountId: a.accountId,
     platform: account.platform,
@@ -93,6 +107,72 @@ export async function refreshProfile(
     seenAt: capturedAt,
   })
   return 'ok'
+}
+
+type OfficialProfile = {
+  username: string
+  name: string | null
+  followers: number | null
+  follows: number | null
+  mediaCount: number | null
+  pictureUrl: string | null
+}
+
+/** Contadores, nome e foto pelo oficial; erro que não é transitório → null (Apify), marcando a conexão em auth/permissão. */
+async function officialProfileOf(
+  deps: JobDeps,
+  own: Extract<OwnSource, { kind: 'official' }>,
+  accountId: string,
+): Promise<OfficialProfile | null> {
+  try {
+    const stats = await own.ig.getProfileStats()
+    const me = await own.ig.me()
+    return {
+      username: stats.username || me.username,
+      name: stats.name ?? me.name,
+      followers: stats.followers,
+      follows: stats.follows,
+      mediaCount: stats.mediaCount,
+      pictureUrl: me.profilePictureUrl,
+    }
+  } catch (err) {
+    if (!(err instanceof OfficialApiError) || err.kind === 'transient') throw err
+    if (err.kind === 'auth' || err.kind === 'permission') await reportConnectionFailure(deps.sql, own.connectionId, err)
+    console.log(`perfil: conta ${accountId} volta ao Apify (${err.kind})`)
+    return null
+  }
+}
+
+/** Com a conexão ativa, o Apify só enriquece: falha ou nulo não derrubam a coleta. */
+async function apifyProfileSafely(deps: JobDeps, handle: string): Promise<Profile | null> {
+  try {
+    return await deps.platforms.instagram.fetchProfile(handle)
+  } catch (err) {
+    console.error(`perfil: enriquecimento do Apify de @${handle}:`, err instanceof Error ? err.message : err)
+    return null
+  }
+}
+
+/** O oficial vence nos campos que tem; o resto vem do Apify (ou do que a conta já guarda). */
+function mergeOfficial(o: OfficialProfile, apify: Profile | null, account: { handle: string; externalId: string | null }): Profile {
+  const avatarUrl = o.pictureUrl ?? apify?.avatarUrl ?? null
+  return {
+    handle: account.handle,
+    externalId: apify?.externalId ?? account.externalId ?? '',
+    displayName: o.name ?? apify?.displayName ?? null,
+    avatarUrl,
+    avatarSourceId: o.pictureUrl ? avatarSourceId(o.pictureUrl) : (apify?.avatarSourceId ?? null),
+    bio: apify?.bio ?? null,
+    externalUrl: apify?.externalUrl ?? null,
+    isVerified: apify?.isVerified ?? false,
+    isBusiness: true,
+    category: apify?.category ?? null,
+    followers: o.followers ?? apify?.followers ?? null,
+    following: o.follows ?? apify?.following ?? null,
+    postCount: o.mediaCount ?? apify?.postCount ?? null,
+    isPrivate: false,
+    platformData: { ...(apify?.platformData ?? {}), source: 'official' },
+  }
 }
 
 /**
