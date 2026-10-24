@@ -520,7 +520,7 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
 - Gravar fixtures reais do Instagram oficial (`/me`, `/me/media` com reel de áudio licenciado e
   carrossel) com a conta do Gabriel e conferir os campos (`biography` no `/me`, `caption`,
   `media_product_type`, `children`); as de `fixtures/official/ig-media-*.json` são sintéticas.
-- Deploy do web antes da api (o web novo funciona com a api antiga). Uma semana depois: tirar
+- Deploy de web e api feito em 2026-10-23. Em 2026-10-30: tirar
   `/conectar/redes/retorno` do web e `/conectar/redes` do `RETURN_TO` da api; redirects `permanent: true`.
 
 ### Pendente antes de produção (C2)
@@ -673,15 +673,11 @@ http://127.0.0.1:55323 ou o da nuvem),
 
 ### Pendente antes de produção (editor de carrossel, H1)
 
-- `supabase db push` da `20261025000300_editor_carrossel.sql` antes do merge (só soma; o backfill dos `id` de
-  slide desliga o trigger de `updated_at` da `pipeline_card` por um instante). Código antigo que regravar um
-  carrossel tira os `id`; o novo os recria na próxima escrita.
-- `WEB_PUBLIC_URL` no `[env]` do `fly.toml` (já no arquivo) e na Vercel do MCP (`https://autor-ai-umber.vercel.app`):
-  **sem ela o MCP de produção não sobe** (obrigatória com `NODE_ENV=production`). Configure antes do deploy.
+- Feito em 2026-10-23: `db push` da `20261025000100`, `0101` e `0300` na nuvem (backfill conferido: o
+  `carousel_style` virou o template "Meu visual", nenhum slide sem `id`); `WEB_PUBLIC_URL` na Vercel do MCP
+  (Production e Preview) e no `fly.toml` (**sem ela o MCP de produção não sobe**); deploy de web, mcp e api.
 - `pnpm --filter @repo/mcp test:bundle` (depois do `pnpm build`) confere que o pacote da função leva tudo o que
-  o MCP importa (rastreio do `@vercel/nft`, como a Vercel).
-- Conferir que a Vercel do MCP leva as TTF do `@repo/render/fit` (o `core` mede o texto no `set_carousel_slide`);
-  se o rastreio de arquivos não pegar, `includeFiles` no `vercel.json` do MCP.
+  o MCP importa, TTF do `@repo/render/fit` incluídas (rastreio do `@vercel/nft`, como a Vercel).
 - Teste manual: abrir `/carrosseis/<id>`, pedir no Claude.ai "faz o carrossel do card X" e ver os slides
   nascendo; depois "Gerar imagens".
 
