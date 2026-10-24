@@ -82,7 +82,10 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
+import ConexoesLayout from '../../src/app/(app)/conexoes/layout'
 import ConexoesPage from '../../src/app/(app)/conexoes/page'
+import ColetasPage from '../../src/app/(app)/conexoes/coletas/page'
+import InspiracaoPage from '../../src/app/(app)/conexoes/inspiracao/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
 
@@ -244,8 +247,13 @@ afterEach(() => {
 async function renderPage() {
   const user = userEvent.setup()
   render(
+    // F — as seções viraram abas-rota; o teste monta as três sob o layout de Conexões.
     <AppProviders>
-      <ConexoesPage />
+      <ConexoesLayout>
+        <ConexoesPage />
+        <InspiracaoPage />
+        <ColetasPage />
+      </ConexoesLayout>
     </AppProviders>,
   )
   await screen.findByRole('heading', { name: 'Conexões' })

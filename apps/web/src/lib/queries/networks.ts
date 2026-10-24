@@ -26,7 +26,7 @@ export type NetworkConnection = {
 export type Availability = { instagram: boolean; linkedin: boolean; media: boolean }
 export type OwnAccountLite = { id: string; platform: Platform; handle: string; display_name: string | null }
 /** Volta do OAuth: lista fechada na api. */
-export type ReturnTo = '/conectar/redes' | `/onboarding${'' | `?passo=${number}`}`
+export type ReturnTo = '/conexoes' | `/onboarding${'' | `?passo=${number}`}`
 
 export const networksKey = (companyId: string) => ['networks', companyId] as const
 
@@ -72,13 +72,13 @@ export function useNetworks(companyId: string) {
 export const NONCE_KEY = 'autorai_oauth_nonce'
 
 /** Caminhos de volta aceitos pela api (lista fechada). */
-export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(\/conectar\/redes|\/onboarding(\?passo=\d{1,2})?)$/.test(v)
+export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(\/conexoes|\/onboarding(\?passo=\d{1,2})?)$/.test(v)
 
 /**
  * Começa o OAuth: a api devolve a URL de autorização da rede e o nonce, que fica
  * no `sessionStorage` desta aba até a página de retorno concluir.
  */
-export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conectar/redes'): Promise<void> {
+export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conexoes'): Promise<void> {
   const { authorizeUrl, nonce } = await apiFetch<{ authorizeUrl: string; nonce: string }>(`/v1/connections/${platform}/start`, {
     method: 'POST',
     json: { returnTo },

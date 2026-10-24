@@ -19,7 +19,7 @@ describe('JobIndicator', () => {
   it('JobIndicator mostra "Coleta inicial @fulano — 12 de 50" e some sem jobs', () => {
     const { container, rerender } = render(<JobIndicator jobs={[job()]} />)
     expect(screen.getByText('Coleta inicial @fulano — 12 de 50')).toBeInTheDocument()
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/conexoes')
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/conexoes/coletas')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '12')
 
     rerender(<JobIndicator jobs={[]} />)

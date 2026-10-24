@@ -69,10 +69,10 @@ describe('OfficialMetrics', () => {
     expect(db.rpcCalls.find(([n]) => n === 'official_summary')![1]).toMatchObject({ p_account_id: 'a-ig' })
   })
 
-  it('sem conexão: convite com link para /conectar/redes', async () => {
+  it('sem conexão: convite com link para /conexoes', async () => {
     renderPanel()
     const link = await screen.findByRole('link', { name: /Conecte o Instagram para ver alcance, salvamentos e tempo assistido/ })
-    expect(link).toHaveAttribute('href', '/conectar/redes')
+    expect(link).toHaveAttribute('href', '/conexoes')
   })
 
   it('conexão sem o escopo de insights conta como sem conexão', async () => {

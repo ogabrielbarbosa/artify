@@ -40,7 +40,7 @@ export function NetworksPanel() {
     try {
       // O onboarding (B) manda `?returnTo=/onboarding?passo=7`: a volta do OAuth segue para lá.
       const back = params.get('returnTo')
-      await startConnection(platform, isReturnTo(back) ? back : '/conectar/redes')
+      await startConnection(platform, isReturnTo(back) ? back : '/conexoes')
     } catch (err) {
       setBusy(null)
       toast({

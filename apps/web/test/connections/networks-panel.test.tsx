@@ -57,6 +57,6 @@ describe('NetworksPanel', () => {
     nav.params = new URLSearchParams('returnTo=https://evil.example')
     render(<NetworksPanel />)
     await userEvent.click(screen.getByRole('button', { name: 'Conectar Instagram' }))
-    expect(start).toHaveBeenLastCalledWith('instagram', '/conectar/redes')
+    expect(start).toHaveBeenLastCalledWith('instagram', '/conexoes')
   })
 })

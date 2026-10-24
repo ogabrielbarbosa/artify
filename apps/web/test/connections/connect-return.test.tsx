@@ -22,7 +22,7 @@ beforeEach(() => {
 describe('ConnectReturn', () => {
   it('conclui com code, state e o nonce guardado; volta para o returnTo', async () => {
     sessionStorage.setItem(NONCE_KEY, 'nonce-1')
-    window.history.replaceState(null, '', '/conectar/redes/retorno?rede=instagram&code=abc&state=st')
+    window.history.replaceState(null, '', '/conexoes/retorno?rede=instagram&code=abc&state=st')
     nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
     // Antes de qualquer requisição o code e o state já saíram da barra de endereço.
     api.fetch.mockImplementation(async () => {
@@ -43,7 +43,7 @@ describe('ConnectReturn', () => {
     api.fetch.mockRejectedValue(new ApiError(400, 'state_invalid'))
     render(<ConnectReturn />)
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenCalledWith('/conectar/redes?rede=instagram&resultado=erro&motivo=state_invalid'),
+      expect(nav.replace).toHaveBeenCalledWith('/conexoes?rede=instagram&resultado=erro&motivo=state_invalid'),
     )
   })
 
@@ -51,7 +51,7 @@ describe('ConnectReturn', () => {
     nav.params = new URLSearchParams('rede=linkedin&error=access_denied&state=st')
     render(<ConnectReturn />)
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenCalledWith('/conectar/redes?rede=linkedin&resultado=erro&motivo=access_denied'),
+      expect(nav.replace).toHaveBeenCalledWith('/conexoes?rede=linkedin&resultado=erro&motivo=access_denied'),
     )
     expect(api.fetch).not.toHaveBeenCalled()
   })
@@ -72,7 +72,11 @@ describe('startConnection', () => {
 
 describe('página de retorno', () => {
   it('não manda Referer (o code vai na URL)', async () => {
-    const page = await import('../../src/app/(app)/conectar/redes/retorno/page')
+    const page = await import('../../src/app/(app)/conexoes/retorno/page')
     expect(page.metadata).toMatchObject({ referrer: 'no-referrer' })
+    // A antiga fica um ciclo (api antiga ainda manda para lá).
+    const old = await import('../../src/app/(app)/conectar/redes/retorno/page')
+    expect(old.metadata).toMatchObject({ referrer: 'no-referrer' })
+    expect(old.default).toBe(page.default)
   })
 })

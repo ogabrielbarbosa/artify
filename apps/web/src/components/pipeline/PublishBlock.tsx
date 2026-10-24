@@ -194,8 +194,8 @@ export function PublishBlock({
           {!canPublish && (
             <p className="text-caption text-text-secondary">
               O {net} não está conectado para publicar.{' '}
-              <Link href="/conectar/redes" className="underline underline-offset-2">
-                Conectar em Redes
+              <Link href="/conexoes" className="underline underline-offset-2">
+                Conectar em Minhas redes
               </Link>
             </p>
           )}

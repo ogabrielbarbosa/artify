@@ -35,21 +35,24 @@ beforeEach(() => {
 })
 
 describe('proxy', () => {
-  it('sem sessão no retorno do OAuth: o next não leva code nem state (volta para /conectar/redes)', async () => {
-    const res = await proxy(req('/conectar/redes/retorno?rede=instagram&code=SEGREDO&state=st'))
-    const to = new URL(res.headers.get('location')!)
-    expect(to.pathname).toBe('/login')
-    expect(to.searchParams.get('next')).toBe('/conectar/redes')
-    expect(res.headers.get('location')).not.toContain('SEGREDO')
-    expect(res.headers.get('referrer-policy')).toBe('no-referrer')
-  })
+  // F — a volta é /conexoes/retorno; a antiga segue valendo um ciclo.
+  for (const path of ['/conexoes/retorno', '/conectar/redes/retorno']) {
+    it(`sem sessão em ${path}: o next não leva code nem state (volta para /conexoes)`, async () => {
+      const res = await proxy(req(`${path}?rede=instagram&code=SEGREDO&state=st`))
+      const to = new URL(res.headers.get('location')!)
+      expect(to.pathname).toBe('/login')
+      expect(to.searchParams.get('next')).toBe('/conexoes')
+      expect(res.headers.get('location')).not.toContain('SEGREDO')
+      expect(res.headers.get('referrer-policy')).toBe('no-referrer')
+    })
 
-  it('com sessão no retorno do OAuth: Referrer-Policy no-referrer', async () => {
-    ssr.signedIn = true
-    const res = await proxy(req('/conectar/redes/retorno?rede=instagram&code=c&state=s'))
-    expect(res.headers.get('location')).toBeNull()
-    expect(res.headers.get('referrer-policy')).toBe('no-referrer')
-  })
+    it(`com sessão em ${path}: Referrer-Policy no-referrer`, async () => {
+      ssr.signedIn = true
+      const res = await proxy(req(`${path}?rede=instagram&code=c&state=s`))
+      expect(res.headers.get('location')).toBeNull()
+      expect(res.headers.get('referrer-policy')).toBe('no-referrer')
+    })
+  }
 
   it('sem sessão em rota do app → /login?next=', async () => {
     const res = await proxy(req('/pipeline?card=1'))

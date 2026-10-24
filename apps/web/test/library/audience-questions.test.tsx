@@ -163,7 +163,7 @@ describe('Perguntas do seu público', () => {
     await renderPage()
     const p = await panel()
     expect(await within(p).findByText('Conecte o Instagram para ler os comentários.')).toBeTruthy()
-    expect(within(p).getByRole('link', { name: 'Conectar o Instagram' }).getAttribute('href')).toBe('/conectar/redes')
+    expect(within(p).getByRole('link', { name: 'Conectar o Instagram' }).getAttribute('href')).toBe('/conexoes')
   })
 
   it('conectado sem o escopo pede para reconectar', async () => {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PROMPTS } from '@repo/core/mcp-prompts'
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/conectar',
+  usePathname: () => '/conexoes/assistente',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }))
 
@@ -82,7 +82,7 @@ vi.mock('../../src/lib/workspace', () => ({
   }),
 }))
 
-import ConectarPage from '../../src/app/(app)/conectar/page'
+import ConectarPage from '../../src/app/(app)/conexoes/assistente/page'
 import { ToastProvider } from '../../src/components/ui'
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
