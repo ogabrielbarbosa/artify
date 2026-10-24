@@ -40,7 +40,13 @@ export function CarouselList({ api = carouselEditorApi }: { api?: CarouselEditor
   const [dialog, setDialog] = useState<'blank' | 'from' | null>(null)
   const list = useQuery({ queryKey: ['carousel-list', companyId, platform, statuses], queryFn: () => api.list(companyId, { platform, statuses }), refetchInterval: 30_000 })
   const toggle = (s: CardStatus) =>
-    setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : STATUS.map((x) => x.value).filter((x) => x === s || cur.includes(x))))
+    setStatuses((cur) =>
+      cur.includes(s)
+        ? cur.length > 1
+          ? cur.filter((x) => x !== s)
+          : cur // o último fica: a busca nunca vai sem status
+        : STATUS.map((x) => x.value).filter((x) => x === s || cur.includes(x)),
+    )
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-5 pb-12 md:px-8">

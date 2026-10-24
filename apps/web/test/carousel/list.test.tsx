@@ -72,6 +72,16 @@ describe('CarouselList', () => {
     await waitFor(() => expect(api.list).toHaveBeenLastCalledWith('c-1', { platform: null, statuses: ['script', 'ready', 'published'] }))
   })
 
+  it('não deixa desmarcar o último status (a busca nunca vai vazia)', async () => {
+    const api = fakeApi()
+    render(<CarouselList api={api} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Roteiro' }))
+    await user.click(screen.getByRole('button', { name: 'Pronto' }))
+    expect(screen.getByRole('button', { name: 'Pronto' })).toHaveAttribute('aria-pressed', 'true')
+    for (const [, f] of (api.list as ReturnType<typeof vi.fn>).mock.calls) expect((f as { statuses: string[] }).statuses.length).toBeGreaterThan(0)
+  })
+
   it('Novo carrossel cria o card vazio e abre o editor', async () => {
     const api = fakeApi()
     render(<CarouselList api={api} />)
