@@ -12,13 +12,16 @@ const NO_BRAND: Brand = { displayName: '', handle: '', avatarPng: null, isVerifi
  * Monta a árvore de cada slide (sem satori) e os avisos por slide (1 = primeiro):
  * corte e caracteres removidos. É o miolo do desenho e da medida.
  */
-export function layoutSlides(input: Omit<RenderInput, 'brand'> & { brand?: Brand }): { els: El[]; warnings: SlideWarning[] } {
+export function layoutSlides(
+  input: Omit<RenderInput, 'brand'> & { brand?: Brand },
+  o: { emojiOk?: (g: string) => boolean } = {},
+): { els: El[]; warnings: SlideWarning[] } {
   const total = input.slides.length
   const els: El[] = []
   const warnings: SlideWarning[] = []
   const { base, style } = input.template
   const options = optionsOf(input.template.options)
-  const clean = (s: string) => stripUnsupported(normalizeText(s), style.font, hasEmoji)
+  const clean = (s: string) => stripUnsupported(normalizeText(s), style.font, o.emojiOk ?? hasEmoji)
   const cta = input.cta ? clean(input.cta) : null
 
   for (const [index, slide] of input.slides.entries()) {
@@ -46,5 +49,6 @@ export function layoutSlides(input: Omit<RenderInput, 'brand'> & { brand?: Brand
 
 /** Avisos de corte (sem `unsupported_chars`), sem desenhar: o que o `core` devolve na hora da tool. */
 export function fitSlides(input: Omit<RenderInput, 'brand'>): SlideWarning[] {
-  return layoutSlides(input).warnings.filter((w) => w.code !== 'unsupported_chars')
+  // Emoji conta como 1 em mesmo sem o SVG do Twemoji (o pacote do MCP na Vercel não leva o @twemoji/svg).
+  return layoutSlides(input, { emojiOk: () => true }).warnings.filter((w) => w.code !== 'unsupported_chars')
 }

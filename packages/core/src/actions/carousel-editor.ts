@@ -48,7 +48,14 @@ async function save(tx: Tx, ctx: RequestContext, card: CardRow, content: Record<
 /** Avisos de corte do card no template dele (posição 1 = primeiro slide). */
 async function fitOf(tx: Tx, ctx: RequestContext, card: CardRow, slides: Slides, cta: string | null) {
   const t = await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
-  return { warnings: fitSlides({ template: resolvedOf(t), slides, cta }), templateName: t.name }
+  // O aviso de corte é ajuda, nunca bloqueio: se a medida falhar (ex.: fonte fora do pacote), o slide salva sem aviso.
+  let warnings: SlideWarning[] = []
+  try {
+    warnings = fitSlides({ template: resolvedOf(t), slides, cta })
+  } catch (err) {
+    console.error('carrossel: medida do texto falhou', err)
+  }
+  return { warnings, templateName: t.name }
 }
 
 /**

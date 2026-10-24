@@ -80,6 +80,16 @@ describe('fitSlides', () => {
     expect(fitSlides(i)).toEqual([{ slide: 2, code: 'body_truncated' }])
   })
 
+  it('sem o Twemoji (pacote da Vercel), emoji ainda mede 1 em e conta para o corte', () => {
+    setSources({ font: nodeSources.font, emoji: () => null })
+    try {
+      const i = input({ slides: [{ title: 'Capa', body: 'x' }, { title: 'Meio', body: '🦄'.repeat(900) }], cta: null })
+      expect(fitSlides(i)).toEqual([{ slide: 2, code: 'body_truncated' }])
+    } finally {
+      setSources(nodeSources)
+    }
+  })
+
   it('não devolve unsupported_chars', () => {
     expect(fitSlides(input({ slides: [{ title: '漢字', body: 'x' }], cta: null }))).toEqual([])
   })
