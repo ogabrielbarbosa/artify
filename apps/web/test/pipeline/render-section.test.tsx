@@ -24,7 +24,7 @@ const SLIDES = [
   { title: 'Fim', body: 'z' },
 ]
 const content = { slides: SLIDES, cta: null }
-const hash = renderHash({ template: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, slides: SLIDES, cta: null })
+const hash = renderHash({ template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: SLIDES, cta: null })
 
 function fakeApi(state: Partial<CardRenderState> = {}) {
   const api: RenderApi = {

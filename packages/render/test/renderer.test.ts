@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createBrowserRenderer, type BrowserLoaders } from '../src/browser.js'
 import { fitSlides } from '../src/fit.js'
-import type { RenderInput } from '../src/hash.js'
+import type { CarouselStyle, CarouselTemplate, RenderInput } from '../src/hash.js'
 import { nodeSources } from '../src/node-sources.js'
 import { renderSlideSvgs } from '../src/render.js'
 import { setSources } from '../src/sources.js'
@@ -27,9 +27,9 @@ const loaders: BrowserLoaders = {
 }
 const browser = createBrowserRenderer(loaders)
 
-const input = (o: Partial<RenderInput> = {}): RenderInput => ({
-  template: 'classico',
-  style: { background: 'creme', accent: 'roxo', font: 'lora' },
+type In = Partial<Omit<RenderInput, 'template'>> & { base?: CarouselTemplate; style?: CarouselStyle }
+const input = ({ base = 'classico', style = { background: 'creme', accent: 'roxo', font: 'lora' }, ...o }: In = {}): RenderInput => ({
+  template: { base, style, options: {} },
   brand: { displayName: 'Gabriel Barbosa', handle: 'ogabarbosa', avatarPng: null, isVerified: true },
   slides: [
     { title: 'Ação, não é opção 🚀', body: 'ç ã õ é ü — **destaque** aqui' },
@@ -42,7 +42,7 @@ const input = (o: Partial<RenderInput> = {}): RenderInput => ({
 
 describe('createBrowserRenderer', () => {
   it.each(['classico', 'tweet'] as const)('desenha o mesmo SVG que a entrada Node (%s)', async (template) => {
-    const i = input({ template })
+    const i = input({ base: template })
     await browser.prepare(i)
     const viaBrowser = await browser.renderSlideSvgs(i)
     setSources(nodeSources)

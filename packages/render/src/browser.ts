@@ -30,7 +30,7 @@ export function createBrowserRenderer(o: BrowserLoaders) {
   setSources(mine)
 
   async function prepare(input: Omit<RenderInput, 'brand'>): Promise<void> {
-    const files = [...new Set([input.style.font, 'inter' as const].flatMap((k) => [FONTS[k].file400, FONTS[k].file700]))]
+    const files = [...new Set([input.template.style.font, 'inter' as const].flatMap((k) => [FONTS[k].file400, FONTS[k].file700]))]
     const texts = [...input.slides.flatMap((s) => [s.title, s.body]), input.cta ?? '']
     const names = [...new Set(texts.flatMap((t) => graphemes(t.normalize('NFC')).filter(isEmoji).flatMap(emojiNames)))]
     await Promise.all([

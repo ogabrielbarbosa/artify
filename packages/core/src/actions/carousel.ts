@@ -156,8 +156,7 @@ export async function cardRenderInfo(
   const style = await styleOf(tx, companyId)
   const { slides, cta } = slidesOf(card.content)
   const hash = renderHash({
-    template: r.template,
-    style: { background: style.background, accent: style.accent, font: style.font },
+    template: { base: r.template, style: { background: style.background, accent: style.accent, font: style.font }, options: {} },
     slides,
     cta,
   })

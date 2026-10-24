@@ -65,8 +65,7 @@ describe('renderCarousel', () => {
       origin: 'web',
       origin_detail: 'teste',
       content_hash: renderHash({
-        template: 'classico',
-        style: { background: 'branco', accent: 'azul', font: 'inter' },
+        template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} },
         slides: SLIDES,
         cta: 'Comenta PAID',
       }),

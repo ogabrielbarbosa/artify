@@ -1,4 +1,4 @@
-import type { Brand, RenderInput, SlideWarning } from './hash.js'
+import { optionsOf, type Brand, type RenderInput, type SlideWarning } from './hash.js'
 import { hasEmoji } from './emoji.js'
 import { classicoSlide } from './templates/classico.js'
 import type { El } from './templates/common.js'
@@ -16,7 +16,9 @@ export function layoutSlides(input: Omit<RenderInput, 'brand'> & { brand?: Brand
   const total = input.slides.length
   const els: El[] = []
   const warnings: SlideWarning[] = []
-  const clean = (s: string) => stripUnsupported(normalizeText(s), input.style.font, hasEmoji)
+  const { base, style } = input.template
+  const options = optionsOf(input.template.options)
+  const clean = (s: string) => stripUnsupported(normalizeText(s), style.font, hasEmoji)
   const cta = input.cta ? clean(input.cta) : null
 
   for (const [index, slide] of input.slides.entries()) {
@@ -29,10 +31,11 @@ export function layoutSlides(input: Omit<RenderInput, 'brand'> & { brand?: Brand
       title: title.text,
       body: body.text,
       cta: last && cta?.text ? cta.text : null,
-      style: input.style,
+      style,
+      options,
       brand: input.brand ?? NO_BRAND,
     }
-    const out = input.template === 'tweet' ? tweetSlide(ctx) : classicoSlide(ctx)
+    const out = base === 'tweet' ? tweetSlide(ctx) : classicoSlide(ctx)
     const codes = new Set(out.warnings)
     if (title.removed || body.removed || (last && cta?.removed)) codes.add('unsupported_chars')
     for (const code of codes) warnings.push({ slide: index + 1, code })

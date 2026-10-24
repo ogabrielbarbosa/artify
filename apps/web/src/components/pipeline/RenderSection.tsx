@@ -113,8 +113,7 @@ export function RenderSection({
   const stale =
     render && style
       ? renderHash({
-          template: render.template,
-          style: { background: style.background, accent: style.accent, font: style.font },
+          template: { base: render.template, style: { background: style.background, accent: style.accent, font: style.font }, options: {} },
           slides: content.slides,
           cta: content.cta,
         }) !== render.content_hash

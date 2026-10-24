@@ -18,7 +18,16 @@ export function tweetSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode[] 
       { text: s.title, weight: 700 },
       { text: body, weight: 400 },
     ],
-    { font: s.style.font, steps: STEPS, lineHeights: [1.3, 1.3], gap: 48, width: COL_W, height: BOX_H, maxLines: [4, Infinity] },
+    {
+      font: s.style.font,
+      steps: STEPS,
+      lineHeights: [1.3, 1.3],
+      gap: 48,
+      width: COL_W,
+      // Sem cabeçalho (foto 96 + margem 40), a caixa do texto cresce isso.
+      height: BOX_H + (s.options.show_brand ? 0 : 96 + 40),
+      maxLines: [4, Infinity],
+    },
   )
   if (ladder.truncated[0]) warnings.push('title_truncated')
   if (ladder.truncated[1]) warnings.push(s.cta ? 'cta_truncated' : 'body_truncated')
@@ -55,8 +64,10 @@ export function tweetSlide(s: SlideCtx): { el: El; warnings: SlideWarningCode[] 
       'div',
       { display: 'flex', width: W, height: H, background: p.bg, alignItems: 'center', justifyContent: 'center', fontFamily: p.family, position: 'relative' },
       [
-        el('div', { display: 'flex', flexDirection: 'column', width: COL_W }, [header, ...texts]),
-        el('div', { display: 'flex', position: 'absolute', bottom: 64, right: 80, fontSize: 26, color: p.muted }, `${s.index + 1}/${s.total}`),
+        el('div', { display: 'flex', flexDirection: 'column', width: COL_W }, s.options.show_brand ? [header, ...texts] : texts),
+        ...(s.options.show_counter
+          ? [el('div', { display: 'flex', position: 'absolute', bottom: 64, right: 80, fontSize: 26, color: p.muted }, `${s.index + 1}/${s.total}`)]
+          : []),
       ],
     ),
     warnings,

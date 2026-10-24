@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ACCENTS, BACKGROUNDS, FONTS, renderHash } from '../src/hash.js'
+import {
+  ACCENTS,
+  BACKGROUNDS,
+  DEFAULT_STYLE,
+  FIT_HINTS,
+  FONTS,
+  parseTemplateOptions,
+  renderHash,
+  SYSTEM_TEMPLATE_IDS,
+  type TemplateOptions,
+} from '../src/hash.js'
 import { contrastRatio } from '../src/style.js'
 
 describe('listas fechadas', () => {
@@ -32,27 +42,66 @@ describe('listas fechadas', () => {
 })
 
 describe('renderHash', () => {
+  const style = { background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const }
   const base = {
-    template: 'classico' as const,
-    style: { background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const },
+    template: { base: 'classico' as const, style, options: {} },
     slides: [{ title: 'Ação', body: 'Texto' }],
     cta: 'Comenta PAID',
   }
   it('estável, 16 hex, insensível à ordem das chaves e a NFC/NFD', () => {
     const h = renderHash(base)
     expect(h).toMatch(/^[0-9a-f]{16}$/)
-    expect(renderHash({ cta: base.cta, slides: base.slides, style: { font: 'inter', accent: 'azul', background: 'branco' }, template: 'classico' })).toBe(h)
+    expect(
+      renderHash({ cta: base.cta, slides: base.slides, template: { options: {}, style: { font: 'inter', accent: 'azul', background: 'branco' }, base: 'classico' } }),
+    ).toBe(h)
     expect(renderHash({ ...base, slides: [{ title: 'Ação'.normalize('NFD'), body: 'Texto' }] })).toBe(h)
   })
-  it('muda com slide, cta, template e cada campo do visual', () => {
+  it('muda com slide, cta, base e cada campo do visual', () => {
     const h = renderHash(base)
+    const t = (o: object) => ({ ...base, template: { ...base.template, ...o } })
     expect(renderHash({ ...base, slides: [{ title: 'Ação!', body: 'Texto' }] })).not.toBe(h)
     expect(renderHash({ ...base, cta: null })).not.toBe(h)
-    expect(renderHash({ ...base, template: 'tweet' })).not.toBe(h)
-    expect(renderHash({ ...base, style: { ...base.style, background: 'preto' } })).not.toBe(h)
-    expect(renderHash({ ...base, style: { ...base.style, accent: 'verde' } })).not.toBe(h)
-    expect(renderHash({ ...base, style: { ...base.style, font: 'lora' } })).not.toBe(h)
+    expect(renderHash(t({ base: 'tweet' }))).not.toBe(h)
+    expect(renderHash(t({ style: { ...style, background: 'preto' } }))).not.toBe(h)
+    expect(renderHash(t({ style: { ...style, accent: 'verde' } }))).not.toBe(h)
+    expect(renderHash(t({ style: { ...style, font: 'lora' } }))).not.toBe(h)
   })
+  it('igual ao hash de antes das opções (render antigo não fica desatualizado)', () => {
+    // Valores calculados com a versão do E2 (template + style soltos).
+    expect(renderHash({ template: { base: 'classico', style: DEFAULT_STYLE, options: {} }, slides: [{ title: 'Capa', body: 'x' }], cta: null })).toBe('7f1d0205b43031c3')
+    expect(
+      renderHash({ template: { base: 'tweet', style: { background: 'preto', accent: 'rosa', font: 'lora' }, options: {} }, slides: [{ title: 'A', body: 'b' }], cta: 'Comenta' }),
+    ).toBe('d86ed146d55284cb')
+  })
+  it('opção no padrão não muda o hash; fora do padrão muda; id do slide não entra', () => {
+    const h = renderHash(base)
+    const o = (options: TemplateOptions) => renderHash({ ...base, template: { ...base.template, options } })
+    expect(o({ show_brand: true, show_counter: true, cover_hint: 'Arrasta →', number_style: 'numero' })).toBe(h)
+    expect(o({ show_counter: false })).not.toBe(h)
+    expect(o({ cover_hint: '' })).not.toBe(h)
+    expect(renderHash({ ...base, slides: [{ id: 's_abc12345', title: 'Ação', body: 'Texto' }] })).toBe(h)
+  })
+})
+
+describe('parseTemplateOptions', () => {
+  it('descarta chave desconhecida e valida tipos', () => {
+    expect(parseTemplateOptions({ foo: 1 })).toEqual({})
+    expect(parseTemplateOptions({ show_brand: false, cover_hint: '' })).toEqual({ show_brand: false, cover_hint: '' })
+    expect(() => parseTemplateOptions({ cover_hint: 'x'.repeat(21) })).toThrow('options.cover_hint')
+    expect(() => parseTemplateOptions({ show_counter: 'sim' })).toThrow('options.show_counter')
+    expect(() => parseTemplateOptions({ number_style: 'romano' })).toThrow('options.number_style')
+    expect(parseTemplateOptions(null)).toEqual({})
+  })
+})
+
+describe('constantes de H', () => {
+  it('ids dos templates do sistema e limites que cabem', () => {
+    expect(SYSTEM_TEMPLATE_IDS).toEqual({ classico: '00000000-0000-4000-8000-000000000001', tweet: '00000000-0000-4000-8000-000000000002' })
+    expect(FIT_HINTS).toEqual({ classico: { title: 60, body: 280 }, tweet: { title: 60, body: 400 } })
+  })
+})
+
+describe('arquivo hash', () => {
   it('src/hash.ts não importa nada (o web e o core usam)', () => {
     const src = readFileSync(new URL('../src/hash.ts', import.meta.url), 'utf8')
     expect(src).not.toMatch(/^\s*import\s/m)

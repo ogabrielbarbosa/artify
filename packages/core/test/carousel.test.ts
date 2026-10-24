@@ -138,7 +138,7 @@ describe('cardRenderInfo', () => {
     const u = await user()
     const content = { slides: slides(2), cta: 'Comenta', caption: null }
     const c = await card(u, { content })
-    const hash = renderHash({ template: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, slides: content.slides, cta: 'Comenta' })
+    const hash = renderHash({ template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: content.slides, cta: 'Comenta' })
     await adminSql`
       insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
       values (${u.companyId}, ${c}, 'classico', '{}'::jsonb, ${hash}, 2, ${adminSql.json([{ slide: 2, code: 'body_truncated' }])}, 'web')`

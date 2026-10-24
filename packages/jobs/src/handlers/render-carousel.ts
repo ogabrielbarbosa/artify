@@ -65,7 +65,7 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
   // satori/sharp só carregam aqui: o MCP na Vercel importa `@repo/jobs` só
   // para enfileirar e não leva o `hb.wasm` do harfbuzz no pacote da função.
   const { renderSlideSvgs, svgToJpeg, jpegsToPdf } = await import('@repo/render')
-  const { svgs, warnings } = await renderSlideSvgs({ template, style, brand, slides, cta })
+  const { svgs, warnings } = await renderSlideSvgs({ template: { base: template, style, options: {} }, brand, slides, cta })
 
   const renderId = randomUUID()
   const base = `${companyId}/${cardId}/render-${renderId}`
@@ -120,7 +120,7 @@ export async function renderCarousel(deps: JobDeps, data: RenderCarouselData): P
         insert into public.carousel_render (id, company_id, card_id, job_id, template, style, content_hash, slide_count,
           slide_paths, warnings, origin, origin_detail, created_by)
         values (${renderId}, ${companyId}, ${cardId}, ${jobId}, ${template}, ${JSON.stringify(style)}::jsonb,
-          ${renderHash({ template, style, slides, cta })}, ${slides.length}, ${`{${images.map((i) => `"${i.path}"`).join(',')}}`}::text[],
+          ${renderHash({ template: { base: template, style, options: {} }, slides, cta })}, ${slides.length}, ${`{${images.map((i) => `"${i.path}"`).join(',')}}`}::text[],
           ${JSON.stringify(warnings)}::jsonb, ${origin}, ${originDetail}, ${createdBy})`
       const rows =
         kind === 'carousel'

@@ -81,8 +81,7 @@ export function carouselRoutes(
       )
       const raw = acc?.avatarPath && o.readAvatar ? await o.readAvatar(acc.avatarPath).catch(() => null) : null
       const { svgs } = await renderSlideSvgs({
-        template,
-        style,
+        template: { base: template, style, options: {} },
         brand: {
           displayName: acc?.displayName?.trim() || acc?.handle || 'Seu nome',
           handle: acc?.handle ?? 'seu.perfil',

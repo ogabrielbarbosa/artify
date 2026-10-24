@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Brand, RenderInput } from '../src/hash.js'
+import type { Brand, CarouselStyle, CarouselTemplate, RenderInput, TemplateOptions } from '../src/hash.js'
 import { renderSlideSvgs } from '../src/render.js'
 
 let photo: Uint8Array
@@ -17,9 +17,9 @@ const brand = (o: Partial<Brand> = {}): Brand => ({
   isVerified: false,
   ...o,
 })
-const input = (o: Partial<RenderInput> = {}): RenderInput => ({
-  template: 'classico',
-  style: { background: 'branco', accent: 'azul', font: 'inter' },
+type In = Partial<Omit<RenderInput, 'template'>> & { base?: CarouselTemplate; style?: CarouselStyle; options?: TemplateOptions }
+const input = ({ base = 'classico', style = { background: 'branco', accent: 'azul', font: 'inter' }, options = {}, ...o }: In = {}): RenderInput => ({
+  template: { base, style, options },
   brand: brand(),
   slides: [{ title: 'Pare de usar o ChatGPT assim', body: 'O jeito certo em 3 passos.' }],
   cta: null,
@@ -110,12 +110,12 @@ describe('renderSlideSvgs — clássico', () => {
 describe('renderSlideSvgs — tweet', () => {
   it('claro sem verificado, escuro com verificado, CTA como último parágrafo', async () => {
     const light = await renderSlideSvgs(
-      input({ template: 'tweet', slides: [{ title: 'A IA não vai te substituir', body: 'Quem usa IA vai.' }] }),
+      input({ base: 'tweet', slides: [{ title: 'A IA não vai te substituir', body: 'Quem usa IA vai.' }] }),
     )
     await snap('tweet-claro', light.svgs[0]!)
     const dark = await renderSlideSvgs(
       input({
-        template: 'tweet',
+        base: 'tweet',
         style: { background: 'preto', accent: 'verde', font: 'lora' },
         brand: brand({ isVerified: true }),
         slides: [
@@ -128,5 +128,33 @@ describe('renderSlideSvgs — tweet', () => {
     await snap('tweet-escuro-verificado', dark.svgs[1]!)
     expect(dark.svgs[1]).toContain('#0B0B0C')
     expect(light.svgs[0]!.length).not.toBe(dark.svgs[1]!.length)
+  })
+})
+
+describe('renderSlideSvgs — opções do template', () => {
+  const three = {
+    slides: [
+      { title: 'Capa do carrossel', body: 'Subtítulo' },
+      { title: 'Passo 1', body: 'Faça isso.' },
+      { title: 'Fim', body: 'É isso.' },
+    ],
+  }
+  it('sem cabeçalho (clássico e tweet)', async () => {
+    const c = await renderSlideSvgs(input({ ...three, options: { show_brand: false } }))
+    await snap('classico-sem-cabecalho', c.svgs[1]!)
+    const t = await renderSlideSvgs(input({ ...three, base: 'tweet', options: { show_brand: false } }))
+    await snap('tweet-sem-cabecalho', t.svgs[1]!)
+    const withBrand = await renderSlideSvgs(input(three))
+    expect(c.svgs[1]).not.toBe(withBrand.svgs[1])
+  })
+  it('sem contador e sem número; capa sem a dica', async () => {
+    const r = await renderSlideSvgs(input({ ...three, options: { show_counter: false, number_style: 'nenhum', cover_hint: '' } }))
+    await snap('classico-sem-contador-e-numero', r.svgs[1]!)
+    await snap('classico-capa-sem-dica', r.svgs[0]!)
+  })
+  it('opções no padrão desenham igual a sem opções', async () => {
+    const a = await renderSlideSvgs(input(three))
+    const b = await renderSlideSvgs(input({ ...three, options: { show_brand: true, show_counter: true, cover_hint: 'Arrasta →', number_style: 'numero' } }))
+    expect(b.svgs).toEqual(a.svgs)
   })
 })

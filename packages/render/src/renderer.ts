@@ -6,7 +6,7 @@ import { layoutSlides } from './layout-slides.js'
 import { H, W } from './templates/common.js'
 
 function fontsFor(input: RenderInput) {
-  const f = input.style.font
+  const f = input.template.style.font
   const list = [
     { name: FONTS[f].family, data: fontBuffer(f, 400), weight: 400 as const, style: 'normal' as const },
     { name: FONTS[f].family, data: fontBuffer(f, 700), weight: 700 as const, style: 'normal' as const },

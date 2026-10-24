@@ -59,7 +59,7 @@ describe('render_carousel', () => {
   it('get_pipeline_card mostra o render e os avisos', async () => {
     const u = await user()
     const c = await card(u)
-    const hash = renderHash({ template: 'tweet', style: { background: 'branco', accent: 'azul', font: 'inter' }, slides: SLIDES, cta: null })
+    const hash = renderHash({ template: { base: 'tweet', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: SLIDES, cta: null })
     await adminSql`
       insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
       values (${u.companyId}, ${c}, 'tweet', '{}'::jsonb, ${hash}, 3, ${adminSql.json([{ slide: 3, code: 'body_truncated' }])}, 'web')`
