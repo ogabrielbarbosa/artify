@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { RenderSection } from '@/components/pipeline/RenderSection'
 import { Alert, Badge, Button, ConfirmDialog, EmptyState, PlatformIcon, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, useToast } from '@/components/ui'
+import { ApiError } from '@/lib/api'
 import { LABELS } from '@/lib/labels'
 import { renderApi as defaultRenderApi, type RenderApi } from '@/lib/queries/carousel'
 import {
@@ -90,7 +91,6 @@ export function CarouselEditor({
     void api.patchCarousel(companyId, id, {}).then(() => qc.invalidateQueries({ queryKey: key }))
   }, [card.data?.missingIds]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   const data = card.data
   const slides: EditorSlide[] = (data?.slides ?? []).map((s) => ({ ...s, ...drafts[s.id] }))
@@ -135,12 +135,61 @@ export function CarouselEditor({
             next.delete(slideId)
             return next
           })
-        } catch {
-          fail()
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404) {
+            // O slide sumiu (ex.: o assistente regravou todos os slides com ids novos): o rascunho não tem onde cair.
+            dropDraft(slideId)
+            await refresh()
+            toast({
+              title: 'Os slides mudaram enquanto você editava',
+              description: 'Recarreguei os slides; confira o que você estava escrevendo.',
+              tone: 'info',
+            })
+          } else fail()
         }
       }, SAVE_MS),
     )
   }
+
+  function dropDraft(slideId: string) {
+    setDrafts((cur) => {
+      const next = { ...cur }
+      delete next[slideId]
+      return next
+    })
+  }
+
+  // Sair da página (fechar a aba, trocar de rota) antes dos 600 ms não perde o que foi digitado.
+  const metaRef = useRef(meta)
+  useEffect(() => {
+    metaRef.current = meta
+  }, [meta])
+  const flushRef = useRef<() => void>(() => {})
+  function flush() {
+    for (const [slideId, t] of timers.current) {
+      clearTimeout(t)
+      const draft = draftsRef.current[slideId]
+      if (draft) void api.patchSlide(companyId, id, slideId, draft, { keepalive: true }).catch(() => {})
+    }
+    timers.current.clear()
+    for (const [field, t] of metaTimers.current) {
+      clearTimeout(t)
+      const v = metaRef.current[field]
+      if (v !== undefined) void api.patchCarousel(companyId, id, { [field]: v || null }, { keepalive: true }).catch(() => {})
+    }
+    metaTimers.current.clear()
+  }
+  useEffect(() => {
+    flushRef.current = flush
+  })
+  useEffect(() => {
+    const onHide = () => flushRef.current()
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      flushRef.current()
+    }
+  }, [])
 
   function takeRemote(slideId: string) {
     const t = timers.current.get(slideId)

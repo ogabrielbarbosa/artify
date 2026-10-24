@@ -143,12 +143,20 @@ export type CarouselEditorApi = {
   createBlank(companyId: string, a: { platform: PlatformName; title: string }): Promise<{ cardId: string }>
   createFrom(companyId: string, sourceCardId: string): Promise<{ cardId: string }>
   addSlide(companyId: string, cardId: string, body: { title?: string; body?: string; position?: number }): Promise<SlideSaved>
-  patchSlide(companyId: string, cardId: string, slideId: string, body: { title?: string; body?: string; position?: number }): Promise<SlideSaved>
+  /** `keepalive`: o envio sobrevive a sair da página (flush do rascunho no `pagehide`). */
+  patchSlide(
+    companyId: string,
+    cardId: string,
+    slideId: string,
+    body: { title?: string; body?: string; position?: number },
+    opts?: { keepalive?: boolean },
+  ): Promise<SlideSaved>
   removeSlide(companyId: string, cardId: string, slideId: string): Promise<{ total: number }>
   patchCarousel(
     companyId: string,
     cardId: string,
     body: { cta?: string | null; caption?: string | null; order?: string[]; templateId?: string },
+    opts?: { keepalive?: boolean },
   ): Promise<unknown>
   createTemplate(companyId: string, body: { name: string; base?: CarouselTemplate; style?: CarouselStyle; options?: TemplateOptions; fromTemplateId?: string }): Promise<{ template: TemplateRow }>
   updateTemplate(companyId: string, id: string, patch: Partial<{ name: string; base: CarouselTemplate; style: CarouselStyle; options: TemplateOptions }>): Promise<{ template: TemplateRow }>
@@ -334,11 +342,12 @@ export const carouselEditorApi: CarouselEditorApi = {
   createFrom: (companyId, sourceCardId) =>
     apiFetch<{ cardId: string }>(`/v1/pipeline/${enc(sourceCardId)}/carousel-from`, { method: 'POST', companyId, json: {} }),
   addSlide: (companyId, cardId, body) => apiFetch(`/v1/pipeline/${enc(cardId)}/slides`, { method: 'POST', companyId, json: body }),
-  patchSlide: (companyId, cardId, slideId, body) =>
-    apiFetch(`/v1/pipeline/${enc(cardId)}/slides/${enc(slideId)}`, { method: 'PATCH', companyId, json: body }),
+  patchSlide: (companyId, cardId, slideId, body, opts) =>
+    apiFetch(`/v1/pipeline/${enc(cardId)}/slides/${enc(slideId)}`, { method: 'PATCH', companyId, json: body, ...(opts?.keepalive ? { keepalive: true } : {}) }),
   removeSlide: (companyId, cardId, slideId) =>
     apiFetch(`/v1/pipeline/${enc(cardId)}/slides/${enc(slideId)}`, { method: 'DELETE', companyId }),
-  patchCarousel: (companyId, cardId, body) => apiFetch(`/v1/pipeline/${enc(cardId)}/carousel`, { method: 'PATCH', companyId, json: body }),
+  patchCarousel: (companyId, cardId, body, opts) =>
+    apiFetch(`/v1/pipeline/${enc(cardId)}/carousel`, { method: 'PATCH', companyId, json: body, ...(opts?.keepalive ? { keepalive: true } : {}) }),
   createTemplate: (companyId, body) => apiFetch('/v1/carousel-templates', { method: 'POST', companyId, json: body }),
   updateTemplate: (companyId, id, patch) => apiFetch(`/v1/carousel-templates/${enc(id)}`, { method: 'PATCH', companyId, json: patch }),
   async countTemplateCards(companyId, id) {

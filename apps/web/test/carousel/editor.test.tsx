@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { CarouselEditor } from '../../src/components/carousel/CarouselEditor'
 import { ToastProvider } from '../../src/components/ui'
+import { ApiError } from '../../src/lib/api'
 import type { RenderApi } from '../../src/lib/queries/carousel'
 import type { ActivityRow, CarouselEditorApi, EditorCard, TemplateRow } from '../../src/lib/queries/carousel-editor'
 import type { PreviewRenderer } from '../../src/lib/render/preview'
@@ -174,6 +175,32 @@ describe('CarouselEditor', () => {
     s.setCard(baseCard({ cta: 'Comenta CLAUDE', caption: 'Leg' }))
     s.emit({ action: 'meta_set', fields: ['cta'] })
     await waitFor(() => expect(screen.getByLabelText('CTA')).toHaveValue('Comenta CLAUDE'))
+  })
+
+  it('sair da página antes dos 600 ms manda o rascunho na hora (desmontar e pagehide)', async () => {
+    const s = setup()
+    const { unmount } = render(<CarouselEditor id="k-1" api={s.api} renderer={s.renderer} renderApi={s.renderApi} />)
+    await screen.findByRole('list', { name: 'Slides' })
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Texto do slide 1'), '!')
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    expect(s.api.patchSlide).toHaveBeenCalledWith('c-1', 'k-1', 's_aaaaaaaa', { body: 'x!' }, { keepalive: true })
+    await user.type(screen.getByLabelText('Título do slide 1'), '?')
+    unmount()
+    expect(s.api.patchSlide).toHaveBeenLastCalledWith('c-1', 'k-1', 's_aaaaaaaa', { body: 'x!', title: 'Capa?' }, { keepalive: true })
+  })
+
+  it('slide que sumiu (404, os ids mudaram): recarrega o card e avisa', async () => {
+    const s = setup()
+    ;(s.api.patchSlide as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError(404, 'not_found', 'slide_id'))
+    render(<CarouselEditor id="k-1" api={s.api} renderer={s.renderer} renderApi={s.renderApi} />)
+    await screen.findByRole('list', { name: 'Slides' })
+    const loads = (s.api.loadCard as ReturnType<typeof vi.fn>).mock.calls.length
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Texto do slide 1'), '!')
+    expect(await screen.findByText('Os slides mudaram enquanto você editava', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect((s.api.loadCard as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(loads)
+    expect(screen.getByLabelText('Texto do slide 1')).toHaveValue('x')
   })
 
   it('card com publicação agendada fica só leitura', async () => {
