@@ -18,7 +18,7 @@ import type { AppEnv } from '../app.js'
 import { invalidBody, readBody } from '../http.js'
 import { createPreviewLimiter } from '../preview-rate.js'
 
-const RenderBody = z.object({ template: z.enum(['classico', 'tweet']).optional(), replace: z.boolean().optional() })
+const RenderBody = z.object({ template: z.string().min(1).optional(), replace: z.boolean().optional() })
 // Validação fina (listas fechadas) no core.
 const StyleBody = z.record(z.string(), z.unknown())
 

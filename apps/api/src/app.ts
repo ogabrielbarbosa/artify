@@ -20,6 +20,7 @@ import { publishingRoutes } from './routes/publishing.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 import { audienceRoutes } from './routes/audience.js'
 import { carouselRoutes } from './routes/carousel.js'
+import { carouselEditorRoutes } from './routes/carousel-editor.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
@@ -82,6 +83,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', creatorRoutes(actions))
   app.route('/v1', pipelineRoutes(actions))
+  app.route('/v1', carouselEditorRoutes(actions))
   app.route('/v1', postRoutes(actions))
   app.route('/v1', researchRoutes(actions))
   app.route('/v1', workspaceRoutes(actions))
