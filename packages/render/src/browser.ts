@@ -1,7 +1,7 @@
 import { emojiNames } from './emoji.js'
 import { FONTS, type RenderInput } from './hash.js'
 import { fitSlides } from './layout-slides.js'
-import { renderSlideSvgs } from './renderer.js'
+import { renderSlideSvgs, renderSlideSvgsAt } from './renderer.js'
 import { setSources } from './sources.js'
 import { graphemes, isEmoji } from './text.js'
 
@@ -16,6 +16,8 @@ export type BrowserLoaders = {
  * de desenhar, `prepare` baixa as TTF do visual (mais a Inter de reserva) e os
  * emoji do texto; depois o desenho é síncrono como no Node.
  */
+export type BrowserRenderer = ReturnType<typeof createBrowserRenderer>
+
 export function createBrowserRenderer(o: BrowserLoaders) {
   const fonts = new Map<string, ArrayBuffer>()
   const emoji = new Map<string, Uint8Array | null>()
@@ -42,6 +44,7 @@ export function createBrowserRenderer(o: BrowserLoaders) {
   return {
     prepare,
     renderSlideSvgs: (input: RenderInput) => (setSources(mine), renderSlideSvgs(input)),
+    renderSlideSvgsAt: (input: RenderInput, indices: number[]) => (setSources(mine), renderSlideSvgsAt(input, indices)),
     fitSlides: (input: Omit<RenderInput, 'brand'>) => (setSources(mine), fitSlides(input)),
   }
 }

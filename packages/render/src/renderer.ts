@@ -26,18 +26,34 @@ function fontsFor(input: RenderInput) {
  * caracteres removidos. Fontes e emoji vêm de `sources` (Node ou navegador).
  */
 export async function renderSlideSvgs(input: RenderInput): Promise<{ svgs: string[]; warnings: SlideWarning[] }> {
+  const { svgs, warnings } = await renderSlideSvgsAt(
+    input,
+    input.slides.map((_, i) => i),
+  )
+  return { svgs: input.slides.map((_, i) => svgs[i]!), warnings }
+}
+
+/**
+ * Só os slides pedidos (índice a partir de 0), cada um na posição real (capa,
+ * contador, CTA no último): a prévia do editor redesenha só o que mudou. Os
+ * avisos são de todos os slides (a medida é barata; o satori não).
+ */
+export async function renderSlideSvgsAt(
+  input: RenderInput,
+  indices: number[],
+): Promise<{ svgs: Record<number, string>; warnings: SlideWarning[] }> {
   const fonts = fontsFor(input)
   const { els, warnings } = layoutSlides(input)
-  const svgs: string[] = []
-  for (const el of els) {
-    svgs.push(
-      await satori(el as never, {
-        width: W,
-        height: H,
-        fonts,
-        loadAdditionalAsset: async (code, segment) => (code === 'emoji' ? (emojiSvg(segment) ?? '') : []),
-      }),
-    )
+  const svgs: Record<number, string> = {}
+  for (const i of indices) {
+    const el = els[i]
+    if (!el) continue
+    svgs[i] = await satori(el as never, {
+      width: W,
+      height: H,
+      fonts,
+      loadAdditionalAsset: async (code, segment) => (code === 'emoji' ? (emojiSvg(segment) ?? '') : []),
+    })
   }
   return { svgs, warnings }
 }

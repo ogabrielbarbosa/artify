@@ -6,7 +6,7 @@ import { createBrowserRenderer, type BrowserLoaders } from '../src/browser.js'
 import { fitSlides } from '../src/fit.js'
 import type { CarouselStyle, CarouselTemplate, RenderInput } from '../src/hash.js'
 import { nodeSources } from '../src/node-sources.js'
-import { renderSlideSvgs } from '../src/render.js'
+import { renderSlideSvgs, renderSlideSvgsAt } from '../src/render.js'
 import { setSources } from '../src/sources.js'
 
 const FONT_DIR = new URL('../fonts/', import.meta.url)
@@ -55,6 +55,20 @@ describe('createBrowserRenderer', () => {
     fetched.length = 0
     await createBrowserRenderer(loaders).prepare(input({ style: { background: 'preto', accent: 'azul', font: 'montserrat' } }))
     expect(new Set(fetched)).toEqual(new Set(['montserrat-400.ttf', 'montserrat-700.ttf', 'inter-400.ttf', 'inter-700.ttf']))
+  })
+})
+
+describe('renderSlideSvgsAt', () => {
+  it('desenha só os índices pedidos, igual ao render inteiro naquela posição', async () => {
+    const i = input()
+    setSources(nodeSources)
+    const all = await renderSlideSvgs(i)
+    const some = await renderSlideSvgsAt(i, [2])
+    expect(Object.keys(some.svgs)).toEqual(['2'])
+    expect(some.svgs[2]).toBe(all.svgs[2])
+    expect(some.warnings).toEqual(all.warnings)
+    await browser.prepare(i)
+    expect((await browser.renderSlideSvgsAt(i, [0])).svgs[0]).toBe(all.svgs[0])
   })
 })
 

@@ -2,6 +2,14 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // H — prévia do carrossel no navegador: o satori puxa o harfbuzzjs, que no navegador precisa de um
+  // `fs` vazio e do `hb.wasm` servido por nós (src/lib/render/harfbuzz-browser.js).
+  turbopack: {
+    resolveAlias: {
+      fs: { browser: './src/lib/render/empty.js' },
+      harfbuzzjs: { browser: './src/lib/render/harfbuzz-browser.js' },
+    },
+  },
   // O build checa só o app (src): testes e e2e importam pacotes do workspace (`@repo/db`)
   // que não existem no build da Vercel. O `pnpm typecheck` segue no tsconfig.json completo.
   typescript: { tsconfigPath: 'tsconfig.build.json' },

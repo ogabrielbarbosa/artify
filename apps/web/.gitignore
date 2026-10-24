@@ -3,3 +3,5 @@ next-env.d.ts
 *.tsbuildinfo
 playwright-report
 test-results
+# H — fontes e hb.wasm da prévia do carrossel (scripts/copy-render-assets.mjs)
+public/render/
