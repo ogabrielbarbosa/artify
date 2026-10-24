@@ -52,6 +52,7 @@ export type ActivityRow = {
   fields: string[]
   origin: 'web' | 'mcp' | 'automation' | 'api'
   origin_detail: string | null
+  created_by: string | null
   created_at: string
 }
 export type RenderState = 'none' | 'fresh' | 'stale'
@@ -251,7 +252,7 @@ export const carouselEditorApi: CarouselEditorApi = {
   async loadActivity(companyId, cardId) {
     const { data, error } = await getSupabaseBrowser()
       .from('card_activity')
-      .select('id, action, slide_id, fields, origin, origin_detail, created_at')
+      .select('id, action, slide_id, fields, origin, origin_detail, created_by, created_at')
       .eq('company_id', companyId)
       .eq('card_id', cardId)
       .order('created_at', { ascending: false })
