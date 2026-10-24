@@ -30,8 +30,20 @@ const officialHolds = (column: string, otherwise: string) =>
  */
 export async function upsertPosts(
   sql: Sql,
-  a: { companyId: string; accountId: string; platform: Platform; jobId: string; posts: Post[]; capturedAt: Date },
+  a: {
+    companyId: string
+    accountId: string
+    platform: Platform
+    jobId: string
+    posts: Post[]
+    capturedAt: Date
+    /** F — `official`: os números vieram da API oficial (vencem o oficial anterior e marcam `official_metrics_at`). */
+    source?: 'apify' | 'official'
+  },
 ): Promise<{ postId: string; isNew: boolean; post: Post }[]> {
+  const official = a.source === 'official'
+  // Oficial: o número novo vale (nulo mantém o anterior); Apify: a regra de C2 (oficial recente segura).
+  const metric = (column: string) => (official ? dsql.raw(keepKnownSql(column)) : officialHolds(column, keepKnownSql(column)))
   // O mesmo shortCode duas vezes no lote (ex.: fixado repetido) quebraria o ON CONFLICT.
   const byExternal = new Map(a.posts.map((p) => [p.externalId, p]))
   const posts = [...byExternal.values()]
@@ -59,6 +71,7 @@ export async function upsertPosts(
           comments: p.comments,
           shares: p.shares,
           metricsUpdatedAt: a.capturedAt,
+          ...(official ? { officialMetricsAt: a.capturedAt } : {}),
           firstJobId: a.jobId,
         })),
       )
@@ -72,12 +85,14 @@ export async function upsertPosts(
           postedAt: excluded('posted_at'),
           durationSeconds: excluded('duration_seconds'),
           isPinned: excluded('is_pinned'),
-          platformData: excluded('platform_data'),
-          views: officialHolds('views', keepKnownSql('views')),
-          likes: officialHolds('likes', keepKnownSql('likes')),
-          comments: officialHolds('comments', keepKnownSql('comments')),
-          shares: officialHolds('shares', keepKnownSql('shares')),
-          metricsUpdatedAt: officialHolds('metrics_updated_at', 'excluded.metrics_updated_at'),
+          // Oficial soma ao que o Apify já tinha gravado (não apaga chaves antigas).
+          platformData: official ? dsql.raw('post.platform_data || excluded.platform_data') : excluded('platform_data'),
+          views: metric('views'),
+          likes: metric('likes'),
+          comments: metric('comments'),
+          shares: metric('shares'),
+          metricsUpdatedAt: official ? excluded('metrics_updated_at') : officialHolds('metrics_updated_at', 'excluded.metrics_updated_at'),
+          ...(official ? { officialMetricsAt: excluded('official_metrics_at') } : {}),
         },
       })
       .returning({
@@ -101,6 +116,7 @@ export async function upsertPosts(
         likes: post.likes,
         comments: post.comments,
         shares: post.shares,
+        ...(official ? { source: 'official' as const } : {}),
       })),
     )
     // D: post da conta própria publicado pelo autor.ai (LinkedIn) se liga ao card pelo texto e pela hora.

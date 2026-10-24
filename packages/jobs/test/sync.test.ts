@@ -6,7 +6,8 @@ import { INGEST_POST_LIMIT, SYNC_WINDOW_DAYS } from '../src/config.js'
 import { dailyProfiles, dailySync } from '../src/handlers/daily.js'
 import { ingestAccount } from '../src/handlers/ingest-account.js'
 import { syncAccount } from '../src/handlers/sync-account.js'
-import { endTestSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts } from './fakes.js'
+import { upsertPosts } from '../src/store/posts.js'
+import { endTestSql, FIXED_NOW, fakeDeps, fakeInstagram, fixturePosts, testSql } from './fakes.js'
 import { created, db, getAccount, getJob, insertAccount, newCompany, newJob, postsOf, snapshotsOf } from './helpers.js'
 
 afterAll(async () => {
@@ -201,5 +202,54 @@ describe('dailyProfiles', () => {
     const mine = deps.enqueued.filter((c) => c.data.companyId === u.companyId)
     expect(mine).toHaveLength(3)
     for (const c of mine) expect(c.queue).toBe('sync_profile')
+  })
+})
+
+describe('upsertPosts com source official (F)', () => {
+  async function seeded() {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const jobId = await newJob(u, accountId)
+    const base = { ...fixturePosts()[0]!, externalId: `FSRC${Date.now().toString(36)}`, views: 100, likes: 10 }
+    await upsertPosts(testSql(), { companyId: u.companyId, accountId, platform: 'instagram', jobId, posts: [base], capturedAt: FIXED_NOW })
+    const [post] = (await postsOf(u.companyId, accountId)).filter((p) => p.externalId === base.externalId)
+    return { u, accountId, jobId, base, postId: post!.id }
+  }
+
+  it('grava snapshot official, official_metrics_at e vence um oficial recente', async () => {
+    const { u, accountId, jobId, base, postId } = await seeded()
+    const recent = new Date(FIXED_NOW.getTime() + DAY - 3600_000)
+    await adminSql`update post set official_metrics_at = ${recent}, platform_data = '{"a":1}'::jsonb where id = ${postId}`
+    const at = new Date(FIXED_NOW.getTime() + DAY)
+    await upsertPosts(testSql(), {
+      companyId: u.companyId,
+      accountId,
+      platform: 'instagram',
+      jobId,
+      posts: [{ ...base, views: 900, likes: null, platformData: { source: 'official', ig_media_id: 'm1' } }],
+      capturedAt: at,
+      source: 'official',
+    })
+    const [row] = await adminSql<{ views: number; likes: number; official_metrics_at: Date; platform_data: any }[]>`
+      select views, likes, official_metrics_at, platform_data from post where id = ${postId}`
+    expect(row!.views).toBe(900)
+    expect(row!.likes).toBe(10)
+    expect(row!.official_metrics_at).toEqual(at)
+    expect(row!.platform_data).toEqual({ a: 1, source: 'official', ig_media_id: 'm1' })
+    const snaps = await adminSql<{ source: string; views: number }[]>`
+      select source, views from post_snapshot where post_id = ${postId} and captured_at = ${at}`
+    expect(snaps).toEqual([{ source: 'official', views: 900 }])
+  })
+
+  it('post novo pelo oficial já nasce com official_metrics_at', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const jobId = await newJob(u, accountId)
+    const p = { ...fixturePosts()[0]!, externalId: `FNEW${Date.now().toString(36)}` }
+    const [r] = await upsertPosts(testSql(), {
+      companyId: u.companyId, accountId, platform: 'instagram', jobId, posts: [p], capturedAt: FIXED_NOW, source: 'official',
+    })
+    const [row] = await adminSql<{ official_metrics_at: Date }[]>`select official_metrics_at from post where id = ${r!.postId}`
+    expect(row!.official_metrics_at).toEqual(FIXED_NOW)
   })
 })
