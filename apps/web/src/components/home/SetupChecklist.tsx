@@ -50,13 +50,13 @@ export function SetupChecklist() {
 
   const items: Item[] = [
     { label: 'Perfil de negócio', href: '/configuracoes#meu-negocio', done: isBusinessProfileFilled(profile.data) },
-    { label: 'Assistente conectado', href: '/onboarding?passo=8', done: assistant.data?.state === 'connected' },
+    { label: 'Assistente conectado', href: '/conexoes/assistente', done: assistant.data?.state === 'connected' },
   ]
   const n = networks.data
   if (n?.state === 'ready')
     items.push({
       label: 'Redes conectadas',
-      href: '/onboarding?passo=7',
+      href: '/conexoes',
       done: n.instagram === 'active' || n.linkedin === 'active',
     })
   if (items.every((i) => i.done)) return null

@@ -35,6 +35,11 @@ const Profile = z.object({
   status: accountStatus,
   last_synced_at: z.string().nullable(),
   experience: z.array(Experience).optional().describe('Só no LinkedIn: experiências do perfil, da mais recente à mais antiga.'),
+  source: z
+    .enum(['official', 'apify'])
+    .describe(
+      'De onde vêm os posts e números: `official` = Instagram conectado pela API oficial (alcance, salvamentos, comentários); `apify` = coleta pública pelo @ (modo limitado; no LinkedIn é sempre assim).',
+    ),
 })
 
 const Person = z.object({ creator_id: z.string(), display_name: z.string() })
@@ -122,10 +127,10 @@ export const WorkspaceOutput = z.object({
         username: z.string().nullable(),
         can_publish: z.boolean().describe('Pode agendar e publicar por `schedule_publication`/`publish_now`.'),
         expires_at: z.string().nullable(),
-        expiring_soon: z.boolean().describe('Vence em menos de 7 dias: peça para reconectar em Conectar → Redes.'),
+        expiring_soon: z.boolean().describe('Vence em menos de 7 dias: peça para reconectar em Conexões → Minhas redes.'),
       }),
     )
-    .describe('Redes conectadas pela API oficial (publicação). Sem a rede aqui, peça para conectar em Conectar → Redes no app.'),
+    .describe('Redes conectadas pela API oficial (publicação). Sem a rede aqui, peça para conectar em Conexões → Minhas redes no app.'),
 })
 export type Workspace = z.infer<typeof WorkspaceOutput>
 
@@ -259,16 +264,22 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       limit ${STALE_ITEMS_MAX}`)
     // D: conexões oficiais (view sem segredo).
     const connectionRows = (await tx.execute(dsql`
-      select platform, status, username, can_publish, expires_at, expiring_soon
+      select platform, account_id, status, scopes, username, can_publish, expires_at, expiring_soon
       from public.platform_connection_public where company_id = ${cid} order by platform`)) as unknown as {
       platform: 'instagram' | 'linkedin'
+      account_id: string
       status: string
+      scopes: string[]
       username: string | null
       can_publish: boolean
       expires_at: string | Date | null
       expiring_soon: boolean
     }[]
 
+    // F — a mesma regra do `ownSourceFor` dos jobs: Instagram, conexão ativa e o escopo básico.
+    const officialSource = (accountId: string, platform: string) =>
+      platform === 'instagram' &&
+      connectionRows.some((c) => c.account_id === accountId && c.status === 'active' && c.scopes.includes('instagram_business_basic'))
     const accountRefOf = (a: (typeof accounts)[number]) => ({ id: a.id, platform: a.platform, handle: a.handle, status: a.status })
     const ownPerson = creators.find((c) => c.kind === 'own')
     const me = ownPerson
@@ -292,6 +303,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
                 status: a.status,
                 last_synced_at: toSaoPauloIso(a.lastSyncedAt),
                 ...(experience ? { experience } : {}),
+                source: officialSource(a.id, a.platform) ? ('official' as const) : ('apify' as const),
               }
             }),
         }
@@ -411,7 +423,7 @@ export function summarizeWorkspace(w: Workspace): string {
       ? `Redes conectadas para publicar: ${w.connections
           .map((c) => `${NETWORK_PT[c.platform]} (${c.can_publish ? 'publica' : c.status === 'active' ? 'sem permissão de publicar' : c.status}${c.expiring_soon ? ', vence em breve' : ''})`)
           .join(', ')}.`
-      : 'Nenhuma rede conectada para publicar (Conectar → Redes no app).',
+      : 'Nenhuma rede conectada para publicar (Conexões → Minhas redes no app).',
   )
   lines.push(`Playbooks (chame \`get_playbook\`): ${w.playbooks.map((x) => x.name).join(', ')}`)
   return lines.join('\n')

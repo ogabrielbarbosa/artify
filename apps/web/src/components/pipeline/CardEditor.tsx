@@ -473,7 +473,7 @@ function EditorBody({
               <DropdownMenuItem icon={Repeat2} onSelect={() => setAdaptOpen(true)}>
                 Adaptar para outra rede
               </DropdownMenuItem>
-              <DropdownMenuItem icon={Sparkles} onSelect={() => router.push('/conectar')}>
+              <DropdownMenuItem icon={Sparkles} onSelect={() => router.push('/conexoes/assistente')}>
                 Conectar assistente
               </DropdownMenuItem>
               <DropdownMenuSeparator />

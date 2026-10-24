@@ -9,7 +9,6 @@ import {
   Plug,
   Settings,
   Shield,
-  Sparkles,
   SquareKanban,
   UserRound,
 } from 'lucide-react'
@@ -60,31 +59,10 @@ export function SidebarLink({ item, pathname, onNavigate }: { item: NavItem; pat
   )
 }
 
-/** CTA "Conectar assistente" → `/conectar`: H40, borda e fundo da marca, texto lime. */
-export function ConnectAssistantLink({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
-  const active = isActivePath(pathname, '/conectar')
-  return (
-    <Link
-      href="/conectar"
-      onClick={onNavigate}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex h-10 w-full items-center gap-2.5 rounded-sm border border-brand-border px-2.5 text-body font-medium text-outlier-viral transition-colors',
-        'outline-none focus-visible:outline-2 focus-visible:outline-ring',
-        active ? 'bg-brand/14' : 'bg-brand/6 hover:bg-brand/10',
-      )}
-    >
-      <Sparkles aria-hidden className="size-4 shrink-0" />
-      <span className="flex-1 truncate">Conectar assistente</span>
-    </Link>
-  )
-}
-
-/** Navegação do rodapé: Conectar assistente, Configurações e Admin (só superadmin). */
+/** Navegação do rodapé: Configurações e Admin (só superadmin). O assistente fica em Conexões → Assistente (F). */
 export function FooterNav({ ws, pathname, onNavigate }: { ws: Workspace; pathname: string; onNavigate?: () => void }) {
   return (
     <>
-      <ConnectAssistantLink pathname={pathname} onNavigate={onNavigate} />
       <SidebarLink item={{ href: '/configuracoes', label: 'Configurações', icon: Settings }} pathname={pathname} onNavigate={onNavigate} />
       {ws.isPlatformAdmin && (
         <SidebarLink item={{ href: '/admin', label: 'Admin', icon: Shield }} pathname={pathname} onNavigate={onNavigate} />

@@ -26,8 +26,10 @@ export type OAuthPayload = {
   n: string
   /** origem do web para a volta */
   r: string
-  /** caminho de volta (`/conectar/redes` ou `/onboarding[?passo=N]`), validado pela api */
+  /** caminho de volta (`/conexoes` ou `/onboarding[?passo=N]`), validado pela api */
   t: string
+  /** F — handle do LinkedIn informado no `start` (a conta própria nasce no `complete`); opcional */
+  h?: string
   /** expira em (epoch s) */
   exp: number
 }
@@ -76,7 +78,7 @@ function valid(token: string, platform: Platform, now: Date): OAuthPayload | nul
 
 /** Novo `state` para a URL de autorização e o `nonce` que só o web que pediu recebe. */
 export function signConnectionState(
-  a: Pick<OAuthPayload, 'p' | 'c' | 'u' | 'r' | 't'>,
+  a: Pick<OAuthPayload, 'p' | 'c' | 'u' | 'r' | 't' | 'h'>,
   now: Date,
 ): { state: string; nonce: string } {
   const nonce = randomBytes(16).toString('base64url')

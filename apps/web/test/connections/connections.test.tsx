@@ -82,7 +82,10 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
+import ConexoesLayout from '../../src/app/(app)/conexoes/layout'
 import ConexoesPage from '../../src/app/(app)/conexoes/page'
+import ColetasPage from '../../src/app/(app)/conexoes/coletas/page'
+import InspiracaoPage from '../../src/app/(app)/conexoes/inspiracao/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
 
@@ -244,8 +247,13 @@ afterEach(() => {
 async function renderPage() {
   const user = userEvent.setup()
   render(
+    // F — as seções viraram abas-rota; o teste monta as três sob o layout de Conexões.
     <AppProviders>
-      <ConexoesPage />
+      <ConexoesLayout>
+        <ConexoesPage />
+        <InspiracaoPage />
+        <ColetasPage />
+      </ConexoesLayout>
     </AppProviders>,
   )
   await screen.findByRole('heading', { name: 'Conexões' })
@@ -875,15 +883,16 @@ describe('Conexões por pessoa', () => {
     expect(await screen.findByRole('article', { name: 'Juliana Smile' })).toBeInTheDocument()
   })
 
-  it('Minha conta: sem LinkedIn mostra "Conectar LinkedIn"; own_exists mostra o texto da api', async () => {
+  // F — sem as chaves do OAuth (este ambiente), o cartão do LinkedIn mostra direto o modo limitado.
+  it('Minha conta: sem LinkedIn e sem OAuth, o cartão mostra o campo do link; own_exists mostra o texto da api', async () => {
     db.account.push(account('clinicasorriso', 'own', { creator_id: 'p-own' }))
     const user = await renderPage()
 
     const section = await screen.findByRole('region', { name: 'Minha conta' })
-    await user.click(await within(section).findByRole('button', { name: 'Conectar LinkedIn' }))
+    const card = await within(section).findByRole('region', { name: 'LinkedIn' })
     failOwnExists = true
-    await user.type(within(section).getByLabelText('Link do seu LinkedIn'), 'linkedin.com/in/ana')
-    await user.click(within(section).getByRole('button', { name: 'Conectar' }))
+    await user.type(within(card).getByLabelText('Link do seu LinkedIn'), 'linkedin.com/in/ana')
+    await user.click(within(card).getByRole('button', { name: 'Acompanhar' }))
 
     expect(await within(section).findByText('já existe uma conta própria no LinkedIn; remova-a antes')).toBeInTheDocument()
     expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: 'linkedin.com/in/ana', kind: 'own', creatorId: 'p-own' })

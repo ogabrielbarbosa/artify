@@ -30,8 +30,24 @@ const officialHolds = (column: string, otherwise: string) =>
  */
 export async function upsertPosts(
   sql: Sql,
-  a: { companyId: string; accountId: string; platform: Platform; jobId: string; posts: Post[]; capturedAt: Date },
+  a: {
+    companyId: string
+    accountId: string
+    platform: Platform
+    jobId: string
+    posts: Post[]
+    capturedAt: Date
+    /**
+     * F — `official_basic`: lista de mídias da conta conectada (sem os insights completos). Os números
+     * dela valem (nulo mantém o anterior), mas o snapshot não é `official` nem renova
+     * `official_metrics_at`: isso é só do `official_insights` (C2), que senão pularia o post no dia.
+     */
+    source?: 'apify' | 'official_basic'
+  },
 ): Promise<{ postId: string; isNew: boolean; post: Post }[]> {
+  const official = a.source === 'official_basic'
+  // Oficial: o número novo vale (nulo mantém o anterior); Apify: a regra de C2 (oficial recente segura).
+  const metric = (column: string) => (official ? dsql.raw(keepKnownSql(column)) : officialHolds(column, keepKnownSql(column)))
   // O mesmo shortCode duas vezes no lote (ex.: fixado repetido) quebraria o ON CONFLICT.
   const byExternal = new Map(a.posts.map((p) => [p.externalId, p]))
   const posts = [...byExternal.values()]
@@ -70,14 +86,18 @@ export async function upsertPosts(
           thumbnailUrl: excluded('thumbnail_url'),
           caption: excluded('caption'),
           postedAt: excluded('posted_at'),
-          durationSeconds: excluded('duration_seconds'),
-          isPinned: excluded('is_pinned'),
-          platformData: excluded('platform_data'),
-          views: officialHolds('views', keepKnownSql('views')),
-          likes: officialHolds('likes', keepKnownSql('likes')),
-          comments: officialHolds('comments', keepKnownSql('comments')),
-          shares: officialHolds('shares', keepKnownSql('shares')),
-          metricsUpdatedAt: officialHolds('metrics_updated_at', 'excluded.metrics_updated_at'),
+          // F — o oficial não sabe a duração nem se o post está fixado: não apaga o que o Apify trouxe.
+          durationSeconds: official ? dsql.raw(keepKnownSql('duration_seconds')) : excluded('duration_seconds'),
+          // Limitação aceita: com a conta conectada o Apify não coleta mais a lista, então `is_pinned`
+          // congela no último valor que ele trouxe (fixar/desafixar depois não aparece).
+          isPinned: official ? dsql.raw('post.is_pinned') : excluded('is_pinned'),
+          // Merge de jsonb nas duas fontes: o oficial guarda `ig_media_id`, o Apify as chaves dele; nenhuma apaga a outra.
+          platformData: dsql.raw('post.platform_data || excluded.platform_data'),
+          views: metric('views'),
+          likes: metric('likes'),
+          comments: metric('comments'),
+          shares: metric('shares'),
+          metricsUpdatedAt: official ? excluded('metrics_updated_at') : officialHolds('metrics_updated_at', 'excluded.metrics_updated_at'),
         },
       })
       .returning({
@@ -101,6 +121,7 @@ export async function upsertPosts(
         likes: post.likes,
         comments: post.comments,
         shares: post.shares,
+        ...(official ? { source: 'official_basic' as const } : {}),
       })),
     )
     // D: post da conta própria publicado pelo autor.ai (LinkedIn) se liga ao card pelo texto e pela hora.
@@ -117,8 +138,11 @@ export async function insertAccountSnapshot(
   p: Profile,
   avatarPath: string | null,
   capturedAt: Date,
+  /** F — `official` quando os contadores vieram da API oficial. */
+  source: 'apify' | 'official' = 'apify',
 ): Promise<void> {
   await createServiceDb(sql).insert(schema.accountSnapshot).values({
+    source,
     companyId,
     accountId,
     capturedAt,

@@ -84,6 +84,8 @@ const json = (status: number, body: unknown) =>
   })
 
 let ownAccount: { id: string; handle: string; status: string } | null = null
+/** F — `/v1/connections/availability`: sem ela (404) os cartões caem no modo limitado. */
+let oauthAvailable = false
 let seq = 0
 
 function accountRow(handle: string, kind: string): Row {
@@ -105,7 +107,7 @@ function accountRow(handle: string, kind: string): Row {
     created_at: new Date(2026, 9, 15, 10, seq).toISOString(),
     last_synced_at: null,
     snapshots: [],
-    jobs: [{ id: `j-${seq}`, kind: 'ingest_account', status: 'queued', progress: 0, total: null, error: null, created_at: '' }],
+    jobs: [{ id: `j-${seq}`, kind: 'ingest_account', status: 'queued', progress: 0, total: null, error: null, created_at: new Date(2026, 9, 15, 10, seq).toISOString() }],
     posts: [{ count: 0 }],
   }
 }
@@ -126,6 +128,10 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
       ownAccount,
     })
   }
+  if (route === 'GET /v1/connections/availability' && oauthAvailable)
+    return json(200, { instagram: true, linkedin: true, media: false })
+  if (route === 'POST /v1/connections/instagram/start')
+    return json(201, { authorizeUrl: 'https://www.instagram.com/oauth/authorize?state=x', nonce: 'n-1' })
   if (route === 'PATCH /v1/company') return json(200, { company: { id: 'c-1', name: 'Clínica Sorriso', niche: body.niche } })
   if (route === 'POST /v1/accounts') {
     const raw = String(body.input).trim()
@@ -157,6 +163,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
   ownAccount = null
+  oauthAvailable = false
   seq = 0
   db.account = []
   db.filters = []
@@ -183,8 +190,16 @@ async function renderOnboarding() {
   return user
 }
 
+/** F — modo limitado de uma rede no passo 1: o campo do cartão e "Acompanhar". */
+async function follow(user: ReturnType<typeof userEvent.setup>, network: 'Instagram' | 'LinkedIn', value: string) {
+  const card = await screen.findByRole('region', { name: network })
+  await user.type(within(card).getByLabelText(network === 'Instagram' ? '@ do seu Instagram' : 'Link do seu LinkedIn'), value)
+  await user.click(within(card).getByRole('button', { name: 'Acompanhar' }))
+}
+
 async function passStep1(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('@ do seu Instagram'), '@clinicasorriso')
+  await follow(user, 'Instagram', '@clinicasorriso')
+  await screen.findByRole('button', { name: '@clinicasorriso' })
   await user.click(screen.getByRole('button', { name: 'Continuar' }))
   await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 }
@@ -192,7 +207,8 @@ async function passStep1(user: ReturnType<typeof userEvent.setup>) {
 describe('Onboarding', () => {
   it('passo 1 avança só com o LinkedIn (sem Instagram)', async () => {
     const user = await renderOnboarding()
-    await user.type(screen.getByLabelText('Link do seu LinkedIn'), 'https://www.linkedin.com/in/maria-silva')
+    await follow(user, 'LinkedIn', 'https://www.linkedin.com/in/maria-silva')
+    await screen.findByRole('button', { name: 'in/maria-silva' })
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
 
@@ -205,8 +221,10 @@ describe('Onboarding', () => {
 
   it('passo 1 com Instagram e LinkedIn adiciona as duas contas próprias', async () => {
     const user = await renderOnboarding()
-    await user.type(screen.getByLabelText('@ do seu Instagram'), '@clinicasorriso')
-    await user.type(screen.getByLabelText('Link do seu LinkedIn'), 'linkedin.com/in/maria-silva')
+    await follow(user, 'Instagram', '@clinicasorriso')
+    await screen.findByRole('button', { name: '@clinicasorriso' })
+    await follow(user, 'LinkedIn', 'linkedin.com/in/maria-silva')
+    await screen.findByRole('button', { name: 'in/maria-silva' })
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
     expect(callsTo('POST', '/v1/accounts').map(bodyOf)).toEqual([
@@ -218,7 +236,8 @@ describe('Onboarding', () => {
   it('passo 1 sem nenhuma rede pede ao menos uma', async () => {
     const user = await renderOnboarding()
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    expect(await screen.findByText('Informe ao menos uma rede: Instagram ou LinkedIn')).toBeInTheDocument()
+    expect(await screen.findByText('Conecte ou informe ao menos uma rede: Instagram ou LinkedIn')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Conecte suas redes' })).toBeInTheDocument()
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
   })
 
@@ -237,13 +256,24 @@ describe('Onboarding', () => {
 
   it('passo 1 com @ inválido mostra "Esse @ ou link não parece válido"', async () => {
     const user = await renderOnboarding()
-    await user.type(screen.getByLabelText('@ do seu Instagram'), 'clinica sorriso!!')
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await follow(user, 'Instagram', 'clinica sorriso!!')
 
     expect(await screen.findByText('Esse @ ou link não parece válido')).toBeInTheDocument()
     expect(screen.getByLabelText('@ do seu Instagram')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('heading', { name: 'Conecte suas redes' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Conectar com Instagram (em breve)' })).toBeDisabled()
+  })
+
+  // F — o passo 1 conecta pela API oficial; a volta do OAuth é o próprio passo 1.
+  it('passo 1 com o OAuth disponível: Conectar com Instagram volta para /onboarding?passo=1', async () => {
+    oauthAvailable = true
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const user = await renderOnboarding()
+    await user.click(await screen.findByRole('button', { name: 'Conectar com Instagram' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x'))
+    expect(bodyOf(callsTo('POST', '/v1/connections/instagram/start')[0]!)).toEqual({ returnTo: '/onboarding?passo=1' })
+    // O modo limitado continua a um clique.
+    expect(screen.getByRole('button', { name: 'Conta pessoal ou sem acesso? Acompanhar pelo @' })).toBeInTheDocument()
   })
 
   it('passo 1 adiciona conta own (sem nicho), depois mostra o passo 2', async () => {
@@ -257,7 +287,7 @@ describe('Onboarding', () => {
     // A company vai explícita, do workspace.
     expect(new Headers(add![1]!.headers).get('x-company-id')).toBe('c-1')
     expect(callsTo('PATCH', '/v1/company')).toHaveLength(0)
-    expect(screen.getByText('PASSO 2 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 2 DE 5')).toBeInTheDocument()
     // Segue sem esperar a coleta e sem sair do onboarding (agora já há conta própria).
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=2')
     expect(nav.replace).not.toHaveBeenCalledWith('/')
@@ -316,7 +346,7 @@ describe('Onboarding', () => {
     expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seu negócio' })
-    expect(screen.getByText('PASSO 3 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 3 DE 5')).toBeInTheDocument()
     expect(nav.push).not.toHaveBeenCalledWith('/')
   })
 
@@ -337,18 +367,18 @@ describe('Onboarding', () => {
 
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
     await screen.findByRole('heading', { name: 'Conecte suas redes' })
-    expect(screen.getByLabelText('@ do seu Instagram')).toHaveValue('@clinicasorriso')
+    expect(await screen.findByRole('button', { name: '@clinicasorriso' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
-  it('passo fora de 1–8 é limitado ao último', async () => {
+  it('passo fora de 1–5 é limitado ao último', async () => {
     nav.setSearch('?passo=9')
     render(<OnboardingPage />)
     expect(await screen.findByRole('heading', { name: 'Seu assistente' })).toBeInTheDocument()
-    expect(screen.getByText('PASSO 8 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 5 DE 5')).toBeInTheDocument()
   })
 
   // O query client do app repete 2× erros que não são da api (≈3 s de espera) antes de falhar.
@@ -363,9 +393,9 @@ describe('Onboarding', () => {
 
   it('com erro, o helper do @ aparece uma vez só', async () => {
     const user = await renderOnboarding()
-    await user.type(screen.getByLabelText('@ do seu Instagram'), 'clinica sorriso!!')
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await follow(user, 'Instagram', 'clinica sorriso!!')
     await screen.findByText('Esse @ ou link não parece válido')
-    expect(screen.getAllByText('Aceita @usuario, nome do perfil ou link (instagram.com/usuario).')).toHaveLength(1)
+    // F — o campo do cartão troca o helper pelo erro: nunca os dois repetidos.
+    expect(screen.queryAllByText('Aceita @usuario, nome do perfil ou link (instagram.com/usuario).').length).toBeLessThanOrEqual(1)
   })
 })

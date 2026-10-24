@@ -17,7 +17,11 @@ export const INSTAGRAM_PUBLISH_SCOPE = 'instagram_business_content_publish'
 
 const GRAPH = 'https://graph.instagram.com'
 const MEDIA_FIELDS =
-  'id,shortcode,permalink,timestamp,caption,media_type,media_product_type,thumbnail_url,media_url,comments_count'
+  'id,shortcode,permalink,timestamp,caption,media_type,media_product_type,thumbnail_url,media_url,comments_count' +
+  // F — curtidas, dono e os filhos do carrossel (a conta conectada como fonte de posts).
+  ',like_count,username,children{id,media_type,media_url,thumbnail_url}'
+/** F — teto por página do `/media` (a Graph aceita até 50). */
+const MEDIA_PAGE_MAX = 50
 
 export type InstagramOAuth = {
   /** https://www.instagram.com/oauth/authorize?client_id&redirect_uri&response_type=code&scope&state&enable_fb_login=false */
@@ -54,7 +58,15 @@ export type IgMedia = {
   mediaUrl: string | null
   /** E — `comments_count` (incremental da leitura de comentários); ausente = `null`. */
   commentsCount: number | null
+  // F — a conta conectada como fonte de posts (opcionais: fakes antigos não precisam).
+  /** `like_count`; omitido quando o dono oculta as curtidas. */
+  likeCount?: number | null
+  /** `username` do dono. */
+  username?: string | null
+  /** Filhos do carrossel. */
+  children?: IgMediaChild[]
 }
+export type IgMediaChild = { id: string; mediaType: string; mediaUrl: string | null; thumbnailUrl: string | null }
 
 /** E — comentário (respostas achatadas com `parentId`). `fromId`/`username` só filtram e geram o hash; nunca gravados. */
 export type IgComment = {
@@ -81,6 +93,8 @@ export type InstagramOfficial = {
   getPublishingLimit(igUserId: string): Promise<{ used: number; total: number }>
   /** E — comentários da mídia (segue a paginação; teto `IG_COMMENTS_MAX_PER_MEDIA`). */
   listComments(mediaId: string): Promise<IgComment[]>
+  /** F — mídias da conta, mais recentes primeiro, paginando pelo `after` até `limit` ou o primeiro item mais antigo que `since` (que fica de fora). */
+  listMedia(igUserId: string, opts: { limit: number; since?: Date }): Promise<IgMedia[]>
   /** Chamada crua autenticada para C2 (insights) e E (comentários); mesmo mapa de erro. */
   request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, string | number | boolean>): Promise<T>
   // C2 — insights
@@ -203,6 +217,14 @@ function toMedia(m: Record<string, unknown>): IgMedia {
     thumbnailUrl: str(m.thumbnail_url),
     mediaUrl: str(m.media_url),
     commentsCount: m.comments_count === undefined || m.comments_count === null ? null : Number(m.comments_count),
+    likeCount: m.like_count === undefined || m.like_count === null ? null : Number(m.like_count),
+    username: str(m.username),
+    children: (((m.children as { data?: Record<string, unknown>[] } | undefined)?.data ?? []) as Record<string, unknown>[]).map((c) => ({
+      id: String(c.id),
+      mediaType: String(c.media_type ?? ''),
+      mediaUrl: str(c.media_url),
+      thumbnailUrl: str(c.thumbnail_url),
+    })),
   }
 }
 
@@ -307,6 +329,26 @@ export function createInstagramOfficial(token: string, opts: { fetch?: Fetch; ba
         limit,
       })
       return (r.data ?? []).map(toMedia)
+    },
+    async listMedia(igUserId, opts) {
+      const out: IgMedia[] = []
+      let after: string | null = null
+      while (out.length < opts.limit) {
+        const r: { data?: Record<string, unknown>[]; paging?: { cursors?: { after?: string }; next?: string } } = await request(
+          'GET',
+          `/${igUserId}/media`,
+          { fields: MEDIA_FIELDS, limit: Math.min(opts.limit, MEDIA_PAGE_MAX), ...(after ? { after } : {}) },
+        )
+        for (const raw of r.data ?? []) {
+          const m = toMedia(raw)
+          if (opts.since && m.timestamp < opts.since) return out
+          out.push(m)
+          if (out.length >= opts.limit) return out
+        }
+        after = r.paging?.next ? (r.paging.cursors?.after ?? null) : null
+        if (!after) break
+      }
+      return out
     },
     async getPublishingLimit(igUserId) {
       const r = await request<{ data?: { quota_usage?: number; config?: { quota_total?: number } }[] }>(

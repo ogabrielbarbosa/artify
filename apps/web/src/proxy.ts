@@ -17,8 +17,11 @@ const PUBLIC_PATHS = [
 /** Com sessão, estas mandam para o `?next=` (ou o Dashboard). */
 const GUEST_ONLY_PATHS = ['/login', '/cadastro']
 
-/** Volta do OAuth das redes: a URL traz `code`/`state`, que não podem vazar (Referer, `?next=`). */
-const OAUTH_RETURN_PATH = '/conectar/redes/retorno'
+/**
+ * Volta do OAuth das redes: a URL traz `code`/`state`, que não podem vazar (Referer, `?next=`).
+ * F: a antiga fica um ciclo (a api de antes ainda manda para lá).
+ */
+const OAUTH_RETURN_PATHS = ['/conexoes/retorno', '/conectar/redes/retorno']
 
 const matches = (pathname: string, paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 
@@ -51,7 +54,7 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims)
   const { pathname, search } = request.nextUrl
 
-  const oauthReturn = pathname === OAUTH_RETURN_PATH
+  const oauthReturn = OAUTH_RETURN_PATHS.includes(pathname)
   const redirect = (to: URL) => {
     const res = NextResponse.redirect(to)
     if (oauthReturn) res.headers.set('Referrer-Policy', 'no-referrer')
@@ -64,7 +67,7 @@ export async function proxy(request: NextRequest) {
   if (!signedIn && !matches(pathname, PUBLIC_PATHS)) {
     const to = new URL('/login', request.url)
     // Sessão vencida no retorno do OAuth: o code não vai para o `?next=`; a pessoa recomeça a conexão.
-    to.searchParams.set('next', oauthReturn ? '/conectar/redes' : `${pathname}${search}`)
+    to.searchParams.set('next', oauthReturn ? '/conexoes' : `${pathname}${search}`)
     return redirect(to)
   }
   if (signedIn && matches(pathname, GUEST_ONLY_PATHS)) {

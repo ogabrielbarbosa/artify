@@ -8,7 +8,7 @@ import { useAssistantStatus } from '@/lib/queries/oauth'
 const hourMinute = (iso: string) =>
   new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
 
-/** Passo 8 do onboarding: URL do MCP, passo a passo por cliente e o status, verde na primeira chamada. */
+/** Passo do assistente (último) no onboarding: URL do MCP, passo a passo por cliente e o status, verde na primeira chamada. */
 export function StepAssistant({ userId }: { userId: string }) {
   const url = mcpUrl()
   const status = useAssistantStatus(userId)

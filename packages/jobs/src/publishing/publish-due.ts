@@ -44,7 +44,7 @@ export async function publishDue(
       const [account] = await sql<{ id: string }[]>`
         select id from public.account where company_id = ${c.company_id} and platform = ${c.platform} and kind = 'own'`
       if (!account) {
-        const msg = 'Não há conta própria nessa rede; cadastre e conecte em Conectar → Redes'
+        const msg = 'Não há conta própria nessa rede; cadastre e conecte em Conexões → Minhas redes'
         if (await failScheduled(deps, c.id, 'not_connected', msg)) out.notConnected++
         continue
       }

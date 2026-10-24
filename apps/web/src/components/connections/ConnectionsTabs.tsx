@@ -4,17 +4,19 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/cn'
 
-const TABS = [
-  { href: '/conectar', label: 'Assistente' },
-  { href: '/conectar/redes', label: 'Redes' },
+/** Abas de Conexões (F): cada uma é uma rota (link direto, voltar do navegador e `returnTo` do OAuth). */
+export const CONNECTIONS_TABS = [
+  { href: '/conexoes', label: 'Minhas redes' },
+  { href: '/conexoes/inspiracao', label: 'Inspiração' },
+  { href: '/conexoes/assistente', label: 'Assistente' },
+  { href: '/conexoes/coletas', label: 'Coletas' },
 ] as const
 
-/** Abas de `/conectar`: o assistente (MCP) e as redes oficiais (publicação). */
-export function ConnectTabs() {
+export function ConnectionsTabs() {
   const path = usePathname()
   return (
-    <nav aria-label="Conectar" className="flex gap-1 border-b border-border px-4 md:px-10">
-      {TABS.map((t) => {
+    <nav aria-label="Conexões" className="flex gap-1 overflow-x-auto border-b border-border px-4 md:px-8">
+      {CONNECTIONS_TABS.map((t) => {
         const active = path === t.href
         return (
           <Link
@@ -22,7 +24,7 @@ export function ConnectTabs() {
             href={t.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              '-mb-px border-b-2 px-3 py-2 text-body',
+              '-mb-px shrink-0 border-b-2 px-3 py-2 text-body',
               active ? 'border-text-primary font-medium text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary',
             )}
           >

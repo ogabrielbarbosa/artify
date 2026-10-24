@@ -150,7 +150,7 @@ export function AudienceQuestions({ companyId }: { companyId: string }) {
       <Shell>
         <p className="text-sm text-text-secondary">Conecte o Instagram para ler os comentários.</p>
         <Button asChild size="sm" variant="outline">
-          <Link href="/conectar/redes">Conectar o Instagram</Link>
+          <Link href="/conexoes">Conectar o Instagram</Link>
         </Button>
       </Shell>
     )
@@ -160,7 +160,7 @@ export function AudienceQuestions({ companyId }: { companyId: string }) {
       <Shell>
         <p className="text-sm text-text-secondary">Reconecte o Instagram e autorize os comentários.</p>
         <Button asChild size="sm" variant="outline">
-          <Link href="/conectar/redes">Reconectar</Link>
+          <Link href="/conexoes">Reconectar</Link>
         </Button>
       </Shell>
     )

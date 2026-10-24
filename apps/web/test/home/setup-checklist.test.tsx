@@ -94,10 +94,10 @@ describe('SetupChecklist', () => {
     expect(business).toHaveAttribute('href', '/configuracoes#meu-negocio')
     expect(business).toHaveAttribute('data-done', 'true')
     const assistant = await screen.findByRole('link', { name: /Assistente/ })
-    expect(assistant).toHaveAttribute('href', '/onboarding?passo=8')
+    expect(assistant).toHaveAttribute('href', '/conexoes/assistente')
     expect(assistant).toHaveAttribute('data-done', 'false')
     const networks = await screen.findByRole('link', { name: /Redes/ })
-    expect(networks).toHaveAttribute('href', '/onboarding?passo=7')
+    expect(networks).toHaveAttribute('href', '/conexoes')
     expect(networks).toHaveAttribute('data-done', 'false')
   })
 

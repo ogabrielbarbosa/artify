@@ -59,7 +59,7 @@ describe('PublishBlock', () => {
   it('pendências e link para conectar', () => {
     renderBlock({ media: [], connection: null })
     expect(screen.getByRole('list', { name: 'Pendências' })).toHaveTextContent('o reel precisa de 1 vídeo')
-    expect(screen.getByRole('link', { name: 'Conectar em Redes' })).toHaveAttribute('href', '/conectar/redes')
+    expect(screen.getByRole('link', { name: 'Conectar em Minhas redes' })).toHaveAttribute('href', '/conexoes')
     expect(screen.getByRole('button', { name: 'Publicar agora' })).toBeDisabled()
   })
 

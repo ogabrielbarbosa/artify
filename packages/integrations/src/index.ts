@@ -33,11 +33,15 @@ export type {
   IgContainerStatus,
   IgIdentity,
   IgMedia,
+  IgMediaChild,
   IgProfileStats,
   InstagramOAuth,
   InstagramOfficial,
 } from './official/instagram.js'
 // C2 — métricas oficiais do Instagram
+// F — conta conectada como fonte de posts
+export { createInstagramOfficialSource, igMediaToPost } from './official/instagram-source.js'
+export type { InstagramOfficialSource } from './official/instagram-source.js'
 export { MEDIA_METRICS, mediaMetricsFor, parseInsights, parseUsage, toPostMetrics } from './official/instagram-insights.js'
 export type { IgUsage, OfficialPostMetrics } from './official/instagram-insights.js'
 export {

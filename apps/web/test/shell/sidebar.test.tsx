@@ -65,16 +65,12 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
 
-  it('sidebar leva a /conectar', () => {
+  // F — o assistente virou aba de Conexões: sem CTA próprio na sidebar.
+  it('não tem mais o CTA Conectar assistente; Conexões fica ativa nas abas', () => {
+    nav.pathname = '/conexoes/assistente'
     render(<AppSidebar />)
-    expect(screen.getByRole('link', { name: 'Conectar assistente' })).toHaveAttribute('href', '/conectar')
-    expect(screen.queryByText('Em breve')).not.toBeInTheDocument()
-  })
-
-  it('marca Conectar assistente na rota /conectar', () => {
-    nav.pathname = '/conectar'
-    render(<AppSidebar />)
-    expect(screen.getByRole('link', { name: 'Conectar assistente' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Conectar assistente' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Conexões' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('rodapé mostra nome e projeto; como admin, "(admin)"', () => {

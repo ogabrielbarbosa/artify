@@ -125,7 +125,7 @@ export async function collectComments(deps: ActionDeps, ctx: RequestContext): Pr
   const accountId = await withUser(deps.sql, ctx.userId, async (tx) => {
     const c = await connectionOf(tx, ctx.companyId)
     if (!c.connected || !c.has_comments_scope) {
-      throw new ActionError('conflict', 'conecte o Instagram em /conectar/redes')
+      throw new ActionError('conflict', 'conecte o Instagram em Conexões → Minhas redes')
     }
     const [acc] = await tx
       .select({ id: schema.account.id })
@@ -138,7 +138,7 @@ export async function collectComments(deps: ActionDeps, ctx: RequestContext): Pr
           ne(schema.account.status, 'not_found'),
         ),
       )
-    if (!acc) throw new ActionError('conflict', 'conecte o Instagram em /conectar/redes')
+    if (!acc) throw new ActionError('conflict', 'conecte o Instagram em Conexões → Minhas redes')
     return acc.id
   })
   const { jobId } = await deps.jobs.enqueueCollectComments({ companyId: ctx.companyId, accountId, ...originOf(ctx) })

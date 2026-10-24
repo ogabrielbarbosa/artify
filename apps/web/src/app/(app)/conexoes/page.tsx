@@ -1,33 +1,19 @@
 'use client'
 
-import { JobHistory } from '@/components/connections/JobHistory'
 import { OwnAccountSection } from '@/components/connections/OwnAccountSection'
-import { RivalsSection } from '@/components/connections/RivalsSection'
-import { PageHeader } from '@/components/shell/PageHeader'
 import { useRefreshOnJobChanges } from '@/lib/queries/connections'
 import { useActiveJobs } from '@/lib/queries/jobs'
 import { useWorkspace } from '@/lib/workspace'
 
-/** Conexões (mapa §6): minha conta, perfis de inspiração e histórico de coletas. */
-export default function ConexoesPage() {
-  const { companyId, companyName } = useWorkspace()
+/** Conexões → Minhas redes: a conta própria de cada rede, com a conexão oficial. */
+export default function MinhasRedesPage() {
+  const { companyId } = useWorkspace()
   // Canal próprio (tópico por instância): cada linha mostra o progresso do seu job ao vivo.
   const { jobs } = useActiveJobs(companyId)
   useRefreshOnJobChanges(companyId, jobs)
-
   return (
-    <>
-      <PageHeader
-        title="Conexões"
-        actions={
-          <p className="text-sm text-text-tertiary">Contas e coletas do projeto {companyName}</p>
-        }
-      />
-      <div className="flex flex-col gap-10 px-4 pt-5 pb-12 md:px-8 md:pt-7">
-        <OwnAccountSection activeJobs={jobs} />
-        <RivalsSection activeJobs={jobs} />
-        <JobHistory activeJobs={jobs} />
-      </div>
-    </>
+    <div className="flex flex-col gap-10 px-4 pt-5 pb-12 md:px-8 md:pt-7">
+      <OwnAccountSection activeJobs={jobs} />
+    </div>
   )
 }

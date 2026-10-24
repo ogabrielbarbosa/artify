@@ -144,7 +144,7 @@ describe('collectComments', () => {
     const acc = await ownIg(u)
     const err = (await collectComments(deps(), ctxOf(u)).catch((e) => e)) as ActionError
     expect(err.code).toBe('conflict')
-    expect(err.detail).toBe('conecte o Instagram em /conectar/redes')
+    expect(err.detail).toBe('conecte o Instagram em Conexões → Minhas redes')
     await connect(u, acc, ['instagram_business_basic'])
     expect(await codeOf(collectComments(deps(), ctxOf(u)))).toBe('conflict')
     await adminSql`update platform_connection set scopes = '{instagram_business_manage_comments}' where account_id = ${acc}`

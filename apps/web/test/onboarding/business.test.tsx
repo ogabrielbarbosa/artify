@@ -118,41 +118,51 @@ async function renderStep(n: number, heading: string) {
 describe('Onboarding: perfil de negócio', () => {
   it('step 3 blocks without required fields', async () => {
     const user = await renderStep(3, 'Seu negócio')
-    expect(screen.getByText('PASSO 3 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 3 DE 5')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
     expect(await screen.findByText('Conte o que você faz')).toBeInTheDocument()
     expect(screen.getByText('Informe seu nicho')).toBeInTheDocument()
+    expect(screen.getByText('Descreva seu público')).toBeInTheDocument()
     expect(patches()).toHaveLength(0)
     expect(nav.replace).not.toHaveBeenCalledWith('/onboarding?passo=4')
+  })
+
+  it('step 3 has only the essentials', async () => {
+    await renderStep(3, 'Seu negócio')
+    await screen.findByLabelText('Nicho')
+    for (const label of ['Mercado', 'Plataformas onde publica', 'Ferramentas', 'Fase'])
+      expect(screen.queryByText(label)).not.toBeInTheDocument()
+    expect(screen.getByText('CTA principal')).toBeInTheDocument()
   })
 
   it('step 3 saves only changed keys and advances', async () => {
     const user = await renderStep(3, 'Seu negócio')
     await user.type(await screen.findByLabelText('Nicho'), 'Marketing para dentistas')
     await user.type(screen.getByLabelText('O que você faz'), 'Ajudo dentistas a lotar a agenda')
+    await user.type(screen.getByLabelText('Quem é o seu público'), 'Dentistas com clínica pequena')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=4'))
-    expect(patches()).toEqual([{ niche: 'Marketing para dentistas', what_you_do: 'Ajudo dentistas a lotar a agenda' }])
-    expect(await screen.findByRole('heading', { name: 'Seu público' })).toBeInTheDocument()
+    expect(patches()).toEqual([
+      {
+        niche: 'Marketing para dentistas',
+        what_you_do: 'Ajudo dentistas a lotar a agenda',
+        audience: 'Dentistas com clínica pequena',
+      },
+    ])
+    expect(await screen.findByRole('heading', { name: 'Seu conteúdo' })).toBeInTheDocument()
 
     // Voltar mostra o que já foi salvo; Continuar sem mudar nada só avança.
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(await screen.findByLabelText('O que você faz')).toHaveValue('Ajudo dentistas a lotar a agenda')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await screen.findByRole('heading', { name: 'Seu público' })
+    await screen.findByRole('heading', { name: 'Seu conteúdo' })
     expect(patches()).toHaveLength(1)
-  })
-
-  it('step 4 requires the audience', async () => {
-    const user = await renderStep(4, 'Seu público')
-    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
-    expect(await screen.findByText('Descreva seu público')).toBeInTheDocument()
-    expect(patches()).toHaveLength(0)
   })
 
   it('failed save shows the alert and stays on the step', async () => {
     failPatch = true
     db.niche = 'Marketing para dentistas'
+    db.row = { ...EMPTY_BUSINESS_PROFILE, audience: 'Dentistas' }
     const user = await renderStep(3, 'Seu negócio')
     await user.type(await screen.findByLabelText('O que você faz'), 'Ajudo dentistas')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
@@ -161,24 +171,22 @@ describe('Onboarding: perfil de negócio', () => {
     expect(nav.replace).not.toHaveBeenCalledWith('/onboarding?passo=4')
   })
 
-  it('steps 5 and 6 can be skipped', async () => {
-    const user = await renderStep(5, 'Sua voz')
+  it('step 4 can be skipped without saving', async () => {
+    const user = await renderStep(4, 'Seu conteúdo')
+    expect(screen.getByText('Pode pular: seu assistente completa com você depois.')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Direto' }))
     await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
-    await screen.findByRole('heading', { name: 'Seu momento' })
-    expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=6')
-    await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=5'))
     expect(nav.push).not.toHaveBeenCalledWith('/')
     expect(patches()).toHaveLength(0)
   })
 
-  it('step 6 Continuar saves and goes to step 7 (Suas redes)', async () => {
-    const user = await renderStep(6, 'Seu momento')
+  it('step 4 Continuar saves and goes to step 5 (Suas redes)', async () => {
+    const user = await renderStep(4, 'Seu conteúdo')
     await user.click(await screen.findByRole('button', { name: 'Todo dia' }))
     expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=5'))
     expect(patches()).toEqual([{ weekly_videos: 'daily' }])
   })
 })

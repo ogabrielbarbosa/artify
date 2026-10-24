@@ -14,7 +14,7 @@ function describe(job: JobRow): { title: string; count: string } {
 
 /**
  * Job Indicator: flutuante no canto inferior direito, um item por job ativo
- * ("Coleta inicial @fulano — 12 de 50"); some sem jobs; clique → Conexões.
+ * ("Coleta inicial @fulano — 12 de 50"); some sem jobs; clique → Conexões → Coletas.
  */
 export function JobIndicator({ jobs }: { jobs: JobRow[] }) {
   if (jobs.length === 0) return null
@@ -22,7 +22,7 @@ export function JobIndicator({ jobs }: { jobs: JobRow[] }) {
   const hidden = jobs.length - shown.length
   return (
     <Link
-      href="/conexoes"
+      href="/conexoes/coletas"
       className="fixed right-4 bottom-4 left-4 z-20 flex flex-col gap-2.5 rounded-md border border-border-strong bg-popover p-3.5 shadow-job outline-none hover:border-text-tertiary focus-visible:outline-2 focus-visible:outline-ring sm:left-auto sm:w-80 md:right-6 md:bottom-6"
     >
       <ul className="flex flex-col gap-3">
@@ -42,7 +42,7 @@ export function JobIndicator({ jobs }: { jobs: JobRow[] }) {
         })}
       </ul>
       <span className="text-caption text-text-tertiary">
-        {hidden > 0 ? `+${hidden} ${hidden === 1 ? 'coleta' : 'coletas'} em andamento · ver em Conexões` : 'Ver em Conexões'}
+        {hidden > 0 ? `+${hidden} ${hidden === 1 ? 'coleta' : 'coletas'} em andamento · ver em Coletas` : 'Ver em Coletas'}
       </span>
     </Link>
   )

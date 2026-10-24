@@ -25,7 +25,7 @@ const withResult = (path: string, rede: string, motivo?: string) => {
 }
 
 /**
- * Volta da rede (`/conectar/redes/retorno?rede&code&state`): conclui a conexão
+ * Volta da rede (`/conexoes/retorno?rede&code&state`): conclui a conexão
  * com o JWT da pessoa e o nonce que esta aba guardou, e segue para o caminho
  * de volta. Quem chega aqui sem ter começado o fluxo (link de outra pessoa) não
  * tem o nonce e a api recusa.
@@ -44,11 +44,11 @@ export function ConnectReturn() {
     const nonce = takeNonce()
     // Tira code/state da barra de endereço antes de qualquer requisição (histórico, Referer, extensões).
     window.history.replaceState(window.history.state, '', window.location.pathname)
-    if (rede !== 'instagram' && rede !== 'linkedin') return router.replace('/conectar/redes')
-    if (!code) return router.replace(withResult('/conectar/redes', rede, params.get('error') ? 'access_denied' : 'state_invalid'))
+    if (rede !== 'instagram' && rede !== 'linkedin') return router.replace('/conexoes')
+    if (!code) return router.replace(withResult('/conexoes', rede, params.get('error') ? 'access_denied' : 'state_invalid'))
     apiFetch<{ returnTo: string }>(`/v1/connections/${rede}/complete`, { method: 'POST', json: { code, state, nonce } })
       .then((r) => router.replace(withResult(r.returnTo, rede)))
-      .catch((err) => router.replace(withResult('/conectar/redes', rede, err instanceof ApiError ? err.code : 'internal')))
+      .catch((err) => router.replace(withResult('/conexoes', rede, err instanceof ApiError ? err.code : 'internal')))
   }, [params, router])
 
   return (

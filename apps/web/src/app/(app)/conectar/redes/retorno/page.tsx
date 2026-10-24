@@ -1,16 +1,10 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
-import { ConnectReturn } from '@/components/networks/ConnectReturn'
+import ConexoesRetornoPage from '../../../conexoes/retorno/page'
 
-/** A URL traz o `code` do OAuth: nenhum Referer sai desta página (o proxy também manda o header). */
+/**
+ * F — volta antiga do OAuth: a api de antes do F ainda manda para cá. Fica um
+ * ciclo (sai no passo 5 do rollout). Página, não redirect: o 307 do Next não
+ * leva o `no-referrer` e a URL traz o `code`.
+ */
 export const metadata: Metadata = { referrer: 'no-referrer' }
-
-/** Volta do OAuth da rede: conclui a conexão com a sessão da pessoa (nunca na api sozinha). */
-export default function ConectarRetornoPage() {
-  return (
-    // `useSearchParams` fica dentro do Suspense.
-    <Suspense>
-      <ConnectReturn />
-    </Suspense>
-  )
-}
+export default ConexoesRetornoPage

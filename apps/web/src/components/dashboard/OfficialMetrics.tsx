@@ -68,7 +68,7 @@ export function OfficialMetrics({ companyId, accountId, range }: { companyId: st
     return (
       <p className="flex items-center gap-2 text-sm text-text-secondary">
         <Instagram aria-hidden className="size-4" />
-        <Link href="/conectar/redes" className="underline underline-offset-2 hover:text-text-primary">
+        <Link href="/conexoes" className="underline underline-offset-2 hover:text-text-primary">
           Conecte o Instagram para ver alcance, salvamentos e tempo assistido
         </Link>
       </p>

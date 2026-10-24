@@ -68,7 +68,7 @@ export async function readGrowth(tx: Tx, companyId: string, postId: string): Pro
     reached: boolean
     captured_at: string | null
     value: string | null
-    source: 'apify' | 'official' | null
+    source: 'apify' | 'official' | 'official_basic' | null
   }>(dsql`
     select g.day, g.reached, g.captured_at, g.value, g.source
     from public.post_growth(array[${postId}::uuid]) g
@@ -96,7 +96,8 @@ export async function readGrowth(tx: Tx, companyId: string, postId: string): Pro
         baseline_median: median === null ? null : round(median, 2),
         baseline_posts: b?.posts ?? 0,
         ratio: growthRatio(value, median),
-        source: r.source ?? null,
+        // F — `official_basic` (sync da conta conectada, sem insights) é métrica pública: sai como `apify`.
+        source: r.source === null || r.source === undefined ? null : r.source === 'official' ? ('official' as const) : ('apify' as const),
       }
     }),
   }

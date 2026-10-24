@@ -85,7 +85,7 @@ function assertPublishable(r: Ready): void {
         : r.connection
           ? `a conexão com o ${net} não tem a permissão de publicar`
           : `o ${net} não está conectado`
-    throw new ActionError('not_connected', `${why}; conecte em Conectar → Redes no app`)
+    throw new ActionError('not_connected', `${why}; conecte em Conexões → Minhas redes no app`)
   }
   if (!r.check.ok) throw new ActionError('not_publishable', r.check.problems.join('; '))
 }

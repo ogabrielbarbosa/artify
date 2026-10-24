@@ -37,13 +37,13 @@ async function question(u: U, text: string, mentions: number) {
 }
 
 describe('list_audience_questions', () => {
-  it('lista numerada com menções, data e até 2 trechos; sem conexão orienta /conectar/redes', async () => {
+  it('lista numerada com menções, data e até 2 trechos; sem conexão orienta Conexões → Minhas redes', async () => {
     const u = await user()
     await question(u, 'Como conectar o Claude no WhatsApp?', 12)
     const res = await call('list_audience_questions', {}, u)
     expect(res.isError).toBeFalsy()
     const text = res.content[0].text
-    expect(text).toContain('/conectar/redes')
+    expect(text).toContain('Conexões → Minhas redes')
     expect(text).toContain('1. [pergunta] Como conectar o Claude no WhatsApp? · 12 menções · última em 22/10')
     expect(text).toContain('"como liga no zap?"')
     expect(text).toContain('"ensina whatsapp"')

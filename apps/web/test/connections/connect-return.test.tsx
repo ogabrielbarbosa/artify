@@ -22,15 +22,15 @@ beforeEach(() => {
 describe('ConnectReturn', () => {
   it('conclui com code, state e o nonce guardado; volta para o returnTo', async () => {
     sessionStorage.setItem(NONCE_KEY, 'nonce-1')
-    window.history.replaceState(null, '', '/conectar/redes/retorno?rede=instagram&code=abc&state=st')
+    window.history.replaceState(null, '', '/conexoes/retorno?rede=instagram&code=abc&state=st')
     nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
     // Antes de qualquer requisição o code e o state já saíram da barra de endereço.
     api.fetch.mockImplementation(async () => {
       expect(window.location.search).toBe('')
-      return { platform: 'instagram', returnTo: '/onboarding?passo=7' }
+      return { platform: 'instagram', returnTo: '/onboarding?passo=1' }
     })
     render(<ConnectReturn />)
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7&rede=instagram&resultado=ok'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=1&rede=instagram&resultado=ok'))
     expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/complete', {
       method: 'POST',
       json: { code: 'abc', state: 'st', nonce: 'nonce-1' },
@@ -43,7 +43,7 @@ describe('ConnectReturn', () => {
     api.fetch.mockRejectedValue(new ApiError(400, 'state_invalid'))
     render(<ConnectReturn />)
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenCalledWith('/conectar/redes?rede=instagram&resultado=erro&motivo=state_invalid'),
+      expect(nav.replace).toHaveBeenCalledWith('/conexoes?rede=instagram&resultado=erro&motivo=state_invalid'),
     )
   })
 
@@ -51,7 +51,7 @@ describe('ConnectReturn', () => {
     nav.params = new URLSearchParams('rede=linkedin&error=access_denied&state=st')
     render(<ConnectReturn />)
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenCalledWith('/conectar/redes?rede=linkedin&resultado=erro&motivo=access_denied'),
+      expect(nav.replace).toHaveBeenCalledWith('/conexoes?rede=linkedin&resultado=erro&motivo=access_denied'),
     )
     expect(api.fetch).not.toHaveBeenCalled()
   })
@@ -62,8 +62,8 @@ describe('startConnection', () => {
     api.fetch.mockResolvedValue({ authorizeUrl: 'https://www.instagram.com/oauth/authorize?state=x', nonce: 'n-2' })
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
-    await startConnection('instagram', '/onboarding?passo=7')
-    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=7' } })
+    await startConnection('instagram', '/onboarding?passo=1')
+    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=1' } })
     expect(sessionStorage.getItem(NONCE_KEY)).toBe('n-2')
     expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x')
     vi.unstubAllGlobals()
@@ -72,7 +72,11 @@ describe('startConnection', () => {
 
 describe('página de retorno', () => {
   it('não manda Referer (o code vai na URL)', async () => {
-    const page = await import('../../src/app/(app)/conectar/redes/retorno/page')
+    const page = await import('../../src/app/(app)/conexoes/retorno/page')
     expect(page.metadata).toMatchObject({ referrer: 'no-referrer' })
+    // A antiga fica um ciclo (api antiga ainda manda para lá).
+    const old = await import('../../src/app/(app)/conectar/redes/retorno/page')
+    expect(old.metadata).toMatchObject({ referrer: 'no-referrer' })
+    expect(old.default).toBe(page.default)
   })
 })

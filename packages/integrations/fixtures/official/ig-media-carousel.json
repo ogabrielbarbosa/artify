@@ -1,0 +1,20 @@
+{
+ "id": "17930000000000020",
+ "shortcode": "DRc0CarousFf",
+ "permalink": "https://www.instagram.com/p/DRc0CarousFf/",
+ "timestamp": "2026-10-21T12:00:00+0000",
+ "caption": "Carrossel",
+ "media_type": "CAROUSEL_ALBUM",
+ "media_product_type": "FEED",
+ "media_url": "https://scontent.cdninstagram.com/c-capa.jpg",
+ "like_count": 80,
+ "comments_count": 6,
+ "username": "gabarbosa",
+ "children": {
+  "data": [
+   { "id": "17930000000000021", "media_type": "IMAGE", "media_url": "https://scontent.cdninstagram.com/c1.jpg" },
+   { "id": "17930000000000022", "media_type": "VIDEO", "media_url": "https://scontent.cdninstagram.com/c2.mp4" },
+   { "id": "17930000000000023", "media_type": "IMAGE", "media_url": "https://scontent.cdninstagram.com/c3.jpg" }
+  ]
+ }
+}

@@ -95,7 +95,7 @@ function Pipeline() {
             action={
               <>
                 <Button variant="secondary" asChild>
-                  <Link href="/conectar">
+                  <Link href="/conexoes/assistente">
                     <Sparkles aria-hidden />
                     Conectar assistente
                   </Link>

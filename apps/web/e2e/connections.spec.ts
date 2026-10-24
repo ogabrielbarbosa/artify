@@ -15,9 +15,12 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sinc
   const linkedin = section.getByRole('list', { name: 'Minha conta no LinkedIn' })
   await expect(instagram.getByRole('button', { name: `@${f.own}`, exact: true })).toBeVisible()
   await expect(linkedin.getByRole('button', { name: `in/${f.ownLinkedin}`, exact: true })).toBeVisible()
-  // A linha é só o resumo: o perfil do LinkedIn não fica aberto e com as duas redes ligadas não há "Conectar".
+  // A linha é só o resumo: o perfil do LinkedIn não fica aberto. F: sem conexão oficial, as duas contas
+  // ficam em modo limitado e cada cartão oferece a conexão.
   await expect(section.getByRole('link', { name: /Abrir no LinkedIn/ })).toHaveCount(0)
-  await expect(section.getByRole('button', { name: /^Conectar / })).toHaveCount(0)
+  await expect(section.getByRole('region', { name: 'Instagram' }).getByText('Limitado')).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Conectar com Instagram' })).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Conectar LinkedIn' })).toBeVisible()
 
   // Clicar no nome do Instagram abre o drawer com o perfil completo.
   await instagram.getByRole('button', { name: `@${f.own}`, exact: true }).click()
@@ -46,7 +49,9 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sinc
 
   await instagram.getByRole('button', { name: 'Sincronizar perfil' }).click()
 
-  // Sem workers o job fica na fila: o histórico mostra o sync_profile da conta.
+  // Sem workers o job fica na fila: a aba Coletas mostra o sync_profile da conta.
+  await page.getByRole('navigation', { name: 'Conexões' }).getByRole('link', { name: 'Coletas' }).click()
+  await expect(page).toHaveURL('/conexoes/coletas')
   const history = page.getByRole('region', { name: /Histórico de coletas/ })
   const row = history.getByRole('row').filter({ hasText: 'Atualização do perfil' })
   await expect(row).toContainText(`@${f.own}`)
@@ -54,7 +59,7 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sinc
 })
 
 test('Conexões: cada perfil de inspiração acompanhado é um cartão por pessoa, com "+ LinkedIn" para a rede que falta', async ({ page }) => {
-  await page.goto('/conexoes')
+  await page.goto('/conexoes/inspiracao')
   const person = page.getByRole('article', { name: 'Marca Aurora' })
   await expect(person.getByRole('button', { name: `@${f.rivals[0]}`, exact: true })).toBeVisible()
   await expect(person.getByRole('button', { name: '+ LinkedIn' })).toBeVisible()
@@ -65,7 +70,7 @@ test('Conexões: cada perfil de inspiração acompanhado é um cartão por pesso
 })
 
 test('Conexões: o perfil só analisado fica em Perfis de inspiração, com Acompanhar', async ({ page }) => {
-  await page.goto('/conexoes')
+  await page.goto('/conexoes/inspiracao')
   const section = page.getByRole('region', { name: 'Perfis de inspiração' })
   await expect(page.getByRole('heading', { name: 'Referências' })).toHaveCount(0)
   const analyzed = section.getByRole('list', { name: 'Só posts analisados' })
@@ -74,7 +79,7 @@ test('Conexões: o perfil só analisado fica em Perfis de inspiração, com Acom
 })
 
 test('Conexões: adicionar dois perfis de inspiração pelo drawer', async ({ page }) => {
-  await page.goto('/conexoes')
+  await page.goto('/conexoes/inspiracao')
   const section = page.getByRole('region', { name: 'Perfis de inspiração' })
   await section.getByRole('button', { name: 'Adicionar perfis' }).click()
 
@@ -92,7 +97,7 @@ test('Conexões: adicionar dois perfis de inspiração pelo drawer', async ({ pa
 })
 
 test('Conexões: não tem mais a seção de Subreddits', async ({ page }) => {
-  await page.goto('/conexoes')
+  await page.goto('/conexoes/inspiracao')
   await expect(page.getByRole('heading', { name: 'Conexões', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Perfis de inspiração' })).toBeVisible()
   await expect(page.getByText(/subreddit/i)).toHaveCount(0)

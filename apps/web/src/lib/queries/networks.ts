@@ -26,7 +26,7 @@ export type NetworkConnection = {
 export type Availability = { instagram: boolean; linkedin: boolean; media: boolean }
 export type OwnAccountLite = { id: string; platform: Platform; handle: string; display_name: string | null }
 /** Volta do OAuth: lista fechada na api. */
-export type ReturnTo = '/conectar/redes' | `/onboarding${'' | `?passo=${number}`}`
+export type ReturnTo = '/conexoes' | `/onboarding${'' | `?passo=${number}`}`
 
 export const networksKey = (companyId: string) => ['networks', companyId] as const
 
@@ -72,16 +72,22 @@ export function useNetworks(companyId: string) {
 export const NONCE_KEY = 'autorai_oauth_nonce'
 
 /** Caminhos de volta aceitos pela api (lista fechada). */
-export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(\/conectar\/redes|\/onboarding(\?passo=\d{1,2})?)$/.test(v)
+export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(\/conexoes|\/onboarding(\?passo=\d{1,2})?)$/.test(v)
 
 /**
  * Começa o OAuth: a api devolve a URL de autorização da rede e o nonce, que fica
  * no `sessionStorage` desta aba até a página de retorno concluir.
  */
-export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conectar/redes'): Promise<void> {
+export async function startConnection(
+  platform: Platform,
+  returnTo: ReturnTo = '/conexoes',
+  opts: { profileUrl?: string } = {},
+): Promise<void> {
+  // F — LinkedIn sem conta própria: o link do perfil vai junto (a conta nasce depois do OAuth).
+  const json = opts.profileUrl ? { returnTo, profileUrl: opts.profileUrl } : { returnTo }
   const { authorizeUrl, nonce } = await apiFetch<{ authorizeUrl: string; nonce: string }>(`/v1/connections/${platform}/start`, {
     method: 'POST',
-    json: { returnTo },
+    json,
   })
   try {
     sessionStorage.setItem(NONCE_KEY, nonce)
@@ -108,9 +114,12 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   exchange_failed: 'A rede recusou a conexão. Tente de novo.',
   not_professional:
     'O Instagram precisa ser uma conta profissional (Empresa ou Criador de conteúdo). No app do Instagram: Configurações → Tipo de conta e ferramentas → Mudar para conta profissional.',
-  account_mismatch: 'Você entrou com outra conta. Entre com a conta própria cadastrada em Conexões.',
+  account_mismatch: 'Você entrou com outra conta. Entre com a conta própria que está em Minhas redes ou use Trocar @.',
   account_in_use: 'Essa conta já está conectada em outro workspace. Desconecte lá ou peça acesso a ele.',
-  own_account_required: 'Cadastre seu perfil do LinkedIn em Conexões antes de conectar.',
+  own_account_required: 'Informe o link do seu perfil do LinkedIn para conectar.',
+  invalid_handle: 'Esse link não é de um perfil do LinkedIn. Cole linkedin.com/in/seu-nome.',
+  own_exists: 'Seu LinkedIn aqui é outro perfil. Use Trocar perfil antes de conectar um novo.',
+  account_exists: 'Esse perfil já está em Inspiração; remova de lá antes de conectar como seu.',
   not_configured: 'Conexão indisponível neste ambiente.',
   internal: 'Algo deu errado ao conectar. Tente de novo.',
 }
