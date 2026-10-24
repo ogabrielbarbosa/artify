@@ -4,8 +4,8 @@ import { z } from 'zod'
 import type { AppEnv } from '../app.js'
 import { invalidBody, readBody } from '../http.js'
 
-/** `template`: id, nome do template da company, `classico` ou `tweet`; sem ele, o do card. */
-const RenderBody = z.object({ template: z.string().min(1).optional(), replace: z.boolean().optional() })
+/** O visual vem do card/marca; um `template` enviado é ignorado (z.object descarta chaves extras). */
+const RenderBody = z.object({ replace: z.boolean().optional() })
 
 /**
  * E — carrossel desenhado: gerar as imagens do card no template dele. Montado em

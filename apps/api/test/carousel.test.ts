@@ -83,17 +83,15 @@ async function card(u: TestUser, content: unknown = { slides: [{ title: 'Capa', 
 describe('carrossel', () => {
   it('POST /v1/pipeline/:id/render → 202 com o job; erros traduzidos', async () => {
     const c = await card(a)
-    const res = await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'tweet' })
+    const res = await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'tweet' }) // ignorado (I)
     expect(res.status).toBe(202)
     const body = await res.json()
-    expect(body).toMatchObject({ slideCount: 1, template: 'tweet' })
+    expect(body).toMatchObject({ slideCount: 1, template: 'classico' })
     const [job] = await adminSql`select kind, card_id from job where id = ${body.jobId}`
     expect(job).toMatchObject({ kind: 'render_carousel', card_id: c })
-    expect(sent.at(-1)).toMatchObject({ queue: 'render_carousel', data: { cardId: c, template: 'tweet' } })
+    expect(sent.at(-1)).toMatchObject({ queue: 'render_carousel', data: { cardId: c } })
     expect((await call(b, 'POST', `/v1/pipeline/${c}/render`, {})).status).toBe(404)
     expect((await call(a, 'POST', `/v1/pipeline/${await card(a, { slides: [] })}/render`)).status).toBe(400)
-    // H: template é nome/id; inexistente é not_found (com as opções).
-    expect((await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'x' })).status).toBe(404)
   })
 
   it('o visual antigo saiu (H): /v1/carousel-style e a prévia JPEG não existem mais', async () => {

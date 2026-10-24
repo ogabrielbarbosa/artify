@@ -1,9 +1,13 @@
 import {
   applyCarouselTemplate,
+  completeCarouselPhoto,
   createCarouselFromCard,
+  createCarouselPhoto,
   createCarouselTemplate,
+  deleteCarouselPhoto,
   deleteCarouselTemplate,
   removeCarouselSlide,
+  setCarouselDesign,
   setCarouselMeta,
   setCarouselSlide,
   setDefaultCarouselTemplate,
@@ -20,6 +24,7 @@ const SlideBody = z.object({
   title: z.string().optional(),
   body: z.string().optional(),
   position: z.number().int().min(1).optional(),
+  photoId: z.string().nullable().optional(),
 })
 const CarouselBody = z.object({
   cta: z.string().nullable().optional(),
@@ -27,6 +32,14 @@ const CarouselBody = z.object({
   order: z.array(z.string()).optional(),
   templateId: z.string().optional(),
 })
+// Visual: qualquer objeto; o core valida faixas e devolve invalid_args.
+const DesignPatchBody = z.object({
+  patch: z.record(z.string(), z.unknown()).optional(),
+  reset: z.boolean().optional(),
+  promote: z.boolean().optional(),
+})
+const LookBody = z.object({ design: z.record(z.string(), z.unknown()) })
+const PhotoBody = z.object({ bytes: z.number(), width: z.number(), height: z.number() })
 const FromBody = z.object({ platform: z.enum(['instagram', 'linkedin']).optional() })
 const Style = z.object({ background: z.string(), accent: z.string(), font: z.string() })
 // Listas fechadas e opções validadas no core (invalid_body com o caminho).
@@ -70,6 +83,32 @@ export function carouselEditorRoutes(deps: ActionDeps) {
         return c.json({ template, slides })
       }
       return c.json(await setCarouselMeta(deps, c.get('ctx'), { cardId, ...opt(meta) }))
+    })
+    .patch('/pipeline/:id/carousel-design', async (c) => {
+      const body = await readBody(c, DesignPatchBody)
+      if (!body) return invalidBody(c)
+      const cardId = c.req.param('id')
+      // promote passa o override do card para a marca: escopo company com o card.
+      const scope = body.promote ? 'company' : 'card'
+      return c.json(await setCarouselDesign(deps, c.get('ctx'), { cardId, scope, ...opt(body) }))
+    })
+    .put('/carousel-look', async (c) => {
+      const body = await readBody(c, LookBody)
+      if (!body) return invalidBody(c)
+      return c.json(await setCarouselDesign(deps, c.get('ctx'), { scope: 'company', patch: body.design }))
+    })
+    .post('/carousel-photos', async (c) => {
+      const body = await readBody(c, PhotoBody)
+      if (!body) return invalidBody(c)
+      const { photoId, uploadUrl } = await createCarouselPhoto(deps, c.get('ctx'), body)
+      return c.json({ photoId, uploadUrl }, 201)
+    })
+    .post('/carousel-photos/:id/complete', async (c) =>
+      c.json(await completeCarouselPhoto(deps, c.get('ctx'), { photoId: c.req.param('id') })),
+    )
+    .delete('/carousel-photos/:id', async (c) => {
+      await deleteCarouselPhoto(deps, c.get('ctx'), { photoId: c.req.param('id') })
+      return c.body(null, 204)
     })
     .post('/pipeline/:id/carousel-from', async (c) => {
       const body = await readBody(c, FromBody)

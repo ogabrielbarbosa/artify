@@ -121,6 +121,7 @@ const app = createApp({
   webOrigins: env.WEB_ORIGIN,
   webUrl: env.WEB_PUBLIC_URL,
   ...(cardMedia ? { media: cardMedia } : {}),
+  ...(carouselPhotos ? { photos: carouselPhotos } : {}),
   ...(connections
     ? {
         oauth: {

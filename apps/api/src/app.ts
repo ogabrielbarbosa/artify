@@ -40,6 +40,8 @@ export type AppDeps = {
   oauth?: OAuthHttpDeps
   /** Storage da mídia do card (service role); sem ele as rotas de mídia respondem `503 not_configured`. */
   media?: CardMediaPort
+  /** Storage das fotos do carrossel (bucket `carousel-photos`); sem ele as rotas de foto respondem `503 not_configured`. */
+  photos?: CardMediaPort
 }
 
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:3000'
@@ -78,6 +80,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     jobs: deps.jobs,
     ...(deps.ai ? { ai: deps.ai } : {}),
     ...(deps.media ? { media: deps.media } : {}),
+    ...(deps.photos ? { photos: deps.photos } : {}),
     ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
   }
   app.route('/v1', accountRoutes(actions))

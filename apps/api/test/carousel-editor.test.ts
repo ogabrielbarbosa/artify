@@ -137,3 +137,94 @@ describe('editor de carrossel (H)', () => {
     expect((await call(a, 'POST', '/v1/carousel-templates', { nome: 'x' })).status).toBe(400)
   })
 })
+
+// I — formato único: visual, fotos e slide com foto
+describe('visual e fotos do carrossel (I)', () => {
+  const removed: string[][] = []
+  const fakePhotos = {
+    createUploadUrl: async (path: string) => ({ url: `https://storage.test/${path}`, token: 't', expiresAt: new Date(Date.now() + 60_000) }),
+    stat: async () => ({ bytes: 1000, mime: 'image/jpeg' }),
+    remove: async (paths: string[]) => {
+      removed.push(paths)
+    },
+  }
+  const withPhotos = () => createApp({ sql, supabase, jobs: createJobsPort({ sql, enqueue: recording }), photos: fakePhotos })
+
+  it('PATCH slide com foto: 200 { slide, total, warnings }; null tira a foto; corpo inválido 400', async () => {
+    const c = await card(a)
+    const mk = await call(a, 'POST', '/v1/carousel-photos', { bytes: 1000, width: 1080, height: 1350 }, withPhotos())
+    const { photoId } = await mk.json()
+    const r = await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { title: 'Novo', photoId })
+    expect(r.status).toBe(200)
+    const j = await r.json()
+    expect(j).toMatchObject({ slide: { id: 's_aaaaaaaa', title: 'Novo' }, total: 1 })
+    expect(j.warnings).toBeInstanceOf(Array)
+    expect(j.templateName).toBeUndefined()
+    const off = await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { photoId: null })
+    expect(off.status).toBe(200)
+    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { photoId: 5 })).status).toBe(400)
+    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { photoId: '00000000-0000-4000-8000-0000000000aa' })).status).toBe(404)
+  })
+
+  it('PATCH /carousel só com cta/caption', async () => {
+    const c = await card(a)
+    const r = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel`, { cta: 'Salva', caption: 'Leg' })
+    expect(r.status).toBe(200)
+    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/carousel`, { cta: 5 })).status).toBe(400)
+  })
+
+  it('PATCH /carousel-design: patch, reset e promote; fora do limite 400 invalid_args; corpo inválido 400 invalid_body', async () => {
+    const c = await card(a)
+    const ok = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel-design`, { patch: { background: '#111111' } })
+    expect(ok.status).toBe(200)
+    const j = await ok.json()
+    expect(j).toHaveProperty('brand')
+    expect(j).toHaveProperty('effective')
+    const bad = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel-design`, { patch: { title_size: 10 } })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).error).toBe('invalid_args')
+    const inv = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel-design`, { reset: 'sim' })
+    expect(inv.status).toBe(400)
+    expect((await inv.json()).error).toBe('invalid_body')
+    const pr = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel-design`, { promote: true })
+    expect(pr.status).toBe(200)
+    expect((await pr.json()).override).toBeNull()
+    const rs = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel-design`, { reset: true })
+    expect(rs.status).toBe(200)
+    expect((await call(b, 'PATCH', `/v1/pipeline/${c}/carousel-design`, { reset: true })).status).toBe(404)
+  })
+
+  it('PUT /carousel-look grava a marca; design fora do limite 400; sem design 400', async () => {
+    const ok = await call(a, 'PUT', '/v1/carousel-look', { design: { background: '#222222' } })
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toHaveProperty('brand')
+    const bad = await call(a, 'PUT', '/v1/carousel-look', { design: { title_size: 10 } })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).error).toBe('invalid_args')
+    const none = await call(a, 'PUT', '/v1/carousel-look', {})
+    expect(none.status).toBe(400)
+    expect((await none.json()).error).toBe('invalid_body')
+  })
+
+  it('fotos: criar 201, completar 200, apagar 204; sem Storage 503; corpo inválido 400; outra company 404', async () => {
+    const app = withPhotos()
+    const mk = await call(a, 'POST', '/v1/carousel-photos', { bytes: 1000, width: 1080, height: 1350 }, app)
+    expect(mk.status).toBe(201)
+    const { photoId, uploadUrl } = await mk.json()
+    expect(uploadUrl).toContain('https://storage.test/')
+    const done = await call(a, 'POST', `/v1/carousel-photos/${photoId}/complete`, undefined, app)
+    expect(done.status).toBe(200)
+    expect(await done.json()).toEqual({ id: photoId })
+    expect((await call(b, 'DELETE', `/v1/carousel-photos/${photoId}`, undefined, app)).status).toBe(404)
+    expect((await call(a, 'DELETE', `/v1/carousel-photos/${photoId}`, undefined, app)).status).toBe(204)
+    expect(removed.length).toBe(1)
+    expect((await call(a, 'POST', '/v1/carousel-photos', { bytes: 'x' }, app)).status).toBe(400)
+    expect((await call(a, 'POST', '/v1/carousel-photos', { bytes: 1000, width: 1080, height: 1350 })).status).toBe(503)
+  })
+
+  it('render ignora o campo template', async () => {
+    const c = await card(a)
+    const r = await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'tweet' })
+    expect(r.status).toBe(202)
+  })
+})
