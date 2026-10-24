@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
-import { renderContentProblem, renderHash, type CarouselTemplate, type SlideWarning } from '@repo/render/hash'
+import { renderContentProblem, renderStale, type CarouselTemplate, type SlideWarning } from '@repo/render/hash'
 import type { RequestContext } from '../context.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 import { lockCard } from './pipeline.js'
@@ -48,7 +48,15 @@ export async function renderCarousel(
       throw new ActionError('conflict', `o card tem ${manual.length} imagens enviadas; gere com replace para substituir`)
     }
     // H: o template pedido (id, nome ou apelido) ou o do card → padrão → Clássico.
-    const t = a.template ? await findTemplateRef(tx, ctx.companyId, a.template) : await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
+    const current = await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
+    const t = a.template ? await findTemplateRef(tx, ctx.companyId, a.template, { current }) : current
+    // Gerar com outro template passa a ser o template do card (senão as imagens nasceriam "desatualizadas").
+    if (t.id !== current.id) {
+      await tx
+        .update(schema.pipelineCard)
+        .set({ carouselTemplateId: t.id })
+        .where(and(eq(schema.pipelineCard.id, card.id), eq(schema.pipelineCard.companyId, ctx.companyId)))
+    }
     await logActivity(tx, ctx, { cardId: card.id, action: 'render_started' })
     return { template: t.base, templateId: t.id, slideCount: slides.length, cardId: card.id }
   })
@@ -82,15 +90,24 @@ export async function cardRenderInfo(
     .from(schema.carouselRender)
     .where(and(eq(schema.carouselRender.cardId, card.id), eq(schema.carouselRender.companyId, companyId)))
   if (!r) return null
-  // Desatualizado = o texto ou o visual do template atual do card mudou depois do render.
+  // Regra em `renderStale` (@repo/render/hash), a mesma do web.
   const t = await resolveCardTemplate(tx, companyId, card.carouselTemplateId)
   const { slides, cta } = slidesOf(card.content)
-  const hash = renderHash({ template: resolvedOf(t), slides, cta })
+  const stale = renderStale({
+    contentHash: r.contentHash,
+    renderTemplateId: r.templateId,
+    renderStored: { base: r.template, style: r.style as Parameters<typeof renderStale>[0]['renderStored']['style'] },
+    cardTemplateId: t.id,
+    cardTemplateExplicit: card.carouselTemplateId !== null,
+    cardLook: resolvedOf(t),
+    slides,
+    cta,
+  })
   return {
     template: r.template,
     created_at: new Date(r.createdAt).toISOString(),
     slide_count: r.slideCount,
-    stale: hash !== r.contentHash,
+    stale,
     warnings: (r.warnings ?? []) as SlideWarning[],
   }
 }

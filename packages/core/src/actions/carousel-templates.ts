@@ -216,15 +216,36 @@ export async function resolveCardTemplate(tx: Tx, companyId: string, templateId:
   return sys
 }
 
-/** Acha pelo id, pelo nome exato (sem caixa) ou pelos apelidos `classico`/`tweet`. */
-export async function findTemplateRef(tx: Tx, companyId: string, ref: string): Promise<CarouselTemplateOut> {
+/**
+ * Acha pelo id, pelo nome exato (sem caixa) ou pelos apelidos `classico`/`tweet`.
+ * O apelido é a **base**, não o template do sistema: para não perder as cores da
+ * company sem querer, ele fica com (1) o template atual do card, se tiver essa base;
+ * (2) o padrão da company, se tiver; (3) o template da company com essa base, se só
+ * houver um; (4) senão, o do sistema. O nome exato ("Tweet") é sempre aquele template.
+ */
+export async function findTemplateRef(
+  tx: Tx,
+  companyId: string,
+  ref: string,
+  o: { current?: CarouselTemplateOut } = {},
+): Promise<CarouselTemplateOut> {
   const r = ref.trim()
-  const alias = SYSTEM_TEMPLATE_IDS[r.toLowerCase() as CarouselTemplate]
   const all = await visible(tx, companyId)
-  const hit =
-    all.find((t) => t.id === r) ?? (alias ? all.find((t) => t.id === alias) : undefined) ?? all.find((t) => t.name.toLowerCase() === r.toLowerCase())
-  if (!hit) throw new ActionError('not_found', `template "${r}" não existe`, { options: all.map((t) => t.name) })
-  return hit
+  const byId = all.find((t) => t.id === r)
+  if (byId) return byId
+  if (r === 'classico' || r === 'tweet') {
+    const mine = all.filter((t) => !t.system && t.base === r)
+    const def = all.find((t) => t.is_default)
+    const hit =
+      (o.current?.base === r ? o.current : undefined) ??
+      (def?.base === r ? def : undefined) ??
+      (mine.length === 1 ? mine[0] : undefined) ??
+      all.find((t) => t.id === SYSTEM_TEMPLATE_IDS[r])
+    if (hit) return hit
+  }
+  const named = all.find((t) => t.name.toLowerCase() === r.toLowerCase())
+  if (!named) throw new ActionError('not_found', `template "${r}" não existe`, { options: all.map((t) => t.name) })
+  return named
 }
 
 /** Aplica um template ao card de slides (H): grava `carousel_template_id` e a atividade. */
@@ -235,7 +256,8 @@ export async function applyCarouselTemplate(
 ): Promise<{ template: CarouselTemplateOut }> {
   return withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockSlideCard(tx, ctx, a.cardId)
-    const t = await findTemplateRef(tx, ctx.companyId, a.template)
+    const current = await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
+    const t = await findTemplateRef(tx, ctx.companyId, a.template, { current })
     await tx
       .update(schema.pipelineCard)
       .set({ carouselTemplateId: t.id })

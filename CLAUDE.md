@@ -219,8 +219,15 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   carrossel" saiu de Configurações e `carousel_style` não é mais escrito (virou o
   template "Meu visual"). Tools: `get_carousel_kit` (com o `editor_url`),
   `set_carousel_slide`, `remove_carousel_slide`, `apply_carousel_template`;
-  `render_carousel` aceita o nome do template. `WEB_PUBLIC_URL` (api e MCP) monta
-  o `editor_url`.
+  `render_carousel` aceita o nome do template; gerar com outro template grava esse
+  template no card. Os apelidos `classico`/`tweet` são a **base**, não o template do
+  sistema: ficam com o template atual do card, o padrão da company ou o único da
+  company com aquela base, e só então o do sistema (o nome exato "Tweet" é o do
+  sistema). "Desatualizadas" (`renderStale` em `@repo/render/hash`, igual no core e no
+  web): render com `template_id` compara com aquele template e fica desatualizado se
+  o card mudar de template; render legado (sem `template_id`) compara com o
+  `template` + `style` gravados nele. `WEB_PUBLIC_URL` (api e MCP) monta o
+  `editor_url`.
 
 **Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são
 **sintéticas** (nomes de campo reais do actor). Para gravar reais (custa

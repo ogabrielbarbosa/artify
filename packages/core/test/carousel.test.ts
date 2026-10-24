@@ -116,3 +116,22 @@ describe('renderCarousel', () => {
     expect((await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true, template: 'classico' })).template).toBe('classico')
   })
 })
+
+describe('cardRenderInfo', () => {
+  it('render legado: stale muda com o slide, não com o padrão da company (compara com o visual gravado)', async () => {
+    const u = await user()
+    const content = { slides: slides(2), cta: 'Comenta', caption: null }
+    const c = await card(u, { content })
+    const style = { background: 'branco', accent: 'azul', font: 'inter' } as const
+    const hash = renderHash({ template: { base: 'classico', style, options: {} }, slides: content.slides, cta: 'Comenta' })
+    await adminSql`
+      insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
+      values (${u.companyId}, ${c}, 'classico', ${adminSql.json(style)}, ${hash}, 2, ${adminSql.json([{ slide: 2, code: 'body_truncated' }])}, 'web')`
+    const info = (cc: unknown) => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc, carouselTemplateId: null }))
+    expect(await info(content)).toMatchObject({ template: 'classico', slide_count: 2, stale: false, warnings: [{ slide: 2, code: 'body_truncated' }] })
+    expect((await info({ ...content, slides: slides(2, { body: 'Outro' }) }))!.stale).toBe(true)
+    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Verde', style: { background: 'branco', accent: 'verde', font: 'inter' } })
+    await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
+    expect((await info(content))!.stale).toBe(false)
+  })
+})

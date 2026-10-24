@@ -190,3 +190,42 @@ export function renderContentProblem(platform: 'instagram' | 'linkedin', slides:
   }
   return null
 }
+
+/**
+ * H — as imagens do card estão desatualizadas?
+ * - Render com `template_id`: desatualizado se o card usa outro template; senão compara com aquele
+ *   template como está agora (editar o template desatualiza).
+ * - Render legado (sem `template_id`, do E2 ou de template apagado): compara com o visual gravado no
+ *   render (`template` + `style`, com `style.options`), a não ser que o card tenha ganhado um template
+ *   escolhido depois; aí compara com o do card.
+ */
+export function renderStale(a: {
+  contentHash: string
+  renderTemplateId: string | null
+  /** `carousel_render.template` e `.style` (o `style` pode trazer `options`). */
+  renderStored: { base: CarouselTemplate; style: Partial<CarouselStyle> & { options?: unknown } }
+  /** Template do card já resolvido (o dele → padrão → Clássico). */
+  cardTemplateId: string
+  /** O card tem `carousel_template_id` (não está no padrão). */
+  cardTemplateExplicit: boolean
+  cardLook: ResolvedTemplate
+  slides: SlideInput[]
+  cta: string | null
+}): boolean {
+  const same = (t: ResolvedTemplate) => renderHash({ template: t, slides: a.slides, cta: a.cta }) === a.contentHash
+  if (a.renderTemplateId) return a.renderTemplateId !== a.cardTemplateId || !same(a.cardLook)
+  if (a.cardTemplateExplicit) return !same(a.cardLook)
+  const s = a.renderStored.style
+  let options: TemplateOptions = {}
+  try {
+    options = parseTemplateOptions(s.options)
+  } catch {
+    options = {}
+  }
+  const style: CarouselStyle = {
+    background: s.background ?? DEFAULT_STYLE.background,
+    accent: s.accent ?? DEFAULT_STYLE.accent,
+    font: s.font ?? DEFAULT_STYLE.font,
+  }
+  return !same({ base: a.renderStored.base, style, options })
+}

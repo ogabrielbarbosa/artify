@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { renderHash, SYSTEM_TEMPLATE_IDS } from '@repo/render/hash'
+import { DEFAULT_STYLE, renderHash, SYSTEM_TEMPLATE_IDS } from '@repo/render/hash'
 import {
   ActionError,
   applyCarouselTemplate,
@@ -184,4 +184,48 @@ describe('render pelo template do card', () => {
     const info = await withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id, content: c!.content, carouselTemplateId: null }))
     expect(info?.stale).toBe(false)
   })
+
+  it('render com template_id: editar aquele template ou trocar o do card desatualiza', async () => {
+    const u = await user()
+    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Do render' })
+    const id = await card(u, t.id)
+    const hash = renderHash({ template: { base: 'classico', style: DEFAULT_STYLE, options: {} }, slides: [{ title: 'Capa', body: 'x' }], cta: null })
+    await adminSql`insert into carousel_render (company_id, card_id, template, template_id, style, content_hash, slide_count, origin)
+      values (${u.companyId}, ${id}, 'classico', ${t.id}, ${adminSql.json({ ...DEFAULT_STYLE, options: {} })}, ${hash}, 1, 'web')`
+    const info = async () => {
+      const [c] = await adminSql<{ content: unknown; carousel_template_id: string | null }[]>`select content, carousel_template_id from pipeline_card where id = ${id}`
+      return withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id, content: c!.content, carouselTemplateId: c!.carousel_template_id }))
+    }
+    expect((await info())!.stale).toBe(false)
+    await updateCarouselTemplate(deps(), ctxOf(u), t.id, { options: { show_counter: false } })
+    expect((await info())!.stale).toBe(true)
+    await updateCarouselTemplate(deps(), ctxOf(u), t.id, { options: {} })
+    expect((await info())!.stale).toBe(false)
+    await adminSql`update pipeline_card set carousel_template_id = ${SYSTEM_TEMPLATE_IDS.tweet} where id = ${id}`
+    expect((await info())!.stale).toBe(true)
+  })
+
+  it('render_carousel com outro template grava esse template no card', async () => {
+    const u = await user()
+    const id = await card(u)
+    const r = await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'Tweet' })
+    expect(r.templateId).toBe(SYSTEM_TEMPLATE_IDS.tweet)
+    const [c] = await adminSql`select carousel_template_id from pipeline_card where id = ${id}`
+    expect(c!.carousel_template_id).toBe(SYSTEM_TEMPLATE_IDS.tweet)
+  })
+
+  it('apelido tweet/classico fica com o template da company daquela base (não perde as cores)', async () => {
+    const u = await user()
+    const escuro = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Escuro', base: 'tweet', style: { background: 'preto', accent: 'rosa', font: 'lora' } })
+    const meu = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Meu visual' })
+    await setDefaultCarouselTemplate(deps(), ctxOf(u), meu.id)
+    const id = await card(u)
+    expect((await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'tweet' })).templateId).toBe(escuro.id)
+    expect((await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'classico' })).templateId).toBe(meu.id)
+    const v = await user()
+    const other = await card(v)
+    expect((await renderCarousel(deps(), ctxOf(v), { cardId: other, template: 'tweet' })).templateId).toBe(SYSTEM_TEMPLATE_IDS.tweet)
+    expect((await renderCarousel(deps(), ctxOf(u), { cardId: id, template: 'Tweet' })).templateId).toBe(SYSTEM_TEMPLATE_IDS.tweet)
+  })
 })
+

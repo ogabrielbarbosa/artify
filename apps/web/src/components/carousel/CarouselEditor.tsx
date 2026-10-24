@@ -299,6 +299,8 @@ export function CarouselEditor({
                 content={{ slides, cta: cta || null }}
                 publishStatus={data.publishStatus}
                 template={template}
+                {...(tpl ? { templateId: tpl.id } : {})}
+                templateExplicit={data.templateId !== null}
                 onWarningClick={(n) => setSelected(slides[n - 1]?.id ?? null)}
                 api={renderApi}
               />

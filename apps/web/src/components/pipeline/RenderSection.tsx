@@ -1,6 +1,6 @@
 'use client'
 
-import { renderHash, type ResolvedTemplate } from '@repo/render/hash'
+import { renderStale, type ResolvedTemplate } from '@repo/render/hash'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, FileText, Images } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -61,6 +61,8 @@ export function RenderSection({
   content,
   publishStatus,
   template,
+  templateId,
+  templateExplicit = false,
   onWarningClick,
   api = renderApi,
 }: {
@@ -72,6 +74,10 @@ export function RenderSection({
   publishStatus: string | null | undefined
   /** Template do card, já resolvido (o mesmo que o worker vai usar). */
   template: ResolvedTemplate | undefined
+  /** Id do template do card, já resolvido. */
+  templateId?: string
+  /** O card tem template escolhido (`carousel_template_id`), não o padrão. */
+  templateExplicit?: boolean
   /** Clique no aviso de corte de um slide (1 = primeiro). */
   onWarningClick?: (slide: number) => void
   api?: RenderApi
@@ -107,7 +113,18 @@ export function RenderSection({
         ? 'A publicação está agendada ou em andamento: cancele para gerar de novo.'
         : null
   const stale =
-    render && template ? renderHash({ template, slides: content.slides, cta: content.cta }) !== render.content_hash : false
+    render && template && templateId
+      ? renderStale({
+          contentHash: render.content_hash,
+          renderTemplateId: render.template_id,
+          renderStored: { base: render.template, style: render.style },
+          cardTemplateId: templateId,
+          cardTemplateExplicit: templateExplicit,
+          cardLook: template,
+          slides: content.slides,
+          cta: content.cta,
+        })
+      : false
 
   async function start(replace: boolean) {
     if (!cardId) return

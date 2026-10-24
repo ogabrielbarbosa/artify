@@ -37,6 +37,8 @@ function fakeApi(state: Partial<CardRenderState> = {}) {
 const rendered = (o: Record<string, unknown> = {}) => ({
   id: 'r-1',
   template: 'classico' as const,
+  template_id: null as string | null,
+  style: { background: 'branco', accent: 'azul', font: 'inter' } as Record<string, unknown>,
   content_hash: hash,
   slide_count: 3,
   slide_paths: ['c/k/render-r-1-01.jpg', 'c/k/render-r-1-02.jpg', 'c/k/render-r-1-03.jpg'],
@@ -44,7 +46,7 @@ const rendered = (o: Record<string, unknown> = {}) => ({
   created_at: '2026-10-23T12:00:00Z',
   ...o,
 })
-const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', template: TEMPLATE }
+const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', template: TEMPLATE, templateId: 'sys-classico', templateExplicit: false }
 
 describe('RenderSection', () => {
   it('gera no template do card, sem escolher aqui (H)', async () => {
@@ -54,6 +56,18 @@ describe('RenderSection', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Gerar imagens' }))
     await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { replace: false }))
+  })
+
+  it('render legado (E2) com o visual gravado não aparece desatualizado mesmo com outro visual no card (H)', async () => {
+    const other = { ...TEMPLATE, style: { ...TEMPLATE.style, accent: 'verde' as const } }
+    render(<RenderSection {...props} template={other} api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
+    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
+  })
+
+  it('render de outro template que o do card aparece desatualizado (H)', async () => {
+    render(<RenderSection {...props} api={fakeApi({ render: rendered({ template_id: 'outro' }) })} />)
+    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
   })
 
   it('aviso de corte chama onWarningClick com o slide (H)', async () => {

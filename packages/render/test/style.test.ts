@@ -7,6 +7,7 @@ import {
   FIT_HINTS,
   FONTS,
   parseTemplateOptions,
+  renderStale,
   renderHash,
   SYSTEM_TEMPLATE_IDS,
   type TemplateOptions,
@@ -105,5 +106,31 @@ describe('arquivo hash', () => {
   it('src/hash.ts não importa nada (o web e o core usam)', () => {
     const src = readFileSync(new URL('../src/hash.ts', import.meta.url), 'utf8')
     expect(src).not.toMatch(/^\s*import\s/m)
+  })
+})
+
+describe('renderStale (H)', () => {
+  const style = { background: 'creme', accent: 'roxo', font: 'lora' } as const
+  const slides = [{ title: 'Capa', body: 'x' }]
+  const look = (o: object = {}) => ({ base: 'classico' as const, style, options: {}, ...o })
+  const hashOf = (t: ReturnType<typeof look>) => renderHash({ template: t, slides, cta: null })
+  const base = { slides, cta: null, cardTemplateId: 't-default', cardTemplateExplicit: false, cardLook: look({ style: { ...style, accent: 'verde' } }) }
+
+  it('render legado (sem template_id) compara com o visual gravado nele', () => {
+    const stored = { base: 'classico' as const, style: { ...style, options: {} } }
+    expect(renderStale({ ...base, contentHash: hashOf(look()), renderTemplateId: null, renderStored: stored })).toBe(false)
+    expect(renderStale({ ...base, contentHash: hashOf(look()), renderTemplateId: null, renderStored: stored, slides: [{ title: 'Outra', body: 'x' }] })).toBe(true)
+  })
+
+  it('render legado e card com template escolhido depois: compara com o do card', () => {
+    const stored = { base: 'classico' as const, style: { ...style } }
+    expect(renderStale({ ...base, cardTemplateExplicit: true, contentHash: hashOf(look()), renderTemplateId: null, renderStored: stored })).toBe(true)
+  })
+
+  it('render com template_id: outro template no card é desatualizado; o mesmo compara com ele como está', () => {
+    const r = { contentHash: hashOf(base.cardLook), renderTemplateId: 't-default', renderStored: { base: 'classico' as const, style } }
+    expect(renderStale({ ...base, ...r })).toBe(false)
+    expect(renderStale({ ...base, ...r, cardTemplateId: 't-outro' })).toBe(true)
+    expect(renderStale({ ...base, ...r, cardLook: look({ options: { show_counter: false } }) })).toBe(true)
   })
 })

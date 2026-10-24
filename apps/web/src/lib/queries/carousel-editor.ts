@@ -3,7 +3,7 @@
 import {
   DEFAULT_STYLE,
   parseTemplateOptions,
-  renderHash,
+  renderStale,
   SYSTEM_TEMPLATE_IDS,
   type Brand,
   type CarouselStyle,
@@ -179,7 +179,11 @@ export const carouselEditorApi: CarouselEditorApi = {
     const ids = rows.map((r) => r.id)
     const [renders, activity] = ids.length
       ? await Promise.all([
-          supabase.from('carousel_render').select('card_id, content_hash, slide_paths').eq('company_id', companyId).in('card_id', ids),
+          supabase
+            .from('carousel_render')
+            .select('card_id, template, template_id, style, content_hash, slide_paths')
+            .eq('company_id', companyId)
+            .in('card_id', ids),
           supabase
             .from('card_activity')
             .select('card_id, created_at')
@@ -200,7 +204,17 @@ export const carouselEditorApi: CarouselEditorApi = {
       const rr = renderBy.get(r.id)
       const render: RenderState = !rr
         ? 'none'
-        : t && renderHash({ template: resolvedOf(t), slides, cta }) === rr.content_hash
+        : t &&
+            !renderStale({
+              contentHash: rr.content_hash,
+              renderTemplateId: rr.template_id,
+              renderStored: { base: rr.template as CarouselTemplate, style: rr.style as Record<string, unknown> },
+              cardTemplateId: t.id,
+              cardTemplateExplicit: r.carousel_template_id !== null,
+              cardLook: resolvedOf(t),
+              slides,
+              cta,
+            })
           ? 'fresh'
           : 'stale'
       return {
