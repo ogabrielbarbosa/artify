@@ -1,10 +1,11 @@
 'use client'
 
-import { CircleAlert, Ellipsis, History, Plus, RefreshCw, Repeat } from 'lucide-react'
+import { CircleAlert, Ellipsis, History, RefreshCw, Repeat } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-import { StepOwnAccount } from '@/components/onboarding/StepOwnAccount'
 import {
   Alert,
+  Avatar,
   Button,
   ConfirmDialog,
   DropdownMenu,
@@ -14,8 +15,11 @@ import {
   Input,
   PLATFORM_ICON,
   Skeleton,
+  useToast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
+import { avatarUrl } from '@/lib/avatar'
+import { sameName } from '@/lib/name-check'
 import { accountLabel, PLATFORM_LABEL, PLATFORMS, type Platform } from '@/lib/platform'
 import {
   connectionErrorMessage,
@@ -23,17 +27,19 @@ import {
   sameProfile,
   useAccounts,
   useAddAccount,
+  useCreators,
   useIngestAccount,
   useRemoveAccount,
   useSyncProfile,
   type AccountListItem,
 } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
+import { CONNECTION_ERRORS, isReturnTo, startConnection, useAvailability, useDisconnect, useNetworks } from '@/lib/queries/networks'
 import { useWorkspace } from '@/lib/workspace'
 import { AccountRow, isActiveJob, postsText, rowJob } from './AccountRow'
+import { NetworkAccountCard } from './NetworkAccountCard'
 import { SectionHeader } from './Section'
-
-const OWN_FORM_ID = 'conexoes-own-account'
+import { useConnectionResult } from './useConnectionResult'
 
 /** Rótulo do campo e dica de cada rede ao conectar ou trocar. */
 const FIELD: Record<Platform, { label: string; placeholder: string; helper: string; swapLabel: string }> = {
@@ -57,12 +63,38 @@ function ownDetail(a: AccountListItem): string {
 }
 
 /**
- * Minha conta (mapa §6.1, spec §6.3): um bloco por rede (linha completa; o cartão do perfil abre no
- * hover, e o do LinkedIn mostra o perfil inteiro), Sincronizar perfil e Trocar @ em cada um, e
- * "Conectar <rede>" para a que falta. Sem nenhuma conta, o formulário do passo 1 do onboarding.
+ * Conexões → Minhas redes (F): a pessoa e um cartão por rede (conta, conexão oficial e coleta). A
+ * conta entra pela conexão oficial; o @/link sem conexão é o modo limitado. Sincronizar perfil e
+ * Trocar @ seguem na linha da conta.
  */
 export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
-  const { companyId } = useWorkspace()
+  const { companyId, companyName, actingAsAdmin } = useWorkspace()
+  const availability = useAvailability()
+  const networks = useNetworks(companyId)
+  const disconnect = useDisconnect(companyId)
+  const ownCreator = useCreators(companyId, 'own')
+  const params = useSearchParams()
+  const { toast } = useToast()
+  useConnectionResult()
+  const [busy, setBusy] = useState<Platform | null>(null)
+  // O onboarding manda `?returnTo=/onboarding?passo=N`: a volta do OAuth segue para lá.
+  const back = params.get('returnTo')
+  const returnTo = isReturnTo(back) ? back : '/conexoes'
+
+  async function connect(platform: Platform, profileUrl?: string) {
+    setBusy(platform)
+    try {
+      await startConnection(platform, returnTo, profileUrl ? { profileUrl } : {})
+    } catch (err) {
+      setBusy(null)
+      toast({
+        tone: 'error',
+        title: 'Não deu para conectar',
+        description: err instanceof ApiError ? (CONNECTION_ERRORS[err.code] ?? err.message) : CONNECTION_ERRORS.internal,
+      })
+    }
+  }
+
   const accounts = useAccounts(companyId, 'own')
   const rivals = useAccounts(companyId, 'rival')
   const refs = useAccounts(companyId, 'reference')
@@ -79,14 +111,11 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
   // A nova conta falhou depois de remover a antiga: o erro fica acima do formulário.
   const [addFailure, setAddFailure] = useState<{ handle: string; message: string } | null>(null)
   const [syncError, setSyncError] = useState<string | null>(null)
-  const [savingForm, setSavingForm] = useState(false)
-  const [connecting, setConnecting] = useState<Platform | null>(null)
 
   const swapping = swapFrom !== null
   const list = accounts.data ?? []
   const shown = swapFrom && !list.some((a) => a.id === swapFrom.id) ? [...list, swapFrom] : list
   const byPlatform = (p: Platform) => shown.find((a) => a.platform === p)
-  const missing = PLATFORMS.filter((p) => !byPlatform(p))
   const ownCreatorId = list.find((a) => a.creator_id)?.creator_id ?? undefined
 
   function openSwap(a: AccountListItem) {
@@ -163,140 +192,155 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
 
   const swapPlatform = (swapFrom ?? swapTarget)?.platform ?? 'instagram'
   const swapLabel = (swapFrom ?? swapTarget) ? accountLabel((swapFrom ?? swapTarget)!) : ''
+  const swapConnection = networks.data?.connections.find((c) => c.platform === swapPlatform && c.status === 'active') ?? null
+  const swapConnected = swapConnection !== null
+  const swapScheduled = networks.data?.scheduled[swapPlatform] ?? 0
+
+  const person = ownCreator.data?.[0]?.creator.display_name ?? null
+  const ig = byPlatform('instagram')
+  const li = byPlatform('linkedin')
+  const twoPeople = ig && li && !sameName(ig.display_name, li.display_name)
+
+  const accountBlock = (own: AccountListItem) => {
+    const p = own.platform
+    const activeJob = activeJobs.find((j) => j.account_id === own.id)
+    const collecting = isActiveJob(rowJob(own, activeJob)?.status ?? 'succeeded')
+    return (
+      <div className="flex flex-col gap-3">
+        {own.status === 'not_found' && (
+          <Alert
+            tone="error"
+            icon={CircleAlert}
+            title={
+              p === 'linkedin'
+                ? `Não encontramos o perfil ${accountLabel(own)} no LinkedIn`
+                : `Não encontramos @${own.handle} ou a conta é privada`
+            }
+            description={
+              p === 'linkedin'
+                ? 'Confira o link ou deixe o perfil público para continuarmos.'
+                : 'Confira o @ ou deixe a conta pública para continuarmos.'
+            }
+            action={swapButton(own, 'sm')}
+          />
+        )}
+        <ul aria-label={`Minha conta no ${PLATFORM_LABEL[p]}`} className="flex flex-col">
+          <AccountRow
+            account={own}
+            activeJob={activeJob}
+            detail={ownDetail(own)}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {swapButton(own, 'md')}
+                <Button
+                  variant="secondary"
+                  icon={RefreshCw}
+                  loading={sync.isPending && sync.variables?.id === own.id}
+                  disabled={collecting || swapping}
+                  onClick={() => void syncNow(own)}
+                >
+                  Sincronizar perfil
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      icon={Ellipsis}
+                      aria-label={`Ações de ${accountLabel(own)}`}
+                      disabled={swapping}
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-56">
+                    <DropdownMenuItem icon={History} disabled={collecting} onSelect={() => void ingestNow(own)}>
+                      Coletar histórico completo
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            }
+          />
+        </ul>
+      </div>
+    )
+  }
 
   return (
     <section aria-labelledby="conexoes-minha-conta" className="flex flex-col gap-4">
       <SectionHeader
         id="conexoes-minha-conta"
         title="Minha conta"
-        description="As redes que o autor.ai acompanha diariamente"
-        actions={
-          shown.length > 0 &&
-          missing.map((p) => (
-            <Button
-              key={p}
-              variant="outline"
-              icon={Plus}
-              disabled={connecting === p || swapping}
-              onClick={() => setConnecting(p)}
-            >
-              Conectar {PLATFORM_LABEL[p]}
-            </Button>
-          ))
-        }
+        description="Conecte suas redes pela API oficial; o autor.ai acompanha cada uma todo dia"
       />
+      {actingAsAdmin && (
+        <Alert
+          tone="info"
+          title={`Você está no workspace de ${companyName}`}
+          description="A conexão fica neste workspace e usa a conta em que você entrar na rede."
+        />
+      )}
+      {shown.length > 0 && person && (
+        <div className="flex items-center gap-3">
+          <Avatar name={person} src={avatarUrl(ig?.avatar_path ?? li?.avatar_path ?? null)} size={40} />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-body font-medium text-text-primary">{person}</span>
+            <span className="truncate text-caption text-text-secondary">
+              {[ig ? `Instagram @${ig.handle}` : null, li ? `LinkedIn in/${li.handle}` : null].filter(Boolean).join(' · ')}
+            </span>
+          </div>
+        </div>
+      )}
+      {twoPeople && (
+        <Alert
+          tone="warning"
+          title={`Seu Instagram é de ${ig.display_name} e seu LinkedIn de ${li.display_name}. São a mesma pessoa?`}
+          description="Se um dos dois não for seu, use Trocar no cartão da rede."
+        />
+      )}
+      {addFailure && (
+        <Alert
+          tone="error"
+          icon={CircleAlert}
+          title={`Não deu para adicionar ${addFailure.handle}`}
+          description={`${addFailure.message}. A conta anterior já foi removida: conecte a rede de novo.`}
+        />
+      )}
+      {syncError && (
+        <p role="alert" className="text-caption text-error">
+          {syncError}
+        </p>
+      )}
 
-      {accounts.isPending ? (
-        <Skeleton className="h-17.5 w-full rounded-md" />
+      {accounts.isPending || availability.isPending || networks.isPending ? (
+        <Skeleton className="h-48 w-full rounded-md" />
       ) : accounts.isError ? (
         <p role="alert" className="text-caption text-error">
           Não conseguimos carregar sua conta. Recarregue a página.
         </p>
-      ) : shown.length > 0 ? (
-        <>
-          {addFailure && (
-            <Alert
-              tone="error"
-              icon={CircleAlert}
-              title={`Não deu para adicionar ${addFailure.handle}`}
-              description={`${addFailure.message}. A conta anterior já foi removida: conecte a rede de novo.`}
-            />
-          )}
-          {syncError && (
-            <p role="alert" className="text-caption text-error">
-              {syncError}
-            </p>
-          )}
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {PLATFORMS.map((p) => {
             const own = byPlatform(p)
-            if (!own) return null
-            const activeJob = activeJobs.find((j) => j.account_id === own.id)
-            const collecting = isActiveJob(rowJob(own, activeJob)?.status ?? 'succeeded')
             return (
-              <div key={p} className="flex flex-col gap-3">
-                {own.status === 'not_found' && (
-                  <Alert
-                    tone="error"
-                    icon={CircleAlert}
-                    title={
-                      p === 'linkedin'
-                        ? `Não encontramos o perfil ${accountLabel(own)} no LinkedIn`
-                        : `Não encontramos @${own.handle} ou a conta é privada`
-                    }
-                    description={
-                      p === 'linkedin'
-                        ? 'Confira o link ou deixe o perfil público para continuarmos.'
-                        : 'Confira o @ ou deixe a conta pública para continuarmos.'
-                    }
-                    action={swapButton(own, 'sm')}
-                  />
-                )}
-                <ul aria-label={`Minha conta no ${PLATFORM_LABEL[p]}`} className="flex flex-col">
-                  <AccountRow
-                    account={own}
-                    activeJob={activeJob}
-                    detail={ownDetail(own)}
-                    actions={
-                      <div className="flex flex-wrap items-center gap-2">
-                        {swapButton(own, 'md')}
-                        <Button
-                          variant="secondary"
-                          icon={RefreshCw}
-                          loading={sync.isPending && sync.variables?.id === own.id}
-                          disabled={collecting || swapping}
-                          onClick={() => void syncNow(own)}
-                        >
-                          Sincronizar perfil
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              icon={Ellipsis}
-                              aria-label={`Ações de ${accountLabel(own)}`}
-                              disabled={swapping}
-                            />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent className="w-56">
-                            <DropdownMenuItem icon={History} disabled={collecting} onSelect={() => void ingestNow(own)}>
-                              Coletar histórico completo
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    }
-                  />
-                </ul>
-              </div>
+              <NetworkAccountCard
+                key={p}
+                platform={p}
+                available={Boolean(availability.data?.[p])}
+                connection={networks.data?.connections.find((c) => c.platform === p) ?? null}
+                account={own ? { handle: own.handle, display_name: own.display_name } : null}
+                scheduledCount={networks.data?.scheduled[p] ?? 0}
+                busy={busy === p}
+                onConnect={(profileUrl) => void connect(p, profileUrl)}
+                onDisconnect={async () => {
+                  await disconnect.mutateAsync(p)
+                  toast({ tone: 'success', title: `${PLATFORM_LABEL[p]} desconectado` })
+                }}
+                limitedForm={<ConnectNetwork platform={p} creatorId={ownCreatorId} />}
+              >
+                {own ? accountBlock(own) : null}
+              </NetworkAccountCard>
             )
           })}
-          {connecting && (
-            <ConnectNetwork
-              platform={connecting}
-              creatorId={ownCreatorId}
-              onClose={() => setConnecting(null)}
-            />
-          )}
-        </>
-      ) : (
-        <div className="flex flex-col gap-5 rounded-md border border-border bg-surface p-5 md:p-6">
-          {addFailure && (
-            <Alert
-              tone="error"
-              icon={CircleAlert}
-              title={`Não deu para adicionar ${addFailure.handle}`}
-              description={`${addFailure.message}. A conta anterior já foi removida: informe a rede de novo.`}
-            />
-          )}
-          <div className="max-w-140">
-            <StepOwnAccount formId={OWN_FORM_ID} onPendingChange={setSavingForm} onDone={() => setAddFailure(null)} />
-          </div>
-          <div>
-            <Button type="submit" form={OWN_FORM_ID} loading={savingForm}>
-              Adicionar conta
-            </Button>
-          </div>
         </div>
       )}
 
@@ -304,7 +348,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
         open={swapTarget !== null}
         onOpenChange={(open) => !open && setSwapTarget(null)}
         title={swapPlatform === 'linkedin' ? 'Trocar o perfil do LinkedIn?' : `Trocar ${swapLabel}?`}
-        description={`Os posts de ${swapLabel} serão apagados, junto com as análises e métricas, e a coleta recomeça com ${swapPlatform === 'linkedin' ? 'o novo perfil' : 'o novo @'}. Não é possível desfazer.`}
+        description={`Os posts de ${swapLabel} serão apagados, junto com as análises e métricas, e a coleta recomeça com ${swapPlatform === 'linkedin' ? 'o novo perfil' : 'o novo @'}.${swapConnected ? ` A conexão oficial é desfeita${swapScheduled > 0 ? ` e ${swapScheduled} agendado(s) vão falhar` : ''}; conecte a conta nova depois.` : ''} Não é possível desfazer.`}
         confirmLabel={swapPlatform === 'linkedin' ? 'Trocar perfil' : 'Trocar @'}
         confirmIcon={Repeat}
         destructive
@@ -338,16 +382,8 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
   )
 }
 
-/** "Conectar <rede>": campo do @/link e `addAccount own` na mesma pessoa. O erro da api (ex.: `own_exists`) aparece no campo. */
-function ConnectNetwork({
-  platform,
-  creatorId,
-  onClose,
-}: {
-  platform: Platform
-  creatorId: string | undefined
-  onClose: () => void
-}) {
+/** Modo limitado: campo do @/link e `addAccount own` na mesma pessoa, sem conexão. O erro da api (ex.: `own_exists`) aparece no campo. */
+function ConnectNetwork({ platform, creatorId }: { platform: Platform; creatorId: string | undefined }) {
   const add = useAddAccount()
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -362,7 +398,6 @@ function ConnectNetwork({
     }
     try {
       await add.mutateAsync({ input: value, kind: 'own', creatorId })
-      onClose()
     } catch (err) {
       setError(connectionErrorMessage(err))
     }
@@ -372,7 +407,8 @@ function ConnectNetwork({
     <form
       onSubmit={submit}
       noValidate
-      className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4 md:flex-row md:items-start md:p-5"
+      aria-label={`Acompanhar ${PLATFORM_LABEL[platform]} sem conexão`}
+      className="flex flex-col gap-3 md:flex-row md:items-start"
     >
       <Input
         label={field.label}
@@ -392,10 +428,7 @@ function ConnectNetwork({
       />
       <div className="flex gap-2 md:mt-6">
         <Button type="submit" loading={add.isPending}>
-          Conectar
-        </Button>
-        <Button type="button" variant="ghost" onClick={onClose}>
-          Cancelar
+          Acompanhar
         </Button>
       </div>
     </form>
