@@ -1,4 +1,5 @@
 import { ACCENTS, BACKGROUNDS, FONTS, type Brand, type CarouselStyle } from '../hash.js'
+import { toBase64 } from '../base64.js'
 import type { Run } from '../text.js'
 
 /** Elemento do satori (forma do React sem o React). */
@@ -45,7 +46,7 @@ export function initials(name: string): string {
 export function avatar(brand: Brand, size: number, p: Palette): El {
   if (brand.avatarPng) {
     return el('img', { width: size, height: size, borderRadius: size / 2 }, undefined, {
-      src: `data:image/png;base64,${Buffer.from(brand.avatarPng).toString('base64')}`,
+      src: `data:image/png;base64,${toBase64(brand.avatarPng)}`,
       width: size,
       height: size,
     })
@@ -70,10 +71,12 @@ export function avatar(brand: Brand, size: number, p: Palette): El {
 
 const VERIFIED =
   'data:image/svg+xml;base64,' +
-  Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#1D9BF0"/>' +
+  toBase64(
+    new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#1D9BF0"/>' +
       '<path d="M7 12.5l3.2 3.2L17.5 8.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  ).toString('base64')
+    ),
+  )
 
 export const verifiedBadge = (size: number): El =>
   el('img', { width: size, height: size }, undefined, { src: VERIFIED, width: size, height: size })
