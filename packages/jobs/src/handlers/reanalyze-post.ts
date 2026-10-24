@@ -6,6 +6,7 @@ import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { failJob, startJob } from '../store/jobs.js'
 import { upsertPosts } from '../store/posts.js'
 import { markAnalysisFailed } from './analyze-post.js'
+import { withApifyVideo } from './ingest-account.js'
 
 export type ReanalyzePostData = { companyId: string; jobId: string; postId: string }
 
@@ -80,7 +81,9 @@ async function officialFetch(
   const own = await ownSourceFor(deps, { id: post.accountId, kind: acc.kind, platform: 'instagram', handle: acc.handle })
   if (own.kind !== 'official') return null
   try {
-    return await own.source.fetchPost(mediaId)
+    const fresh = await own.source.fetchPost(mediaId)
+    // Áudio licenciado: a Meta omite o vídeo; o Apify completa, como na ingestão.
+    return fresh && fresh.format === 'reel' && !fresh.media.videoUrl ? await withApifyVideo(deps, fresh) : fresh
   } catch (err) {
     console.error(`reanalyze: mídia ${mediaId} pelo oficial:`, err instanceof Error ? err.message : err)
     return null

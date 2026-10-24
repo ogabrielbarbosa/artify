@@ -125,7 +125,7 @@ async function officialPostsOf(
 }
 
 /** Vídeo pelo Apify quando a Meta omite o `media_url`; outro post ou nada → segue sem vídeo. */
-async function withApifyVideo(deps: JobDeps, post: Post): Promise<Post> {
+export async function withApifyVideo(deps: JobDeps, post: Post): Promise<Post> {
   try {
     const fresh = await deps.platforms.instagram.fetchPost(post.url)
     if (fresh && fresh.externalId === post.externalId && fresh.media.videoUrl) {

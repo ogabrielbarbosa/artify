@@ -245,6 +245,20 @@ describe('refreshProfile pelo oficial', () => {
 })
 
 describe('reanalyzePost pelo oficial', () => {
+  it('reel com áudio licenciado: o vídeo vem do Apify, como na ingestão', async () => {
+    const { u, accountId } = await connected()
+    const licensed = fixtureIgMediaNamed('ig-media-licensed-audio')
+    const apifyPost = { ...fixturePosts()[0]!, externalId: licensed.shortcode, media: { videoUrl: 'https://apify.test/v.mp4', slideUrls: [] } }
+    await ingestAccount(depsWith(fakeInstagramOfficial({ listMedia: async () => [licensed] }), fakeInstagram({ post: apifyPost })), {
+      accountId, companyId: u.companyId, jobId: await newJob(u, accountId),
+    })
+    const [post] = await postsOf(u.companyId, accountId)
+    const deps = depsWith(fakeInstagramOfficial({ getMedia: async () => licensed }), fakeInstagram({ post: apifyPost }))
+    await reanalyzePost(deps, { companyId: u.companyId, jobId: await newJob(u, accountId, 'reanalyze_post'), postId: post!.id })
+    expect(deps.instagram.calls.fetchPost).toEqual([licensed.permalink])
+    expect(deps.enqueued.find((e) => e.queue === 'analyze_post')!.data.media.videoUrl).toBe('https://apify.test/v.mp4')
+  })
+
   it('post com ig_media_id busca a mídia pelo oficial, não pelo Apify', async () => {
     const { u, accountId } = await connected()
     await ingestAccount(depsWith(fakeInstagramOfficial({ listMedia: async () => page1() })), {
