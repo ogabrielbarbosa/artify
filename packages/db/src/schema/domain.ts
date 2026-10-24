@@ -457,6 +457,8 @@ export const pipelineCard = pgTable(
     publishedUrl: text('published_url'),
     // H — editor de carrossel: template do card (nulo = padrão da company).
     carouselTemplateId: uuid('carousel_template_id').references((): AnyPgColumn => carouselTemplate.id, { onDelete: 'set null' }),
+    // I — override do visual do carrossel (nulo = sem override).
+    carouselDesign: jsonb('carousel_design').$type<Record<string, unknown>>(),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -844,6 +846,8 @@ export const carouselRender = pgTable(
     ...originColumns(),
     // H — template usado (o `style` leva também as `options`).
     templateId: uuid('template_id').references((): AnyPgColumn => carouselTemplate.id, { onDelete: 'set null' }),
+    // I — visual efetivo usado no render.
+    design: jsonb('design').$type<Record<string, unknown>>(),
   },
   (t) => [
     unique('carousel_render_card_id_key').on(t.cardId),
@@ -880,6 +884,9 @@ export const CARD_ACTIVITY_ACTIONS = [
   'meta_set',
   'template_applied',
   'render_started',
+  'outline_set',
+  'design_set',
+  'photo_set',
 ] as const
 export type CardActivityAction = (typeof CARD_ACTIVITY_ACTIONS)[number]
 
@@ -901,5 +908,39 @@ export const cardActivity = pgTable(
   (t) => [
     foreignKey({ columns: [t.companyId, t.cardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }).onDelete('cascade'),
     index('card_activity_card_created_idx').on(t.cardId, t.createdAt),
+  ],
+)
+
+// --- I — carrossel de formato único (supabase/migrations/20261026000100_carrossel_formato_unico.sql) ---
+
+/** Visual da marca (um por company); sem linha = só o padrão do sistema. */
+export const carouselLook = pgTable('carousel_look', {
+  companyId: uuid('company_id')
+    .primaryKey()
+    .references(() => company.id, { onDelete: 'cascade' }),
+  design: jsonb('design').$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+})
+
+/** Fotos da marca (JPEG no bucket privado `carousel-photos`). */
+export const carouselPhoto = pgTable(
+  'carousel_photo',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    bytes: integer('bytes').notNull(),
+    ...originColumns(),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('carousel_photo_company_id_id_key').on(t.companyId, t.id),
+    unique('carousel_photo_path_key').on(t.path),
+    index('carousel_photo_company_idx').on(t.companyId, t.createdAt),
   ],
 )
