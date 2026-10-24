@@ -2,7 +2,6 @@
 
 import { VoiceGuideSection } from '@/components/business/BusinessSections'
 import { BusinessForm } from '@/components/settings/BusinessForm'
-import { CarouselStyleForm } from '@/components/settings/CarouselStyleForm'
 import { SettingsSection } from '@/components/settings/SettingsSection'
 import { DangerZone } from '@/components/settings/DangerZone'
 import { PasswordForm } from '@/components/settings/PasswordForm'
@@ -11,7 +10,7 @@ import { ProjectForm } from '@/components/settings/ProjectForm'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { useWorkspace } from '@/lib/workspace'
 
-/** Configurações (mapa §8): meu negócio, visual do carrossel, projeto, perfil, senha e zona de perigo. */
+/** Configurações (mapa §8): meu negócio, guia de voz, projeto, perfil, senha e zona de perigo (o visual do carrossel está em Carrosséis → Templates). */
 export default function ConfiguracoesPage() {
   const { companyName } = useWorkspace()
   return (
@@ -27,7 +26,6 @@ export default function ConfiguracoesPage() {
           >
             <VoiceGuideSection />
           </SettingsSection>
-          <CarouselStyleForm />
           <ProjectForm />
           <ProfileForm />
           <PasswordForm />

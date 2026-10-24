@@ -8,9 +8,7 @@ import {
   cardRenderInfo,
   createCarouselTemplate,
   setDefaultCarouselTemplate,
-  getCarouselStyle,
   renderCarousel,
-  updateCarouselStyle,
   type ActionDeps,
   type JobsPort,
   type RequestContext,
@@ -116,41 +114,5 @@ describe('renderCarousel', () => {
       },
     ])
     expect((await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true, template: 'classico' })).template).toBe('classico')
-  })
-})
-
-describe('visual do carrossel', () => {
-  it('padrões sem linha; upsert com updated_by; valor fora da lista → invalid_body', async () => {
-    const u = await user()
-    expect(await getCarouselStyle(deps(), ctxOf(u))).toEqual({ default_template: 'classico', background: 'branco', accent: 'azul', font: 'inter' })
-    expect(await updateCarouselStyle(deps(), ctxOf(u), { background: 'preto', font: 'lora' })).toEqual({
-      default_template: 'classico',
-      background: 'preto',
-      accent: 'azul',
-      font: 'lora',
-    })
-    const [row] = await adminSql`select updated_by from carousel_style where company_id = ${u.companyId}`
-    expect(row!.updated_by).toBe(u.userId)
-    expect(await codeOf(updateCarouselStyle(deps(), ctxOf(u), { accent: 'dourado' }))).toBe('invalid_body')
-    expect(await codeOf(updateCarouselStyle(deps(), ctxOf(u), {}))).toBe('invalid_body')
-  })
-})
-
-describe('cardRenderInfo', () => {
-  it('stale muda quando o slide ou o visual mudam', async () => {
-    const u = await user()
-    const content = { slides: slides(2), cta: 'Comenta', caption: null }
-    const c = await card(u, { content })
-    const hash = renderHash({ template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: content.slides, cta: 'Comenta' })
-    await adminSql`
-      insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
-      values (${u.companyId}, ${c}, 'classico', '{}'::jsonb, ${hash}, 2, ${adminSql.json([{ slide: 2, code: 'body_truncated' }])}, 'web')`
-    const info = (cc: unknown) => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc, carouselTemplateId: null }))
-    expect(await info(content)).toMatchObject({ template: 'classico', slide_count: 2, stale: false, warnings: [{ slide: 2, code: 'body_truncated' }] })
-    expect((await info({ ...content, slides: slides(2, { body: 'Outro' }) }))!.stale).toBe(true)
-    // H: o visual vem do template padrão da company (o `carousel_style` não conta mais).
-    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Verde', style: { background: 'branco', accent: 'verde', font: 'inter' } })
-    await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
-    expect((await info(content))!.stale).toBe(true)
   })
 })

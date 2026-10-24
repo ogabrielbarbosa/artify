@@ -179,6 +179,11 @@ describe('Configurações', () => {
     expect(screen.getByRole('button', { name: 'Trocar senha' })).toBeEnabled()
   })
 
+  it('não tem mais o Visual do carrossel (H: foi para Carrosséis → Templates)', async () => {
+    renderPage()
+    expect(screen.queryByText('Visual do carrossel')).not.toBeInTheDocument()
+  })
+
   it('zona de perigo: apagar projeto desabilitado', () => {
     renderPage()
     expect(screen.getByRole('button', { name: 'Apagar projeto' })).toBeDisabled()

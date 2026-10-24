@@ -1,18 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
-import {
-  ACCENTS,
-  BACKGROUNDS,
-  DEFAULT_STYLE,
-  DEFAULT_TEMPLATE,
-  FONTS,
-  renderContentProblem,
-  renderHash,
-  TEMPLATES,
-  type CarouselStyle,
-  type CarouselTemplate,
-  type SlideWarning,
-} from '@repo/render/hash'
+import { renderContentProblem, renderHash, type CarouselTemplate, type SlideWarning } from '@repo/render/hash'
 import type { RequestContext } from '../context.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 import { lockCard } from './pipeline.js'
@@ -24,60 +12,6 @@ import { logActivity, slidesOf } from './slides.js'
  * é o worker (`render_carousel`). Do `@repo/render` só entra o subpath `hash`
  * (JS puro, sem sharp).
  */
-export type CarouselStyleOut = { default_template: CarouselTemplate } & CarouselStyle
-
-
-const DEFAULTS: CarouselStyleOut = { default_template: DEFAULT_TEMPLATE, ...DEFAULT_STYLE }
-
-async function styleOf(tx: Tx, companyId: string): Promise<CarouselStyleOut> {
-  const [row] = await tx.select().from(schema.carouselStyle).where(eq(schema.carouselStyle.companyId, companyId))
-  if (!row) return { ...DEFAULTS }
-  return { default_template: row.defaultTemplate, background: row.background, accent: row.accent, font: row.font }
-}
-
-export async function getCarouselStyle(deps: ActionDeps, ctx: RequestContext): Promise<CarouselStyleOut> {
-  return withUser(deps.sql, ctx.userId, (tx) => styleOf(tx, ctx.companyId))
-}
-
-/** Patch parcial (upsert); valores fora das listas fechadas → `invalid_body`. */
-export async function updateCarouselStyle(
-  deps: ActionDeps,
-  ctx: RequestContext,
-  patch: Partial<Record<keyof CarouselStyleOut, unknown>>,
-): Promise<CarouselStyleOut> {
-  const allowed: Record<keyof CarouselStyleOut, readonly string[]> = {
-    default_template: TEMPLATES,
-    background: Object.keys(BACKGROUNDS),
-    accent: Object.keys(ACCENTS),
-    font: Object.keys(FONTS),
-  }
-  const keys = Object.keys(patch ?? {})
-  if (keys.length === 0) throw new ActionError('invalid_body', 'nada para mudar')
-  for (const k of keys) {
-    const list = allowed[k as keyof CarouselStyleOut]
-    if (!list) throw new ActionError('invalid_body', `campo desconhecido: ${k}`)
-    if (!list.includes(String(patch[k as keyof CarouselStyleOut]))) {
-      throw new ActionError('invalid_body', `${k}: use ${list.join(', ')}`)
-    }
-  }
-  return withUser(deps.sql, ctx.userId, async (tx) => {
-    const next = { ...(await styleOf(tx, ctx.companyId)), ...(patch as Partial<CarouselStyleOut>) }
-    const values = {
-      defaultTemplate: next.default_template,
-      background: next.background,
-      accent: next.accent,
-      font: next.font,
-      updatedAt: new Date(),
-      updatedBy: ctx.userId,
-    }
-    await tx
-      .insert(schema.carouselStyle)
-      .values({ companyId: ctx.companyId, ...values })
-      .onConflictDoUpdate({ target: schema.carouselStyle.companyId, set: values })
-    return next
-  })
-}
-
 /**
  * Valida o card e enfileira o `render_carousel`. Carrossel do Instagram ou
  * documento do LinkedIn; 1..20 (Instagram) ou 1..50 (documento) slides, nenhum

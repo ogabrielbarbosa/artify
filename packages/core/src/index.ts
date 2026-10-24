@@ -102,11 +102,8 @@ export {
 } from './actions/audience.js'
 export {
   cardRenderInfo,
-  getCarouselStyle,
   renderCarousel,
-  updateCarouselStyle,
   type CardRenderInfo,
-  type CarouselStyleOut,
 } from './actions/carousel.js'
 export {
   applyCarouselTemplate,

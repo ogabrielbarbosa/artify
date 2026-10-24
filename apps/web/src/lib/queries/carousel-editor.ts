@@ -152,6 +152,8 @@ export type CarouselEditorApi = {
   ): Promise<unknown>
   createTemplate(companyId: string, body: { name: string; base?: CarouselTemplate; style?: CarouselStyle; options?: TemplateOptions; fromTemplateId?: string }): Promise<{ template: TemplateRow }>
   updateTemplate(companyId: string, id: string, patch: Partial<{ name: string; base: CarouselTemplate; style: CarouselStyle; options: TemplateOptions }>): Promise<{ template: TemplateRow }>
+  /** Quantos cards da company usam o template (antes de apagar). */
+  countTemplateCards(companyId: string, id: string): Promise<number>
   deleteTemplate(companyId: string, id: string): Promise<{ cards: number }>
   setDefaultTemplate(companyId: string, id: string): Promise<void>
 }
@@ -325,6 +327,15 @@ export const carouselEditorApi: CarouselEditorApi = {
   patchCarousel: (companyId, cardId, body) => apiFetch(`/v1/pipeline/${enc(cardId)}/carousel`, { method: 'PATCH', companyId, json: body }),
   createTemplate: (companyId, body) => apiFetch('/v1/carousel-templates', { method: 'POST', companyId, json: body }),
   updateTemplate: (companyId, id, patch) => apiFetch(`/v1/carousel-templates/${enc(id)}`, { method: 'PATCH', companyId, json: patch }),
+  async countTemplateCards(companyId, id) {
+    const { count, error } = await getSupabaseBrowser()
+      .from('pipeline_card')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', companyId)
+      .eq('carousel_template_id', id)
+    if (error) throw error
+    return count ?? 0
+  },
   deleteTemplate: (companyId, id) => apiFetch(`/v1/carousel-templates/${enc(id)}`, { method: 'DELETE', companyId }),
   setDefaultTemplate: async (companyId, id) => {
     await apiFetch(`/v1/carousel-templates/${enc(id)}/default`, { method: 'POST', companyId })

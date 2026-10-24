@@ -5,7 +5,6 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import { createJobsPort, type Enqueue, type QueueName } from '@repo/jobs'
 import { createApp } from '../src/app.js'
-import { createPreviewLimiter } from '../src/preview-rate.js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:55321'
 // Chave anon da stack local (`supabase status -o env`); é pública e igual em toda instalação.
@@ -97,30 +96,8 @@ describe('carrossel', () => {
     expect((await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'x' })).status).toBe(404)
   })
 
-  it('PATCH /v1/carousel-style', async () => {
-    const res = await call(a, 'PATCH', '/v1/carousel-style', { background: 'grafite' })
-    expect(res.status).toBe(200)
-    expect((await res.json()).style).toMatchObject({ background: 'grafite', accent: 'azul' })
-    expect((await call(a, 'PATCH', '/v1/carousel-style', { accent: 'dourado' })).status).toBe(400)
-  })
-
-  it('GET /v1/carousel-style/preview devolve JPEG com cache privado', async () => {
-    const res = await call(a, 'GET', '/v1/carousel-style/preview?template=classico&background=creme&accent=roxo&font=lora')
-    expect(res.status).toBe(200)
-    expect(res.headers.get('content-type')).toBe('image/jpeg')
-    expect(res.headers.get('cache-control')).toBe('private, max-age=300')
-    const bytes = new Uint8Array(await res.arrayBuffer())
-    expect([...bytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff])
-    expect((await call(a, 'GET', '/v1/carousel-style/preview?background=azul')).status).toBe(400)
-  }, 30_000)
-
-  it('limiter: 30 por minuto por usuário', () => {
-    let t = 0
-    const allow = createPreviewLimiter(30, () => t)
-    for (let i = 0; i < 30; i++) expect(allow('u1')).toBe(true)
-    expect(allow('u1')).toBe(false)
-    expect(allow('u2')).toBe(true)
-    t = 60_001
-    expect(allow('u1')).toBe(true)
+  it('o visual antigo saiu (H): /v1/carousel-style e a prévia JPEG não existem mais', async () => {
+    expect((await call(a, 'PATCH', '/v1/carousel-style', { background: 'grafite' })).status).toBe(404)
+    expect((await call(a, 'GET', '/v1/carousel-style/preview')).status).toBe(404)
   })
 })
