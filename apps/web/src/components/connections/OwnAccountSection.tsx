@@ -19,7 +19,6 @@ import {
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { avatarUrl } from '@/lib/avatar'
-import { sameName } from '@/lib/name-check'
 import { accountLabel, PLATFORM_LABEL, PLATFORMS, type Platform } from '@/lib/platform'
 import {
   connectionErrorMessage,
@@ -46,6 +45,7 @@ import {
 import { useWorkspace } from '@/lib/workspace'
 import { AccountRow, isActiveJob, postsText, rowJob } from './AccountRow'
 import { ProfileName, ProfileTrigger } from './ProfileTrigger'
+import { CrossNetworkNameCheck } from './CrossNetworkNameCheck'
 import { NetworkAccountCard } from './NetworkAccountCard'
 import { SectionHeader } from './Section'
 import { useConnectionResult } from './useConnectionResult'
@@ -218,7 +218,6 @@ export function OwnAccountSection({
   const person = ownCreator.data?.[0]?.creator.display_name ?? null
   const ig = byPlatform('instagram')
   const li = byPlatform('linkedin')
-  const twoPeople = ig && li && !sameName(ig.display_name, li.display_name)
 
   const accountBlock = (own: AccountListItem) => {
     const p = own.platform
@@ -329,13 +328,7 @@ export function OwnAccountSection({
           </div>
         </div>
       )}
-      {twoPeople && (
-        <Alert
-          tone="warning"
-          title={`Seu Instagram é de ${ig.display_name} e seu LinkedIn de ${li.display_name}. São a mesma pessoa?`}
-          description="Se um dos dois não for seu, use Trocar no cartão da rede."
-        />
-      )}
+      <CrossNetworkNameCheck instagram={ig} linkedin={li} />
       {addFailure && (
         <Alert
           tone="error"
