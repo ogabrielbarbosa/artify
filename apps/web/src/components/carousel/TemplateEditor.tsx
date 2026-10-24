@@ -1,6 +1,6 @@
 'use client'
 
-import { ACCENTS, BACKGROUNDS, DEFAULT_OPTIONS, FONTS, type Accent, type Background, type FontKey, type TemplateOptions } from '@repo/render/hash'
+import { ACCENTS, BACKGROUNDS, DEFAULT_OPTIONS, FONTS, LEGACY_FONTS, type Accent, type Background, type FontKey, type TemplateOptions } from '@repo/render/hash'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -156,7 +156,7 @@ export function TemplateEditor({ id, api = carouselEditorApi, renderer }: { id: 
             ))}
           </Group>
           <Group label="Fonte">
-            {(Object.keys(FONTS) as FontKey[]).map((k) => (
+            {LEGACY_FONTS.map((k) => (
               <button
                 key={k}
                 type="button"

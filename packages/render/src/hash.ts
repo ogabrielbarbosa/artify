@@ -20,7 +20,10 @@ export type FontKey =
   | 'merriweather'
   | 'archivo'
   | 'ibm-plex-sans'
-export type CarouselStyle = { background: Background; accent: Accent; font: FontKey }
+/** Fontes que o fluxo antigo de templates aceita (o banco ainda restringe a estas três). */
+export const LEGACY_FONTS = ['inter', 'montserrat', 'lora'] as const
+export type LegacyFontKey = (typeof LEGACY_FONTS)[number]
+export type CarouselStyle = { background: Background; accent: Accent; font: LegacyFontKey }
 export const DEFAULT_STYLE: CarouselStyle = { background: 'branco', accent: 'azul', font: 'inter' }
 export const DEFAULT_TEMPLATE: CarouselTemplate = 'classico'
 

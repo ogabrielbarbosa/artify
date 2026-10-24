@@ -6,7 +6,7 @@ const KEYS = Object.keys(FONTS) as FontKey[]
 
 describe('fontes', () => {
   it('tem as dez fontes', () => {
-    expect(KEYS.sort()).toEqual(
+    expect([...KEYS].sort()).toEqual(
       ['archivo', 'dm-sans', 'ibm-plex-sans', 'inter', 'lora', 'merriweather', 'montserrat', 'playfair-display', 'poppins', 'space-grotesk'].sort(),
     )
   })

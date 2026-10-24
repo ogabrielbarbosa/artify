@@ -86,6 +86,7 @@ describe('templates da company', () => {
     await createCarouselTemplate(deps(), ctxOf(u), { name: 'Meu' })
     expect(await codeOf(createCarouselTemplate(deps(), ctxOf(u), { name: 'meu' }))).toBe('conflict')
     expect(await codeOf(createCarouselTemplate(deps(), ctxOf(u), { name: 'Neon', style: { ...STYLE, background: 'neon' as never } }))).toBe('invalid_body')
+    expect(await codeOf(createCarouselTemplate(deps(), ctxOf(u), { name: 'Poppins', style: { ...STYLE, font: 'poppins' as never } }))).toBe('invalid_body')
     expect(await codeOf(createCarouselTemplate(deps(), ctxOf(u), { name: 'Dica', options: { cover_hint: 'x'.repeat(21) } }))).toBe('invalid_body')
     expect(await codeOf(createCarouselTemplate(deps(), ctxOf(u), { name: '  ' }))).toBe('invalid_body')
   })

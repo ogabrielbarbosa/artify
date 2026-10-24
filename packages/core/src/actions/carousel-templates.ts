@@ -4,7 +4,7 @@ import {
   ACCENTS,
   BACKGROUNDS,
   DEFAULT_STYLE,
-  FONTS,
+  LEGACY_FONTS,
   parseTemplateOptions,
   SYSTEM_TEMPLATE_IDS,
   TEMPLATES,
@@ -95,7 +95,7 @@ function checkBase(base: unknown): CarouselTemplate {
 }
 function checkStyle(style: unknown): CarouselStyle {
   const s = (style ?? {}) as Record<string, unknown>
-  const lists = { background: Object.keys(BACKGROUNDS), accent: Object.keys(ACCENTS), font: Object.keys(FONTS) }
+  const lists = { background: Object.keys(BACKGROUNDS), accent: Object.keys(ACCENTS), font: [...LEGACY_FONTS] as string[] }
   for (const [k, list] of Object.entries(lists)) {
     if (!list.includes(String(s[k]))) throw new ActionError('invalid_body', `style.${k}: use ${list.join(', ')}`)
   }
