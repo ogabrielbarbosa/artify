@@ -353,12 +353,12 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
 - Cada `tools/call` grava `mcp_audit_log` (sem argumentos), indexado por
   `(profile_id, client_id, created_at)` para o histórico de Apps conectados.
 - **Configurar uma vez** (spec `2026-10-23-b-configurar-uma-vez-design.md`):
-  onboarding de 6 passos (`ONBOARDING_STEP` em `OnboardingShell.tsx`: conta,
-  inspiração, negócio, conteúdo, "Redes", status de
-  `platform_connection_public` de D ou "em breve" sem a view, link
-  `/conectar/redes?returnTo=/onboarding?passo=5`, e "Assistente", verde na
-  primeira linha do `mcp_audit_log` da pessoa); checklist na home para quem
-  pulou. **Guia de voz:** `business_profile.voice_guide` (≤4 000) com
+  onboarding de 5 passos (`ONBOARDING_STEP` em `OnboardingShell.tsx`: redes —
+  os cartões de Minhas redes, OAuth com volta em `/onboarding?passo=1` ou o
+  @/link no modo limitado (F) —, inspiração, negócio, conteúdo e "Assistente",
+  verde na primeira linha do `mcp_audit_log` da pessoa; `?passo=` acima de 5
+  cai no último); checklist na home para quem pulou, com links para
+  `/conexoes` e `/conexoes/assistente`. **Guia de voz:** `business_profile.voice_guide` (≤4 000) com
   `voice_guide_source` `auto`/`manual`; o job `voice_guide` (Gemini, prompt em
   `packages/jobs/src/voice/prompts/`) roda depois da análise de posts `own`
   (debounce de 15 min, singleton por company) e grava só se a pessoa nunca

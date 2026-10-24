@@ -32,12 +32,12 @@ test('/conectar leva à aba Assistente; a sidebar não tem mais "Conectar assist
 })
 
 test('/conectar/redes com o returnTo do onboarding chega em Minhas redes com o returnTo intacto', async ({ page }) => {
-  await page.goto(`/conectar/redes?returnTo=${encodeURIComponent('/onboarding?passo=7')}`)
-  await expect(page).toHaveURL(/\/conexoes\?returnTo=%2Fonboarding%3Fpasso%3D7$/)
+  await page.goto(`/conectar/redes?returnTo=${encodeURIComponent('/onboarding?passo=1')}`)
+  await expect(page).toHaveURL(/\/conexoes\?returnTo=%2Fonboarding%3Fpasso%3D1$/)
   // O botão de conectar leva o returnTo para a api (sem seguir o OAuth: a navegação para a rede é abortada).
   await page.route(/instagram\.com/, (r) => r.abort())
   const start = page.waitForRequest((r) => r.url().endsWith('/v1/connections/instagram/start') && r.method() === 'POST')
   // O seed tem conta própria nas duas redes (modo limitado): o botão é o do cartão.
   await page.getByRole('button', { name: 'Conectar com Instagram' }).click()
-  expect((await start).postDataJSON()).toEqual({ returnTo: '/onboarding?passo=7' })
+  expect((await start).postDataJSON()).toEqual({ returnTo: '/onboarding?passo=1' })
 })

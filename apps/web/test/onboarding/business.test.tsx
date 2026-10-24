@@ -118,7 +118,7 @@ async function renderStep(n: number, heading: string) {
 describe('Onboarding: perfil de negócio', () => {
   it('step 3 blocks without required fields', async () => {
     const user = await renderStep(3, 'Seu negócio')
-    expect(screen.getByText('PASSO 3 DE 6')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 3 DE 5')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
     expect(await screen.findByText('Conte o que você faz')).toBeInTheDocument()
     expect(screen.getByText('Informe seu nicho')).toBeInTheDocument()

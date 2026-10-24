@@ -27,10 +27,10 @@ describe('ConnectReturn', () => {
     // Antes de qualquer requisição o code e o state já saíram da barra de endereço.
     api.fetch.mockImplementation(async () => {
       expect(window.location.search).toBe('')
-      return { platform: 'instagram', returnTo: '/onboarding?passo=7' }
+      return { platform: 'instagram', returnTo: '/onboarding?passo=1' }
     })
     render(<ConnectReturn />)
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=7&rede=instagram&resultado=ok'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=1&rede=instagram&resultado=ok'))
     expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/complete', {
       method: 'POST',
       json: { code: 'abc', state: 'st', nonce: 'nonce-1' },
@@ -62,8 +62,8 @@ describe('startConnection', () => {
     api.fetch.mockResolvedValue({ authorizeUrl: 'https://www.instagram.com/oauth/authorize?state=x', nonce: 'n-2' })
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
-    await startConnection('instagram', '/onboarding?passo=7')
-    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=7' } })
+    await startConnection('instagram', '/onboarding?passo=1')
+    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=1' } })
     expect(sessionStorage.getItem(NONCE_KEY)).toBe('n-2')
     expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x')
     vi.unstubAllGlobals()

@@ -8,10 +8,11 @@ import { Button, Input, Stepper } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 
 // Rótulos curtos: os passos cabem no Stepper a partir do xl.
-export const ONBOARDING_STEPS = ['Conta', 'Inspiração', 'Negócio', 'Conteúdo', 'Redes', 'Assistente']
+// F — as redes se conectam no passo 1 (cartões de Minhas redes); o passo de redes à parte saiu.
+export const ONBOARDING_STEPS = ['Redes', 'Inspiração', 'Negócio', 'Conteúdo', 'Assistente']
 
 /** Número de cada passo (`?passo=N`). Links para um passo usam a constante, nunca o número solto. */
-export const ONBOARDING_STEP = { conta: 1, inspiracao: 2, negocio: 3, conteudo: 4, redes: 5, assistente: 6 } as const
+export const ONBOARDING_STEP = { redes: 1, inspiracao: 2, negocio: 3, conteudo: 4, assistente: 5 } as const
 export type OnboardingStepNumber = (typeof ONBOARDING_STEP)[keyof typeof ONBOARDING_STEP]
 export const onboardingHref = (n: OnboardingStepNumber) => `/onboarding?passo=${n}`
 

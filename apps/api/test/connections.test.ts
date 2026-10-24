@@ -214,9 +214,9 @@ describe('complete', () => {
   it('feliz: conexão ativa e o caminho de volta', async () => {
     const u = await signUp()
     await own(u, 'instagram', 'ogabarbosa')
-    const res = await connect(u, 'instagram', '/onboarding?passo=7')
+    const res = await connect(u, 'instagram', '/onboarding?passo=1')
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ platform: 'instagram', returnTo: '/onboarding?passo=7', username: 'ogabarbosa' })
+    expect(await res.json()).toMatchObject({ platform: 'instagram', returnTo: '/onboarding?passo=1', username: 'ogabarbosa' })
     expect(fakes.state.lastCode).toBe('abc#_')
     const [row] = await adminSql`select status, username, token_ciphertext from platform_connection where company_id = ${u.companyId}`
     expect(row).toMatchObject({ status: 'active', username: 'ogabarbosa' })

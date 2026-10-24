@@ -34,9 +34,18 @@ import {
   type AccountListItem,
 } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
-import { CONNECTION_ERRORS, isReturnTo, startConnection, useAvailability, useDisconnect, useNetworks } from '@/lib/queries/networks'
+import {
+  CONNECTION_ERRORS,
+  isReturnTo,
+  startConnection,
+  useAvailability,
+  useDisconnect,
+  useNetworks,
+  type ReturnTo,
+} from '@/lib/queries/networks'
 import { useWorkspace } from '@/lib/workspace'
 import { AccountRow, isActiveJob, postsText, rowJob } from './AccountRow'
+import { ProfileName, ProfileTrigger } from './ProfileTrigger'
 import { NetworkAccountCard } from './NetworkAccountCard'
 import { SectionHeader } from './Section'
 import { useConnectionResult } from './useConnectionResult'
@@ -67,7 +76,17 @@ function ownDetail(a: AccountListItem): string {
  * conta entra pela conexão oficial; o @/link sem conexão é o modo limitado. Sincronizar perfil e
  * Trocar @ seguem na linha da conta.
  */
-export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
+export function OwnAccountSection({
+  activeJobs,
+  variant = 'page',
+  returnTo: fixedReturnTo,
+}: {
+  activeJobs: JobRow[]
+  /** `onboarding`: sem o cabeçalho da seção e com os cartões compactos (passo 1). */
+  variant?: 'page' | 'onboarding'
+  /** Volta do OAuth fixa (o onboarding volta ao próprio passo); senão o `?returnTo=` ou `/conexoes`. */
+  returnTo?: ReturnTo
+}) {
   const { companyId, companyName, actingAsAdmin } = useWorkspace()
   const availability = useAvailability()
   const networks = useNetworks(companyId)
@@ -79,7 +98,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
   const [busy, setBusy] = useState<Platform | null>(null)
   // O onboarding manda `?returnTo=/onboarding?passo=N`: a volta do OAuth segue para lá.
   const back = params.get('returnTo')
-  const returnTo = isReturnTo(back) ? back : '/conexoes'
+  const returnTo = fixedReturnTo ?? (isReturnTo(back) ? back : '/conexoes')
 
   async function connect(platform: Platform, profileUrl?: string) {
     setBusy(platform)
@@ -203,6 +222,20 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
 
   const accountBlock = (own: AccountListItem) => {
     const p = own.platform
+    // Onboarding: coluna estreita; a AccountRow (linha de largura cheia) espremeria o @. Linha curta + Trocar.
+    if (variant === 'onboarding') {
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ProfileTrigger account={own} avatarSize={32}>
+            <div className="flex min-w-0 flex-col">
+              <ProfileName account={own} />
+              <span className="truncate text-caption text-text-secondary">{own.display_name ?? 'Coleta inicial na fila'}</span>
+            </div>
+          </ProfileTrigger>
+          {swapButton(own, 'sm')}
+        </div>
+      )
+    }
     const activeJob = activeJobs.find((j) => j.account_id === own.id)
     const collecting = isActiveJob(rowJob(own, activeJob)?.status ?? 'succeeded')
     return (
@@ -267,11 +300,17 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
 
   return (
     <section aria-labelledby="conexoes-minha-conta" className="flex flex-col gap-4">
-      <SectionHeader
-        id="conexoes-minha-conta"
-        title="Minha conta"
-        description="Conecte suas redes pela API oficial; o autor.ai acompanha cada uma todo dia"
-      />
+      {variant === 'page' ? (
+        <SectionHeader
+          id="conexoes-minha-conta"
+          title="Minha conta"
+          description="Conecte suas redes pela API oficial; o autor.ai acompanha cada uma todo dia"
+        />
+      ) : (
+        <h2 id="conexoes-minha-conta" className="sr-only">
+          Minha conta
+        </h2>
+      )}
       {actingAsAdmin && (
         <Alert
           tone="info"
@@ -336,6 +375,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
                   toast({ tone: 'success', title: `${PLATFORM_LABEL[p]} desconectado` })
                 }}
                 limitedForm={<ConnectNetwork platform={p} creatorId={ownCreatorId} />}
+                compact={variant === 'onboarding'}
               >
                 {own ? accountBlock(own) : null}
               </NetworkAccountCard>
