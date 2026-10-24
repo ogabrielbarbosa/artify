@@ -63,8 +63,15 @@ export async function refreshProfile(
   const own = await ownSourceFor(deps, { id: a.accountId, ...account })
   const official = own.kind === 'official' ? await officialProfileOf(deps, own, a.accountId) : null
   if (official && official.username.toLowerCase() !== account.handle.toLowerCase()) {
-    account.handle = official.username.toLowerCase()
-    await db.update(schema.account).set({ handle: account.handle }).where(where)
+    const next = official.username.toLowerCase()
+    try {
+      await db.update(schema.account).set({ handle: next }).where(where)
+      account.handle = next
+    } catch (err) {
+      // O @ novo já é de outra conta da company (ex.: um rival): fica o antigo; a conexão segue pelo id.
+      if (pgCode(err) !== '23505') throw err
+      console.warn(`perfil: conta ${a.accountId} virou @${next} no Instagram, mas esse @ já existe na company; mantido @${account.handle}`)
+    }
   }
   const fromApify = official ? await apifyProfileSafely(deps, account.handle) : await deps.platforms[account.platform].fetchProfile(account.handle)
   const profile = official ? mergeOfficial(official, fromApify, account) : fromApify

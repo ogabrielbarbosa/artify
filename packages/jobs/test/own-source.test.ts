@@ -229,6 +229,20 @@ describe('refreshProfile pelo oficial', () => {
     expect((await getAccount(b.accountId))!.handle).toBe('ogabarbosa')
   })
 
+  it('@ novo que já é de outra conta da company: mantém o @ antigo, loga e não falha', async () => {
+    const { u, accountId } = await connected()
+    await insertAccount(u, { kind: 'rival', handle: 'gabriel.novo' })
+    const renamed = fakeInstagramOfficial({
+      getProfileStats: async () => ({ userId: '1', username: 'gabriel.novo', name: 'Gabriel', followers: 7, follows: 1, mediaCount: 1 }),
+    })
+    const deps = depsWith(renamed)
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId })).toBe('ok')
+    expect((await getAccount(accountId))!.handle).toBe('ogabarbosa')
+    expect(deps.instagram.calls.fetchProfile).toEqual(['ogabarbosa'])
+    const [snap] = await adminSql<{ followers: number }[]>`select followers from account_snapshot where account_id = ${accountId}`
+    expect(snap!.followers).toBe(7)
+  })
+
   it('erro auth no oficial marca a conexão e segue pelo Apify', async () => {
     const { u, accountId, connectionId } = await connected()
     const ig = fakeInstagramOfficial({
