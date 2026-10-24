@@ -93,7 +93,8 @@ describe('carrossel', () => {
     expect(sent.at(-1)).toMatchObject({ queue: 'render_carousel', data: { cardId: c, template: 'tweet' } })
     expect((await call(b, 'POST', `/v1/pipeline/${c}/render`, {})).status).toBe(404)
     expect((await call(a, 'POST', `/v1/pipeline/${await card(a, { slides: [] })}/render`)).status).toBe(400)
-    expect((await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'x' })).status).toBe(400)
+    // H: template é nome/id; inexistente é not_found (com as opções).
+    expect((await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'x' })).status).toBe(404)
   })
 
   it('PATCH /v1/carousel-style', async () => {
