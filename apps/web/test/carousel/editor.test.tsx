@@ -160,6 +160,22 @@ describe('CarouselEditor', () => {
     nav.params = new URLSearchParams()
   })
 
+  it('CTA e legenda salvam cada um no seu tempo, sem um apagar o outro; depois o valor vem do servidor', async () => {
+    const s = setup()
+    render(<CarouselEditor id="k-1" api={s.api} renderer={s.renderer} renderApi={s.renderApi} />)
+    await screen.findByRole('list', { name: 'Slides' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Carrossel' }))
+    await user.type(screen.getByLabelText('CTA'), 'Comenta')
+    await user.type(screen.getByLabelText('Legenda'), 'Leg')
+    await waitFor(() => expect(s.api.patchCarousel).toHaveBeenCalledWith('c-1', 'k-1', { caption: 'Leg' }), { timeout: 2000 })
+    expect(s.api.patchCarousel).toHaveBeenCalledWith('c-1', 'k-1', { cta: 'Comenta' })
+    // O Claude grava outro CTA: o campo mostra o do servidor (o rascunho local saiu depois de salvar).
+    s.setCard(baseCard({ cta: 'Comenta CLAUDE', caption: 'Leg' }))
+    s.emit({ action: 'meta_set', fields: ['cta'] })
+    await waitFor(() => expect(screen.getByLabelText('CTA')).toHaveValue('Comenta CLAUDE'))
+  })
+
   it('card com publicação agendada fica só leitura', async () => {
     const s = setup(baseCard({ publishStatus: 'scheduled' }))
     render(<CarouselEditor id="k-1" api={s.api} renderer={s.renderer} renderApi={s.renderApi} />)

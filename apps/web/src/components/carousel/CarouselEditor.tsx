@@ -73,7 +73,7 @@ export function CarouselEditor({
   const [conflicts, setConflicts] = useState<Set<string>>(new Set())
   const [selected, setSelected] = useState<string | null>(null)
   const [meta, setMeta] = useState<{ cta?: string; caption?: string }>({})
-  const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const metaTimers = useRef(new Map<'cta' | 'caption', ReturnType<typeof setTimeout>>())
   const [removing, setRemoving] = useState<number | null>(null)
   const [feed, setFeed] = useState(false)
 
@@ -158,17 +158,30 @@ export function CarouselEditor({
     })
   }
 
+  // Um timer por campo: trocar do CTA para a legenda não cancela o CTA.
   function changeMeta(field: 'cta' | 'caption', value: string) {
     setMeta((cur) => ({ ...cur, [field]: value }))
-    if (metaTimer.current) clearTimeout(metaTimer.current)
-    metaTimer.current = setTimeout(async () => {
-      try {
-        await api.patchCarousel(companyId, id, { [field]: value || null })
-        await refresh()
-      } catch {
-        fail()
-      }
-    }, SAVE_MS)
+    const t = metaTimers.current.get(field)
+    if (t) clearTimeout(t)
+    metaTimers.current.set(
+      field,
+      setTimeout(async () => {
+        metaTimers.current.delete(field)
+        try {
+          await api.patchCarousel(companyId, id, { [field]: value || null })
+          await refresh()
+          // Salvo: o campo volta a mostrar o servidor (e o que o Claude gravar depois), se não mudou no meio.
+          setMeta((cur) => {
+            if (cur[field] !== value) return cur
+            const next = { ...cur }
+            delete next[field]
+            return next
+          })
+        } catch {
+          fail()
+        }
+      }, SAVE_MS),
+    )
   }
 
   async function run(p: Promise<unknown>) {
