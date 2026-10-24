@@ -4,6 +4,7 @@ import { isBusinessProfileFilled } from '@repo/core/business-profile'
 import { CircleCheck, Circle, X } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
+import { ONBOARDING_STEP, onboardingHref } from '@/components/onboarding/OnboardingShell'
 import { Button } from '@/components/ui'
 import { useBusinessProfile } from '@/lib/queries/business-profile'
 import { usePlatformConnections } from '@/lib/queries/connections'
@@ -50,13 +51,13 @@ export function SetupChecklist() {
 
   const items: Item[] = [
     { label: 'Perfil de negócio', href: '/configuracoes#meu-negocio', done: isBusinessProfileFilled(profile.data) },
-    { label: 'Assistente conectado', href: '/onboarding?passo=8', done: assistant.data?.state === 'connected' },
+    { label: 'Assistente conectado', href: onboardingHref(ONBOARDING_STEP.assistente), done: assistant.data?.state === 'connected' },
   ]
   const n = networks.data
   if (n?.state === 'ready')
     items.push({
       label: 'Redes conectadas',
-      href: '/onboarding?passo=7',
+      href: onboardingHref(ONBOARDING_STEP.redes),
       done: n.instagram === 'active' || n.linkedin === 'active',
     })
   if (items.every((i) => i.done)) return null

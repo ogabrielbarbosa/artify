@@ -3,12 +3,13 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { Alert, Badge, Button, PlatformIcon, Skeleton } from '@/components/ui'
+import { ONBOARDING_STEP, onboardingHref } from './OnboardingShell'
 import { LABELS } from '@/lib/labels'
 import type { Platform } from '@/lib/platform'
 import { usePlatformConnections } from '@/lib/queries/connections'
 
 /** Página de conexão de D; depois do callback volta para este passo. */
-export const CONNECT_NETWORKS_HREF = `/conectar/redes?returnTo=${encodeURIComponent('/onboarding?passo=7')}`
+export const CONNECT_NETWORKS_HREF = `/conectar/redes?returnTo=${encodeURIComponent(onboardingHref(ONBOARDING_STEP.redes))}`
 
 const NETWORKS: Platform[] = ['instagram', 'linkedin']
 
@@ -19,7 +20,7 @@ function statusOf(status: string | null): { label: string; tone: 'success' | 'wa
 }
 
 /**
- * Passo 7 do onboarding: status das conexões oficiais (view `platform_connection_public` de D). Sem a
+ * Passo de redes do onboarding: status das conexões oficiais (view `platform_connection_public` de D). Sem a
  * view, "em breve"; o status é informativo e nunca prende a pessoa no passo.
  */
 export function StepConnections({ companyId }: { companyId: string }) {

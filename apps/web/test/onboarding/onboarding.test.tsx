@@ -257,7 +257,7 @@ describe('Onboarding', () => {
     // A company vai explícita, do workspace.
     expect(new Headers(add![1]!.headers).get('x-company-id')).toBe('c-1')
     expect(callsTo('PATCH', '/v1/company')).toHaveLength(0)
-    expect(screen.getByText('PASSO 2 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 2 DE 6')).toBeInTheDocument()
     // Segue sem esperar a coleta e sem sair do onboarding (agora já há conta própria).
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=2')
     expect(nav.replace).not.toHaveBeenCalledWith('/')
@@ -316,7 +316,7 @@ describe('Onboarding', () => {
     expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seu negócio' })
-    expect(screen.getByText('PASSO 3 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 3 DE 6')).toBeInTheDocument()
     expect(nav.push).not.toHaveBeenCalledWith('/')
   })
 
@@ -344,11 +344,11 @@ describe('Onboarding', () => {
     expect(nav.replace).not.toHaveBeenCalledWith('/')
   })
 
-  it('passo fora de 1–8 é limitado ao último', async () => {
+  it('passo fora de 1–6 é limitado ao último', async () => {
     nav.setSearch('?passo=9')
     render(<OnboardingPage />)
     expect(await screen.findByRole('heading', { name: 'Seu assistente' })).toBeInTheDocument()
-    expect(screen.getByText('PASSO 8 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASSO 6 DE 6')).toBeInTheDocument()
   })
 
   // O query client do app repete 2× erros que não são da api (≈3 s de espera) antes de falhar.

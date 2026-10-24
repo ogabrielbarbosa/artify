@@ -7,11 +7,16 @@ import { Logo } from '@/components/shell/Logo'
 import { Button, Input, Stepper } from '@/components/ui'
 import { signOut } from '@/lib/auth'
 
-// Rótulos curtos: oito passos cabem no Stepper a partir do xl.
-export const ONBOARDING_STEPS = ['Conta', 'Inspiração', 'Negócio', 'Público', 'Voz', 'Momento', 'Redes', 'Assistente']
+// Rótulos curtos: os passos cabem no Stepper a partir do xl.
+export const ONBOARDING_STEPS = ['Conta', 'Inspiração', 'Negócio', 'Conteúdo', 'Redes', 'Assistente']
+
+/** Número de cada passo (`?passo=N`). Links para um passo usam a constante, nunca o número solto. */
+export const ONBOARDING_STEP = { conta: 1, inspiracao: 2, negocio: 3, conteudo: 4, redes: 5, assistente: 6 } as const
+export type OnboardingStepNumber = (typeof ONBOARDING_STEP)[keyof typeof ONBOARDING_STEP]
+export const onboardingHref = (n: OnboardingStepNumber) => `/onboarding?passo=${n}`
 
 export type OnboardingShellProps = {
-  /** Passo atual, de 1 a 8. */
+  /** Passo atual, de 1 a `ONBOARDING_STEPS.length`. */
   step: number
   title: string
   subtitle: string
@@ -30,7 +35,7 @@ export function OnboardingShell({ step, title, subtitle, onBack, onSkip, primary
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <header className="relative flex h-18 shrink-0 items-center justify-between px-4 sm:px-10">
         <Logo />
-        {/* Os passos com rótulo só cabem no topo a partir de xl; abaixo ficam o "PASSO N DE 8" e a barra. */}
+        {/* Os passos com rótulo só cabem no topo a partir de xl; abaixo ficam o "PASSO N DE M" e a barra. */}
         <Stepper
           steps={ONBOARDING_STEPS}
           current={step}

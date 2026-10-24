@@ -3,63 +3,59 @@
 import type { BusinessProfile } from '@repo/core/business-profile'
 import { useState, type ComponentType, type FormEvent } from 'react'
 import {
-  AudienceStep,
-  BusinessStep,
+  BusinessEssentials,
   changedFields,
-  MomentStep,
+  ContentEssentials,
   requiredErrors,
-  VoiceStep,
   type BusinessStepProps,
 } from '@/components/business/BusinessSections'
 import { Alert, Button, Skeleton } from '@/components/ui'
 import { useBusinessProfile, useUpdateBusinessProfile } from '@/lib/queries/business-profile'
-import { OnboardingShell } from './OnboardingShell'
+import { ONBOARDING_STEP, OnboardingShell } from './OnboardingShell'
 
-export type BusinessStepNumber = 3 | 4 | 5 | 6
+export type BusinessStepNumber = typeof ONBOARDING_STEP.negocio | typeof ONBOARDING_STEP.conteudo
 
 type StepConfig = {
   title: string
   subtitle: string
   Fields: ComponentType<BusinessStepProps>
-  /** Obrigatórios do passo (3 e 4); os outros podem ser pulados. */
-  required?: 'business' | 'audience'
+  /** Passo com obrigatórios (Negócio); o de Conteúdo pode ser pulado. */
+  required: boolean
 }
 
 const STEPS: Record<BusinessStepNumber, StepConfig> = {
-  3: {
+  [ONBOARDING_STEP.negocio]: {
     title: 'Seu negócio',
-    subtitle: 'Conte o que você faz. Seu assistente usa isso para escrever com a sua cara.',
-    Fields: BusinessStep,
-    required: 'business',
+    subtitle: 'O básico para seu assistente escrever com a sua cara.',
+    Fields: BusinessEssentials,
+    required: true,
   },
-  4: {
-    title: 'Seu público',
-    subtitle: 'Para quem você fala e o que essa pessoa vive.',
-    Fields: AudienceStep,
-    required: 'audience',
+  [ONBOARDING_STEP.conteudo]: {
+    title: 'Seu conteúdo',
+    subtitle: 'Pode pular: seu assistente completa com você depois.',
+    Fields: ContentEssentials,
+    required: false,
   },
-  5: { title: 'Sua voz', subtitle: 'Como você quer soar e o que nunca pode aparecer.', Fields: VoiceStep },
-  6: { title: 'Seu momento', subtitle: 'Em que fase você está agora.', Fields: MomentStep },
 }
 
 const formId = (step: BusinessStepNumber) => `onboarding-business-${step}`
 
 export type StepBusinessProps = {
   step: BusinessStepNumber
-  /** Depois de salvar (ou de pular, nos passos 5 e 6): o próximo passo, ou a home no 6. */
+  /** Depois de salvar (ou de pular, no passo de Conteúdo): o próximo passo. */
   onDone(): void
   onBack(): void
 }
 
 /**
- * Passos 3–6 do onboarding (perfil de negócio). O rascunho nasce do perfil salvo; "Continuar" valida
- * os obrigatórios (3 e 4) e manda `PATCH` só com o que mudou, então sair no meio não perde nada.
+ * Passos de negócio do onboarding (Negócio e Conteúdo). O rascunho nasce do perfil salvo; "Continuar" valida
+ * os obrigatórios (Negócio) e manda `PATCH` só com o que mudou, então sair no meio não perde nada.
  */
 export function StepBusiness({ step, onDone, onBack }: StepBusinessProps) {
   const profile = useBusinessProfile()
   const update = useUpdateBusinessProfile()
   const { title, subtitle } = STEPS[step]
-  const skippable = step === 5 || step === 6
+  const skippable = !STEPS[step].required
 
   return (
     <OnboardingShell
@@ -122,7 +118,7 @@ function StepForm({
     e.preventDefault()
     if (pending) return
     setFailed(false)
-    const missing = required ? requiredErrors(required, draft) : {}
+    const missing = required ? requiredErrors(draft) : {}
     setErrors(missing)
     if (Object.keys(missing).length > 0) return
 
@@ -144,7 +140,7 @@ function StepForm({
     <form id={formId(step)} onSubmit={submit} noValidate className="flex flex-col gap-6">
       {failed && <Alert tone="error" title="Não foi possível salvar. Tente de novo." />}
       <Fields value={draft} onChange={onChange} errors={errors} />
-      {step === 5 && (
+      {step === ONBOARDING_STEP.conteudo && (
         <p className="text-sm text-text-secondary">
           Depois da primeira coleta, montamos um guia de voz a partir dos seus posts. Ele fica em Configurações.
         </p>
