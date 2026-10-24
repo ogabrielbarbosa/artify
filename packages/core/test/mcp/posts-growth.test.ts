@@ -168,3 +168,31 @@ describe('list_posts com at_day', () => {
     expect(posts.every((p) => !('at_day_value' in p))).toBe(true)
   })
 })
+
+// F — o sync da conta conectada grava `official_basic` (sem insights).
+describe('get_post.growth com snapshot official_basic', () => {
+  let basico: string
+  beforeAll(async () => {
+    const outra = await account(a.companyId, 'rival', `curva_basic_${a.userId.slice(0, 6)}`)
+    basico = await post(a.companyId, outra, 20)
+    // Marco 1 (conta conectada, sem Apify): official_basic do post novo com views (10 h) e o do sync
+    // seguinte, mais recente (23 h), sem views.
+    await adminSql`
+      insert into public.post_snapshot (company_id, post_id, captured_at, views, likes, comments, source)
+      select ${a.companyId}, id, posted_at + make_interval(hours => 10), 500, 2, 2, 'official_basic' from public.post where id = ${basico}`
+    await adminSql`
+      insert into public.post_snapshot (company_id, post_id, captured_at, views, likes, comments, source)
+      select ${a.companyId}, id, posted_at + make_interval(hours => 23), null, 2, 2, 'official_basic' from public.post where id = ${basico}`
+    // Marco 3: só official_basic, com views.
+    await adminSql`
+      insert into public.post_snapshot (company_id, post_id, captured_at, views, likes, comments, source)
+      select ${a.companyId}, id, posted_at + make_interval(hours => 70), 300, 2, 2, 'official_basic' from public.post where id = ${basico}`
+  })
+
+  it('o get_post não quebra o schema de saída: official_basic sai como apify (métrica pública)', async () => {
+    const res = await call('get_post', { post_id: basico }, a)
+    expect(res.isError).toBeUndefined()
+    expect(growthOf(res).points.find((p) => p.day === 3)).toMatchObject({ value: 300, source: 'apify' })
+  })
+
+})
