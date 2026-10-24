@@ -1,8 +1,12 @@
 -- F — desempate do marco da curva: dentro da fonte preferida, o snapshot com a
--- métrica do score vence o mais recente sem ela. O sync da conta conectada grava
--- `official_basic`; no post que já existe ele vem sem views (só o post novo pede
--- insights) e, por ser o mais recente da faixa, apagava o valor do marco 1.
--- Só recria as duas funções (mesma assinatura e grants); nenhuma linha muda.
+-- métrica do score vence o mais recente sem ela. O motivo foi o sync da conta
+-- conectada (`official_basic`), que no post que já existe vem sem views (só o post
+-- novo pede insights) e, por ser o mais recente da faixa, apagava o valor do marco.
+-- Muda o resultado também fora do F: em qualquer conta (Apify, LinkedIn, rivais)
+-- cujo snapshot mais recente da faixa tenha a métrica nula (ex.: curtidas ocultas,
+-- coleta parcial), o marco passa a usar o anterior com valor em vez de ficar nulo
+-- (`metric_null`). Nenhum dado muda: só recria as duas funções (mesma assinatura e
+-- grants).
 
 create or replace function public.post_growth(p_post_ids uuid[])
 returns table (

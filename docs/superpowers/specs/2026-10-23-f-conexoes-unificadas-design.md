@@ -523,6 +523,7 @@ checklist usa).
 | Reconectou | o sync seguinte volta ao oficial; nada duplica (shortcode) |
 | Troca de @ no Instagram com conexão ativa | a coleta oficial segue (é por id); o `refreshProfile` oficial vê o `username` novo no `/me`, atualiza `account.handle` antes de chamar o Apify (o trigger do catálogo religa o `social_profile`) e o enriquecimento já usa o @ novo |
 | Reel com áudio licenciado | vídeo pelo Apify (`fetchPost`); sem ele, caminho atual de mídia ausente |
+| Snapshot mais recente da faixa de um marco com a métrica nula (qualquer conta: `official_basic` sem views, curtidas ocultas, coleta parcial) | `post_growth`/`post_value_at_day` preferem, dentro da fonte preferida, o snapshot com a métrica do score (migration `20261025000101`); antes o marco ficava nulo (`metric_null`). Mudança de comportamento também para contas do Apify e LinkedIn |
 | Post fixado/desafixado com a conta conectada | a API oficial não diz se o post está fixado: `is_pinned` congela no último valor do Apify (limitação aceita na revisão, 2026-10-23) |
 | LinkedIn: link de outra pessoa | conecta (o OAuth é dela), aviso de nome no cartão com "Trocar perfil" |
 | LinkedIn: cancelou o OAuth | nenhuma conta criada (só nasce no `complete`) |
