@@ -30,10 +30,14 @@ import { readBody } from '../http.js'
 import { parseSignedRequest } from '../signed-request.js'
 
 /** Página do web que recebe a volta da rede e conclui com o JWT da pessoa. */
-export const RETURN_PAGE = '/conectar/redes/retorno'
-/** Volta do OAuth: lista fechada (B volta ao onboarding no passo certo). */
-export const RETURN_TO = /^(\/conectar\/redes|\/onboarding(\?passo=\d{1,2})?)$/
-const DEFAULT_RETURN_TO = '/conectar/redes'
+export const RETURN_PAGE = '/conexoes/retorno'
+/**
+ * Volta do OAuth: lista fechada (B volta ao onboarding no passo certo). F:
+ * `/conectar/redes` fica aceito por um ciclo (web antigo e states em voo); o web
+ * redireciona para `/conexoes`.
+ */
+export const RETURN_TO = /^(\/conexoes|\/conectar\/redes|\/onboarding(\?passo=\d{1,2})?)$/
+const DEFAULT_RETURN_TO = '/conexoes'
 
 /**
  * Rotas públicas (sem JWT): o callback da rede (que só repassa ao web, nunca
@@ -51,7 +55,11 @@ export type OAuthHttpDeps = {
 }
 
 const PlatformParam = z.enum(['instagram', 'linkedin'])
-const StartBody = z.object({ returnTo: z.string().regex(RETURN_TO).optional() })
+const StartBody = z.object({
+  returnTo: z.string().regex(RETURN_TO).optional(),
+  /** F — link do perfil do LinkedIn (sem conta própria, o handle vai no state). */
+  profileUrl: z.string().max(300).optional(),
+})
 const CompleteBody = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(4000), nonce: z.string().max(64).optional() })
 
 /** Erro do `complete` → status HTTP. */
@@ -64,6 +72,8 @@ const COMPLETE_STATUS: Record<string, ContentfulStatusCode> = {
   account_mismatch: 409,
   own_account_required: 409,
   account_in_use: 409,
+  invalid_handle: 400,
+  own_exists: 409,
   not_configured: 503,
   internal: 500,
 }
@@ -107,11 +117,11 @@ export function connectionRoutes(a: {
     const redirect = a.oauth?.redirectUris[platform]
     if (!oauthOf(a.oauth, platform) || !redirect) return c.json({ error: 'not_configured' }, 503)
     const ctx = c.get('ctx')
-    await prepareConnection(a.actions, ctx, platform)
+    const { handle } = await prepareConnection(a.actions, ctx, platform, body.profileUrl ? { profileUrl: body.profileUrl } : {})
     const origin = c.req.header('origin')
     const r = origin && a.webOrigins.includes(origin) ? origin : firstWeb
     const { state, nonce } = signConnectionState(
-      { p: platform, c: ctx.companyId, u: ctx.userId, r, t: body.returnTo ?? DEFAULT_RETURN_TO },
+      { p: platform, c: ctx.companyId, u: ctx.userId, r, t: body.returnTo ?? DEFAULT_RETURN_TO, ...(handle ? { h: handle } : {}) },
       now(),
     )
     // O nonce volta só para o web que pediu (ele guarda e manda no `complete`); a URL vai direto à rede.
@@ -176,7 +186,7 @@ export function connectionRoutes(a: {
         companyId: ctx.companyId,
         userId: ctx.userId,
         code: body.code,
-        resolveAccount: (identity) => linkOwnAccountForConnection(a.actions, ctx, identity),
+        resolveAccount: (identity) => linkOwnAccountForConnection(a.actions, ctx, identity, { linkedinHandle: state.h ?? null }),
       })
       return c.json({ platform, returnTo: state.t, username: done.username, displayName: done.displayName })
     } catch (err) {

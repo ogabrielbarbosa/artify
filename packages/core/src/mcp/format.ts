@@ -85,11 +85,11 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   invalid_args: 'Um argumento do playbook está em formato inválido. Corrija `args` conforme o detalhe e chame de novo.',
   not_configured: 'Recurso não configurado neste servidor (busca semântica sem Gemini). Use `list_posts` com filtros.',
   internal: 'Erro interno ao executar a tool. Tente de novo em instantes; se persistir, informe o usuário.',
-  not_connected: 'A rede não está conectada (ou a conexão venceu). Peça à pessoa para conectar em Conectar → Redes no app e tente de novo.',
+  not_connected: 'A rede não está conectada (ou a conexão venceu). Peça à pessoa para conectar em Conexões → Minhas redes no app e tente de novo.',
   not_publishable:
     'O card ainda não pode ser publicado. Mostre à pessoa o que falta (detalhe) e peça para ajustar o card ou subir a mídia no app.',
   account_mismatch: 'A conta em que a pessoa entrou na rede não é a conta própria cadastrada. Siga o detalhe.',
-  own_account_required: 'Cadastre a conta própria dessa rede em Conexões antes de conectar.',
+  own_account_required: 'Peça à pessoa para informar o link do perfil e conectar em Conexões → Minhas redes no app.',
 }
 
 export function toolErrorMessage(code: ToolErrorCode, detail?: string): string {

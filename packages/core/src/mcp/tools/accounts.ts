@@ -389,7 +389,9 @@ export const addAccountTool: ToolDef<typeof AddAccountInput, typeof AddAccountOu
     '`linkedin.com/in/…`): a própria (`own`, uma por rede) ou de um perfil de inspiração (`rival`). A rede vem do que for passado. ' +
     'Para ligar a conta a uma pessoa que já existe, passe `creator`. Cadastra e dispara a coleta completa dos ' +
     'posts (demora alguns minutos). Conta já cadastrada → `account_exists`; segunda conta própria na rede → ' +
-    '`own_exists`; para atualizar, use `sync_account` (posts) ou `sync_profile` (foto, nome, bio e seguidores).',
+    '`own_exists`; para atualizar, use `sync_account` (posts) ou `sync_profile` (foto, nome, bio e seguidores). ' +
+    'A conta própria cadastrada aqui fica em modo limitado (coleta pública); a conexão oficial (métricas, comentários e ' +
+    'publicação) a pessoa faz no app, em Conexões → Minhas redes.',
   input: AddAccountInput,
   output: AddAccountOutput,
   annotations: {},

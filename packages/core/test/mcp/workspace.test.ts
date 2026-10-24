@@ -265,6 +265,23 @@ describe('get_workspace', () => {
     expect(data.company.name).toBe('Direto')
   })
 
+  // F — a fonte da coleta de cada conta própria (oficial só com conexão ativa e o escopo básico).
+  it('me.profiles[].source: official com o Instagram conectado e o escopo básico; apify sem isso', async () => {
+    const ctxOf = (u: U) => ({ userId: u.userId, companyId: u.companyId, isPlatformAdmin: false, actingAsAdmin: false, origin: 'mcp' as const, originDetail: null })
+    const connect = (companyId: string, accountId: string, scopes: string[]) => adminSql`
+      insert into platform_connection (company_id, platform, account_id, external_user_id, scopes, token_ciphertext, expires_at, origin)
+      values (${companyId}, 'instagram', ${accountId}, 'x', ${scopes}, 'v1.x', now() + interval '50 days', 'web')`
+    const a = await user('Fonte oficial')
+    await connect(a.companyId, await addAccount(a.companyId, 'own', 'oficial'), ['instagram_business_basic'])
+    expect((await getWorkspace(deps, ctxOf(a))).me!.profiles.map((p) => p.source)).toEqual(['official'])
+    const b = await user('Fonte sem escopo')
+    await connect(b.companyId, await addAccount(b.companyId, 'own', 'semescopo'), ['instagram_business_content_publish'])
+    expect((await getWorkspace(deps, ctxOf(b))).me!.profiles.map((p) => p.source)).toEqual(['apify'])
+    const c = await user('Fonte limitada')
+    await addAccount(c.companyId, 'own', 'limitada')
+    expect((await getWorkspace(deps, ctxOf(c))).me!.profiles.map((p) => p.source)).toEqual(['apify'])
+  })
+
   it('devolve os 10 playbooks e o resumo aponta para get_playbook', async () => {
     const u = await user('Playbooks')
     const data = await getWorkspace(deps, {

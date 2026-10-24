@@ -59,9 +59,33 @@ describe('prepareConnection', () => {
   it('LinkedIn sem conta própria → own_account_required; com conta devolve o handle', async () => {
     const u = await user()
     expect(await codeOf(prepareConnection(deps(), ctxOf(u), 'linkedin'))).toBe('own_account_required')
-    expect(await prepareConnection(deps(), ctxOf(u), 'instagram')).toEqual({ ownAccount: null })
+    expect(await prepareConnection(deps(), ctxOf(u), 'instagram')).toEqual({ ownAccount: null, handle: null })
     const id = await own(u, 'linkedin', 'gabriel-li')
-    expect(await prepareConnection(deps(), ctxOf(u), 'linkedin')).toEqual({ ownAccount: { id, handle: 'gabriel-li' } })
+    expect(await prepareConnection(deps(), ctxOf(u), 'linkedin')).toEqual({ ownAccount: { id, handle: 'gabriel-li' }, handle: null })
+  })
+
+  // F — o LinkedIn entra pelo link no mesmo clique do OAuth.
+  it('LinkedIn sem conta com o link do perfil → devolve o handle normalizado', async () => {
+    const u = await user()
+    expect(await prepareConnection(deps(), ctxOf(u), 'linkedin', { profileUrl: 'https://www.linkedin.com/in/Gabriel-B/' })).toEqual({
+      ownAccount: null,
+      handle: 'gabriel-b',
+    })
+  })
+
+  it('link que não é do LinkedIn → invalid_handle', async () => {
+    const u = await user()
+    expect(await codeOf(prepareConnection(deps(), ctxOf(u), 'linkedin', { profileUrl: 'instagram.com/fulano' }))).toBe('invalid_handle')
+  })
+
+  it('com conta própria e outro link → own_exists; o mesmo link passa', async () => {
+    const u = await user()
+    const id = await own(u, 'linkedin', 'gabriel-li')
+    expect(await codeOf(prepareConnection(deps(), ctxOf(u), 'linkedin', { profileUrl: 'linkedin.com/in/outra' }))).toBe('own_exists')
+    expect(await prepareConnection(deps(), ctxOf(u), 'linkedin', { profileUrl: 'linkedin.com/in/gabriel-li' })).toEqual({
+      ownAccount: { id, handle: 'gabriel-li' },
+      handle: 'gabriel-li',
+    })
   })
 })
 
@@ -114,6 +138,21 @@ describe('linkOwnAccountForConnection', () => {
     expect(
       await codeOf(linkOwnAccountForConnection(deps(), ctxOf(v), { platform: 'linkedin', username: null, displayName: 'G' })),
     ).toBe('own_account_required')
+  })
+
+  it('LinkedIn sem conta com o handle do state → cria a conta própria com o nome do OIDC', async () => {
+    const u = await user()
+    calls.length = 0
+    const r = await linkOwnAccountForConnection(
+      deps(),
+      ctxOf(u),
+      { platform: 'linkedin', username: null, displayName: 'Gabriel Barbosa' },
+      { linkedinHandle: 'gabriel-b' },
+    )
+    const [acc] = await adminSql`select kind, platform, handle, display_name, creator_id from account where id = ${r.accountId}`
+    expect(acc).toMatchObject({ kind: 'own', platform: 'linkedin', handle: 'gabriel-b' })
+    expect(acc!.creator_id).toBe(await creatorFor(u.companyId, 'own'))
+    expect(calls.filter((c) => c.method === 'enqueueIngest')).toHaveLength(1)
   })
 
   it('superadmin agindo em company alheia', async () => {

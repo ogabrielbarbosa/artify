@@ -135,6 +135,43 @@ describe('availability e start', () => {
     expect((await call(app, u, 'POST', '/v1/connections/tiktok/start', {})).status).toBe(404)
   })
 
+  // F — Conexões unificada
+  it('start aceita /conexoes e, por um ciclo, /conectar/redes; o padrão é /conexoes', async () => {
+    const u = await signUp()
+    for (const returnTo of ['/conexoes', '/conectar/redes', '/onboarding?passo=1']) {
+      expect((await call(app, u, 'POST', '/v1/connections/instagram/start', { returnTo }, { origin: WEB })).status).toBe(201)
+    }
+    await own(u, 'instagram', 'ogabarbosa')
+    const res = await connect(u, 'instagram')
+    expect((await res.json()).returnTo).toBe('/conexoes')
+  })
+
+  it('LinkedIn sem conta: start com o link → OAuth; o complete cria a conta própria pelo handle do state', async () => {
+    const u = await signUp()
+    const bad = await call(app, u, 'POST', '/v1/connections/linkedin/start', { profileUrl: 'instagram.com/fulano' }, { origin: WEB })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).error).toBe('invalid_handle')
+    const res = await call(app, u, 'POST', '/v1/connections/linkedin/start', { profileUrl: 'linkedin.com/in/Gabriel-B' }, { origin: WEB })
+    expect(res.status).toBe(201)
+    const { authorizeUrl, nonce } = await res.json()
+    const state = new URL(authorizeUrl).searchParams.get('state')!
+    expect(await adminSql`select 1 from account where company_id = ${u.companyId} and platform = 'linkedin'`).toHaveLength(0)
+    const done = await complete(u, 'linkedin', { code: 'abc', state, nonce })
+    expect(done.status).toBe(200)
+    const [acc] = await adminSql`select id, kind, handle from account where company_id = ${u.companyId} and platform = 'linkedin'`
+    expect(acc).toMatchObject({ kind: 'own', handle: 'gabriel-b' })
+    const [conn] = await adminSql`select account_id, status from platform_connection where company_id = ${u.companyId} and platform = 'linkedin'`
+    expect(conn).toMatchObject({ account_id: acc!.id, status: 'active' })
+  })
+
+  it('LinkedIn com conta e outro link → 409 own_exists', async () => {
+    const u = await signUp()
+    await own(u, 'linkedin', 'gabriel-li')
+    const res = await call(app, u, 'POST', '/v1/connections/linkedin/start', { profileUrl: 'linkedin.com/in/outra' }, { origin: WEB })
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe('own_exists')
+  })
+
 })
 
 describe('start', () => {
@@ -156,7 +193,7 @@ describe('callback da rede', () => {
     const res = await callback('instagram', { code: 'abc', state })
     expect(res.status).toBe(302)
     const loc = new URL(res.headers.get('location')!)
-    expect(loc.origin + loc.pathname).toBe(`${WEB}/conectar/redes/retorno`)
+    expect(loc.origin + loc.pathname).toBe(`${WEB}/conexoes/retorno`)
     expect(Object.fromEntries(loc.searchParams)).toEqual({ rede: 'instagram', code: 'abc', state })
     expect(fakes.state.exchanges).toBe(before)
     expect(await adminSql`select 1 from platform_connection where company_id = ${u.companyId}`).toHaveLength(0)
@@ -169,7 +206,7 @@ describe('callback da rede', () => {
     expect(denied.searchParams.get('error')).toBe('access_denied')
     expect(denied.searchParams.has('code')).toBe(false)
     const bad = await callback('instagram', { code: 'x', state: 'lixo' })
-    expect(bad.headers.get('location')).toBe(`${WEB}/conectar/redes?rede=instagram&resultado=erro&motivo=state_invalid`)
+    expect(bad.headers.get('location')).toBe(`${WEB}/conexoes?rede=instagram&resultado=erro&motivo=state_invalid`)
   })
 })
 

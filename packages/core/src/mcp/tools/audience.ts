@@ -17,7 +17,7 @@ const KIND_LABEL: Record<string, string> = { question: 'pergunta', request: 'ped
 const day = (iso: string) =>
   new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(iso))
 const CONNECT =
-  'Os comentários só são lidos com o Instagram conectado pela API oficial. Peça à pessoa para conectar (ou reconectar autorizando os comentários) em /conectar/redes no app; você não conecta.'
+  'Os comentários só são lidos com o Instagram conectado pela API oficial. Peça à pessoa para conectar (ou reconectar autorizando os comentários) em Conexões → Minhas redes no app; você não conecta.'
 
 const Question = z.object({
   id: z.string(),

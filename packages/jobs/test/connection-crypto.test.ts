@@ -97,6 +97,14 @@ describe('state do OAuth', () => {
     expect(() => verifyConnectionState(state, 'instagram', nonce, at(601))).toThrow(OAuthStateError)
   })
 
+  it('F: leva o handle do LinkedIn (h) assinado; sem ele continua válido', () => {
+    const li = { ...base, p: 'linkedin' as const, t: '/conexoes', h: 'gabriel-b' }
+    const { state, nonce } = signConnectionState(li, NOW)
+    expect(verifyConnectionState(state, 'linkedin', nonce, NOW).h).toBe('gabriel-b')
+    const plain = signConnectionState(base, NOW)
+    expect(verifyConnectionState(plain.state, 'instagram', plain.nonce, NOW).h).toBeUndefined()
+  })
+
   it('sem nonce, nonce de outro navegador, assinatura ou plataforma trocada', () => {
     const { state, nonce } = signConnectionState(base, NOW)
     expect(() => verifyConnectionState(state, 'instagram', undefined, NOW)).toThrow(OAuthStateError)

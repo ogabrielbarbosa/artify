@@ -71,7 +71,7 @@ function definitiveOf(err: OfficialApiError): PublishFailure | null {
       : null
   }
   if (err.kind === 'transient') return null
-  if (err.kind === 'auth') return new PublishFailure('connection_expired', 'A conexão com a rede venceu ou foi revogada; reconecte em Conectar → Redes')
+  if (err.kind === 'auth') return new PublishFailure('connection_expired', 'A conexão com a rede venceu ou foi revogada; reconecte em Conexões → Minhas redes')
   if (err.kind === 'permission') return new PublishFailure('not_connected', 'A conexão não tem permissão de publicar; reconecte e aceite a permissão de publicar')
   return new PublishFailure('media_rejected', `A rede recusou a publicação: ${msg}`)
 }
@@ -135,14 +135,14 @@ export async function publishCard(deps: JobDeps, data: PublishCardData): Promise
     if (!deps.connections || !deps.cardMedia) throw new PublishFailure('not_configured', 'Publicação não configurada neste servidor')
     const [account] = await sql<{ id: string; handle: string }[]>`
       select id, handle from public.account where company_id = ${row.company_id} and platform = ${row.platform} and kind = 'own'`
-    if (!account) throw new PublishFailure('not_connected', 'Não há conta própria nessa rede; cadastre e conecte em Conectar → Redes')
+    if (!account) throw new PublishFailure('not_connected', 'Não há conta própria nessa rede; cadastre e conecte em Conexões → Minhas redes')
     token = await getConnectionToken(sql, account.id, row.platform)
     if (!token) {
       const [c] = await sql<{ status: string }[]>`
         select status from public.platform_connection where account_id = ${account.id} and platform = ${row.platform}`
       throw c && c.status === 'expired'
-        ? new PublishFailure('connection_expired', 'A conexão com a rede venceu; reconecte em Conectar → Redes e tente de novo')
-        : new PublishFailure('not_connected', 'A rede não está conectada; conecte em Conectar → Redes e tente de novo')
+        ? new PublishFailure('connection_expired', 'A conexão com a rede venceu; reconecte em Conexões → Minhas redes e tente de novo')
+        : new PublishFailure('not_connected', 'A rede não está conectada; conecte em Conexões → Minhas redes e tente de novo')
     }
 
     const media = await sql<
