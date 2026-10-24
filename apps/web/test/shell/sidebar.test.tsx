@@ -42,7 +42,14 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Biblioteca' })).toHaveAttribute('href', '/biblioteca?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/pipeline?rede=linkedin')
+    expect(screen.getByRole('link', { name: 'Carrosséis' })).toHaveAttribute('href', '/carrosseis?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/configuracoes')
+  })
+
+  it('Carrosséis vem logo depois de Pipeline (H)', () => {
+    render(<AppSidebar />)
+    const names = screen.getAllByRole('link').map((l) => l.textContent)
+    expect(names.indexOf('Carrosséis')).toBe(names.indexOf('Pipeline') + 1)
   })
 
   it('sidebar esconde Admin para quem não é superadmin', () => {
