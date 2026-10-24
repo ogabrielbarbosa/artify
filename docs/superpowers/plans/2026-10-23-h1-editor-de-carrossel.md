@@ -48,7 +48,19 @@ Throwaway: decide entre prévia no navegador (spec) e o fallback `POST /v1/carou
   Expected: `ok:` com SVG > 1000 bytes. Também `pnpm --filter web build` não pode falhar por causa do import (rodar com a página no lugar).
 - [ ] **Step 3:** anotar o resultado neste plano (linha "Resultado da prova" abaixo), apagar a página e as fontes copiadas, commitar só o plano. Se falhar: avisar o coordenador e trocar a Task 11 pelo fallback (rota `POST /v1/carousel/preview-slide` na api devolvendo `image/svg+xml`, cache por hash, limite por usuário com `createPreviewLimiter`), resto igual.
 
-Resultado da prova: _(preencher)_
+Resultado da prova (2026-10-23): **passou**, a prévia fica no navegador. Satori 0.33.5 desenhou o SVG
+(11 444 bytes) em 28 ms no Chromium, e `pnpm --filter web build` passou com a página no lugar. Precisa de
+quatro ajustes, que vão para a Task 11:
+
+1. O satori importa `harfbuzzjs`, que tem `require("fs")` e carrega o `hb.wasm` pelo diretório do script.
+   No `next.config.ts`: `turbopack.resolveAlias` = `{ fs: { browser: './src/lib/render/empty.js' },
+   harfbuzzjs: { browser: './src/lib/render/harfbuzz-browser.js' } }`. O shim faz
+   `createHarfBuzz({ locateFile: () => '/render/hb.wasm' }).then(hbjs)` a partir de `harfbuzzjs/hb.js` e
+   `harfbuzzjs/hbjs.js` (`harfbuzzjs@0.10.0` vira dependência do web).
+2. `hb.wasm` copiado para `public/render/` pelo mesmo script das fontes.
+3. O `src/proxy.ts` redirecionava `/render/*` para o login (307): soma `render/` às exceções do `matcher`.
+4. O renderer do navegador só pode carregar por `import()` dinâmico dentro do efeito: importado no topo,
+   o SSR da página tenta carregar o `hb.wasm` no Node e quebra.
 
 ---
 
