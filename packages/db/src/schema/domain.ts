@@ -454,6 +454,8 @@ export const pipelineCard = pgTable(
     publishedAt: timestamp('published_at', tz),
     publishedExternalId: text('published_external_id'),
     publishedUrl: text('published_url'),
+    // H — editor de carrossel: template do card (nulo = padrão da company).
+    carouselTemplateId: uuid('carousel_template_id').references((): AnyPgColumn => carouselTemplate.id, { onDelete: 'set null' }),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -839,6 +841,8 @@ export const carouselRender = pgTable(
     slidePaths: text('slide_paths').array().notNull().default(sql`'{}'`),
     warnings: jsonb('warnings').$type<{ slide: number; code: string }[]>().notNull().default([]),
     ...originColumns(),
+    // H — template usado (o `style` leva também as `options`).
+    templateId: uuid('template_id').references((): AnyPgColumn => carouselTemplate.id, { onDelete: 'set null' }),
   },
   (t) => [
     unique('carousel_render_card_id_key').on(t.cardId),
@@ -846,5 +850,55 @@ export const carouselRender = pgTable(
     foreignKey({ columns: [t.companyId, t.cardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }).onDelete(
       'cascade',
     ),
+  ],
+)
+
+// --- H — editor de carrossel (supabase/migrations/20261025000300_editor_carrossel.sql) ---
+
+/** Templates de carrossel: do sistema (`company_id` nulo, só leitura) e da company. */
+export const carouselTemplate = pgTable('carousel_template', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  companyId: uuid('company_id').references(() => company.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  base: text('base', { enum: ['classico', 'tweet'] }).notNull(),
+  style: jsonb('style').$type<{ background: string; accent: string; font: string }>().notNull(),
+  options: jsonb('options').$type<Record<string, unknown>>().notNull().default({}),
+  isDefault: boolean('is_default').notNull().default(false),
+  createdBy: uuid('created_by').references(() => profile.id, { onDelete: 'set null' }),
+  updatedBy: uuid('updated_by').references(() => profile.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+})
+
+export const CARD_ACTIVITY_ACTIONS = [
+  'slide_set',
+  'slide_added',
+  'slide_removed',
+  'slide_moved',
+  'slides_replaced',
+  'meta_set',
+  'template_applied',
+  'render_started',
+] as const
+export type CardActivityAction = (typeof CARD_ACTIVITY_ACTIONS)[number]
+
+/** O que mudou no card e quem mudou (Realtime: o editor aberto vê o Claude escrevendo). */
+export const cardActivity = pgTable(
+  'card_activity',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id').notNull(),
+    slideId: text('slide_id'),
+    action: text('action', { enum: CARD_ACTIVITY_ACTIONS }).notNull(),
+    fields: text('fields').array().notNull().default(sql`'{}'`),
+    ...originColumns(),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.companyId, t.cardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }).onDelete('cascade'),
+    index('card_activity_card_created_idx').on(t.cardId, t.createdAt),
   ],
 )
