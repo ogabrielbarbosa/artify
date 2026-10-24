@@ -37,3 +37,16 @@ export async function cleanupCardMedia(
   console.log(`card_media_cleanup: ${removed} objetos apagados; ${stale.length} uploads pendentes abandonados`)
   return { removed, stalePending: stale.length }
 }
+
+/** H — retenção da `card_activity` (30 dias), na mesma rotina diária. */
+export const CARD_ACTIVITY_DAYS = 30
+export async function cleanupCardActivity(
+  deps: Pick<JobDeps, 'sql' | 'now'>,
+  scope: { companyIds?: string[] } = {},
+): Promise<number> {
+  const { sql } = deps
+  const cutoff = new Date(deps.now().getTime() - CARD_ACTIVITY_DAYS * 86_400_000).toISOString()
+  const inScope = scope.companyIds ? sql`and company_id in ${sql(scope.companyIds)}` : sql``
+  const rows = await sql`delete from public.card_activity where created_at < ${cutoff} ${inScope} returning id`
+  return rows.length
+}

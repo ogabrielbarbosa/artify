@@ -33,7 +33,7 @@ import {
 import { dailyOfficialInsights } from './handlers/daily.js'
 import { officialInsights, type OfficialInsightsData } from './handlers/official-insights.js'
 import { refreshConnections } from './connections/refresh.js'
-import { cleanupCardMedia } from './handlers/card-media-cleanup.js'
+import { cleanupCardActivity, cleanupCardMedia } from './handlers/card-media-cleanup.js'
 import { publishCard } from './publishing/publish-card.js'
 import { publishDue } from './publishing/publish-due.js'
 import { markPublishFailed, type PublishCardData } from './publishing/transitions.js'
@@ -256,7 +256,13 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work<PublishCardData>('publish_card', each((j) => publishCard(deps, j.data)))
   await boss.work('publish_due', each(async () => void (await publishDue(deps))))
   await boss.work('refresh_connections', each(async () => void (await refreshConnections(deps))))
-  await boss.work('card_media_cleanup', each(async () => void (await cleanupCardMedia(deps))))
+  await boss.work(
+    'card_media_cleanup',
+    each(async () => {
+      await cleanupCardMedia(deps)
+      await cleanupCardActivity(deps)
+    }),
+  )
   // C2 — métricas oficiais do Instagram
   await boss.work('daily_official_insights', each(async () => void (await dailyOfficialInsights(deps))))
   await boss.work<OfficialInsightsData>(
