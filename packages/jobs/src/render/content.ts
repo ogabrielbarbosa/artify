@@ -4,7 +4,7 @@ import { z } from 'zod'
  * Conteúdo de carrossel/documento, a mesma regra do `core`
  * (`CarouselContent`/`DocumentContent`), que o `jobs` não importa.
  */
-const Slides = z.array(z.object({ title: z.string(), body: z.string() })).default([])
+const Slides = z.array(z.object({ id: z.string().optional(), title: z.string(), body: z.string() })).default([])
 export const SlideContent = z.object({
   slides: Slides,
   cta: z.string().nullable().default(null),

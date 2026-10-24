@@ -16,6 +16,7 @@ import {
 import type { RequestContext } from '../context.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 import { lockCard } from './pipeline.js'
+import { slidesOf } from './slides.js'
 
 /**
  * E — carrossel desenhado por template. O core valida e enfileira; quem desenha
@@ -74,15 +75,6 @@ export async function updateCarouselStyle(
       .onConflictDoUpdate({ target: schema.carouselStyle.companyId, set: values })
     return next
   })
-}
-
-type Slides = { slides: { title: string; body: string }[]; cta: string | null }
-function slidesOf(content: unknown): Slides {
-  const c = (content ?? {}) as { slides?: unknown; cta?: unknown }
-  const slides = Array.isArray(c.slides)
-    ? c.slides.map((s) => ({ title: String((s as { title?: unknown })?.title ?? ''), body: String((s as { body?: unknown })?.body ?? '') }))
-    : []
-  return { slides, cta: typeof c.cta === 'string' ? c.cta : null }
 }
 
 /**

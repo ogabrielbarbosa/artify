@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import type { Platform } from '@repo/db'
 import { ActionError } from './deps.js'
+import { normalizeSlides, SLIDE_ID } from './slides.js'
+
+/** Slide de carrossel/documento; o `id` (H) o core sempre preenche na escrita. */
+const Slide = z.object({ id: z.string().regex(SLIDE_ID, 'id de slide inválido').optional(), title: z.string(), body: z.string() })
 
 // Conteúdo do card por formato. Chaves em snake_case, como no `content` jsonb e
 // nas tools do MCP; `.strict()` rejeita chave de outro formato.
@@ -20,7 +24,7 @@ export type ReelContent = z.infer<typeof ReelContent>
 
 export const CarouselContent = z
   .object({
-    slides: z.array(z.object({ title: z.string(), body: z.string() })).default([]),
+    slides: z.array(Slide).default([]),
     cta: z.string().nullable().default(null),
     caption: z.string().nullable().default(null),
   })
@@ -50,7 +54,7 @@ export type ImageContent = z.infer<typeof ImageContent>
 
 export const DocumentContent = z
   .object({
-    slides: z.array(z.object({ title: z.string(), body: z.string() })).default([]),
+    slides: z.array(Slide).default([]),
     cta: z.string().nullable().default(null),
     caption: z.string().nullable().default(null),
   })
@@ -90,7 +94,13 @@ export type CardContent = ReelContent | CarouselContent | TextContent | ImageCon
 /** Valida e completa com os defaults; fora do schema → `invalid_content` com o caminho do erro. */
 export function parseContent(format: CardFormat, content: unknown): CardContent {
   const parsed = CONTENT_SCHEMAS[format].safeParse(content)
-  if (parsed.success) return parsed.data
+  if (parsed.success) {
+    const data = parsed.data
+    if ((format === 'carousel' || format === 'document') && 'slides' in data) {
+      return { ...data, slides: normalizeSlides(data.slides) } as CardContent
+    }
+    return data
+  }
   const issue = parsed.error.issues[0]
   const path = issue && issue.path.length > 0 ? issue.path.join('.') : '(content)'
   throw new ActionError('invalid_content', issue ? `${path}: ${issue.message}` : undefined)

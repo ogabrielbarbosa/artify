@@ -25,6 +25,7 @@ export {
   parseContent,
   type CardFormat,
 } from './actions/pipeline-content.js'
+export { logActivity, newSlideId, normalizeSlides, SLIDE_ID, slidesOf, type CardSlide } from './actions/slides.js'
 export {
   adaptPipelineCard,
   createPipelineCard,
