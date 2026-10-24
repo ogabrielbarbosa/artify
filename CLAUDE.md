@@ -159,7 +159,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
 | `WEB_ORIGIN` | Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (padrão `http://localhost:3000`) |
-| `WEB_PUBLIC_URL` | URL pública do app web (padrão `http://localhost:3100`): o link do editor de carrossel que o MCP devolve (`editor_url`). Também no MCP |
+| `WEB_PUBLIC_URL` | URL pública do app web (padrão `http://localhost:3100`): o link do editor de carrossel (`editor_url`). Também no MCP, onde é obrigatória com `NODE_ENV=production` |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as cinco abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
 | `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
@@ -362,7 +362,8 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   `MCP_PUBLIC_URL` (URL pública **sem** `/mcp`, padrão `http://localhost:8788`,
   **obrigatória com `NODE_ENV=production`**; entra no `resource` do metadata e
   no `WWW-Authenticate`, então tem de ser a URL que o assistente enxerga),
-  `MCP_ALLOWED_HOSTS` (opcional: `Host` extras aceitos, `host[:porta]`
+  `WEB_PUBLIC_URL` (URL do app web, **obrigatória com `NODE_ENV=production`**: monta o
+  `editor_url` do editor de carrossel), `MCP_ALLOWED_HOSTS` (opcional: `Host` extras aceitos, `host[:porta]`
   separados por vírgula), `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (2) e os
   `GEMINI_*` opcionais (só a busca semântica; sem eles, `not_configured`). O MCP
   só enfileira: os workers rodam no `apps/api`.
@@ -530,7 +531,8 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
   sobe `sendOnly` (sem manutenção, agendamento nem migração): **só enfileira**.
   Env: `DATABASE_URL` (session pooler 5432), `SUPABASE_URL`,
   `SUPABASE_ANON_KEY`, `GEMINI_*`, `DB_POOL_MAX=1`, `BOSS_POOL_MAX=1`,
-  `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`.
+  `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`, `WEB_PUBLIC_URL` = a URL do web
+  (`https://autor-ai-umber.vercel.app`; obrigatória em produção, é o `editor_url`).
 - O `apps/api` também tem entrada Vercel (`src/vercel.ts`, `ENABLE_WORKERS`
   forçado `false`), sem projeto na Vercel desde a ida ao Fly (2026-10-22). O
   session pooler aceita só 15 clientes: cada instância de função
@@ -642,7 +644,10 @@ http://127.0.0.1:55323 ou o da nuvem),
 - `supabase db push` da `20261025000300_editor_carrossel.sql` antes do merge (só soma; o backfill dos `id` de
   slide desliga o trigger de `updated_at` da `pipeline_card` por um instante). Código antigo que regravar um
   carrossel tira os `id`; o novo os recria na próxima escrita.
-- `WEB_PUBLIC_URL` no `[env]` do `fly.toml` (já no arquivo) e na Vercel do MCP (`https://autor-ai-umber.vercel.app`).
+- `WEB_PUBLIC_URL` no `[env]` do `fly.toml` (já no arquivo) e na Vercel do MCP (`https://autor-ai-umber.vercel.app`):
+  **sem ela o MCP de produção não sobe** (obrigatória com `NODE_ENV=production`). Configure antes do deploy.
+- `pnpm --filter @repo/mcp test:bundle` (depois do `pnpm build`) confere que o pacote da função leva tudo o que
+  o MCP importa (rastreio do `@vercel/nft`, como a Vercel).
 - Conferir que a Vercel do MCP leva as TTF do `@repo/render/fit` (o `core` mede o texto no `set_carousel_slide`);
   se o rastreio de arquivos não pegar, `includeFiles` no `vercel.json` do MCP.
 - Teste manual: abrir `/carrosseis/<id>`, pedir no Claude.ai "faz o carrossel do card X" e ver os slides

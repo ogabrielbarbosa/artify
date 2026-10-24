@@ -11,8 +11,11 @@ import { z } from 'zod'
  * localhost no metadata OAuth quebraria o login de qualquer cliente.
  * `MCP_ALLOWED_HOSTS` acrescenta valores de `Host` aceitos (`host[:porta]`,
  * separados por vírgula), ex.: um domínio extra apontando para o mesmo serviço.
+ * `WEB_PUBLIC_URL` (H) é a URL do app web, para o link do editor de carrossel; também
+ * obrigatória em produção.
  */
 const DEFAULT_PUBLIC_URL = 'http://localhost:8788'
+const DEFAULT_WEB_URL = 'http://localhost:3100'
 
 export const envSchema = z
   .object({
@@ -36,8 +39,8 @@ export const envSchema = z
     /** H — URL pública do app web (sem barra no fim): monta o link do editor de carrossel. */
     WEB_PUBLIC_URL: z
       .url()
-      .default('http://localhost:3100')
-      .transform((u) => u.replace(/\/+$/, '')),
+      .optional()
+      .transform((u) => u?.replace(/\/+$/, '')),
     PORT: z.coerce.number().int().positive().default(8788),
     DB_POOL_MAX: z.coerce.number().int().positive().default(5),
     BOSS_POOL_MAX: z.coerce.number().int().positive().default(2),
@@ -53,8 +56,20 @@ export const envSchema = z
         message: 'obrigatório em produção: a URL pública do serviço, sem /mcp',
       })
     }
+    // H: o `editor_url` que o MCP devolve; o padrão localhost mandaria a pessoa para lugar nenhum.
+    if (env.NODE_ENV === 'production' && !env.WEB_PUBLIC_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEB_PUBLIC_URL'],
+        message: 'obrigatório em produção: a URL pública do app web (o link do editor de carrossel)',
+      })
+    }
   })
-  .transform(({ MCP_PUBLIC_URL, ...env }) => ({ ...env, MCP_PUBLIC_URL: MCP_PUBLIC_URL ?? DEFAULT_PUBLIC_URL }))
+  .transform(({ MCP_PUBLIC_URL, WEB_PUBLIC_URL, ...env }) => ({
+    ...env,
+    MCP_PUBLIC_URL: MCP_PUBLIC_URL ?? DEFAULT_PUBLIC_URL,
+    WEB_PUBLIC_URL: WEB_PUBLIC_URL ?? DEFAULT_WEB_URL,
+  }))
 
 export type Env = z.infer<typeof envSchema>
 
