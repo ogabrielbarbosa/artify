@@ -65,10 +65,9 @@ describe('set_carousel_slide e remove_carousel_slide', () => {
     const sid = (add.structuredContent as any).slide.id
     expect(add.content[0].text).toBe(`Slide 2 de 2 salvo (id ${sid}).`)
     const long = await call('set_carousel_slide', { card_id: id, slide_id: sid, body: 'palavra '.repeat(150).trim() }, u)
-    expect(long.content[0].text).toContain(
-      'Aviso: o texto do slide 2 não cabe no template Clássico; encurte e chame de novo com o mesmo slide_id.',
-    )
-    expect((long.structuredContent as any).fit).toEqual([{ slide: 2, code: 'body_truncated' }])
+    // Formato único: 1200 caracteres cabem na escada de tamanhos, então não há aviso de corte (a tool é reescrita na Task 9).
+    expect(long.content[0].text).not.toContain('Aviso:')
+    expect((long.structuredContent as any).fit).toEqual([])
     const none = await call('set_carousel_slide', { card_id: id, slide_id: sid }, u)
     expect(none.isError).toBe(true)
     expect(none._meta.code).toBe('missing_argument')

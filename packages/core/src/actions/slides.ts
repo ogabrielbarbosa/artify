@@ -22,17 +22,18 @@ export function normalizeSlides<T extends { id?: string }>(slides: T[]): (T & { 
   })
 }
 
-export type CardSlide = { id?: string; title: string; body: string }
+export type CardSlide = { id?: string; title: string; body: string; photo_id?: string | null }
 /** Slides, CTA e legenda de um `content` de carrossel/documento (tolerante a lixo). */
 export function slidesOf(content: unknown): { slides: CardSlide[]; cta: string | null; caption: string | null } {
   const c = (content ?? {}) as { slides?: unknown; cta?: unknown; caption?: unknown }
   const slides = Array.isArray(c.slides)
     ? c.slides.map((s) => {
-        const o = (s ?? {}) as { id?: unknown; title?: unknown; body?: unknown }
+        const o = (s ?? {}) as { id?: unknown; title?: unknown; body?: unknown; photo_id?: unknown }
         return {
           ...(typeof o.id === 'string' ? { id: o.id } : {}),
           title: String(o.title ?? ''),
           body: String(o.body ?? ''),
+          ...(typeof o.photo_id === 'string' || o.photo_id === null ? { photo_id: o.photo_id } : {}),
         }
       })
     : []

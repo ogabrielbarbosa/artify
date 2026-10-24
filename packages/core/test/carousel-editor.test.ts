@@ -120,11 +120,13 @@ describe('setCarouselSlide', () => {
     expect((await slidesOfCard(id)).slides.map((s) => s.title)).toEqual(['Da pessoa', 'Do Claude'])
   })
 
-  it('avisa o corte do slide na hora, pelo template do card', async () => {
+  it('avisa do slide na hora, pelo visual efetivo do card', async () => {
     const u = await user()
-    const id = await card(u)
+    const id = await card(u, { slides: [S('s_aaaaaaaa', 'Um'), S('s_bbbbbbbb', 'Dois'), S('s_cccccccc', 'Três')] })
+    // No formato único 1200 caracteres cabem na escada de tamanhos: sem corte, só o aviso do método.
     const r = await setCarouselSlide(deps(), ctxOf(u), { cardId: id, slideId: 's_bbbbbbbb', body: 'palavra '.repeat(150).trim() })
-    expect(r.fit).toEqual([{ slide: 2, code: 'body_truncated' }])
+    expect(r.fit).toEqual([])
+    expect(r.warnings).toEqual([{ slide: 2, code: 'body_over_15_words' }])
   })
 })
 

@@ -121,11 +121,18 @@ export { isSlideCard, lockSlideCard } from './actions/carousel-card.js'
 export {
   cardEditorUrl,
   createCarouselFromCard,
+  NOE_RULES,
+  cardRenderInfoV2,
   getCarouselKit,
+  getCarouselKitV2,
   removeCarouselSlide,
+  reorderCarouselSlides,
   setCarouselMeta,
+  setCarouselOutline,
   setCarouselSlide,
+  type CardRenderInfoV2,
   type CarouselKit,
+  type CarouselKitV2,
   type EditorSlide,
 } from './actions/carousel-editor.js'
 export { loadDesignTx, setCarouselDesign } from './actions/carousel-design.js'
