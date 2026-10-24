@@ -178,6 +178,10 @@ export type CarouselEditorApi = {
   countTemplateCards(companyId: string, id: string): Promise<number>
   deleteTemplate(companyId: string, id: string): Promise<{ cards: number }>
   setDefaultTemplate(companyId: string, id: string): Promise<void>
+  /** Token da sessão agora (o editor guarda num ref para o flush do `pagehide`). */
+  getToken(): Promise<string | null>
+  /** Envio síncrono com `keepalive` e o token já resolvido: o `pagehide` não espera `await`. */
+  sendNow(companyId: string, path: string, method: 'PATCH', body: unknown, token: string): void
 }
 
 const TEMPLATE_COLUMNS = 'id, name, base, style, options, is_default, company_id, created_at, updated_at'
@@ -379,5 +383,17 @@ export const carouselEditorApi: CarouselEditorApi = {
   deleteTemplate: (companyId, id) => apiFetch(`/v1/carousel-templates/${enc(id)}`, { method: 'DELETE', companyId }),
   setDefaultTemplate: async (companyId, id) => {
     await apiFetch(`/v1/carousel-templates/${enc(id)}/default`, { method: 'POST', companyId })
+  },
+  async getToken() {
+    const { data } = await getSupabaseBrowser().auth.getSession()
+    return data.session?.access_token ?? null
+  },
+  sendNow(companyId, path, method, body, token) {
+    void fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
+      method,
+      keepalive: true,
+      headers: { authorization: `Bearer ${token}`, 'x-company-id': companyId, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => {})
   },
 }

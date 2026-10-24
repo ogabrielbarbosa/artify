@@ -66,6 +66,8 @@ function setup(card = baseCard()) {
     removeSlide: vi.fn(async () => ({ total: 1 })),
     patchCarousel: vi.fn(async () => ({})),
     createTemplate: vi.fn(),
+    getToken: vi.fn(async () => 'tok'),
+    sendNow: vi.fn(),
   } as unknown as CarouselEditorApi
   const renderer: PreviewRenderer = {
     prepare: vi.fn(async () => {}),
@@ -183,11 +185,13 @@ describe('CarouselEditor', () => {
     await screen.findByRole('list', { name: 'Slides' })
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Texto do slide 1'), '!')
-    act(() => void window.dispatchEvent(new Event('pagehide')))
-    expect(s.api.patchSlide).toHaveBeenCalledWith('c-1', 'k-1', 's_aaaaaaaa', { body: 'x!' }, { keepalive: true })
+    // Sem await no caminho: o envio sai no mesmo tique do pagehide, com o token já guardado.
+    window.dispatchEvent(new Event('pagehide'))
+    expect(s.api.sendNow).toHaveBeenCalledWith('c-1', '/v1/pipeline/k-1/slides/s_aaaaaaaa', 'PATCH', { body: 'x!' }, 'tok')
+    expect(s.api.patchSlide).not.toHaveBeenCalled()
     await user.type(screen.getByLabelText('Título do slide 1'), '?')
     unmount()
-    expect(s.api.patchSlide).toHaveBeenLastCalledWith('c-1', 'k-1', 's_aaaaaaaa', { body: 'x!', title: 'Capa?' }, { keepalive: true })
+    expect(s.api.sendNow).toHaveBeenLastCalledWith('c-1', '/v1/pipeline/k-1/slides/s_aaaaaaaa', 'PATCH', { body: 'x!', title: 'Capa?' }, 'tok')
   })
 
   it('slide que sumiu (404, os ids mudaram): recarrega o card e avisa', async () => {

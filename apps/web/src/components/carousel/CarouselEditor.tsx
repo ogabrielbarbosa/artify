@@ -165,17 +165,45 @@ export function CarouselEditor({
     metaRef.current = meta
   }, [meta])
   const flushRef = useRef<() => void>(() => {})
+  // Token já resolvido para o flush: no `pagehide` não dá para esperar `await getSession()`.
+  const tokenRef = useRef<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = () =>
+      void api
+        .getToken()
+        .then((t) => {
+          if (alive) tokenRef.current = t
+        })
+        .catch(() => {})
+    load()
+    const every = setInterval(load, 4 * 60_000)
+    window.addEventListener('focus', load)
+    return () => {
+      alive = false
+      clearInterval(every)
+      window.removeEventListener('focus', load)
+    }
+  }, [api])
+
   function flush() {
+    const token = tokenRef.current
+    const enc = encodeURIComponent
     for (const [slideId, t] of timers.current) {
       clearTimeout(t)
       const draft = draftsRef.current[slideId]
-      if (draft) void api.patchSlide(companyId, id, slideId, draft, { keepalive: true }).catch(() => {})
+      if (!draft) continue
+      if (token) api.sendNow(companyId, `/v1/pipeline/${enc(id)}/slides/${enc(slideId)}`, 'PATCH', draft, token)
+      else void api.patchSlide(companyId, id, slideId, draft, { keepalive: true }).catch(() => {})
     }
     timers.current.clear()
     for (const [field, t] of metaTimers.current) {
       clearTimeout(t)
       const v = metaRef.current[field]
-      if (v !== undefined) void api.patchCarousel(companyId, id, { [field]: v || null }, { keepalive: true }).catch(() => {})
+      if (v === undefined) continue
+      const body = { [field]: v || null }
+      if (token) api.sendNow(companyId, `/v1/pipeline/${enc(id)}/carousel`, 'PATCH', body, token)
+      else void api.patchCarousel(companyId, id, body, { keepalive: true }).catch(() => {})
     }
     metaTimers.current.clear()
   }
