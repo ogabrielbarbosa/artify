@@ -53,7 +53,7 @@ export type CardMediaPort = {
 }
 
 /** `webUrl` (H): URL pública do app web, sem barra no fim (padrão `DEFAULT_WEB_URL`). */
-export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort; webUrl?: string }
+export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort; photos?: CardMediaPort; webUrl?: string }
 
 export type ActionErrorCode =
   | 'invalid_handle'

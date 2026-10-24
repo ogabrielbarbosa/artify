@@ -128,3 +128,11 @@ export {
   type CarouselKit,
   type EditorSlide,
 } from './actions/carousel-editor.js'
+export { loadDesignTx, setCarouselDesign } from './actions/carousel-design.js'
+export {
+  completeCarouselPhoto,
+  createCarouselPhoto,
+  deleteCarouselPhoto,
+  listCarouselPhotosTx,
+  PHOTO_MAX_BYTES,
+} from './actions/carousel-photos.js'
