@@ -34,7 +34,12 @@ export async function collectAccount(
   }
 
   const [account] = await db
-    .select({ handle: schema.account.handle, platform: schema.account.platform, kind: schema.account.kind })
+    .select({
+      handle: schema.account.handle,
+      platform: schema.account.platform,
+      kind: schema.account.kind,
+      platformData: schema.account.platformData,
+    })
     .from(schema.account)
     .where(where)
   if (!account) {
@@ -45,8 +50,16 @@ export async function collectAccount(
 
   const fetchOpts = { limit: INGEST_POST_LIMIT, ...(opts.newerThan ? { newerThan: opts.newerThan } : {}) }
   // F — conta própria conectada: o oficial é a fonte; caiu (auth, permissão, cota), o Apify no mesmo run.
-  const own = await ownSourceFor(deps, { id: data.accountId, ...account })
+  const own = await ownSourceFor(deps, { id: data.accountId, kind: account.kind, platform: account.platform, handle: account.handle })
   const officialPosts = own.kind === 'official' ? await officialPostsOf(deps, own, data, fetchOpts) : null
+  // Pelo Apify com a marca de @ em conflito (ver `refreshProfile`): o @ antigo pode ser de outra pessoa,
+  // e os posts dela entrariam na conta própria. Pula a coleta até o oficial resolver; o job fecha sem posts.
+  const conflict = (account.platformData as { handle_conflict?: unknown } | null)?.handle_conflict
+  if (!officialPosts && account.kind === 'own' && conflict) {
+    console.log(`collect: conta ${data.accountId} com @ em conflito (${String(conflict)}); coleta pelo Apify pulada até reconectar`)
+    await startJob(deps.sql, data.jobId, 0)
+    return
+  }
   const fetched = officialPosts ?? (await deps.platforms[account.platform].fetchPosts(account.handle, fetchOpts))
   // O actor pode devolver posts fixados antigos mesmo com `onlyPostsNewerThan`.
   const newerThan = opts.newerThan

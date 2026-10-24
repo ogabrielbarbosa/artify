@@ -278,6 +278,21 @@ describe('refreshProfile pelo oficial', () => {
     expect(acc.platformData).toMatchObject({ handle_conflict: 'gabriel.novo' })
   })
 
+  it('conexão caída com a marca de @ em conflito: a coleta não busca posts pelo @ antigo e o job fecha', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    await adminSql`update account set platform_data = '{"handle_conflict":"gabriel.novo"}'::jsonb where id = ${accountId}`
+    const deps = fakeDeps()
+    for (const kind of ['ingest_account', 'sync_account'] as const) {
+      const jobId = await newJob(u, accountId, kind)
+      await (kind === 'ingest_account' ? ingestAccount : syncAccount)(deps, { accountId, companyId: u.companyId, jobId })
+      const [job] = await adminSql<{ status: string }[]>`select status from job where id = ${jobId}`
+      expect(job!.status).toBe('succeeded')
+    }
+    expect(deps.instagram.calls.fetchPosts).toEqual([])
+    expect(await postsOf(u.companyId, accountId)).toEqual([])
+  })
+
   it('erro auth no oficial marca a conexão e segue pelo Apify', async () => {
     const { u, accountId, connectionId } = await connected()
     const ig = fakeInstagramOfficial({
