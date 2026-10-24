@@ -498,8 +498,6 @@ const READ_TOOLS = [
   'list_card_media',
   // E — comentários e carrossel
   'list_audience_questions',
-  // H — editor de carrossel
-  'get_carousel_kit',
 ]
 const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now', 'remove_carousel_slide']
 const WRITE_TOOLS = [
@@ -527,7 +525,8 @@ const WRITE_TOOLS = [
   // E — comentários e carrossel
   'update_audience_question',
   'render_carousel',
-  // H — editor de carrossel
+  // H — editor de carrossel (o kit grava os ids de slide que faltam: não é só leitura)
+  'get_carousel_kit',
   'set_carousel_slide',
   'remove_carousel_slide',
   'apply_carousel_template',

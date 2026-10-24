@@ -27,6 +27,8 @@ function contentOf(card: CardRow): { base: Record<string, unknown>; slides: Slid
   return { base, slides: normalizeSlides(slides), cta }
 }
 
+const LOCKED_PUBLISH = new Set(['scheduled', 'publishing', 'published'])
+
 const editorSlides = (slides: Slides): EditorSlide[] => slides.map((s, i) => ({ id: s.id, position: i + 1, title: s.title, body: s.body }))
 
 function checkSlide(s: { title?: string; body?: string }) {
@@ -209,16 +211,14 @@ export async function getCarouselKit(deps: ActionDeps, ctx: RequestContext, a: {
     const kit: CarouselKit = { templates, default_template_id: def.id, fit_hints: FIT_HINTS }
     if (a.cardId === undefined) return kit
     if (!isUuid(a.cardId)) throw new ActionError('not_found')
-    const [card] = await tx
-      .select()
-      .from(schema.pipelineCard)
-      .where(and(eq(schema.pipelineCard.id, a.cardId), eq(schema.pipelineCard.companyId, ctx.companyId)))
-    if (!card) throw new ActionError('not_found')
+    // Trava o card: o kit pode gravar os ids que faltam e não pode correr com um set_carousel_slide.
+    const card = await lockCard(tx, ctx, a.cardId)
     if (!isSlideCard(card)) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn têm slides')
     const { base, slides, cta } = contentOf(card)
     const { caption, slides: raw } = slidesOf(card.content)
     // Card gravado por código antigo (sem id): grava os ids agora, senão o próximo set_carousel_slide não os acha.
-    if (raw.some((s) => !s.id)) await save(tx, ctx, card, { ...base, slides })
+    // Card com publicação agendada ou feita não muda (e lá os slides também não se editam).
+    if (raw.some((s) => !s.id) && !LOCKED_PUBLISH.has(card.publishStatus)) await save(tx, ctx, card, { ...base, slides })
     kit.card = {
       id: card.id,
       title: card.title,

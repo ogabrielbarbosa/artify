@@ -207,4 +207,15 @@ describe('getCarouselKit', () => {
     expect((await slidesOfCard(id)).slides[0]!.id).toBe(r.slides[0]!.id)
     expect(await activity(id)).toEqual([])
   })
+
+  it('kit não grava em card com publicação agendada (e não muda o updated_at)', async () => {
+    const u = await user()
+    const id = await card(u, { slides: [{ title: 'Velho', body: '' }], publish: 'scheduled' })
+    const [before] = await adminSql<{ updated_at: Date }[]>`select updated_at from pipeline_card where id = ${id}`
+    await getCarouselKit(deps(), ctxOf(u), { cardId: id, webUrl: 'https://app.exemplo' })
+    const [after] = await adminSql<{ updated_at: Date; content: { slides: { id?: string }[] } }[]>`select updated_at, content from pipeline_card where id = ${id}`
+    expect(after!.content.slides[0]!.id).toBeUndefined()
+    expect(after!.updated_at.getTime()).toBe(before!.updated_at.getTime())
+  })
 })
+
