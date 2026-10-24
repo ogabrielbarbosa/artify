@@ -121,3 +121,13 @@ export {
   type CarouselTemplateOut,
 } from './actions/carousel-templates.js'
 export { isSlideCard, lockSlideCard } from './actions/carousel-card.js'
+export {
+  cardEditorUrl,
+  createCarouselFromCard,
+  getCarouselKit,
+  removeCarouselSlide,
+  setCarouselMeta,
+  setCarouselSlide,
+  type CarouselKit,
+  type EditorSlide,
+} from './actions/carousel-editor.js'

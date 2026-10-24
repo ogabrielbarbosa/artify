@@ -109,6 +109,9 @@ const isUnique = (e: unknown) => {
   return (err.cause?.code ?? err.code) === '23505'
 }
 
+/** Lista dentro de uma transação já aberta. */
+export const listCarouselTemplatesTx = (tx: Tx, companyId: string) => visible(tx, companyId)
+
 export async function listCarouselTemplates(deps: ActionDeps, ctx: RequestContext): Promise<CarouselTemplateOut[]> {
   return withUser(deps.sql, ctx.userId, (tx) => visible(tx, ctx.companyId))
 }
