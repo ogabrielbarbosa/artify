@@ -71,13 +71,13 @@ test('cadastro → onboarding em 6 passos (pulando Redes e Assistente) → dashb
   await expect(banner).toBeVisible()
   await expect(banner).toContainText('Estamos coletando seus posts')
   await expect(page.getByRole('link', { name: new RegExp(`Coleta inicial @${handle} — Na fila`) })).toBeVisible()
-  // Checklist: perfil feito, assistente pendente; o item leva de volta ao passo do assistente.
+  // Checklist: perfil feito, assistente pendente; o item leva à aba Assistente de Conexões (F).
   const checklist = page.getByRole('region', { name: 'Deixe tudo pronto' })
   await expect(checklist).toBeVisible()
   await expect(checklist.getByRole('link', { name: 'Perfil de negócio' })).toHaveAttribute('data-done', 'true')
   await checklist.getByRole('link', { name: 'Assistente conectado' }).click()
-  await expect(page).toHaveURL(/\/onboarding\?passo=6$/)
-  await expect(page.getByRole('heading', { name: 'Seu assistente' })).toBeVisible()
+  await expect(page).toHaveURL('/conexoes/assistente')
+  await expect(page.getByText('Apps conectados', { exact: true }).first()).toBeVisible()
 
   // Configurações → Meu negócio mostra o que foi salvo passo a passo.
   await page.goto('/configuracoes')

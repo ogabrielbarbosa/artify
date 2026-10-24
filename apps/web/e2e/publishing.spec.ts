@@ -23,10 +23,10 @@ async function upload(page: Page, name: string) {
   await page.getByLabel('Arquivos de mídia').setInputFiles({ name, mimeType: 'image/png', buffer: PNG })
 }
 
-test('Redes: os cartões mostram "Conectar" (sem seguir o OAuth)', async ({ page }) => {
-  await page.goto('/conectar/redes')
-  await expect(page.getByRole('link', { name: 'Redes' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('button', { name: 'Conectar Instagram' })).toBeVisible()
+test('Minhas redes: os cartões mostram "Conectar" (sem seguir o OAuth)', async ({ page }) => {
+  await page.goto('/conexoes')
+  await expect(page.getByRole('link', { name: 'Minhas redes' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Conectar com Instagram' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Conectar LinkedIn' })).toBeVisible()
 })
 

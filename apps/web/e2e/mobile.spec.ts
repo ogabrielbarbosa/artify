@@ -24,6 +24,9 @@ const ROUTES = [
   { path: '/biblioteca?aba=pesquisa', title: 'Biblioteca' },
   { path: '/pipeline', title: 'Pipeline' },
   { path: '/conexoes', title: 'Conexões' },
+  { path: '/conexoes/inspiracao', title: 'Conexões' },
+  { path: '/conexoes/assistente', title: 'Conexões' },
+  { path: '/conexoes/coletas', title: 'Conexões' },
   { path: '/configuracoes', title: 'Configurações' },
 ]
 

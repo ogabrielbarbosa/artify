@@ -318,7 +318,7 @@ export function OwnAccountSection({ activeJobs }: { activeJobs: JobRow[] }) {
           Não conseguimos carregar sua conta. Recarregue a página.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="flex flex-col gap-6">
           {PLATFORMS.map((p) => {
             const own = byPlatform(p)
             return (
