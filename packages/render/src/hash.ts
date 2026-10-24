@@ -1,8 +1,9 @@
 /**
  * Parte pura do `@repo/render` (subpath `@repo/render/hash`): tipos, listas
  * fechadas do visual e o `renderHash`. Sem import nenhum, para o `core` e o web
- * usarem sem puxar sharp/satori.
+ * usarem sem puxar sharp/satori. Só importa `design.ts` (reexportado aqui).
  */
+export * from './design.js'
 
 export type CarouselTemplate = 'classico' | 'tweet'
 export const TEMPLATES: readonly CarouselTemplate[] = ['classico', 'tweet']
@@ -29,7 +30,7 @@ export const DEFAULT_TEMPLATE: CarouselTemplate = 'classico'
 
 export type Brand = { displayName: string; handle: string; avatarPng: Uint8Array | null; isVerified: boolean }
 /** `id` é do editor (H): não desenha nem entra no hash. */
-export type SlideInput = { id?: string; title: string; body: string }
+export type SlideInput = { id?: string; title: string; body: string; photo_id?: string | null }
 
 /** H — opções fechadas do template (chave ausente = padrão). */
 export type TemplateOptions = {
@@ -101,8 +102,17 @@ function changedOptions(o: TemplateOptions): TemplateOptions | undefined {
   )
   return Object.keys(diff).length ? diff : undefined
 }
-export type SlideWarningCode = 'title_truncated' | 'body_truncated' | 'cta_truncated' | 'unsupported_chars'
-export type SlideWarning = { slide: number; code: SlideWarningCode }
+export type SlideWarningCode =
+  | 'title_truncated'
+  | 'body_truncated'
+  | 'cta_truncated'
+  | 'unsupported_chars'
+  | 'low_contrast'
+  | 'cover_over_10_words'
+  | 'body_over_15_words'
+  | 'over_8_slides'
+  | 'photo_missing'
+export type SlideWarning = { slide: number; code: SlideWarningCode; overflow_chars?: number }
 
 const LIGHT = { text: '#111111', muted: '#5B5B5B', dark: false }
 const DARK = { text: '#F5F5F5', muted: '#A8A8A8', dark: true }
@@ -157,7 +167,7 @@ export const FONTS: Record<FontKey, { label: string; family: string; file400: st
 }
 
 /** JSON com chaves ordenadas e texto em NFC. */
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   if (typeof v === 'string') return JSON.stringify(v.normalize('NFC'))
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`
   if (v && typeof v === 'object') {
@@ -185,10 +195,14 @@ export function renderHash(input: Omit<RenderInput, 'brand'>): string {
     slides: input.slides.map((s) => ({ title: s.title, body: s.body })),
     cta: input.cta ?? null,
   })
+  return fnv64(data)
+}
+
+/** FNV-1a 64 em hexadecimal (16 dígitos). */
+export function fnv64(data: string): string {
   let h = 0xcbf29ce484222325n
   const prime = 0x100000001b3n
-  const bytes = new TextEncoder().encode(data)
-  for (const b of bytes) {
+  for (const b of new TextEncoder().encode(data)) {
     h ^= BigInt(b)
     h = (h * prime) & 0xffffffffffffffffn
   }
