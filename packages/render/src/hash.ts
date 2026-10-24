@@ -9,7 +9,17 @@ export const TEMPLATES: readonly CarouselTemplate[] = ['classico', 'tweet']
 
 export type Background = 'branco' | 'creme' | 'grafite' | 'preto'
 export type Accent = 'azul' | 'verde' | 'laranja' | 'rosa' | 'roxo' | 'vermelho' | 'amarelo' | 'turquesa'
-export type FontKey = 'inter' | 'montserrat' | 'lora'
+export type FontKey =
+  | 'inter'
+  | 'montserrat'
+  | 'lora'
+  | 'poppins'
+  | 'dm-sans'
+  | 'space-grotesk'
+  | 'playfair-display'
+  | 'merriweather'
+  | 'archivo'
+  | 'ibm-plex-sans'
 export type CarouselStyle = { background: Background; accent: Accent; font: FontKey }
 export const DEFAULT_STYLE: CarouselStyle = { background: 'branco', accent: 'azul', font: 'inter' }
 export const DEFAULT_TEMPLATE: CarouselTemplate = 'classico'
@@ -134,6 +144,13 @@ export const FONTS: Record<FontKey, { label: string; family: string; file400: st
   inter: { label: 'Inter', family: 'Inter', file400: 'inter-400.ttf', file700: 'inter-700.ttf' },
   montserrat: { label: 'Montserrat', family: 'Montserrat', file400: 'montserrat-400.ttf', file700: 'montserrat-700.ttf' },
   lora: { label: 'Lora', family: 'Lora', file400: 'lora-400.ttf', file700: 'lora-700.ttf' },
+  'poppins': { label: 'Poppins', family: 'Poppins', file400: 'poppins-400.woff', file700: 'poppins-700.woff' },
+  'dm-sans': { label: 'DM Sans', family: 'DM Sans', file400: 'dm-sans-400.woff', file700: 'dm-sans-700.woff' },
+  'space-grotesk': { label: 'Space Grotesk', family: 'Space Grotesk', file400: 'space-grotesk-400.woff', file700: 'space-grotesk-700.woff' },
+  'playfair-display': { label: 'Playfair Display', family: 'Playfair Display', file400: 'playfair-display-400.woff', file700: 'playfair-display-700.woff' },
+  'merriweather': { label: 'Merriweather', family: 'Merriweather', file400: 'merriweather-400.woff', file700: 'merriweather-700.woff' },
+  'archivo': { label: 'Archivo', family: 'Archivo', file400: 'archivo-400.woff', file700: 'archivo-700.woff' },
+  'ibm-plex-sans': { label: 'IBM Plex Sans', family: 'IBM Plex Sans', file400: 'ibm-plex-sans-400.woff', file700: 'ibm-plex-sans-700.woff' },
 }
 
 /** JSON com chaves ordenadas e texto em NFC. */

@@ -22,7 +22,8 @@ describe('listas fechadas', () => {
     expect(BACKGROUNDS.branco).toMatchObject({ text: '#111111', muted: '#5B5B5B', dark: false })
     expect(Object.keys(ACCENTS)).toEqual(['azul', 'verde', 'laranja', 'rosa', 'roxo', 'vermelho', 'amarelo', 'turquesa'])
     expect(ACCENTS.turquesa.hex).toBe('#0D9488')
-    expect(Object.keys(FONTS)).toEqual(['inter', 'montserrat', 'lora'])
+    expect(Object.keys(FONTS).slice(0, 3)).toEqual(['inter', 'montserrat', 'lora'])
+    expect(Object.keys(FONTS)).toHaveLength(10)
   })
 
   it('contraste AA do texto e do secundário sobre cada fundo', () => {

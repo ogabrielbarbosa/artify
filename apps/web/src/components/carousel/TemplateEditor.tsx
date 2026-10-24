@@ -12,7 +12,18 @@ import type { PreviewRenderer } from '@/lib/render/preview'
 import { useSlidePreviews } from '@/lib/render/useSlidePreviews'
 import { useWorkspace } from '@/lib/workspace'
 
-const FONT_CSS: Record<FontKey, string> = { inter: 'Inter, sans-serif', montserrat: 'Montserrat, sans-serif', lora: 'Lora, serif' }
+const FONT_CSS: Record<FontKey, string> = {
+  inter: 'Inter, sans-serif',
+  montserrat: 'Montserrat, sans-serif',
+  lora: 'Lora, serif',
+  poppins: 'Poppins, sans-serif',
+  'dm-sans': "'DM Sans', sans-serif",
+  'space-grotesk': "'Space Grotesk', sans-serif",
+  'playfair-display': "'Playfair Display', serif",
+  merriweather: 'Merriweather, serif',
+  archivo: 'Archivo, sans-serif',
+  'ibm-plex-sans': "'IBM Plex Sans', sans-serif",
+}
 const SAMPLE = {
   slides: [
     { title: 'Seu carrossel com o **seu visual**', body: 'Assim fica a capa.' },
