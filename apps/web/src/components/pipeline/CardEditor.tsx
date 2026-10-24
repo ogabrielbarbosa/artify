@@ -44,7 +44,6 @@ import {
   Segmented,
   Skeleton,
   SourceBadge,
-  Textarea,
   useToast,
 } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -74,12 +73,10 @@ import { useWorkspace } from '@/lib/workspace'
 import { SourceLink } from '@/components/library/ResearchIdeaCard'
 import { AdaptDialog } from './AdaptDialog'
 import { MediaSection } from './MediaSection'
-import { RenderSection, renderableCard } from './RenderSection'
-import { useCarouselStyle } from '@/lib/queries/carousel'
 import { PublishBlock } from './PublishBlock'
 import type { CardMediaItem } from '@/lib/queries/card-media'
 import { useNetworks } from '@/lib/queries/networks'
-import { CarouselFields, DocumentFields } from './CarouselFields'
+import { CarouselSummary } from './CarouselFields'
 import { ImageFields } from './ImageFields'
 import { TextFields } from './TextFields'
 import { useCardSaver, type Draft, type SaveState } from './useCardSaver'
@@ -262,7 +259,6 @@ function EditorBody({
   const router = useRouter()
   const { companyId } = useWorkspace()
   const networks = useNetworks(companyId)
-  const carouselStyle = useCarouselStyle(companyId)
   const [mediaItems, setMediaItems] = useState<CardMediaItem[]>([])
   const create = useCreateCard()
   const update = useUpdateCard()
@@ -681,32 +677,8 @@ function EditorBody({
 
         {format === 'reel' && <ReelFields content={content as ReelContent} onChange={changeContent} />}
         {format === 'video' && <ReelFields content={content as ReelContent} onChange={changeContent} title="Conteúdo do Vídeo" />}
-        {format === 'carousel' && (
-          <CarouselFields content={content as CarouselContent} onChange={changeContent}>
-            <Textarea
-              label="Legenda"
-              placeholder="O texto do post, pronto para colar ao publicar"
-              value={(content as CarouselContent).caption ?? ''}
-              onChange={(e) => changeContent({ caption: e.target.value })}
-              rows={3}
-            />
-          </CarouselFields>
-        )}
-        {format === 'document' && <DocumentFields content={content as DocumentContent} onChange={changeContent} />}
-        {renderableCard(platform, format) && (
-          <RenderSection
-            companyId={companyId}
-            cardId={savedId}
-            platform={platform}
-            format={format}
-            content={{
-              slides: (content as CarouselContent).slides ?? [],
-              cta: (content as CarouselContent).cta ?? null,
-            }}
-            publishStatus={card?.publish_status}
-            style={carouselStyle.data}
-          />
-        )}
+        {format === 'carousel' && <CarouselSummary cardId={savedId} content={content as CarouselContent} />}
+        {format === 'document' && <CarouselSummary cardId={savedId} content={content as DocumentContent} title="Conteúdo do Documento" />}
         {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
         {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}
 

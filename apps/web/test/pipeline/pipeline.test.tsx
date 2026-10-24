@@ -450,50 +450,36 @@ describe('Pipeline — editor', () => {
       format: 'carousel',
       expectedUpdatedAt: CREATED,
     })
-    expect(within(editor).getByRole('button', { name: 'Adicionar slide' })).toBeInTheDocument()
+    // H: os slides do carrossel se editam no editor de carrossel.
+    expect(within(editor).getByRole('link', { name: 'Abrir no editor de carrossel' })).toHaveAttribute('href', `/carrosseis/${id(1)}`)
     expect(within(editor).queryByLabelText('Hook falado')).not.toBeInTheDocument()
   })
 
-  it('carrossel adiciona, remove e reordena slides', async () => {
+  it('carrossel mostra os slides só para leitura e leva ao editor de carrossel (H)', async () => {
     db.tables.pipeline_card!.push(
       card(1, {
         title: '5 mitos',
         format: 'carousel',
         content: {
           slides: [
-            { title: 'Mito 1', body: 'Dói' },
-            { title: 'Mito 2', body: 'É caro' },
+            { id: 's_aaaaaaaa', title: 'Mito 1', body: 'Dói' },
+            { id: 's_bbbbbbbb', title: 'Mito 2', body: 'É caro' },
           ],
-          cta: null,
+          cta: 'Comenta MITO',
+          caption: 'Legenda pronta',
         },
       }),
     )
-    const user = await renderPage(`card=${id(1)}`)
+    await renderPage(`card=${id(1)}`)
     const editor = await screen.findByRole('dialog', { name: '5 mitos' })
-    const slides = () => within(within(editor).getByRole('list', { name: 'Slides' })).getAllByRole('listitem')
-    expect(slides()).toHaveLength(2)
-
-    // Adiciona e preenche o terceiro.
-    await user.click(within(editor).getByRole('button', { name: 'Adicionar slide' }))
-    expect(slides()).toHaveLength(3)
-    await user.type(within(slides()[2]!).getByLabelText('Título do slide 3'), 'Mito 3')
-
-    // Remove o primeiro.
-    await user.click(within(slides()[0]!).getByRole('button', { name: 'Remover slide 1' }))
-    expect(slides()).toHaveLength(2)
-    expect(within(slides()[0]!).getByLabelText('Título do slide 1')).toHaveValue('Mito 2')
-
-    // Arrasta o último (Mito 3) para cima do primeiro.
-    const [first, second] = slides().map((li) => li.dataset.sortableId!)
-    drag('slides', second!, first!)
-    expect(within(slides()[0]!).getByLabelText('Título do slide 1')).toHaveValue('Mito 3')
-
-    await waitFor(() => expect(callsTo('PATCH', `/v1/pipeline/${id(1)}`).length).toBeGreaterThan(0), { timeout: 3000 })
-    const last = callsTo('PATCH', `/v1/pipeline/${id(1)}`).at(-1)!
-    expect((bodyOf(last).content as Row).slides).toEqual([
-      { title: 'Mito 3', body: '' },
-      { title: 'Mito 2', body: 'É caro' },
-    ])
+    const slides = within(within(editor).getByRole('list', { name: 'Slides' })).getAllByRole('listitem')
+    expect(slides.map((li) => li.textContent)).toEqual([expect.stringContaining('Mito 1'), expect.stringContaining('Mito 2')])
+    expect(within(editor).queryByLabelText('Título do slide 1')).not.toBeInTheDocument()
+    expect(within(editor).queryByRole('button', { name: 'Adicionar slide' })).not.toBeInTheDocument()
+    expect(within(editor).getByText('Comenta MITO')).toBeInTheDocument()
+    expect(within(editor).getByText('Legenda pronta')).toBeInTheDocument()
+    expect(within(editor).getByRole('link', { name: 'Abrir no editor de carrossel' })).toHaveAttribute('href', `/carrosseis/${id(1)}`)
+    expect(within(editor).queryByRole('button', { name: 'Gerar imagens' })).not.toBeInTheDocument()
   })
 
   it('edições durante um PATCH em andamento saem num segundo PATCH com o updated_at novo', async () => {
@@ -780,12 +766,12 @@ describe('Pipeline — adaptar para outra rede', () => {
 describe('Pipeline — campos por formato', () => {
   const linkedin = (format: string, content: Row = {}) => card(1, { title: 'Post', platform: 'linkedin', format, content })
 
-  it('documento reaproveita slides e tem legenda; vídeo reaproveita o roteiro', async () => {
+  it('documento mostra os slides e leva ao editor de carrossel; vídeo reaproveita o roteiro', async () => {
     db.tables.pipeline_card!.push(linkedin('document'))
     await renderPage(`card=${id(1)}`)
     const editor = await screen.findByRole('dialog', { name: 'Post' })
-    expect(await within(editor).findByRole('button', { name: 'Adicionar slide' })).toBeInTheDocument()
-    expect(within(editor).getByLabelText('Legenda')).toBeInTheDocument()
+    expect(await within(editor).findByRole('link', { name: 'Abrir no editor de carrossel' })).toBeInTheDocument()
+    expect(within(editor).getByRole('heading', { name: 'Conteúdo do Documento' })).toBeInTheDocument()
   })
 
   it('vídeo mostra os campos do roteiro', async () => {

@@ -17,7 +17,7 @@ const render = (ui: ReactElement) =>
     </QueryClientProvider>,
   )
 
-const STYLE = { default_template: 'tweet' as const, background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const }
+const TEMPLATE = { base: 'classico' as const, style: { background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const }, options: {} }
 const SLIDES = [
   { title: 'Capa', body: 'x' },
   { title: 'Meio', body: 'y' },
@@ -44,15 +44,24 @@ const rendered = (o: Record<string, unknown> = {}) => ({
   created_at: '2026-10-23T12:00:00Z',
   ...o,
 })
-const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', style: STYLE }
+const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', template: TEMPLATE }
 
 describe('RenderSection', () => {
-  it('gera com o template padrão da company', async () => {
+  it('gera no template do card, sem escolher aqui (H)', async () => {
     const api = fakeApi()
     render(<RenderSection {...props} api={api} />)
+    expect(screen.queryByRole('radiogroup', { name: 'Template' })).not.toBeInTheDocument()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Gerar imagens' }))
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { template: 'tweet', replace: false }))
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { replace: false }))
+  })
+
+  it('aviso de corte chama onWarningClick com o slide (H)', async () => {
+    const onWarningClick = vi.fn()
+    render(<RenderSection {...props} onWarningClick={onWarningClick} api={fakeApi({ render: rendered({ warnings: [{ slide: 2, code: 'body_truncated' }] }) })} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Slide 2' }))
+    expect(onWarningClick).toHaveBeenCalledWith(2)
   })
 
   it('desabilitado sem card salvo, sem slides ou com publicação agendada (explica)', async () => {
@@ -86,7 +95,7 @@ describe('RenderSection', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Isto substitui as 2 imagens do card.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Gerar e substituir' }))
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { template: 'tweet', replace: true }))
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { replace: true }))
   })
 
   it('andamento do job', async () => {

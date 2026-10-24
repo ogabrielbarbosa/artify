@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Badge, Button, EmptyState, PlatformIcon, Skeleton } from '@/components/ui'
 import type { CardStatus } from '@/lib/labels'
 import { usePlatformFilter } from '@/lib/platform'
-import { carouselEditorApi, CLAUDE_ACTIVE_MS, type CarouselEditorApi, type CarouselListRow } from '@/lib/queries/carousel-editor'
+import { carouselEditorApi, type CarouselEditorApi, type CarouselListRow } from '@/lib/queries/carousel-editor'
 import { useWorkspace } from '@/lib/workspace'
 import { FromContentDialog, NewBlankDialog } from './NewCarouselDialog'
 
@@ -88,7 +88,8 @@ export function CarouselList({ api = carouselEditorApi }: { api?: CarouselEditor
       ) : (
         <ul className="flex flex-col gap-2">
           {(list.data ?? []).map((r) => {
-            const live = r.lastMcpAt && Date.now() - Date.parse(r.lastMcpAt) < CLAUDE_ACTIVE_MS
+            // A lista só traz atividade do MCP do último minuto (CLAUDE_ACTIVE_MS) e se atualiza a cada 30 s.
+            const live = Boolean(r.lastMcpAt)
             const badge = RENDER_BADGE[r.render]
             return (
               <li key={r.id}>

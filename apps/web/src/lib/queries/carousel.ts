@@ -63,7 +63,7 @@ export type CardRenderState = { render: CardRenderRow | null; job: RenderJobRow 
 export type RenderApi = {
   load(companyId: string, cardId: string): Promise<CardRenderState>
   signedUrl(path: string, download?: string): Promise<string | null>
-  start(companyId: string, cardId: string, body: { template: CarouselTemplate; replace: boolean }): Promise<{ jobId: string }>
+  start(companyId: string, cardId: string, body: { template?: string; replace: boolean }): Promise<{ jobId: string }>
   /** Realtime de `carousel_render` e `job` da company; devolve o cancelamento. */
   subscribe?(companyId: string, onChange: () => void): () => void
 }

@@ -1,12 +1,12 @@
 'use client'
 
-import { renderHash, type CarouselTemplate } from '@repo/render/hash'
+import { renderHash, type ResolvedTemplate } from '@repo/render/hash'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, FileText, Images } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Alert, Badge, Button, ConfirmDialog, Modal, Segmented, useToast } from '@/components/ui'
+import { Alert, Badge, Button, ConfirmDialog, Modal, useToast } from '@/components/ui'
 import type { CardFormat, PlatformName } from '@/lib/labels'
-import { renderApi, type CarouselStyleValue, type RenderApi } from '@/lib/queries/carousel'
+import { renderApi, type RenderApi } from '@/lib/queries/carousel'
 
 const WARNING_PT: Record<string, string> = {
   title_truncated: 'título cortado',
@@ -19,10 +19,6 @@ const ERROR_PT: Record<string, string> = {
   conflict: 'A publicação do card começou antes de as imagens ficarem prontas.',
   not_configured: 'A geração de imagens não está configurada neste servidor.',
 }
-const TEMPLATES: { value: CarouselTemplate; label: string }[] = [
-  { value: 'classico', label: 'Clássico' },
-  { value: 'tweet', label: 'Tweet' },
-]
 
 export const renderableCard = (platform: PlatformName, format: CardFormat) =>
   (platform === 'instagram' && format === 'carousel') || (platform === 'linkedin' && format === 'document')
@@ -55,18 +51,17 @@ function DownloadLink({ api, path, name, label, children }: { api: RenderApi; pa
 }
 
 /**
- * Seção "Imagens" do editor (carrossel do Instagram e documento do LinkedIn):
- * gera os slides por template (`render_carousel`), mostra o andamento, as
+ * Seção "Imagens" do editor de carrossel (Instagram e documento do LinkedIn):
+ * gera os slides no template do card (`render_carousel`), mostra o andamento, as
  * miniaturas, os avisos de corte e se ficaram desatualizadas.
  */
 export function RenderSection({
   companyId,
   cardId,
-  platform,
-  format,
   content,
   publishStatus,
-  style,
+  template,
+  onWarningClick,
   api = renderApi,
 }: {
   companyId: string
@@ -75,18 +70,19 @@ export function RenderSection({
   format: CardFormat
   content: { slides: { title: string; body: string }[]; cta: string | null }
   publishStatus: string | null | undefined
-  style: CarouselStyleValue | undefined
+  /** Template do card, já resolvido (o mesmo que o worker vai usar). */
+  template: ResolvedTemplate | undefined
+  /** Clique no aviso de corte de um slide (1 = primeiro). */
+  onWarningClick?: (slide: number) => void
   api?: RenderApi
 }) {
   const qc = useQueryClient()
   const { toast } = useToast()
   const key = ['card-render', companyId, cardId] as const
   const state = useQuery({ queryKey: key, queryFn: () => api.load(companyId, cardId!), enabled: Boolean(cardId) })
-  const [template, setTemplate] = useState<CarouselTemplate | null>(null)
   const [confirm, setConfirm] = useState(false)
   const [starting, setStarting] = useState(false)
   const [viewer, setViewer] = useState<number | null>(null)
-  const chosen = template ?? style?.default_template ?? 'classico'
 
   useEffect(() => {
     if (!cardId || !api.subscribe) return
@@ -111,19 +107,13 @@ export function RenderSection({
         ? 'A publicação está agendada ou em andamento: cancele para gerar de novo.'
         : null
   const stale =
-    render && style
-      ? renderHash({
-          template: { base: render.template, style: { background: style.background, accent: style.accent, font: style.font }, options: {} },
-          slides: content.slides,
-          cta: content.cta,
-        }) !== render.content_hash
-      : false
+    render && template ? renderHash({ template, slides: content.slides, cta: content.cta }) !== render.content_hash : false
 
   async function start(replace: boolean) {
     if (!cardId) return
     setStarting(true)
     try {
-      await api.start(companyId, cardId, { template: chosen, replace })
+      await api.start(companyId, cardId, { replace })
       await qc.invalidateQueries({ queryKey: key })
     } catch {
       toast({ title: 'Não deu para gerar as imagens', description: 'Tente de novo em instantes.', tone: 'error' })
@@ -149,7 +139,6 @@ export function RenderSection({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label="Template" value={chosen} onValueChange={setTemplate} options={TEMPLATES} />
         <Button size="sm" loading={starting} disabled={Boolean(why) || Boolean(active) || starting} onClick={onGenerate}>
           {active ? `Gerando ${job!.progress}/${job!.total ?? content.slides.length}…` : render ? 'Gerar de novo' : 'Gerar imagens'}
         </Button>
@@ -163,7 +152,11 @@ export function RenderSection({
               <button
                 type="button"
                 className="underline"
-                onClick={() => (document.querySelector(`[aria-label="Texto do slide ${w.slide}"]`) as HTMLElement | null)?.focus()}
+                onClick={() =>
+                  onWarningClick
+                    ? onWarningClick(w.slide)
+                    : (document.querySelector(`[aria-label="Texto do slide ${w.slide}"]`) as HTMLElement | null)?.focus()
+                }
               >
                 Slide {w.slide}
               </button>
