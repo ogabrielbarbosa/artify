@@ -5,6 +5,7 @@ import {
   BUSINESS_LIMITS,
   CTA_KIND_LABELS,
   CTA_KINDS,
+  ctaUsesDetail,
   EMPTY_BUSINESS_PROFILE,
   GOAL_OPTIONS,
   MARKET_LABELS,
@@ -75,14 +76,14 @@ const pick = <T extends string>(values: readonly T[], v: string[]): T | null =>
 
 /** Rótulo do detalhe do CTA conforme o tipo; `null` quando o tipo não pede detalhe ("Seguir"). */
 export function ctaDetailLabel(kind: CtaKind): string | null {
-  const labels: Record<CtaKind, string | null> = {
+  if (!ctaUsesDetail(kind)) return null
+  const labels: Record<Exclude<CtaKind, 'follow'>, string> = {
     dm_keyword: 'Palavra-chave',
     site: 'Link',
     whatsapp: 'Número ou link',
     link_bio: 'O que tem no link',
-    follow: null,
   }
-  return labels[kind]
+  return labels[kind as Exclude<CtaKind, 'follow'>]
 }
 
 /** Campos de "Mais detalhes": opcionais, também preenchidos pelo assistente via MCP. */

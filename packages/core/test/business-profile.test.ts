@@ -3,6 +3,7 @@ import {
   BusinessProfilePatch,
   EMPTY_BUSINESS_PROFILE,
   businessProfileSummary,
+  ctaUsesDetail,
   businessProfileToText,
   hasAnyBusinessField,
   isBusinessProfileFilled,
@@ -31,6 +32,16 @@ describe('business-profile', () => {
     })
     expect(normalizePatch({ tones: ['direto', 'Direto'] })).toEqual({ tones: ['Direto'] })
     expect(normalizePatch({ pains: ['direto'] })).toEqual({ pains: ['direto'] })
+  })
+
+  it('follow ignores a stale cta_detail in summary and text', () => {
+    const p = { ...EMPTY_BUSINESS_PROFILE, cta_kind: 'follow' as const, cta_detail: 'QUERO' }
+    expect(businessProfileSummary(p)).toBe('CTA: Seguir.')
+    const text = businessProfileToText(p)
+    expect(text).toContain('- CTA principal: Seguir')
+    expect(text).not.toContain('QUERO')
+    expect(ctaUsesDetail('follow')).toBe(false)
+    expect(ctaUsesDetail('dm_keyword')).toBe(true)
   })
 
   it('summary is one short paragraph with what, audience, tone and CTA', () => {

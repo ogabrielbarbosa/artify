@@ -137,6 +137,18 @@ describe('Meu negócio', () => {
     await waitFor(() => expect(patchBody()).toEqual({ cta_detail: 'QUERO' }))
   })
 
+  it('Seguir hides the CTA detail field and keeps the value', async () => {
+    db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', cta_kind: 'dm_keyword', cta_detail: 'QUERO' }
+    const user = userEvent.setup()
+    renderForm()
+    expect(await screen.findByLabelText('Palavra-chave')).toHaveValue('QUERO')
+    await user.click(screen.getByRole('button', { name: 'Seguir' }))
+    expect(screen.queryByLabelText('Palavra-chave')).not.toBeInTheDocument()
+    for (const label of ['Link', 'Número ou link', 'O que tem no link']) expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(patchBody()).toEqual({ cta_kind: 'follow' }))
+  })
+
   it('Mais detalhes counts only its fields', async () => {
     db.row = { ...EMPTY_BUSINESS_PROFILE, company_id: 'c-1', story: 'Comecei em 2019', market: 'b2c', current_situation: '   ', tools: ['Notion'] }
     renderForm()

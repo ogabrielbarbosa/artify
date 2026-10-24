@@ -238,6 +238,17 @@ export function normalizePatch(p: BusinessProfilePatch): BusinessProfilePatch {
   return out as BusinessProfilePatch
 }
 
+/** O tipo de CTA tem detalhe (palavra-chave, link, número)? "Seguir" não tem: o detalhe antigo fica no banco, mas não vale. */
+export function ctaUsesDetail(kind: CtaKind): boolean {
+  return kind !== 'follow'
+}
+
+/** Detalhe do CTA que vale para o tipo atual (sem tipo, o detalhe sozinho ainda vale); aparado, `null` se vazio. */
+function effectiveCtaDetail(p: BusinessProfile): string | null {
+  if (p.cta_kind && !ctaUsesDetail(p.cta_kind)) return null
+  return p.cta_detail?.trim() || null
+}
+
 export function isBusinessProfileFilled(p: BusinessProfile): boolean {
   return Boolean(p.what_you_do?.trim() && p.audience?.trim())
 }
@@ -255,11 +266,8 @@ export function hasAnyBusinessField(p: BusinessProfile): boolean {
 
 /** Resumo de um parágrafo (o que faz, público, tom e CTA preenchidos); `null` se nenhum deles está. */
 export function businessProfileSummary(p: BusinessProfile): string | null {
-  const cta = p.cta_kind
-    ? p.cta_detail?.trim()
-      ? `${CTA_KIND_LABELS[p.cta_kind]} (${p.cta_detail.trim()})`
-      : CTA_KIND_LABELS[p.cta_kind]
-    : p.cta_detail?.trim()
+  const detail = effectiveCtaDetail(p)
+  const cta = p.cta_kind ? (detail ? `${CTA_KIND_LABELS[p.cta_kind]} (${detail})` : CTA_KIND_LABELS[p.cta_kind]) : detail
   const fields: [string, string | null | undefined][] = [
     ['Faz', p.what_you_do],
     ['Público', p.audience],
@@ -283,7 +291,7 @@ export function businessProfileToText(p: BusinessProfile): string {
         line('O que faz', p.what_you_do),
         line('Mercado', p.market && MARKET_LABELS[p.market]),
         line('Oferta', p.offers.join(', ')),
-        line('CTA principal', [p.cta_kind && CTA_KIND_LABELS[p.cta_kind], p.cta_detail].filter(Boolean).join(': ')),
+        line('CTA principal', [p.cta_kind && CTA_KIND_LABELS[p.cta_kind], effectiveCtaDetail(p)].filter(Boolean).join(': ')),
         line('Publica em', p.publish_platforms.join(', ')),
         line('Ferramentas', p.tools.join(', ')),
       ],
