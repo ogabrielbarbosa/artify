@@ -35,7 +35,7 @@ export const renderCarouselTool: ToolDef<typeof Input, typeof Output> = {
     })
     return {
       summary:
-        `Gerando ${r.slideCount} imagens (template ${TEMPLATE_PT[r.template]}). Acompanhe com \`get_job\` (job ${r.jobId}; ${FOLLOW_JOB}); ` +
+        `Gerando ${r.slideCount} imagens. Acompanhe com \`get_job\` (job ${r.jobId}; ${FOLLOW_JOB}); ` +
         'a pessoa vê e baixa as imagens no card do app.',
       data: { job_id: r.jobId, slide_count: r.slideCount, template: r.template },
     }

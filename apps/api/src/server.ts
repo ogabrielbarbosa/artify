@@ -77,6 +77,9 @@ if (env.CONNECTION_ENCRYPTION_KEY) {
 const cardMedia = env.SUPABASE_SERVICE_ROLE_KEY
   ? createCardMediaStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY })
   : undefined
+const carouselPhotos = env.SUPABASE_SERVICE_ROLE_KEY
+  ? createCardMediaStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY, bucket: 'carousel-photos' })
+  : undefined
 
 // O pg-boss sobe sempre: mesmo sem workers, a api enfileira.
 const boss = createBoss(env.DATABASE_URL, { max: env.BOSS_POOL_MAX })
@@ -104,6 +107,7 @@ if (env.ENABLE_WORKERS) {
     downloadMaxBytes: env.DOWNLOAD_MAX_BYTES,
     ...(connections ? { connections } : {}),
     ...(cardMedia ? { cardMedia } : {}),
+    ...(carouselPhotos ? { carouselPhotos } : {}),
   }
   await registerWorkers(boss, deps)
   await scheduleCrons(boss, deps)

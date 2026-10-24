@@ -4,7 +4,8 @@ import { renderContentProblem, renderStale, type CarouselTemplate, type SlideWar
 import type { RequestContext } from '../context.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 import { lockCard } from './pipeline.js'
-import { findTemplateRef, resolveCardTemplate, resolvedOf } from './carousel-templates.js'
+import { loadDesignTx } from './carousel-design.js'
+import { resolveCardTemplate, resolvedOf } from './carousel-templates.js'
 import { logActivity, slidesOf } from './slides.js'
 
 /**
@@ -21,9 +22,10 @@ import { logActivity, slidesOf } from './slides.js'
 export async function renderCarousel(
   deps: ActionDeps,
   ctx: RequestContext,
+  // `template` ainda é aceito e ignorado (chamadores antigos, até as tarefas 9/10/14).
   a: { cardId: string; template?: string; replace?: boolean },
-): Promise<{ jobId: string; slideCount: number; template: CarouselTemplate; templateId: string }> {
-  const { template, templateId, slideCount, cardId } = await withUser(deps.sql, ctx.userId, async (tx) => {
+): Promise<{ jobId: string; slideCount: number; template: CarouselTemplate; templateId: string | null }> {
+  const { design, slideCount, cardId } = await withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockCard(tx, ctx, a.cardId)
     const ok = (card.platform === 'instagram' && card.format === 'carousel') || (card.platform === 'linkedin' && card.format === 'document')
     if (!ok) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn viram imagens')
@@ -47,28 +49,20 @@ export async function renderCarousel(
     if (manual.length && !a.replace) {
       throw new ActionError('conflict', `o card tem ${manual.length} imagens enviadas; gere com replace para substituir`)
     }
-    // H: o template pedido (id, nome ou apelido) ou o do card → padrão → Clássico.
-    const current = await resolveCardTemplate(tx, ctx.companyId, card.carouselTemplateId)
-    const t = a.template ? await findTemplateRef(tx, ctx.companyId, a.template, { current }) : current
-    // Gerar com outro template passa a ser o template do card (senão as imagens nasceriam "desatualizadas").
-    if (t.id !== current.id) {
-      await tx
-        .update(schema.pipelineCard)
-        .set({ carouselTemplateId: t.id })
-        .where(and(eq(schema.pipelineCard.id, card.id), eq(schema.pipelineCard.companyId, ctx.companyId)))
-    }
+    // O visual efetivo (padrão < marca < card) vai no payload: o worker desenha o que valia ao pedir.
+    const { effective } = await loadDesignTx(tx, ctx.companyId, card)
     await logActivity(tx, ctx, { cardId: card.id, action: 'render_started' })
-    return { template: t.base, templateId: t.id, slideCount: slides.length, cardId: card.id }
+    return { design: effective, slideCount: slides.length, cardId: card.id }
   })
   const { jobId } = await deps.jobs.enqueueRenderCarousel({
     companyId: ctx.companyId,
     cardId,
-    template,
-    templateId,
+    design,
     replace: a.replace ?? false,
     ...originOf(ctx),
   })
-  return { jobId, slideCount, template, templateId }
+  // `template`/`templateId` só para chamadores antigos (saem na tarefa 14).
+  return { jobId, slideCount, template: 'classico', templateId: null }
 }
 
 export type CardRenderInfo = {

@@ -32,11 +32,13 @@ async function fail(what: string, res: Response): Promise<never> {
   throw new Error(`storage ${what}: HTTP ${res.status} ${detail}`.trim())
 }
 
-export function createCardMediaStore(o: { supabaseUrl: string; serviceRoleKey: string; fetch?: typeof fetch }): CardMediaStore {
+/** `bucket` troca o bucket (padrão `card-media`; as fotos do carrossel usam `carousel-photos`). */
+export function createCardMediaStore(o: { supabaseUrl: string; serviceRoleKey: string; fetch?: typeof fetch; bucket?: string }): CardMediaStore {
   const f = o.fetch ?? fetch
   const base = `${o.supabaseUrl.replace(/\/+$/, '')}/storage/v1`
   const headers = { Authorization: `Bearer ${o.serviceRoleKey}`, apikey: o.serviceRoleKey }
-  const obj = (path: string) => `${CARD_MEDIA_BUCKET}/${path}`
+  const bucket = o.bucket ?? CARD_MEDIA_BUCKET
+  const obj = (path: string) => `${bucket}/${path}`
 
   return {
     async createUploadUrl(path) {
@@ -95,7 +97,7 @@ export function createCardMediaStore(o: { supabaseUrl: string; serviceRoleKey: s
     },
     async remove(paths) {
       if (paths.length === 0) return
-      const res = await f(`${base}/object/${CARD_MEDIA_BUCKET}`, {
+      const res = await f(`${base}/object/${bucket}`, {
         method: 'DELETE',
         headers: { ...headers, 'content-type': 'application/json' },
         body: JSON.stringify({ prefixes: paths }),

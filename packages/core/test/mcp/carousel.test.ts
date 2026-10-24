@@ -50,7 +50,7 @@ describe('render_carousel', () => {
     const u = await user()
     const res = await call('render_carousel', { card_id: await card(u) }, u)
     expect(res.isError).toBeFalsy()
-    expect(res.content[0].text).toContain('Gerando 3 imagens (template clássico). Acompanhe com `get_job`')
+    expect(res.content[0].text).toContain('Gerando 3 imagens. Acompanhe com `get_job`')
     expect(res.content[0].text).toContain('a pessoa vê e baixa as imagens no card do app.')
     expect(res.content[0].text).not.toMatch(/https?:\/\//)
     expect(res.structuredContent).toEqual({ job_id: jobId, slide_count: 3, template: 'classico' })

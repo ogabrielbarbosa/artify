@@ -6,6 +6,7 @@ import type { ResearchJobData } from './handlers/research.js'
 import type { ReanalyzePostData } from './handlers/reanalyze-post.js'
 import type { VoiceGuideJobData } from './handlers/voice-guide.js'
 import type { CollectCommentsData } from './handlers/collect-comments.js'
+import type { CarouselDesign } from '@repo/render/hash'
 import type { RenderCarouselData } from './handlers/render-carousel.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
@@ -197,9 +198,9 @@ export function enqueueCollectComments(
 /** `render_carousel` do card (um ativo por card; grava `job.card_id`). */
 export function enqueueRenderCarousel(
   deps: EnqueueDeps,
-  a: { companyId: string; cardId: string; template: RenderCarouselData['template']; templateId?: string; replace?: boolean } & JobOrigin,
+  a: { companyId: string; cardId: string; design: CarouselDesign; replace?: boolean } & JobOrigin,
 ): Promise<{ jobId: string; existing: boolean }> {
-  const { template, templateId, replace, ...rest } = a
+  const { design, replace, ...rest } = a
   return enqueueDeduped(
     deps,
     { ...rest, kind: 'render_carousel' },
@@ -214,8 +215,7 @@ export function enqueueRenderCarousel(
       jobId,
       companyId: a.companyId,
       cardId: a.cardId,
-      template,
-      ...(templateId ? { templateId } : {}),
+      design,
       replace: replace ?? false,
     }),
   )

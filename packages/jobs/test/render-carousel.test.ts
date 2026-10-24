@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { afterAll, describe, expect, it } from 'vitest'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
-import { renderHash } from '@repo/render'
+import { DEFAULT_DESIGN, deckHash } from '@repo/render/hash'
 import { onJobFailed } from '../src/boss.js'
 import { enqueueRenderCarousel } from '../src/enqueue.js'
 import { renderCarousel } from '../src/handlers/render-carousel.js'
@@ -59,16 +59,12 @@ describe('renderCarousel', () => {
       [0, 1, 2].map((i) => ['image', i, 1080, 1350, 'image/jpeg', 'ready', r!.id]),
     )
     expect(r).toMatchObject({
-      template: 'classico',
       slide_count: 3,
       job_id: jobId,
       origin: 'web',
       origin_detail: 'teste',
-      content_hash: renderHash({
-        template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} },
-        slides: SLIDES,
-        cta: 'Comenta PAID',
-      }),
+      design: DEFAULT_DESIGN,
+      content_hash: deckHash({ design: DEFAULT_DESIGN, slides: SLIDES, cta: 'Comenta PAID' }),
     })
     expect(r!.slide_paths).toEqual(puts.map((p) => p[0]))
     const meta = await sharp(store.objects.get(media[0]!.path)!.bytes).metadata()
@@ -168,30 +164,73 @@ describe('renderCarousel', () => {
   })
 })
 
-describe('renderCarousel com o template do card (H)', () => {
-  it('template da company: opções no desenho, template_id e hash com as opções', async () => {
+describe('renderCarousel com o design (formato único)', () => {
+  it('design do payload: grava carousel_render.design e o hash do deck', async () => {
     const s = await setup()
-    const style = { background: 'preto', accent: 'rosa', font: 'lora' }
-    const [t] = await adminSql<{ id: string }[]>`
-      insert into carousel_template (company_id, name, base, style, options)
-      values (${s.u.companyId}, 'Escuro', 'tweet', ${adminSql.json(style)}, ${adminSql.json({ show_counter: false })}) returning id`
+    const design = { ...DEFAULT_DESIGN, background: '#000000' }
     const jobId = await s.job()
-    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', templateId: t!.id })
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), { jobId, companyId: s.u.companyId, cardId: s.cardId, design })
     const r = await renderOf(s.cardId)
-    expect(r).toMatchObject({ template: 'tweet', template_id: t!.id, style: { ...style, options: { show_counter: false } } })
-    expect(r!.content_hash).toBe(
-      renderHash({ template: { base: 'tweet', style: style as never, options: { show_counter: false } }, slides: SLIDES, cta: 'Comenta PAID' }),
-    )
+    expect((r!.design as { background: string }).background).toBe('#000000')
+    expect(r!.content_hash).toBe(deckHash({ design, slides: SLIDES, cta: 'Comenta PAID' }))
+    expect((await getJob(jobId)).status).toBe('succeeded')
   })
 
-  it('template apagado com o job na fila: desenha a base do payload no visual padrão (Review Focus 4)', async () => {
+  it('job antigo (só templateId): usa o visual efetivo do card (marca + override), sem falhar', async () => {
     const s = await setup()
+    await adminSql`insert into carousel_look (company_id, design) values (${s.u.companyId}, ${adminSql.json({ background: '#111111', accent: '#ff0000' })})`
+    await adminSql`update pipeline_card set carousel_design = ${adminSql.json({ accent: '#00ff00' })} where id = ${s.cardId}`
     const jobId = await s.job()
     const gone = '11111111-1111-4111-8111-111111111111'
     await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', templateId: gone })
     const r = await renderOf(s.cardId)
-    expect(r).toMatchObject({ template: 'tweet', template_id: null, style: { background: 'branco', accent: 'azul', font: 'inter', options: {} } })
+    expect(r!.design).toMatchObject({ background: '#111111', accent: '#00FF00' })
     expect((await getJob(jobId)).status).toBe('succeeded')
+  })
+
+  it('design inválido no payload cai no efetivo atual', async () => {
+    const s = await setup()
+    const jobId = await s.job()
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), {
+      jobId, companyId: s.u.companyId, cardId: s.cardId, design: { background: 'nope' } as never,
+    })
+    expect((await renderOf(s.cardId))!.design).toEqual(DEFAULT_DESIGN)
+  })
+
+  it('foto: baixa uma vez por photo_id e renderiza; foto que não existe → aviso photo_missing', async () => {
+    const jpg = new Uint8Array(await sharp({ create: { width: 40, height: 40, channels: 3, background: '#336699' } }).jpeg().toBuffer())
+    const s = await setup()
+    const path = `${s.u.companyId}/p1.jpg`
+    const [ph] = await adminSql<{ id: string }[]>`
+      insert into carousel_photo (company_id, path, width, height, bytes, origin)
+      values (${s.u.companyId}, ${path}, 40, 40, ${jpg.length}, 'web') returning id`
+    const photos = fakeCardMediaStore()
+    photos.objects.set(path, { bytes: jpg, mime: 'image/jpeg' })
+    const missing = '22222222-2222-4222-8222-222222222222'
+    await adminSql`update pipeline_card set content = ${adminSql.json({
+      slides: [
+        { title: 'A', body: 'x', photo_id: ph!.id },
+        { title: 'B', body: 'y', photo_id: ph!.id },
+        { title: 'C', body: 'z', photo_id: missing },
+      ],
+      cta: null,
+      caption: null,
+    })} where id = ${s.cardId}`
+    const jobId = await s.job()
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore(), carouselPhotos: photos }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
+    expect(photos.calls.filter((c) => c.method === 'open')).toHaveLength(1)
+    const r = await renderOf(s.cardId)
+    expect(r!.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ slide: 3, code: 'photo_missing' })]))
+    expect((r!.warnings as { slide: number; code: string }[]).filter((w) => w.code === 'photo_missing').map((w) => w.slide)).toEqual([3])
+    expect((await getJob(jobId)).status).toBe('succeeded')
+  })
+
+  it('sem carouselPhotos nos deps: slides com foto saem sem ela (photo_missing)', async () => {
+    const s = await setup()
+    const id = '33333333-3333-4333-8333-333333333333'
+    await adminSql`update pipeline_card set content = ${adminSql.json({ slides: [{ title: 'A', body: 'x', photo_id: id }], cta: null, caption: null })} where id = ${s.cardId}`
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore() }), { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId })
+    expect((await renderOf(s.cardId))!.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'photo_missing' })]))
   })
 })
 
@@ -247,11 +286,11 @@ describe('enqueueRenderCarousel', () => {
     const deps = { sql: testSql(), enqueue: async (_q: unknown, d: unknown) => void sent.push(d) }
     const origin = { origin: 'web' as const, originDetail: null, createdBy: s.u.userId }
     const [a, b] = await Promise.all([
-      enqueueRenderCarousel(deps, { companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', ...origin }),
-      enqueueRenderCarousel(deps, { companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', ...origin }),
+      enqueueRenderCarousel(deps, { companyId: s.u.companyId, cardId: s.cardId, design: DEFAULT_DESIGN, ...origin }),
+      enqueueRenderCarousel(deps, { companyId: s.u.companyId, cardId: s.cardId, design: DEFAULT_DESIGN, ...origin }),
     ])
     expect(a.jobId).toBe(b.jobId)
-    expect(sent).toEqual([{ jobId: a.jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', replace: false }])
+    expect(sent).toEqual([{ jobId: a.jobId, companyId: s.u.companyId, cardId: s.cardId, design: DEFAULT_DESIGN, replace: false }])
     expect((await getJob(a.jobId)).cardId).toBe(s.cardId)
   })
 })

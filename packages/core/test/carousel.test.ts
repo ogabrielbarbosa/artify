@@ -1,3 +1,4 @@
+import { DEFAULT_DESIGN } from '@repo/render/hash'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '@repo/db'
@@ -93,7 +94,7 @@ describe('renderCarousel', () => {
     expect(await codeOf(renderCarousel(deps(), ctx, { cardId: await card(u, { publish: 'scheduled' }) }))).toBe('conflict')
   })
 
-  it('mídia subida à mão exige replace; template padrão da company; origem do ctx', async () => {
+  it('mídia subida à mão exige replace; design efetivo (marca + card) no payload; origem do ctx', async () => {
     const u = await user()
     const c = await card(u)
     await adminSql`
@@ -103,18 +104,17 @@ describe('renderCarousel', () => {
     const err = (await renderCarousel(deps(), ctxOf(u), { cardId: c }).catch((e) => e)) as ActionError
     expect(err.code).toBe('conflict')
     expect(err.detail).toBe('o card tem 2 imagens enviadas; gere com replace para substituir')
-    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Tweet da casa', base: 'tweet' })
-    await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
+    await adminSql`insert into carousel_look (company_id, design) values (${u.companyId}, ${adminSql.json({ background: '#111111' })})`
+    await adminSql`update pipeline_card set carousel_design = ${adminSql.json({ accent: '#00FF00' })} where id = ${c}`
     calls.length = 0
     const r = await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true })
-    expect(r).toMatchObject({ slideCount: 3, template: 'tweet' })
+    expect(r.slideCount).toBe(3)
     expect(calls).toEqual([
       {
         method: 'enqueueRenderCarousel',
-        args: { companyId: u.companyId, cardId: c, template: 'tweet', templateId: t.id, replace: true, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
+        args: { companyId: u.companyId, cardId: c, design: { ...DEFAULT_DESIGN, background: '#111111', accent: '#00FF00' }, replace: true, origin: 'mcp', originDetail: 'Claude', createdBy: u.userId },
       },
     ])
-    expect((await renderCarousel(deps(), ctxOf(u), { cardId: c, replace: true, template: 'classico' })).template).toBe('classico')
   })
 })
 

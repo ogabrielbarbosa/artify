@@ -103,7 +103,7 @@ describe('apply_carousel_template', () => {
 })
 
 describe('get_pipeline_card e render_carousel', () => {
-  it('get_pipeline_card traz o template e o editor_url; render_carousel aceita o nome do template', async () => {
+  it('get_pipeline_card traz o template e o editor_url; render_carousel ignora o template (legado)', async () => {
     const u = await user()
     const id = await card(u)
     const res = await call('get_pipeline_card', { card_id: id }, u)
@@ -115,6 +115,6 @@ describe('get_pipeline_card e render_carousel', () => {
     const jobs = new Proxy({} as never, { get: () => async () => ({ jobId }) })
     const r = await makeCaller(sql, jobs)('render_carousel', { card_id: id, template: 'Tweet' }, u)
     expect(r.isError).toBeFalsy()
-    expect(r.structuredContent).toEqual({ job_id: jobId, slide_count: 1, template: 'tweet' })
+    expect(r.structuredContent).toEqual({ job_id: jobId, slide_count: 1, template: 'classico' })
   })
 })

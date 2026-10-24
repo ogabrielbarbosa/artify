@@ -46,6 +46,8 @@ export type JobDeps = {
   connections?: ConnectionDeps
   /** Mídia do card no Storage (bucket `card-media`); sem ele `publish_card` falha `not_configured`. */
   cardMedia?: CardMediaStore
+  /** Fotos dos slides (bucket `carousel-photos`); sem ele o render sai sem as fotos (`photo_missing`). */
+  carouselPhotos?: CardMediaStore
   /** Espera entre consultas de status da publicação; nos testes, instantâneo. */
   sleep?: (ms: number) => Promise<void>
 }
