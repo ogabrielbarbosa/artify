@@ -1,0 +1,169 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { instagramError, type IgMedia } from '@repo/integrations'
+import { adminSql, deleteTestUsers } from '@repo/db/testing'
+import { ownSourceFor } from '../src/connections/own-source.js'
+import { ingestAccount } from '../src/handlers/ingest-account.js'
+import { syncAccount } from '../src/handlers/sync-account.js'
+import { endTestSql, fakeDeps, fakeInstagram, fixturePosts, FIXED_NOW } from './fakes.js'
+import { callsTo, fakeConnections, fakeInstagramOfficial, fixtureIgMediaNamed, official, useTestKeys } from './fakes-official.js'
+import { created, insertAccount, newCompany, newJob, postsOf } from './helpers.js'
+import { insertConnection } from './publish-helpers.js'
+
+// F — conta própria conectada: o oficial é a fonte, o Apify só enriquece. Meta e Apify nunca chamados.
+
+const BASIC = 'instagram_business_basic'
+const INSIGHTS = 'instagram_business_manage_insights'
+
+beforeAll(() => useTestKeys())
+afterAll(async () => {
+  await deleteTestUsers(created)
+  await endTestSql()
+  await adminSql.end()
+})
+
+async function connected(o: { scopes?: string[]; kind?: 'own' | 'rival'; platform?: 'instagram' | 'linkedin' } = {}) {
+  const u = await newCompany()
+  const accountId = await insertAccount(u, { kind: o.kind ?? 'own', platform: o.platform ?? 'instagram' })
+  const connectionId = await insertConnection(u, accountId, o.platform ?? 'instagram', { scopes: o.scopes ?? [BASIC, INSIGHTS] })
+  return { u, accountId, connectionId }
+}
+
+const page1 = (): IgMedia[] => official('ig-media-page-1').data.map((m: any) => ({
+  id: m.id, shortcode: m.shortcode, permalink: m.permalink, timestamp: new Date(m.timestamp.replace(/\+0000$/, 'Z')),
+  caption: m.caption ?? null, mediaType: m.media_type, mediaProductType: m.media_product_type ?? null,
+  thumbnailUrl: m.thumbnail_url ?? null, mediaUrl: m.media_url ?? null, commentsCount: m.comments_count ?? null,
+  likeCount: m.like_count ?? null, username: m.username ?? null, children: [],
+}))
+
+function depsWith(ig: ReturnType<typeof fakeInstagramOfficial>, instagram = fakeInstagram()) {
+  return fakeDeps({ connections: fakeConnections({ ig }).deps, instagram })
+}
+
+const connStatus = async (id: string) =>
+  (await adminSql<{ status: string }[]>`select status from platform_connection where id = ${id}`)[0]!.status
+
+describe('ownSourceFor', () => {
+  it('own + instagram + conexão ativa com o escopo básico → oficial', async () => {
+    const { u, accountId } = await connected()
+    const s = await ownSourceFor(depsWith(fakeInstagramOfficial()), { id: accountId, kind: 'own', platform: 'instagram', handle: 'ogabarbosa' })
+    expect(s.kind).toBe('official')
+    expect(u).toBeTruthy()
+  })
+
+  it('sem o escopo básico → Apify', async () => {
+    const { accountId } = await connected({ scopes: ['instagram_business_content_publish'] })
+    const s = await ownSourceFor(depsWith(fakeInstagramOfficial()), { id: accountId, kind: 'own', platform: 'instagram', handle: 'x' })
+    expect(s.kind).toBe('apify')
+  })
+
+  it('sem conexão, rival, LinkedIn ou sem cliente configurado → Apify', async () => {
+    const u = await newCompany()
+    const bare = await insertAccount(u)
+    const deps = depsWith(fakeInstagramOfficial())
+    expect((await ownSourceFor(deps, { id: bare, kind: 'own', platform: 'instagram', handle: 'x' })).kind).toBe('apify')
+    const rival = await connected({ kind: 'rival' })
+    expect((await ownSourceFor(deps, { id: rival.accountId, kind: 'rival', platform: 'instagram', handle: 'x' })).kind).toBe('apify')
+    const li = await connected({ platform: 'linkedin', scopes: ['w_member_social'] })
+    expect((await ownSourceFor(deps, { id: li.accountId, kind: 'own', platform: 'linkedin', handle: 'x' })).kind).toBe('apify')
+    const own = await connected()
+    expect((await ownSourceFor(fakeDeps(), { id: own.accountId, kind: 'own', platform: 'instagram', handle: 'x' })).kind).toBe('apify')
+  })
+})
+
+describe('collectAccount pelo oficial', () => {
+  it('ingestão lê o oficial: sem fetchPosts do Apify, views dos novos pelos insights, snapshot official', async () => {
+    const { u, accountId } = await connected()
+    const ig = fakeInstagramOfficial({ listMedia: async () => page1() })
+    const deps = depsWith(ig)
+    const jobId = await newJob(u, accountId)
+    await ingestAccount(deps, { accountId, companyId: u.companyId, jobId })
+
+    expect(deps.instagram.calls.fetchPosts).toEqual([])
+    const posts = await postsOf(u.companyId, accountId)
+    expect(posts.map((p) => p.externalId).sort()).toEqual(['DRa1ImageCc', 'DRa3ReelAaa'])
+    const insights = callsTo(ig, 'getMediaInsights')
+    expect(insights.map((c) => c.args)).toEqual([
+      ['17930000000000003', ['views', 'shares']],
+      ['17930000000000001', ['views', 'shares']],
+    ])
+    const reel = posts.find((p) => p.externalId === 'DRa3ReelAaa')!
+    expect(reel.views).toBe(official('ig-insights-feed').data.find((d: any) => d.name === 'views').values[0].value)
+    expect(reel.likes).toBe(120)
+    const snaps = await adminSql<{ source: string }[]>`select source from post_snapshot where post_id = ${reel.id}`
+    expect(snaps.map((s) => s.source)).toEqual(['official'])
+    const analyses = deps.enqueued.filter((e) => e.queue === 'analyze_post')
+    expect(analyses).toHaveLength(2)
+    expect(analyses.find((e) => e.data.postId === reel.id)!.data.media.videoUrl).toBe('https://scontent.cdninstagram.com/v3.mp4')
+  })
+
+  it('sync seguinte não pede insights de post já existente', async () => {
+    const { u, accountId } = await connected()
+    const ig = fakeInstagramOfficial({ listMedia: async () => page1() })
+    await ingestAccount(depsWith(ig), { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
+    const ig2 = fakeInstagramOfficial({ listMedia: async () => page1() })
+    await syncAccount(depsWith(ig2), { accountId, companyId: u.companyId, jobId: await newJob(u, accountId, 'sync_account') })
+    expect(callsTo(ig2, 'getMediaInsights')).toEqual([])
+  })
+
+  it('reel sem media_url pega o vídeo pelo Apify (fetchPost), uma vez', async () => {
+    const { u, accountId } = await connected()
+    const licensed = fixtureIgMediaNamed('ig-media-licensed-audio')
+    const ig = fakeInstagramOfficial({ listMedia: async () => [licensed] })
+    const apifyPost = { ...fixturePosts()[0]!, externalId: licensed.shortcode, media: { videoUrl: 'https://apify.test/v.mp4', slideUrls: [] } }
+    const deps = depsWith(ig, fakeInstagram({ post: apifyPost }))
+    await ingestAccount(deps, { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
+    expect(deps.instagram.calls.fetchPost).toEqual([licensed.permalink])
+    const a = deps.enqueued.find((e) => e.queue === 'analyze_post')!
+    expect(a.data.media.videoUrl).toBe('https://apify.test/v.mp4')
+  })
+
+  it('Apify devolve outro post ou nada: o post oficial fica sem vídeo', async () => {
+    for (const post of [{ ...fixturePosts()[0]!, externalId: 'OUTRO' }, null]) {
+      const { u, accountId } = await connected()
+      const licensed = fixtureIgMediaNamed('ig-media-licensed-audio')
+      const deps = depsWith(fakeInstagramOfficial({ listMedia: async () => [licensed] }), fakeInstagram({ post }))
+      await ingestAccount(deps, { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
+      expect((await postsOf(u.companyId, accountId)).map((p) => p.externalId)).toEqual([licensed.shortcode])
+      expect(deps.enqueued.find((e) => e.queue === 'analyze_post')!.data.media.videoUrl).toBeNull()
+    }
+  })
+
+  it('erro auth na lista marca a conexão e coleta pelo Apify no mesmo run', async () => {
+    const { u, accountId, connectionId } = await connected()
+    const ig = fakeInstagramOfficial({
+      listMedia: async () => {
+        throw instagramError(400, official('ig-error-190-463'))
+      },
+    })
+    const deps = depsWith(ig)
+    await ingestAccount(deps, { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
+    expect(await connStatus(connectionId)).toBe('expired')
+    expect(deps.instagram.calls.fetchPosts).toHaveLength(1)
+    expect((await postsOf(u.companyId, accountId)).length).toBeGreaterThan(0)
+  })
+
+  it('erro transitório lança (retry do pg-boss)', async () => {
+    const { u, accountId } = await connected()
+    const ig = fakeInstagramOfficial({
+      listMedia: async () => {
+        throw instagramError(503, null)
+      },
+    })
+    await expect(ingestAccount(depsWith(ig), { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })).rejects.toThrow()
+  })
+
+  it('mídia sem suporte a insights fica com views nulas', async () => {
+    const { u, accountId } = await connected()
+    const ig = fakeInstagramOfficial({
+      listMedia: async () => page1(),
+      getMediaInsights: async () => {
+        throw instagramError(400, official('ig-error-100-unsupported'))
+      },
+    })
+    await ingestAccount(depsWith(ig), { accountId, companyId: u.companyId, jobId: await newJob(u, accountId) })
+    const posts = await postsOf(u.companyId, accountId)
+    expect(posts.every((p) => p.views === null)).toBe(true)
+  })
+})
+
+void FIXED_NOW

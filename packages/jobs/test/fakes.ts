@@ -71,7 +71,7 @@ export async function endTestSql(): Promise<void> {
 }
 
 export type FakeSource = PlatformSource & {
-  calls: { fetchProfile: string[]; fetchPosts: { handle: string; limit: number; newerThan?: Date }[] }
+  calls: { fetchProfile: string[]; fetchPosts: { handle: string; limit: number; newerThan?: Date }[]; fetchPost: string[] }
 }
 export type FakeInstagram = FakeSource
 
@@ -80,7 +80,7 @@ export function fakeSource(
   platform: Platform,
   opts: { profile?: Profile | null; posts?: Post[]; post?: Post | null } = {},
 ): FakeSource {
-  const calls: FakeSource['calls'] = { fetchProfile: [], fetchPosts: [] }
+  const calls: FakeSource['calls'] = { fetchProfile: [], fetchPosts: [], fetchPost: [] }
   return {
     platform,
     calls,
@@ -92,7 +92,8 @@ export function fakeSource(
       calls.fetchPosts.push({ handle, limit, ...(newerThan ? { newerThan } : {}) })
       return (opts.posts ?? fixturePosts()).slice(0, limit)
     },
-    async fetchPost() {
+    async fetchPost(url) {
+      calls.fetchPost.push(url)
       return opts.post === undefined ? (fixturePosts()[0] ?? null) : opts.post
     },
   }

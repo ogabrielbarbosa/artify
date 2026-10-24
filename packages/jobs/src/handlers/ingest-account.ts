@@ -1,5 +1,8 @@
 import { and, eq } from 'drizzle-orm'
-import { createServiceDb, schema } from '@repo/db'
+import { createServiceDb, schema, type Sql } from '@repo/db'
+import { OfficialApiError, type Post } from '@repo/integrations'
+import { ownSourceFor, type OwnSource } from '../connections/own-source.js'
+import { reportConnectionFailure } from '../connections/store.js'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { INGEST_POST_LIMIT } from '../config.js'
 import { failJob, startJob } from '../store/jobs.js'
@@ -30,17 +33,21 @@ export async function collectAccount(
     }
   }
 
-  const [account] = await db.select({ handle: schema.account.handle, platform: schema.account.platform }).from(schema.account).where(where)
+  const [account] = await db
+    .select({ handle: schema.account.handle, platform: schema.account.platform, kind: schema.account.kind })
+    .from(schema.account)
+    .where(where)
   if (!account) {
     // Conta removida depois de enfileirar: nada a coletar, sem retry.
     await failJob(deps.sql, data.jobId, 'account_deleted')
     return
   }
 
-  const fetched = await deps.platforms[account.platform].fetchPosts(account.handle, {
-    limit: INGEST_POST_LIMIT,
-    ...(opts.newerThan ? { newerThan: opts.newerThan } : {}),
-  })
+  const fetchOpts = { limit: INGEST_POST_LIMIT, ...(opts.newerThan ? { newerThan: opts.newerThan } : {}) }
+  // F — conta própria conectada: o oficial é a fonte; caiu (auth, permissão, cota), o Apify no mesmo run.
+  const own = await ownSourceFor(deps, { id: data.accountId, ...account })
+  const officialPosts = own.kind === 'official' ? await officialPostsOf(deps, own, data, fetchOpts) : null
+  const fetched = officialPosts ?? (await deps.platforms[account.platform].fetchPosts(account.handle, fetchOpts))
   // O actor pode devolver posts fixados antigos mesmo com `onlyPostsNewerThan`.
   const newerThan = opts.newerThan
   const posts = newerThan ? fetched.filter((p) => p.postedAt >= newerThan) : fetched
@@ -52,6 +59,7 @@ export async function collectAccount(
     jobId: data.jobId,
     posts,
     capturedAt: deps.now(),
+    ...(officialPosts ? { source: 'official' as const } : {}),
   })
   const fresh = upserted.filter((u) => u.isNew)
 
@@ -67,6 +75,78 @@ export async function collectAccount(
   for (const { postId, post } of fresh) {
     const payload: AnalyzePostData = { postId, companyId: data.companyId, jobId: data.jobId, media: post.media }
     await deps.enqueue('analyze_post', payload)
+  }
+}
+
+/** F — métricas que o score precisa e a lista de mídias não traz. */
+export const NEW_POST_INSIGHTS = ['views', 'shares'] as const
+
+async function existingExternalIds(sql: Sql, accountId: string, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await sql<{ external_id: string }[]>`
+    select external_id from public.post where account_id = ${accountId} and external_id in ${sql(ids)}`
+  return new Set(rows.map((r) => r.external_id))
+}
+
+/**
+ * F — posts da conta conectada pelo oficial, com o enriquecimento do Apify só
+ * para o vídeo que a Meta não entrega (áudio licenciado) e views/shares dos
+ * posts novos pelos insights. Erro da rede que não é transitório → `null` (o
+ * chamador coleta pelo Apify); `auth`/`permission` também marcam a conexão.
+ * Transitório lança (retry).
+ */
+async function officialPostsOf(
+  deps: JobDeps,
+  own: Extract<OwnSource, { kind: 'official' }>,
+  data: AccountJobData,
+  opts: { limit: number; newerThan?: Date },
+): Promise<Post[] | null> {
+  let posts: Post[]
+  try {
+    posts = await own.source.fetchPosts(opts)
+  } catch (err) {
+    if (!(err instanceof OfficialApiError) || err.kind === 'transient') throw err
+    if (err.kind === 'auth' || err.kind === 'permission') await reportConnectionFailure(deps.sql, own.connectionId, err)
+    console.log(`collect: conta ${data.accountId} volta ao Apify (${err.kind})`)
+    return null
+  }
+  const known = await existingExternalIds(deps.sql, data.accountId, posts.map((p) => p.externalId))
+  const out: Post[] = []
+  for (const p of posts) {
+    if (known.has(p.externalId)) {
+      out.push(p)
+      continue
+    }
+    let post = p
+    if (post.format === 'reel' && !post.media.videoUrl) post = await withApifyVideo(deps, post)
+    out.push(await withNewPostInsights(deps, own, post))
+  }
+  return out
+}
+
+/** Vídeo pelo Apify quando a Meta omite o `media_url`; outro post ou nada → segue sem vídeo. */
+async function withApifyVideo(deps: JobDeps, post: Post): Promise<Post> {
+  try {
+    const fresh = await deps.platforms.instagram.fetchPost(post.url)
+    if (fresh && fresh.externalId === post.externalId && fresh.media.videoUrl) {
+      return { ...post, media: { ...post.media, videoUrl: fresh.media.videoUrl } }
+    }
+  } catch (err) {
+    console.error(`collect: vídeo do post ${post.externalId} pelo Apify:`, err instanceof Error ? err.message : err)
+  }
+  return post
+}
+
+async function withNewPostInsights(deps: JobDeps, own: Extract<OwnSource, { kind: 'official' }>, post: Post): Promise<Post> {
+  const mediaId = String(post.platformData.ig_media_id ?? '')
+  if (!mediaId) return post
+  try {
+    const m = await own.ig.getMediaInsights(mediaId, NEW_POST_INSIGHTS)
+    return { ...post, views: m.views ?? null, shares: m.shares ?? null }
+  } catch (err) {
+    if (!(err instanceof OfficialApiError) || err.kind === 'transient') throw err
+    if (err.kind === 'auth' || err.kind === 'permission') await reportConnectionFailure(deps.sql, own.connectionId, err)
+    return post
   }
 }
 
