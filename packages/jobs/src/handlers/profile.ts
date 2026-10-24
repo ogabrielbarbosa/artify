@@ -87,6 +87,12 @@ export async function refreshProfile(
       }
     }
   }
+  // Conexão caída (caminho do Apify) com a marca ainda ativa: o @ antigo segue suspeito; nada a
+  // enriquecer até o oficial resolver. Fica tudo como está (bio inclusive), sem snapshot nem `not_found`.
+  if (!official && previousConflict) {
+    console.log(`perfil: conta ${a.accountId} com @ em conflito (${String(previousConflict)}); Apify pulado até reconectar`)
+    return 'ok'
+  }
   const fromApify = official
     ? handleConflict
       ? null

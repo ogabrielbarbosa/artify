@@ -264,6 +264,20 @@ describe('refreshProfile pelo oficial', () => {
     warn.mockRestore()
   })
 
+  it('conexão caída com a marca de @ em conflito: o Apify também não enriquece e a bio fica', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    await adminSql`
+      update account set bio = 'Bio de antes', platform_data = '{"handle_conflict":"gabriel.novo"}'::jsonb where id = ${accountId}`
+    const deps = fakeDeps()
+    expect(await refreshProfile(deps, { companyId: u.companyId, accountId })).toBe('ok')
+    expect(deps.instagram.calls.fetchProfile).toEqual([])
+    const acc = (await getAccount(accountId))!
+    expect(acc.bio).toBe('Bio de antes')
+    expect(acc.status).toBe('active')
+    expect(acc.platformData).toMatchObject({ handle_conflict: 'gabriel.novo' })
+  })
+
   it('erro auth no oficial marca a conexão e segue pelo Apify', async () => {
     const { u, accountId, connectionId } = await connected()
     const ig = fakeInstagramOfficial({
