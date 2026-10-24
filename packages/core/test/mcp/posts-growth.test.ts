@@ -195,4 +195,8 @@ describe('get_post.growth com snapshot official_basic', () => {
     expect(growthOf(res).points.find((p) => p.day === 3)).toMatchObject({ value: 300, source: 'apify' })
   })
 
+  it('no desempate do marco o snapshot com views vence o mais recente sem views', async () => {
+    const g = growthOf(await call('get_post', { post_id: basico }, a))
+    expect(g.points.find((p) => p.day === 1)).toMatchObject({ value: 500, missing: null, source: 'apify' })
+  })
 })
