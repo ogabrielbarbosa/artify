@@ -234,9 +234,9 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
 - Env em `apps/web/.env.local` (modelo em `apps/web/.env.example`):
   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
   `NEXT_PUBLIC_API_URL` (`http://localhost:8787`) e `NEXT_PUBLIC_MCP_URL`
-  (`http://localhost:8788/mcp`, mostrada em `/conectar`). A api libera a origem
+  (`http://localhost:8788/mcp`, mostrada em `/conexoes/assistente`). A api libera a origem
   do web no CORS por `WEB_ORIGIN`.
-- **Apps conectados** (`/conectar`) usam a API de grants do Supabase Auth com a
+- **Apps conectados** (`/conexoes/assistente`) usam a API de grants do Supabase Auth com a
   sessão do próprio usuário (`auth.oauth.listGrants`/`revokeGrant`), sem chave
   de serviço; o último uso vem do `mcp_audit_log` filtrado por `profile_id`.
 - `pnpm seed:dev` apaga e recria `dev@teste.dev` (company com conta própria,
@@ -348,7 +348,7 @@ pnpm --filter @repo/mcp test:e2e   # OAuth de ponta a ponta no Chromium (precisa
   consentimento em `/oauth/consentimento` do web). O `/mcp` só aceita token com
   `client_id` (o token de sessão do web leva 401, e o `/v1` recusa token OAuth).
   Além da assinatura, confere a sessão no Auth (`auth.getUser`) com cache de
-  até 60 s por token: revogar a concessão em `/conectar` corta o acesso em no
+  até 60 s por token: revogar a concessão em `/conexoes/assistente` corta o acesso em no
   máximo um minuto.
 - Cada `tools/call` grava `mcp_audit_log` (sem argumentos), indexado por
   `(profile_id, client_id, created_at)` para o histórico de Apps conectados.
@@ -410,13 +410,13 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   (`CONNECTION_ENCRYPTION_KEY`, rotação com `_PREVIOUS`); só `packages/jobs`
   lê e escreve (`getConnectionToken`, `completeConnection`, `reportConnectionFailure`); `authenticated`/
   `app_user` leem só colunas sem segredo e a view `platform_connection_public`.
-  Tela `/conectar/redes`. OAuth: `POST /v1/connections/:platform/start` (JWT) devolve a URL da rede com o
+  Tela `/conexoes` (Minhas redes, F). OAuth: `POST /v1/connections/:platform/start` (JWT) devolve a URL da rede com o
   `state` assinado e um `nonce` que a aba guarda no `sessionStorage`; a rede volta para
   `GET /v1/connections/:platform/callback`, que **só repassa** `code`/`state` para a página
-  `/conectar/redes/retorno` do web; quem conclui é `POST /v1/connections/:platform/complete`, com o JWT
+  `/conexoes/retorno` do web (a antiga `/conectar/redes/retorno` fica um ciclo); quem conclui é `POST /v1/connections/:platform/complete`, com o JWT
   de quem começou (`sub === state.u`), acesso à company do state e o mesmo `nonce` (contra login-CSRF).
   A mesma conta da rede ativa em company alheia (sem ser membro nem superadmin) → `409 account_in_use`.
-  `returnTo` só `/conectar/redes` ou `/onboarding[?passo=N]`;
+  `returnTo` só `/conexoes` (e, por um ciclo, `/conectar/redes`) ou `/onboarding[?passo=N]`;
   deauthorize e exclusão de dados da Meta em `/v1/connections/instagram/{deauthorize,data-deletion}`
   (a exclusão anonimiza a conexão e grava `data_deletion_request`; a URL devolvida à Meta é a de status,
   `GET /v1/connections/instagram/data-deletion/:code`).
@@ -438,6 +438,24 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   `get_workspace.connections`, `publish`/`media_count` no `get_pipeline_card`/`list_pipeline`.
 - Meta e LinkedIn nunca são chamados em teste (fixtures em
   `packages/integrations/fixtures/official/`).
+
+### Conexões unificada (F)
+
+- `/conexoes` tem abas por rota (`app/(app)/conexoes/layout.tsx`): Minhas redes (`/conexoes`),
+  Inspiração (`/conexoes/inspiracao`), Assistente (`/conexoes/assistente`, o antigo `/conectar`) e
+  Coletas (`/conexoes/coletas`); volta do OAuth em `/conexoes/retorno`. `/conectar` e
+  `/conectar/redes` são redirects (307) no `next.config.ts`, com a query. Não há mais CTA
+  "Conectar assistente" na sidebar.
+- A conta própria entra pela conexão oficial (`NetworkAccountCard`, um cartão por rede); o @/link
+  sem conexão é o "modo limitado". LinkedIn: link + OAuth no mesmo clique (`POST …/linkedin/start`
+  com `profileUrl`; o handle vai no `state`, campo `h`); a conta só nasce no `complete`. Avisos de
+  nome (OIDC × perfil coletado, Instagram × LinkedIn) por `sameName` no web.
+- Instagram conectado e ativo com `instagram_business_basic`: `ownSourceFor` (`packages/jobs/src/connections/own-source.ts`)
+  faz `collectAccount`, `refreshProfile` e `reanalyzePost` lerem o oficial (`listMedia`,
+  `createInstagramOfficialSource`, views/shares dos posts novos pelos insights, snapshot `official`);
+  o Apify só enriquece (bio, link, categoria, catálogo e o vídeo de reel com áudio licenciado, que a
+  Meta omite). Conexão caiu (auth/permissão/cota) → Apify no mesmo run. LinkedIn: posts e perfil
+  seguem no Apify; o oficial identifica e publica. `get_workspace.me.profiles[].source`.
 
 ### Métricas oficiais do Instagram (C2)
 
@@ -462,11 +480,19 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
 - **Leitura:** view `post_latest_official` (`security_invoker`; contrato que o brief de A pode ler) e
   `official_summary(conta, de, até)`. MCP: `get_post.official` (segundos; métricas que o formato não tem vêm
   `not_exposed_by_platform`), `source` nos `snapshots` e em `growth.points`; `get_account_overview.official`
-  e `followers_source`. Web: painel "Instagram oficial" no dashboard (ou o convite para `/conectar/redes`) e
+  e `followers_source`. Web: painel "Instagram oficial" no dashboard (ou o convite para `/conexoes`) e
   "Métricas oficiais" no detalhe do post; o gráfico do post mostra um ponto por dia preferindo o oficial.
 - Cliente: `getProfileStats`, `getMediaInsights` e `usage()` no bloco C2 de `createInstagramOfficial`;
   `MEDIA_METRICS`/`parseInsights`/`parseUsage` em `official/instagram-insights.ts`. Meta nunca é chamada em
   teste (fixtures `fixtures/official/ig-*`; gravar reais com `IG_OFFICIAL_TOKEN=...` no `record-fixtures.ts`).
+
+### Pendente antes de produção (F)
+
+- Gravar fixtures reais do Instagram oficial (`/me`, `/me/media` com reel de áudio licenciado e
+  carrossel) com a conta do Gabriel e conferir os campos (`biography` no `/me`, `caption`,
+  `media_product_type`, `children`); as de `fixtures/official/ig-media-*.json` são sintéticas.
+- Deploy do web antes da api (o web novo funciona com a api antiga). Uma semana depois: tirar
+  `/conectar/redes/retorno` do web e `/conectar/redes` do `RETURN_TO` da api; redirects `permanent: true`.
 
 ### Pendente antes de produção (C2)
 
@@ -520,7 +546,7 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
 
 - **Vercel (web):** Root Directory `apps/web`; Build Command
   `cd ../.. && pnpm turbo run build --filter=web` (não o `next build` padrão: a
-  tela `/conectar` importa `@repo/core/mcp-prompts`, que sai do `dist` do core,
+  tela `/conexoes/assistente` importa `@repo/core/mcp-prompts`, que sai do `dist` do core,
   e o turbo constrói `@repo/db` e `@repo/core` antes do web; `pnpm --filter web
   build` sozinho só funciona com os pacotes já construídos). O
   `tsconfig.build.json` checa só `src`. `NEXT_PUBLIC_SUPABASE_URL`,
