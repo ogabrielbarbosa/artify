@@ -3,30 +3,32 @@
 import { deckStale, DESIGN_PRESETS, diffDesign, mergeDesign, RENDER_LIMITS, type CarouselDesign, type DeckInput } from '@repo/render/hash'
 import type { El } from '@repo/render/layout'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Images, MessageSquareText, Palette, Sparkles } from 'lucide-react'
+import { Eye, Images, MessageSquareText, Palette, Sparkles, X } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RenderSection } from '@/components/pipeline/RenderSection'
 import { Button, Drawer, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
+import { activitySentence } from '@/lib/carousel-activity'
 import { cn } from '@/lib/cn'
 import { LABELS } from '@/lib/labels'
 import { renderApi as defaultRenderApi, type RenderApi } from '@/lib/queries/carousel'
-import { deckApi, type DeckApi, type DeckSlide } from '@/lib/queries/carousel-deck'
-import { CLAUDE_ACTIVE_MS } from '@/lib/queries/carousel-editor'
+import { deckApi, type DeckApi, type DeckCard, type DeckSlide } from '@/lib/queries/carousel-deck'
+import { CLAUDE_ACTIVE_MS, type ActivityRow } from '@/lib/queries/carousel-editor'
 import { useDeckLayout } from '@/lib/render/useDeckLayout'
 import { useWorkspace } from '@/lib/workspace'
 import { ActivityDrawer } from '../ActivityDrawer'
-import { cardKey, useCarouselLive } from '../useCarouselLive'
+import { cardKey, isRemote, useCarouselLive } from '../useCarouselLive'
 import { CaptionDrawer } from './CaptionDrawer'
 import { CutNotice, cutOf } from './CutNotice'
 import { EditableField } from './EditableField'
-import { fieldMetrics, type DeckEditing, type DeckField } from './elToReact'
+import { CLAUDE_COLOR, fieldMetrics, type DeckEditing, type DeckField } from './elToReact'
 import { EmptyDeck } from './EmptyDeck'
 import { SeeExport, type ExportRenderer } from './SeeExport'
 import { SlideRail } from './SlideRail'
 import { Stage } from './Stage'
 import { TopBar, type ImagesState, type SaveState } from './TopBar'
+import { diffFields, useTypewriter, type FieldChange } from './useTypewriter'
 import { PRESET_KEYS, presetPatch, VisualPanel } from './VisualPanel'
 
 const SAVE_MS = 600
@@ -36,8 +38,19 @@ const CTA_MAX = 200
 const MAX: Record<DeckField, number> = { title: RENDER_LIMITS.titleMax, body: RENDER_LIMITS.bodyMax, cta: CTA_MAX }
 type Draft = { title?: string; body?: string }
 type MetaField = 'cta' | 'caption'
+/** Ao vivo (I §9): sem mexer por 10 s, a próxima atividade do Claude volta a ser seguida. */
+const FOLLOW_IDLE_MS = 10_000
+/** Mudança do card até 10 s depois de uma linha remota conta como do Claude (digitação). */
+const REMOTE_WINDOW_MS = 10_000
+/** Selo "novo" no slide criado. */
+const FRESH_MS = 5_000
+/** Esqueleto: body vazio até 10 min depois do plano do Claude. */
+const OUTLINE_MS = 10 * 60_000
+type Conflict = { slideId: string; field: DeckField; text: string }
 
 const isEmpty = (o: object) => Object.keys(o).length === 0
+/** Relógio dos handlers (fora do render). */
+const clock = () => Date.now()
 
 function minutesAgo(iso: string, now: number): string {
   const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000))
@@ -75,10 +88,46 @@ export function DeckEditor({
   })
   const photos = useQuery({ queryKey: ['carousel-photos', companyId], queryFn: () => api.loadPhotos(companyId), staleTime: 30 * 60_000 })
   const renders = useQuery({ queryKey: ['card-render', companyId, cardId], queryFn: () => renderApi.load(companyId, cardId) })
-  const live = useCarouselLive(api, companyId, cardId, userId, () => {})
-
   const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<DeckEditing | null>(null)
+  const tw = useTypewriter()
+  // Seguir o Claude: liga sozinho; clicar, digitar ou trocar de slide desliga.
+  const [following, setFollowingState] = useState(true)
+  const followingRef = useRef(true)
+  const setFollowing = (v: boolean) => {
+    followingRef.current = v
+    setFollowingState(v)
+  }
+  const lastLocal = useRef(0)
+  const remoteAt = useRef(0)
+  const remoteAction = useRef<string | null>(null)
+  /** Para onde pular quando o card relido chegar. */
+  const jump = useRef<{ id: string } | { firstEmpty: true } | null>(null)
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set())
+  const [conflict, setConflict] = useState<Conflict | null>(null)
+  const onRemote = (row: ActivityRow) => {
+    const t = Date.now()
+    remoteAt.current = t
+    remoteAction.current = row.action
+    let follow = followingRef.current
+    if (!follow && t - lastLocal.current >= FOLLOW_IDLE_MS) {
+      follow = true
+      setFollowing(true)
+    }
+    if (!follow) return
+    if (row.action === 'outline_set') jump.current = { firstEmpty: true }
+    else if (row.slide_id) {
+      const id = row.slide_id
+      // Slide que já existe: pula já; slide novo, quando o card relido chegar.
+      if ((card.data?.slides ?? []).some((s) => s.id === id)) {
+        jump.current = null
+        setEditing(null)
+        setSelected(id)
+      } else jump.current = { id }
+    }
+  }
+  const live = useCarouselLive(api, companyId, cardId, userId, onRemote)
+
   const [panel, setPanel] = useState<'visual' | null>(null)
   const [drawer, setDrawer] = useState<'activity' | 'caption' | 'images' | 'export' | null>(null)
   const [saving, setSaving] = useState(0)
@@ -131,14 +180,107 @@ export function DeckEditor({
   const photoMap = useMemo(() => Object.fromEntries((photos.data ?? []).map((p) => [p.id, p.url])), [photos.data])
   const slideInputs = useMemo(() => slides.map((s) => ({ id: s.id, title: s.title, body: s.body, photo_id: s.photo_id })), [slides])
   const ctaInput = cta || null
+  // O desenho mostra o texto parcial da digitação do Claude; o hash e o que se salva, o de verdade.
+  const { shown } = tw
+  const shownInputs = useMemo(
+    () => slideInputs.map((s) => ({ ...s, title: shown(s.id, 'title', s.title), body: shown(s.id, 'body', s.body) })),
+    [slideInputs, shown],
+  )
+  const lastId = slides.at(-1)?.id
+  const ctaShown = (lastId ? shown(lastId, 'cta', cta) : cta) || null
   const input = useMemo<DeckInput | null>(
     // `placeholders`: campo vazio continua clicável (e o editor não desmonta ao apagar tudo).
-    () => (data ? { design, slides: slideInputs, cta: ctaInput, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
-    [data, design, slideInputs, ctaInput, photoMap, brand.data],
+    () => (data ? { design, slides: shownInputs, cta: ctaShown, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
+    [data, design, shownInputs, ctaShown, photoMap, brand.data],
   )
-  const onlyEditing = useMemo(() => (editing && editing.field !== 'cta' ? [editing.slide] : undefined), [editing])
+  const writingIdx = tw.active ? slides.findIndex((s) => s.id === tw.active!.slideId) : -1
+  const writing: DeckEditing | null = tw.active && writingIdx >= 0 ? { slide: writingIdx, field: tw.active.field } : null
+  // Só os slides em edição ou em digitação são remedidos a cada tecla/quadro; o CTA mexe na medida toda.
+  const onlyKey = [editing && editing.field !== 'cta' ? editing.slide : null, writing && writing.field !== 'cta' ? writing.slide : null]
+    .filter((i): i is number => i !== null)
+    .join(',')
+  const anyCta = editing?.field === 'cta' || writing?.field === 'cta'
+  const onlyEditing = useMemo(() => (onlyKey && !anyCta ? [...new Set(onlyKey.split(',').map(Number))] : undefined), [onlyKey, anyCta])
   const layout = useDeckLayout(input, onlyEditing)
   const els: (El | null | undefined)[] = slides.map((_, i) => layout.els?.[i])
+
+  // --- Ao vivo: o card relido depois de uma linha remota vira digitação, selo "novo" e pulo ---
+  const prevData = useRef<DeckCard | null | undefined>(undefined)
+  useLayoutEffect(() => {
+    const prev = prevData.current
+    prevData.current = data
+    if (!prev || !data || prev === data) return
+    if (Date.now() - remoteAt.current > REMOTE_WINDOW_MS) return
+    const before = new Set(prev.slides.map((s) => s.id))
+    // Slides vazios do plano viram esqueleto: os títulos deles não entram na fila de digitação.
+    const outline = remoteAction.current === 'outline_set'
+    const play: FieldChange[] = []
+    for (const c of diffFields(prev, data)) {
+      if (outline && !before.has(c.slideId)) continue
+      const local = c.field === 'cta' ? metaRef.current.cta : draftsRef.current[c.slideId]?.[c.field]
+      if (local === c.to) continue // o próprio texto voltando do salvar
+      if (local !== undefined) {
+        // A pessoa tem texto por salvar neste campo: o dela fica, o toast oferece o do Claude.
+        setConflict({ slideId: c.slideId, field: c.field, text: c.to })
+        continue
+      }
+      play.push(c)
+    }
+    if (play.length) tw.start(play)
+
+    const added = data.slides.filter((s) => !before.has(s.id)).map((s) => s.id)
+    if (added.length) {
+      setFresh((cur) => new Set([...cur, ...added]))
+      setTimeout(() => setFresh((cur) => new Set([...cur].filter((id) => !added.includes(id)))), FRESH_MS)
+    }
+
+    const j = jump.current
+    if (j) {
+      const target = 'id' in j ? data.slides.find((s) => s.id === j.id) : data.slides.find((s) => s.body === '')
+      if (target || !('id' in j)) jump.current = null
+      if (target) {
+        setEditing(null)
+        setSelected(target.id)
+      }
+    }
+  }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** "Usar o do Claude": o rascunho sai (e o salvamento dele); já salvo, grava o do Claude. */
+  function takeClaudeText(c: Conflict) {
+    setConflict(null)
+    if (c.field === 'cta') {
+      if (metaRef.current.cta === undefined) return changeMeta('cta', c.text)
+      const t = metaTimers.current.get('cta')
+      if (t) clearTimeout(t)
+      metaTimers.current.delete('cta')
+      setMeta((cur) => {
+        const next = { ...cur }
+        delete next.cta
+        return next
+      })
+      return
+    }
+    const field = c.field
+    const draft = draftsRef.current[c.slideId]
+    if (draft?.[field] === undefined) {
+      setDrafts((cur) => ({ ...cur, [c.slideId]: { ...cur[c.slideId], [field]: c.text } }))
+      void saveSlideNow(c.slideId)
+      return
+    }
+    const rest: Draft = { ...draft }
+    delete rest[field]
+    setDrafts((cur) => {
+      const next = { ...cur }
+      if (isEmpty(rest)) delete next[c.slideId]
+      else next[c.slideId] = rest
+      return next
+    })
+    if (isEmpty(rest)) {
+      const t = timers.current.get(c.slideId)
+      if (t) clearTimeout(t)
+      timers.current.delete(c.slideId)
+    }
+  }
 
   const refresh = () => qc.invalidateQueries({ queryKey: key })
   const fail = (description = 'Tente de novo em instantes.') => {
@@ -161,6 +303,16 @@ export function DeckEditor({
     if (!s) return
     if (s.id !== current?.id) setEditing(null)
     setSelected(s.id)
+  }
+  /** A pessoa mexeu: para de seguir o Claude. */
+  const touch = () => {
+    lastLocal.current = clock()
+    jump.current = null
+    if (followingRef.current) setFollowing(false)
+  }
+  const userGoTo = (i: number) => {
+    touch()
+    goTo(i)
   }
 
   // --- Texto do slide ---
@@ -199,6 +351,7 @@ export function DeckEditor({
   }
 
   function changeText(slide: number, field: DeckField, value: string) {
+    touch()
     if (field === 'cta') return changeMeta('cta', value)
     const s = slides[slide]
     if (!s) return
@@ -383,7 +536,7 @@ export function DeckEditor({
   const indexRef = useRef(index)
   const drawerRef = useRef(drawer)
   useEffect(() => {
-    goRef.current = goTo
+    goRef.current = userGoTo
     indexRef.current = index
     drawerRef.current = drawer
   })
@@ -426,6 +579,13 @@ export function DeckEditor({
   const cut = cutOf(layout.warnings, index + 1)
   const save: SaveState = saving > 0 ? 'saving' : saveError ? 'error' : 'saved'
   const lastMcp = live.activity.find((a) => a.origin === 'mcp')
+  const outline = live.activity.find((a) => a.action === 'outline_set' && isRemote(a, userId))
+  const outlineRecent = outline ? now - Date.parse(outline.created_at) < OUTLINE_MS : false
+  const skeletons = slides.map((s, i) => outlineRecent && !locked && s.body === '' && editing?.slide !== i)
+  const slideNumber = (id: string) => {
+    const i = slides.findIndex((s) => s.id === id)
+    return i >= 0 ? i + 1 : null
+  }
   const presence = live.claudeActive ? (
     <Presence active label="Claude escrevendo agora" />
   ) : lastMcp && now - Date.parse(lastMcp.created_at) > CLAUDE_ACTIVE_MS ? (
@@ -516,10 +676,24 @@ export function DeckEditor({
           <Stage
             els={els}
             index={index}
-            onIndex={goTo}
+            onIndex={userGoTo}
             editing={editing}
-            {...(locked ? {} : { onFieldClick: (slide: number, field: DeckField) => setEditing({ slide, field }) })}
+            {...(locked
+              ? {}
+              : {
+                  onFieldClick: (slide: number, field: DeckField) => {
+                    touch()
+                    setEditing({ slide, field })
+                  },
+                  onSkeletonClick: (slide: number) => {
+                    touch()
+                    setEditing({ slide, field: 'body' })
+                  },
+                })}
             renderEditor={renderEditor}
+            writing={writing}
+            skeletons={skeletons}
+            barExtra={following && live.claudeActive ? <Following /> : null}
             cut={cut.fields}
             below={cut.fields.length ? <CutNotice chars={cut.chars} /> : null}
           />
@@ -550,9 +724,11 @@ export function DeckEditor({
             el: els[i],
             cut: cutOf(layout.warnings, i + 1).fields.length > 0,
             touched: live.touched.has(s.id),
+            fresh: fresh.has(s.id),
+            creating: skeletons[i],
           }))}
           index={index}
-          onIndex={goTo}
+          onIndex={userGoTo}
           limit={limit}
           right={quick}
         />
@@ -586,7 +762,16 @@ export function DeckEditor({
         </button>
       </div>
 
-      <ActivityDrawer open={drawer === 'activity'} onOpenChange={(o) => setDrawer(o ? 'activity' : null)} activity={live.activity} slides={slides} userId={userId} />
+      <ActivityDrawer
+        open={drawer === 'activity'}
+        onOpenChange={(o) => setDrawer(o ? 'activity' : null)}
+        activity={live.activity}
+        slides={slides}
+        userId={userId}
+        describe={(r) => activitySentence(r, slideNumber, userId, slides.length)}
+        live
+      />
+      {conflict && <ConflictNotice text={conflict.text} onUse={() => takeClaudeText(conflict)} onClose={() => setConflict(null)} />}
       <CaptionDrawer
         open={drawer === 'caption'}
         onOpenChange={(o) => {
@@ -614,7 +799,7 @@ export function DeckEditor({
           stale={stale}
           onWarningClick={(n) => {
             setDrawer(null)
-            goTo(n - 1)
+            userGoTo(n - 1)
           }}
           api={renderApi}
         />
@@ -642,6 +827,44 @@ function Presence({ label, active = false }: { label: string; active?: boolean }
         <Sparkles aria-hidden className={cn('size-3', active && 'animate-pulse')} />
       </span>
       <span className="hidden md:inline">{label}</span>
+      {active && <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand-orange ring-2 ring-brand-orange/30" />}
     </span>
+  )
+}
+
+function Following() {
+  return (
+    <span className="inline-flex h-7 items-center gap-1.5 border-l border-border px-3 text-caption text-text-secondary">
+      <Eye aria-hidden className="size-3.5" />
+      Seguindo o Claude
+    </span>
+  )
+}
+
+/** "O Claude mudou este texto": o texto da pessoa fica; "Ver" mostra o do Claude. */
+function ConflictNotice({ text, onUse, onClose }: { text: string; onUse(): void; onClose(): void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div
+      role="status"
+      className="fixed bottom-4 left-1/2 z-[60] flex w-80 max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-popover px-3.5 py-3 shadow-overlay"
+    >
+      <div className="flex items-start gap-3">
+        <Sparkles aria-hidden className="mt-px size-4 shrink-0" style={{ color: CLAUDE_COLOR }} />
+        <p className="min-w-0 flex-1 text-sm font-medium text-text-primary">O Claude mudou este texto</p>
+        <button type="button" aria-label="Fechar" onClick={onClose} className="cursor-pointer text-text-secondary hover:text-text-primary">
+          <X aria-hidden className="size-3.5" />
+        </button>
+      </div>
+      {open && <blockquote className="max-h-32 overflow-y-auto border-l-2 border-brand-orange pl-2.5 text-caption whitespace-pre-wrap text-text-secondary">{text}</blockquote>}
+      <div className="flex items-center gap-3 pl-7">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="cursor-pointer text-caption font-medium text-text-secondary hover:text-text-primary">
+          Ver
+        </button>
+        <button type="button" onClick={onUse} className="cursor-pointer text-caption font-medium text-brand-orange hover:underline">
+          Usar o do Claude
+        </button>
+      </div>
+    </div>
   )
 }

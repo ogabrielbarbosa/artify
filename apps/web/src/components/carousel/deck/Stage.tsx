@@ -1,7 +1,7 @@
 'use client'
 
 import type { El } from '@repo/render/layout'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import type { DeckEditing, DeckField } from './elToReact'
@@ -77,13 +77,19 @@ export type StageProps = {
   barExtra?: ReactNode
   /** Abaixo do slide (ex.: o aviso de corte). */
   below?: ReactNode
+  /** Campo que o Claude está escrevendo (ao vivo). */
+  writing?: DeckEditing | null
+  /** Slides que o Claude ainda está criando (esqueleto no lugar do desenho). */
+  skeletons?: boolean[]
+  /** Clique no esqueleto do slide atual: a pessoa assume o texto. */
+  onSkeletonClick?: (slide: number) => void
 }
 
 /**
  * Palco: o slide atual grande, os vizinhos apagados dos lados e ← → (computador);
  * no celular, todos numa faixa com scroll-snap, pontos e "deslize para trocar".
  */
-export function Stage({ els, index, onIndex, editing, onFieldClick, renderEditor, cut, barExtra, below }: StageProps) {
+export function Stage({ els, index, onIndex, editing, onFieldClick, renderEditor, cut, barExtra, below, writing, skeletons, onSkeletonClick }: StageProps) {
   const { ref, scale } = useStageScale(below ? BELOW_H : 0)
   const track = useRef<HTMLDivElement>(null)
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -152,10 +158,13 @@ export function Stage({ els, index, onIndex, editing, onFieldClick, renderEditor
               data-cut={current && cut.length ? cut.join(' ') : undefined}
               style={{ width: w, height: SLIDE_H * scale }}
             >
-              {el ? (
+              {skeletons?.[i] ? (
+                <SkeletonSlide n={i + 1} {...(current && onSkeletonClick ? { onClick: () => onSkeletonClick(i) } : {})} />
+              ) : el ? (
                 <SlideView
                   el={el}
                   scale={scale}
+                  writing={writing ?? null}
                   {...(current && editing ? { editing } : {})}
                   {...(current && onFieldClick ? { onFieldClick: (f: DeckField) => onFieldClick(i, f) } : {})}
                   {...(current ? { renderEditor: (f: DeckField, node: El) => renderEditor(f, node, i) } : {})}
@@ -208,6 +217,32 @@ export function Stage({ els, index, onIndex, editing, onFieldClick, renderEditor
         )}
         <Hint k="← →" t="troca de slide" />
       </p>
+    </div>
+  )
+}
+
+/** Slide que o Claude ainda está criando: linhas cinza e o selo (MJkXR). */
+function SkeletonSlide({ n, onClick }: { n: number; onClick?: () => void }) {
+  return (
+    <div
+      data-skeleton=""
+      onClick={onClick}
+      className={cn(
+        'flex size-full flex-col justify-center gap-[3.2%] rounded-[6px] bg-white/5 p-[7%] outline outline-1 -outline-offset-1 outline-[#d97757]/40',
+        onClick && 'cursor-text',
+      )}
+    >
+      <div className="flex items-center gap-[4%]">
+        <span className="aspect-square w-[9%] rounded-full bg-white/8" />
+        <span className="h-2 w-[25%] rounded-[4px] bg-white/8" />
+      </div>
+      {[60, 48, 54, 29].map((w, k) => (
+        <span key={k} className="h-2.5 rounded-[4px] bg-white/8" style={{ width: `${w}%` }} />
+      ))}
+      <span className="flex items-center gap-1.5 pt-1.5 text-caption text-[#f0a183]">
+        <Sparkles aria-hidden className="size-3 text-[#d97757]" />
+        Claude criando o slide {n}
+      </span>
     </div>
   )
 }

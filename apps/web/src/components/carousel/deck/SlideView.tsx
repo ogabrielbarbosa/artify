@@ -35,11 +35,14 @@ export function SlideView({
   editing,
   onFieldClick,
   renderEditor,
+  writing,
   className,
 }: {
   el: El
   scale: number
   editing?: DeckEditing
+  /** Campo que o Claude está escrevendo (índice do slide pelo `data-slide`). */
+  writing?: DeckEditing | null
   onFieldClick?: (field: DeckField) => void
   renderEditor?: (field: DeckField, node: El) => ReactNode
   className?: string
@@ -54,6 +57,7 @@ export function SlideView({
       <div style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
         {elToReact(el, {
           ...(editing ? { editing } : {}),
+          ...(writing ? { writing } : {}),
           ...(renderEditor ? { renderField: renderEditor } : {}),
           ...(onFieldClick ? { onFieldClick: (f: DeckField) => onFieldClick(f) } : {}),
         })}

@@ -1,6 +1,7 @@
-import type { El } from '@repo/render/layout'
 'use client'
 
+import type { El } from '@repo/render/layout'
+import { Sparkles } from 'lucide-react'
 import { createElement, useState, type CSSProperties, type ReactNode } from 'react'
 
 export type DeckField = 'title' | 'body' | 'cta'
@@ -12,6 +13,56 @@ export type ElToReactOptions = {
   renderField?: (field: DeckField, node: El) => ReactNode
   /** Clique num nó `data-field` (entra em edição). */
   onFieldClick?: (field: DeckField, slide: number) => void
+  /** Campo que o Claude está escrevendo agora: contorno, cursor e "Claude escrevendo…". */
+  writing?: DeckEditing
+}
+
+/** Cor do Claude (MJkXR). */
+export const CLAUDE_COLOR = '#d97757'
+
+/** Cursor no fim do texto: entra no último nó com filhos (a última linha). */
+function withCursor(children: unknown, size: number): unknown[] {
+  const arr = Array.isArray(children) ? children : [children]
+  const last = arr.at(-1)
+  if (isEl(last) && last.type !== 'img') return [...arr.slice(0, -1), { ...last, props: { ...last.props, children: withCursor(last.props.children, size) } }]
+  const cursor: El = {
+    type: 'span',
+    props: {
+      'data-claude-cursor': '',
+      style: { display: 'flex', alignSelf: 'center', width: Math.max(3, Math.round(size / 16)), height: Math.round(size * 1.1), marginLeft: 4, flexShrink: 0, background: CLAUDE_COLOR },
+    },
+  }
+  return [...arr, cursor]
+}
+
+function WritingLabel() {
+  return (
+    <span
+      data-claude-label=""
+      style={{
+        position: 'absolute',
+        top: '100%',
+        left: -16,
+        marginTop: 14,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '6px 16px',
+        borderRadius: '0 10px 10px 10px',
+        background: CLAUDE_COLOR,
+        color: '#1a0d07',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: 24,
+        fontWeight: 600,
+        lineHeight: 1.2,
+        whiteSpace: 'nowrap',
+        zIndex: 2,
+      }}
+    >
+      <Sparkles aria-hidden style={{ width: 20, height: 20 }} />
+      Claude escrevendo…
+    </span>
+  )
 }
 
 const isEl = (v: unknown): v is El => typeof v === 'object' && v !== null && 'type' in v && 'props' in v
@@ -47,6 +98,13 @@ function convert(node: unknown, o: ElToReactOptions, slide: number, key?: number
     const onFieldClick = o.onFieldClick
     props.onClick = () => onFieldClick(field, here)
     props.style = { ...(p.style as CSSProperties | undefined), cursor: 'text' }
+  }
+  if (field && o.writing && o.writing.field === field && o.writing.slide === here) {
+    const size = Number(p['data-size']) || 48
+    props['data-claude-writing'] = ''
+    // Contorno fora da caixa (não muda a medida); a etiqueta fica embaixo, absoluta.
+    props.style = { ...(props.style as CSSProperties | undefined), position: 'relative', outline: `4px solid ${CLAUDE_COLOR}`, outlineOffset: 14, borderRadius: 6 }
+    return createElement(node.type, props, convert(withCursor(p.children, size), o, here), <WritingLabel key="claude-label" />)
   }
   return createElement(node.type, props, convert(p.children, o, here))
 }

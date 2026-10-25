@@ -1,7 +1,8 @@
 'use client'
 
+import { MessageCircle } from 'lucide-react'
 import { Drawer } from '@/components/ui'
-import type { ActivityRow, EditorSlide } from '@/lib/queries/carousel-editor'
+import type { ActivityRow } from '@/lib/queries/carousel-editor'
 
 const FIELD_PT: Record<string, string> = { title: 'o título', body: 'o texto', cta: 'o CTA', caption: 'a legenda' }
 
@@ -13,7 +14,7 @@ function when(iso: string): string {
 }
 
 /** "Claude · mudou o título do slide 2" (H). */
-export function activityText(row: ActivityRow, slides: EditorSlide[], userId: string): string {
+export function activityText(row: ActivityRow, slides: { id: string }[], userId: string): string {
   const who = row.origin === 'mcp' ? (row.origin_detail ?? 'Assistente') : row.created_by === userId ? 'Você' : 'Alguém da equipe'
   const pos = row.slide_id ? slides.findIndex((s) => s.id === row.slide_id) + 1 : 0
   const slide = pos > 0 ? `do slide ${pos}` : 'de um slide'
@@ -38,26 +39,50 @@ export function ActivityDrawer({
   activity,
   slides,
   userId,
+  describe,
+  live = false,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   activity: ActivityRow[]
-  slides: EditorSlide[]
+  slides: { id: string }[]
   userId: string
+  /** Frase de cada linha (o editor de formato único usa `activitySentence`). */
+  describe?: (row: ActivityRow) => string
+  /** Ponto "ao vivo" no título e a nota do rodapé (I §9). */
+  live?: boolean
 }) {
+  const text = describe ?? ((r: ActivityRow) => activityText(r, slides, userId))
+  const title = live ? (
+    <span className="inline-flex items-center gap-2.5">
+      Atividade
+      <span className="inline-flex h-5 items-center gap-1.5 rounded-pill bg-brand-orange-muted px-2 text-micro font-medium text-brand-orange">
+        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-brand-orange" />
+        ao vivo
+      </span>
+    </span>
+  ) : (
+    'Atividade'
+  )
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} title="Atividade">
+    <Drawer open={open} onOpenChange={onOpenChange} title={title}>
       {activity.length === 0 ? (
         <p className="text-sm text-text-tertiary">Nada por aqui ainda. O que você e o seu assistente mudarem aparece aqui, na hora.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {activity.map((r) => (
             <li key={r.id} className="flex flex-col">
-              <span className="text-sm text-text-primary">{activityText(r, slides, userId)}</span>
+              <span className="text-sm text-text-primary">{text(r)}</span>
               <span className="text-caption text-text-tertiary">{when(r.created_at)}</span>
             </li>
           ))}
         </ul>
+      )}
+      {live && (
+        <p className="mt-6 flex items-start gap-2.5 border-t border-border pt-4 text-caption text-text-tertiary">
+          <MessageCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          Você conversa no Claude e as mudanças chegam aqui em menos de 2 s. Clique num texto para assumir.
+        </p>
       )}
     </Drawer>
   )

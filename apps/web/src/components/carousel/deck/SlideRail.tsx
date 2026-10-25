@@ -18,6 +18,8 @@ export type RailItem = {
   touched?: boolean
   /** Criado agora (selo "novo"). */
   fresh?: boolean
+  /** O Claude ainda está criando (esqueleto, "N · criando"). */
+  creating?: boolean
 }
 
 /**
@@ -65,7 +67,7 @@ export function SlideRail({
                   current ? 'border-brand' : it.cut ? 'border-warning' : it.touched ? 'border-brand-orange' : 'border-transparent hover:border-border-strong',
                 )}
               >
-                <Thumb el={it.el} />
+                {it.creating ? <SkeletonThumb /> : <Thumb el={it.el} />}
                 {it.cut && (
                   <span
                     aria-label="Texto cortado"
@@ -80,14 +82,30 @@ export function SlideRail({
                   </span>
                 )}
               </button>
-              <span className={cn('hidden text-micro md:block', current ? 'text-brand' : it.cut ? 'text-warning' : 'text-text-tertiary')}>
-                {i + 1}
+              <span
+                className={cn(
+                  'hidden text-micro md:block',
+                  current ? 'text-brand' : it.cut ? 'text-warning' : it.creating ? 'text-[#d97757]' : 'text-text-tertiary',
+                )}
+              >
+                {it.creating ? `${i + 1} · criando` : i + 1}
               </span>
             </li>
           )
         })}
       </ol>
       {right && <div className="hidden shrink-0 items-center gap-3 md:flex">{right}</div>}
+    </div>
+  )
+}
+
+/** Miniatura do slide que o Claude ainda está criando. */
+function SkeletonThumb() {
+  return (
+    <div data-skeleton="" className="flex aspect-[4/5] w-8.5 flex-col justify-center gap-1 rounded-[3px] bg-white/5 px-1.5 md:w-18 md:gap-1.5 md:px-2.5">
+      {[70, 90, 55].map((w, k) => (
+        <span key={k} className="h-0.5 rounded-[2px] bg-white/10 md:h-1" style={{ width: `${w}%` }} />
+      ))}
     </div>
   )
 }
