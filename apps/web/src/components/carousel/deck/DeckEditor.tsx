@@ -610,7 +610,7 @@ export function DeckEditor({
         description="Só carrosséis do Instagram e documentos do LinkedIn abrem no editor."
         action={
           <Button variant="secondary" asChild>
-            <Link href="/carrosseis">Voltar para Carrosséis</Link>
+            <Link href="/pipeline">Voltar para a pipeline</Link>
           </Button>
         }
       />

@@ -47,7 +47,7 @@ export function TopBar({
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg px-2 md:h-15 md:px-4">
       <div className="flex min-w-0 items-center gap-1 md:gap-2">
-        <Link href="/carrosseis" aria-label="Voltar para Carrosséis" className={iconBtn}>
+        <Link href={`/pipeline?card=${cardId}`} aria-label="Voltar para a pipeline" className={iconBtn}>
           <ArrowLeft aria-hidden className="size-4.5" />
         </Link>
         <h1 className="truncate text-body font-medium text-text-primary">{title}</h1>

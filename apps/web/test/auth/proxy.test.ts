@@ -107,6 +107,6 @@ describe('matcher do proxy', () => {
   it('não passa pelos arquivos da prévia do carrossel (/render/*, H)', () => {
     expect(matches('/render/hb.wasm')).toBe(false)
     expect(matches('/render/fonts/inter-400.ttf')).toBe(false)
-    expect(matches('/carrosseis')).toBe(true)
+    expect(matches('/carrosseis/k-1')).toBe(true)
   })
 })

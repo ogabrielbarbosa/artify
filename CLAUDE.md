@@ -218,9 +218,11 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   `ready`; o cron `carousel_photo_cleanup` das 3h50 apaga objeto e linha das não concluídas há mais de 24 h), bucket privado `carousel-photos` (5 MB, JPEG), upload só no app por URL assinada
   (`POST /v1/carousel-photos` → PUT → `…/:id/complete`; `DELETE /v1/carousel-photos/:id`); o slide
   guarda `photo_id`. Os templates (`carousel_template`, `carousel_style`, `carousel_template_id`)
-  ficam no banco sem leitura nem escrita (a tabela cai num ciclo seguinte); `/carrosseis/templates`
-  redireciona para `/carrosseis`.
-- **Editor de carrossel** (`/carrosseis/[id]`, `apps/web/src/components/carousel/deck/`): o slide é
+  ficam no banco sem leitura nem escrita (a tabela cai num ciclo seguinte); não há tela de lista:
+  `/carrosseis` e `/carrosseis/templates` redirecionam para `/pipeline`.
+- **Editor de carrossel** (`/carrosseis/[id]`, `apps/web/src/components/carousel/deck/`; abre pelo botão
+  "Abrir editor" no rodapé do card da pipeline, só em carrossel e documento — `cardEditorHref` em
+  `PipelineCard.tsx`, o editor de reel vem depois; o "Voltar" leva a `/pipeline?card=<id>`): o slide é
   desenhado em **DOM** a partir da mesma árvore de layout do worker (`@repo/render/layout` num Web
   Worker, `lib/render/layout.worker.ts`; fontes de `public/render/`, copiadas pelo
   `scripts/copy-render-assets.mjs` com o `hb.wasm`); clicar no texto edita no lugar (salva com
@@ -234,7 +236,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   (`outline_set`) com corpo vazio, selo "novo" e, se a pessoa está no mesmo campo, conflito com
   "Ver · Usar o do Claude". API: `PATCH /v1/pipeline/:id/slides/:slideId` (`title`, `body`,
   `photoId`), `PATCH …/carousel` (`cta`, `caption`), `PATCH …/carousel-design` (`patch`, `reset`,
-  `promote`), `PUT /v1/carousel-look`; `carousel-from` cria o card vazio do "Novo carrossel". O painel
+  `promote`), `PUT /v1/carousel-look`; `carousel-from` (cria um carrossel a partir de outro card) segue na api, sem botão no web. O painel
   do card na pipeline só mostra os slides. Tools: `get_carousel_kit` (visual da marca e do card,
   fontes, presets, fotos, `fit_hints`, `rules` do método, `editor_url`), `set_carousel_outline` (a
   lista de títulos: mantém, cria e tira), `set_carousel_slide` (+ `photo_id`, `after_slide_id`),
