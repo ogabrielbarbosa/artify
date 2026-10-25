@@ -490,6 +490,28 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   Meta omite). Conexão caiu (auth/permissão/cota) → Apify no mesmo run. LinkedIn: posts e perfil
   seguem no Apify; o oficial identifica e publica. `get_workspace.me.profiles[].source`.
 
+### Coletas (I)
+
+Spec `docs/superpowers/specs/2026-10-24-i-coletas-detalhe-e-cancelar-design.md`.
+
+- **Cancelar:** `job_status` ganhou `canceled` (+ `job.canceled_at`/`canceled_by`). `cancelJob` do `core`
+  (`POST /v1/jobs/:id/cancel`, tool `cancel_job`) só aceita `ingest_account`, `sync_account`, `analyze_url`,
+  `sync_profile`, `collect_comments` e `research_day` em `queued|running` (senão `not_cancelable`, 409);
+  `JobsPort.cancelJob` (`packages/jobs/src/cancel.ts`) roda `public.cancel_job()` e cancela no pg-boss, por
+  SQL em `pgboss.job`, o envio da fila do kind e os `analyze_post` daquele `jobId` que não começaram.
+  Cooperativo: os handlers conferem `isCanceled` em checkpoints (a coleta de conta grava o que já veio e
+  não enfileira análise; o post fica `pending`). `startJob`/`markJobRunning`/`finishJob`/`failJob` e o
+  `increment_job_progress` nunca mexem em job `canceled`. `get_job` termina a espera em `canceled`.
+- **Itens brutos:** `job_item` (só workers gravam; `authenticated`/`app_user` leem pela RLS) guarda, por
+  item que a rede devolveu em `ingest_account`/`sync_account`/`analyze_url`, o `raw` (`Post.raw` das
+  fontes; acima de 256 KB vira `{truncated, bytes}`), a `position` e o `fate` (`new`, `existing`,
+  `skipped_old`, `skipped_pinned`); a análise vem do `post` ligado. Retry regrava os do job. Cron
+  `job_item_cleanup` às 3h45 apaga com mais de 30 dias. Comentários e perfil não gravam bruto (o de
+  comentários traz o autor).
+- **Web:** cada linha do Histórico de coletas abre `/conexoes/coletas/[id]` (`JobDetail`): status ao vivo,
+  progresso, "Cancelar coleta" com confirmação inline, itens com filtro por destino e "Ver bruto" (JSON,
+  copiar, abrir na rede).
+
 ### Métricas oficiais do Instagram (C2)
 
 Spec `docs/superpowers/specs/2026-10-23-c-metricas-de-evolucao-design.md` (seção C2, com a janela de 30 dias
@@ -526,6 +548,14 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
   `media_product_type`, `children`); as de `fixtures/official/ig-media-*.json` são sintéticas.
 - Deploy de web e api feito em 2026-10-23. Em 2026-10-30: tirar
   `/conectar/redes/retorno` do web e `/conectar/redes` do `RETURN_TO` da api; redirects `permanent: true`.
+
+### Pendente antes de produção (I)
+
+- Migrations `20261026000700_job_canceled.sql` (só o `add value`) e `20261026000701_coletas.sql`
+  (`supabase db push`) antes do merge em `main` e do redeploy de api (Fly: cron `job_item_cleanup`), mcp e
+  web: só somam (o código antigo nunca grava `canceled`; o `increment_job_progress` mantém a assinatura).
+  O prefixo `20261026000100` é do worktree `carrosel`.
+- Depois do deploy: cancelar uma coleta real no app e conferir no `fly logs` que os `analyze_post` pararam.
 
 ### Pendente antes de produção (C2)
 
