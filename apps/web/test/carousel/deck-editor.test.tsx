@@ -21,16 +21,29 @@ const layout = vi.hoisted(() => ({ warnings: [] as SlideWarning[] }))
 vi.mock('../../src/lib/render/useDeckLayout', () => ({
   useDeckLayout: (input: DeckInput | null) => {
     if (!input) return { els: null, warnings: [], ready: false, error: null }
-    const field = (name: string, text: string): El => ({
-      type: 'div',
-      props: { 'data-field': name, 'data-size': 48, 'data-width': 920, style: { display: 'flex', fontFamily: 'Inter' }, children: text },
-    })
+    // Como o layout de verdade: texto vazio não tem nó, a menos que o editor peça `placeholders`.
+    const field = (name: string, text: string): El[] =>
+      text || (input.placeholders && name !== 'cta')
+        ? [
+            {
+              type: 'div',
+              props: {
+                'data-field': name,
+                'data-size': 48,
+                'data-width': 920,
+                ...(text ? {} : { 'data-empty': true }),
+                style: { display: 'flex', fontFamily: 'Inter' },
+                children: text,
+              },
+            },
+          ]
+        : []
     const els: El[] = input.slides.map((s, i) => ({
       type: 'div',
       props: {
         'data-slide': i,
         style: { display: 'flex', width: 1080, height: 1350, background: input.design.background },
-        children: [field('title', s.title), field('body', s.body), ...(i === input.slides.length - 1 && input.cta ? [field('cta', input.cta)] : [])],
+        children: [...field('title', s.title), ...field('body', s.body), ...(i === input.slides.length - 1 ? field('cta', input.cta ?? '') : [])],
       },
     }))
     return { els, warnings: layout.warnings, ready: true, error: null }
@@ -183,5 +196,72 @@ describe('DeckEditor', () => {
     await screen.findByText('Slide 1 de 3')
     expect(screen.getByText('3 slides · peça ao Claude para adicionar ou reordenar')).toBeInTheDocument()
     for (const name of [/Adicionar/i, /Duplicar/i, /Remover/i]) expect(screen.queryByRole('button', { name })).toBeNull()
+  })
+
+  it('apagar o título inteiro não desmonta o campo em edição', async () => {
+    const s = setup()
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    fireEvent.click(screen.getByRole('region', { name: 'Slide atual' }).querySelector('[data-field="title"]')!)
+    const box = await screen.findByRole('textbox', { name: 'Título' })
+    box.textContent = ''
+    fireEvent.input(box)
+    await act(async () => {})
+    expect(screen.getByRole('textbox', { name: 'Título' })).toBe(box)
+  })
+
+  it('texto vazio continua clicável', async () => {
+    const s = setup(baseCard({ slides: [{ id: 's_aaaaaaaa', title: 'Capa', body: '', photo_id: null }] }))
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 1')
+    const empty = screen.getByRole('region', { name: 'Slide atual' }).querySelector('[data-field="body"]')
+    expect(empty).toHaveAttribute('data-empty')
+    fireEvent.click(empty!)
+    expect(await screen.findByRole('textbox', { name: 'Texto' })).toBeInTheDocument()
+  })
+
+  it('"Usar como padrão da marca" não promove se o visual pendente não salvou', async () => {
+    const s = setup()
+    const failPatch = async (_card: string, body: { patch?: unknown }) => {
+      if (body.patch) throw new Error('rede')
+      return {}
+    }
+    s.api.saveCardDesign.mockImplementation(failPatch as never)
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Visual' })[0]!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Grafite' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Usar como padrão da marca' }))
+    await waitFor(() => expect(s.api.saveCardDesign).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(s.api.saveCardDesign).not.toHaveBeenCalledWith('k-1', { promote: true })
+    expect(screen.queryByText('Visual salvo como padrão da marca')).toBeNull()
+  })
+
+  it('sair da página sem token manda o visual pendente com keepalive', async () => {
+    const s = setup()
+    s.api.getToken.mockResolvedValue(null as unknown as string)
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Visual' })[0]!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Grafite' }))
+    fireEvent(window, new Event('pagehide'))
+    expect(s.api.saveCardDesign).toHaveBeenCalledWith(
+      'k-1',
+      { patch: { background: '#1F2328', text: '#F5F5F5', muted: '#A8A8A8' } },
+      { keepalive: true },
+    )
+  })
+
+  it('← → não trocam de slide com uma gaveta aberta', async () => {
+    const s = setup()
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(screen.getByText('Slide 2 de 3')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Legenda' })[0]!)
+    await screen.findByRole('dialog')
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(screen.getByText('Slide 2 de 3')).toBeInTheDocument()
   })
 })

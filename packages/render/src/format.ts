@@ -1,6 +1,6 @@
 import { contrastRatio, FONTS, type Brand, type CarouselDesign, type SlideWarningCode } from './hash.js'
 import { fitLadder } from './layout.js'
-import { avatar, el, H, handleOf, textLines, verifiedBadge, W, type El } from './templates/common.js'
+import { avatar, el, H, handleOf, initials, textLines, verifiedBadge, W, type El } from './templates/common.js'
 
 /** O formato único: coluna de 920 no centro, cabeçalho opcional, título e texto na escada. */
 const COL_W = 920
@@ -21,6 +21,11 @@ export type SlideCtx = {
   index: number
   total: number
   photoSrc?: string
+  /**
+   * Só o editor: título/texto vazios saem como nó `data-field` vazio (`data-empty`) no
+   * tamanho do degrau 0, para dar onde clicar. O worker e a exportação nunca ligam.
+   */
+  placeholders?: boolean
 }
 
 const rgba = (hex: string, a: number): string => {
@@ -28,6 +33,12 @@ const rgba = (hex: string, a: number): string => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
 const onAccent = (hex: string) => (contrastRatio('#000000', hex) >= contrastRatio('#FFFFFF', hex) ? '#000000' : '#FFFFFF')
+
+/** Foto do avatar com o que o editor precisa para cair nas iniciais se a URL falhar (o satori ignora `data-*`). */
+const withFallback = (a: El, brand: Brand, accent: string): El =>
+  a.type === 'img'
+    ? { ...a, props: { ...a.props, 'data-avatar': initials(brand.displayName || brand.handle), 'data-accent': accent, 'data-on-accent': onAccent(accent) } }
+    : a
 
 /** Degrau k: `round(size·(1−k/16))`. */
 const ladder = (d: CarouselDesign): number[][] =>
@@ -77,12 +88,14 @@ export function layoutSlide(s: SlideCtx): {
     overflowBy[codes[i]!] = fit.overflow[i]!
   })
 
+  const step0 = ladder(d)[0]!
   const fields = (['title', 'body', 'cta'] as const).flatMap((name, i) => {
     const lines = fit.lines[i]!
-    if (!lines.length) return []
-    const size = fit.sizes[i]!
     const font = i === 0 ? d.title_font : d.body_font
-    return [{ name, lines, size, family: FONTS[font].family, weight: (i === 0 ? 700 : 400) as 400 | 700 }]
+    const base = { name, family: FONTS[font].family, weight: (i === 0 ? 700 : 400) as 400 | 700 }
+    if (lines.length) return [{ ...base, lines, size: fit.sizes[i]!, empty: false }]
+    if (s.placeholders && name !== 'cta') return [{ ...base, lines, size: step0[i]!, empty: true }]
+    return []
   })
   const texts = fields.map((f, i) =>
     el(
@@ -94,9 +107,13 @@ export function layoutSlide(s: SlideCtx): {
         textAlign: d.align,
         fontFamily: f.family,
         marginBottom: i < fields.length - 1 ? GAP : 0,
+        // Vazio: uma linha do degrau 0, com a letra do campo (o editor desenha a dica por CSS).
+        ...(f.empty
+          ? { width: COL_W, height: f.size * d.line_height, fontSize: f.size, lineHeight: `${f.size * d.line_height}px`, fontWeight: f.weight, color: text }
+          : {}),
       },
-      textLines(f.lines, { size: f.size, lineHeight: d.line_height, color: text, accent: d.accent, weight: f.weight }),
-      { 'data-field': f.name, 'data-size': f.size, 'data-width': COL_W },
+      f.empty ? '' : textLines(f.lines, { size: f.size, lineHeight: d.line_height, color: text, accent: d.accent, weight: f.weight }),
+      { 'data-field': f.name, 'data-size': f.size, 'data-width': COL_W, ...(f.empty ? { 'data-empty': true } : {}) },
     ),
   )
 
@@ -106,7 +123,7 @@ export function layoutSlide(s: SlideCtx): {
     if (d.show_verified && s.brand.isVerified) nameRow.push(el('div', { display: 'flex', marginLeft: 10 }, [verifiedBadge(36, d.accent)]))
     column.push(
       el('div', { display: 'flex', alignItems: 'center', marginBottom: 40, fontFamily: FONTS[d.body_font].family }, [
-        avatar(s.brand, 96, { accent: d.accent, onAccent: onAccent(d.accent) }),
+        withFallback(avatar(s.brand, 96, { accent: d.accent, onAccent: onAccent(d.accent) }), s.brand, d.accent),
         el('div', { display: 'flex', flexDirection: 'column', marginLeft: 24 }, [
           el('div', { display: 'flex', alignItems: 'center' }, nameRow),
           el('div', { display: 'flex', fontSize: 34, color: muted }, handleOf(s.brand.handle)),

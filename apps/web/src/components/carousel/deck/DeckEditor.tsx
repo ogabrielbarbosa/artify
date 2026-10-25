@@ -132,7 +132,8 @@ export function DeckEditor({
   const slideInputs = useMemo(() => slides.map((s) => ({ id: s.id, title: s.title, body: s.body, photo_id: s.photo_id })), [slides])
   const ctaInput = cta || null
   const input = useMemo<DeckInput | null>(
-    () => (data ? { design, slides: slideInputs, cta: ctaInput, photos: photoMap, ...(brand.data ? { brand: brand.data } : {}) } : null),
+    // `placeholders`: campo vazio continua clicável (e o editor não desmonta ao apagar tudo).
+    () => (data ? { design, slides: slideInputs, cta: ctaInput, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
     [data, design, slideInputs, ctaInput, photoMap, brand.data],
   )
   const onlyEditing = useMemo(() => (editing && editing.field !== 'cta' ? [editing.slide] : undefined), [editing])
@@ -246,19 +247,22 @@ export function DeckEditor({
   }
 
   // --- Visual (otimista; só as chaves tocadas) ---
-  async function saveDesignNow() {
+  /** Salva o que está pendente do visual; `false` = falhou (o rascunho fica). */
+  async function saveDesignNow(): Promise<boolean> {
     if (designTimer.current) clearTimeout(designTimer.current)
     designTimer.current = null
     const sent = designRef.current
-    if (isEmpty(sent)) return
+    if (isEmpty(sent)) return true
     try {
       await track(api.saveCardDesign(cardId, { patch: sent }))
       await refresh()
       const rest: Record<string, unknown> = { ...designRef.current }
       for (const [k, v] of Object.entries(sent)) if (rest[k] === v) delete rest[k]
       setDesignDraft(rest as Partial<CarouselDesign>)
+      return true
     } catch (err) {
       fail(err instanceof ApiError && err.message !== err.code ? err.message : undefined)
+      return false
     }
   }
   function changeDesign(patch: Partial<CarouselDesign>) {
@@ -268,7 +272,8 @@ export function DeckEditor({
   }
   async function promote() {
     try {
-      await saveDesignNow()
+      // O visual pendente não salvou: promover levaria o da marca sem ele.
+      if (!(await saveDesignNow())) return
       await track(api.saveCardDesign(cardId, { promote: true }))
       await Promise.all([qc.invalidateQueries({ queryKey: ['carousel-look', companyId] }), refresh()])
       toast({ title: 'Visual salvo como padrão da marca', tone: 'success' })
@@ -356,8 +361,11 @@ export function DeckEditor({
       if (designTimer.current) {
         clearTimeout(designTimer.current)
         designTimer.current = null
-        if (!isEmpty(designRef.current) && token)
-          api.sendNow(companyId, `/v1/pipeline/${enc(cardId)}/carousel-design`, 'PATCH', { patch: designRef.current }, token)
+        const patch = designRef.current
+        if (!isEmpty(patch)) {
+          if (token) api.sendNow(companyId, `/v1/pipeline/${enc(cardId)}/carousel-design`, 'PATCH', { patch }, token)
+          else void api.saveCardDesign(cardId, { patch }, { keepalive: true }).catch(() => {})
+        }
       }
     }
   })
@@ -373,14 +381,18 @@ export function DeckEditor({
   // ← → trocam de slide fora da edição.
   const goRef = useRef(goTo)
   const indexRef = useRef(index)
+  const drawerRef = useRef(drawer)
   useEffect(() => {
     goRef.current = goTo
     indexRef.current = index
+    drawerRef.current = drawer
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      // Gaveta ou janela aberta: as setas são dela (ou de ninguém), não do Palco.
+      if (drawerRef.current !== null) return
       if (e.key === 'ArrowLeft') goRef.current(indexRef.current - 1)
       if (e.key === 'ArrowRight') goRef.current(indexRef.current + 1)
     }

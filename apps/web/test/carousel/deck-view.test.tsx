@@ -156,3 +156,40 @@ describe('useDeckLayout (sem Worker)', () => {
     expect(result.current.warnings).toEqual(expect.any(Array))
   })
 })
+
+describe('foto do avatar e campos vazios', () => {
+  const avatarEl: El = {
+    type: 'img',
+    props: { src: 'https://x/sumiu.jpg', width: 96, height: 96, 'data-avatar': 'GB', 'data-accent': '#1D9BF0', 'data-on-accent': '#000000', style: { borderRadius: 48 } },
+  }
+
+  it('URL da foto que falha cai nas iniciais, no destaque', () => {
+    const { container } = render(<>{elToReact(avatarEl, {})}</>)
+    const img = container.querySelector('img')!
+    expect(img.getAttribute('src')).toBe('https://x/sumiu.jpg')
+    fireEvent.error(img)
+    expect(container.querySelector('img')).toBeNull()
+    const fallback = screen.getByText('GB')
+    expect(fallback.style.background).toBe('rgb(29, 155, 240)')
+    expect(fallback.style.color).toBe('rgb(0, 0, 0)')
+    expect(fallback.style.borderRadius).toBe('48px')
+  })
+
+  it('campo vazio do layout fica clicável e com a dica "Título"', () => {
+    const empty: El = {
+      type: 'div',
+      props: {
+        'data-slide': 0,
+        style: { display: 'flex', width: 1080, height: 1350 },
+        children: [{ type: 'div', props: { 'data-field': 'title', 'data-empty': true, 'data-size': 64, 'data-width': 920, style: { display: 'flex', height: 83.2 }, children: '' } }],
+      },
+    }
+    const onFieldClick = vi.fn()
+    const { container } = render(<SlideView el={empty} scale={0.5} onFieldClick={onFieldClick} />)
+    const node = container.querySelector('[data-field="title"]')!
+    expect(node).toHaveAttribute('data-empty')
+    fireEvent.click(node)
+    expect(onFieldClick).toHaveBeenCalledWith('title')
+    expect(document.head.textContent + document.body.textContent).toContain('[data-field="title"][data-empty]::before{content:"Título"}')
+  })
+})

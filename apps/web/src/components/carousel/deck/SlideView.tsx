@@ -8,7 +8,13 @@ import { fontFaceCss } from './fonts.css'
 export const SLIDE_W = 1080
 export const SLIDE_H = 1350
 
-const FONT_CSS = fontFaceCss()
+/** Dica dos campos vazios (só no editor; o nó vazio vem do layout com `placeholders`). */
+const PLACEHOLDER_CSS =
+  '[data-field][data-empty]::before{opacity:.35;pointer-events:none}' +
+  '[data-field="title"][data-empty]::before{content:"Título"}' +
+  '[data-field="body"][data-empty]::before{content:"Texto"}' +
+  '[data-deck-slide] [contenteditable]:empty::before{content:attr(aria-label);opacity:.35;pointer-events:none}'
+const FONT_CSS = `${fontFaceCss()}\n${PLACEHOLDER_CSS}`
 
 /** Um `<style>` só na página: o React 19 deduplica pelo `href` e sobe para o `<head>`. */
 export function DeckFonts() {

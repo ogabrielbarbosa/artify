@@ -134,6 +134,8 @@ export type DeckInput = {
   cta: string | null
   /** `photo_id` → src. */
   photos?: Record<string, string>
+  /** Só o editor: campo vazio vira nó clicável (ver `layoutSlide`). Nunca no worker nem na exportação. */
+  placeholders?: boolean
 }
 
 /** FNV-1a 64 do visual e do conteúdo (sem marca, fotos nem `id` dos slides). */

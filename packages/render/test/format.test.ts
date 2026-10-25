@@ -35,6 +35,47 @@ const slide = (o: Partial<CarouselDesign> = {}, c: Partial<Parameters<typeof lay
     ...c,
   })
 
+describe('layoutSlide: placeholders (só o editor)', () => {
+  it('sem a opção, título e texto vazios não têm nó', () => {
+    const { el } = slide({}, { title: '', body: '' })
+    expect(field(el, 'title')).toHaveLength(0)
+    expect(field(el, 'body')).toHaveLength(0)
+  })
+
+  it('com a opção, vazio vira nó data-field vazio no degrau 0, com data-empty', () => {
+    const { el, warnings } = slide({ title_size: 80, body_size: 40 }, { title: '', body: '', placeholders: true })
+    const [t] = field(el, 'title')
+    const [b] = field(el, 'body')
+    expect(t!.props['data-empty']).toBe(true)
+    expect(t!.props['data-size']).toBe(80)
+    expect(t!.props['data-width']).toBe(920)
+    expect(b!.props['data-size']).toBe(40)
+    expect(textOf(t)).toBe('')
+    expect(t!.props.style?.height).toBe(80 * DEFAULT_DESIGN.line_height)
+    expect(warnings).toEqual([])
+    // CTA vazio nunca vira nó.
+    expect(field(el, 'cta')).toHaveLength(0)
+  })
+
+  it('campo com texto não muda com a opção', () => {
+    const a = field(slide().el, 'title')[0]!
+    const b = field(slide({}, { placeholders: true }).el, 'title')[0]!
+    expect(b).toEqual(a)
+  })
+
+  it('layoutDeck repassa placeholders do input', () => {
+    const { els } = layoutDeck({ design: DEFAULT_DESIGN, slides: [{ title: '', body: 'x' }], cta: null, placeholders: true }, { emojiOk: () => true })
+    expect(field(els[0]!, 'title')[0]!.props['data-empty']).toBe(true)
+  })
+
+  it('a foto do avatar leva as iniciais e as cores para o editor cair nelas se a URL falhar', () => {
+    const [img] = find(slide({}, { brand: { ...BRAND, avatarUrl: 'https://x/a.jpg' } }).el, (x) => x.type === 'img')
+    expect(img!.props['data-avatar']).toBe('GB')
+    expect(img!.props['data-accent']).toBe(DEFAULT_DESIGN.accent)
+    expect(img!.props['data-on-accent']).toMatch(/^#(000000|FFFFFF)$/)
+  })
+})
+
 describe('layoutSlide', () => {
   it('padrão: fundo, campos marcados, contador e data-slide', () => {
     const { el, warnings } = slide()

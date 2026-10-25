@@ -44,7 +44,11 @@ export type DeckApi = {
   subscribeActivity(companyId: string, cardId: string, onRow: (row: ActivityRow) => void): () => void
   saveSlide(cardId: string, slideId: string, patch: { title?: string; body?: string; photoId?: string | null }, opts?: { keepalive?: boolean }): Promise<DeckSlideSaved>
   saveMeta(cardId: string, meta: { cta?: string | null; caption?: string | null }, opts?: { keepalive?: boolean }): Promise<unknown>
-  saveCardDesign(cardId: string, body: { patch?: Partial<CarouselDesign>; reset?: boolean; promote?: boolean }): Promise<unknown>
+  saveCardDesign(
+    cardId: string,
+    body: { patch?: Partial<CarouselDesign>; reset?: boolean; promote?: boolean },
+    opts?: { keepalive?: boolean },
+  ): Promise<unknown>
   saveBrandDesign(design: Partial<CarouselDesign>): Promise<unknown>
   /** Cria a linha, envia o JPEG na URL assinada e conclui. */
   uploadPhoto(file: Blob, width: number, height: number): Promise<{ id: string }>
@@ -155,7 +159,8 @@ export const deckApi: DeckApi = {
     apiFetch(`/v1/pipeline/${enc(cardId)}/slides/${enc(slideId)}`, { method: 'PATCH', json: patch, ...(opts?.keepalive ? { keepalive: true } : {}) }),
   saveMeta: (cardId, meta, opts) =>
     apiFetch(`/v1/pipeline/${enc(cardId)}/carousel`, { method: 'PATCH', json: meta, ...(opts?.keepalive ? { keepalive: true } : {}) }),
-  saveCardDesign: (cardId, body) => apiFetch(`/v1/pipeline/${enc(cardId)}/carousel-design`, { method: 'PATCH', json: body }),
+  saveCardDesign: (cardId, body, opts) =>
+    apiFetch(`/v1/pipeline/${enc(cardId)}/carousel-design`, { method: 'PATCH', json: body, ...(opts?.keepalive ? { keepalive: true } : {}) }),
   saveBrandDesign: (design) => apiFetch('/v1/carousel-look', { method: 'PUT', json: { design } }),
   async uploadPhoto(file, width, height) {
     const { photoId, uploadUrl } = await apiFetch<{ photoId: string; uploadUrl: string }>('/v1/carousel-photos', {

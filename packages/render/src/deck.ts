@@ -40,6 +40,7 @@ export function layoutDeck(
       index,
       total,
       ...(photoSrc ? { photoSrc } : {}),
+      ...(input.placeholders ? { placeholders: true } : {}),
     })
     const n = index + 1
     for (const code of out.warnings) {

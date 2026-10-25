@@ -11,6 +11,8 @@ import { SLIDE_H, SLIDE_W, SlideView } from './SlideView'
 const NEIGHBOR = 0.74
 /** Altura reservada fora do slide: barra "Slide N de M", dica e respiro. */
 const RESERVED_H = 150
+/** Mais o aviso de corte (cartão de ~2 linhas + espaço), quando aparece. */
+const BELOW_H = 84
 /** Margem lateral do slide no celular (scroll-snap). */
 const MOBILE_GUTTER = 48
 const FALLBACK_SCALE = 0.42
@@ -25,7 +27,7 @@ const CUT_CSS = (['title', 'body', 'cta'] as const)
   .join('\n')
 
 /** Escala do slide pelo espaço do Palco: altura no computador, largura no celular. */
-function useStageScale() {
+function useStageScale(extra: number) {
   const ref = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(FALLBACK_SCALE)
   useEffect(() => {
@@ -34,7 +36,7 @@ function useStageScale() {
     const measure = () => {
       const { width, height } = el.getBoundingClientRect()
       if (!width || !height) return
-      const byH = (height - RESERVED_H) / SLIDE_H
+      const byH = (height - RESERVED_H - extra) / SLIDE_H
       const byW = (width - MOBILE_GUTTER) / SLIDE_W
       setScale(Math.max(0.15, Math.min(byH, byW, 0.6)))
     }
@@ -42,7 +44,7 @@ function useStageScale() {
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [extra])
   return { ref, scale }
 }
 
@@ -82,7 +84,7 @@ export type StageProps = {
  * no celular, todos numa faixa com scroll-snap, pontos e "deslize para trocar".
  */
 export function Stage({ els, index, onIndex, editing, onFieldClick, renderEditor, cut, barExtra, below }: StageProps) {
-  const { ref, scale } = useStageScale()
+  const { ref, scale } = useStageScale(below ? BELOW_H : 0)
   const track = useRef<HTMLDivElement>(null)
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
   const total = els.length

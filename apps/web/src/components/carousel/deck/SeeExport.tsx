@@ -35,7 +35,8 @@ export function SeeExport({
   const [shot, setShot] = useState<Shot | null>(null)
   // Fotografa o slide ao abrir; mudanças com a janela aberta não redesenham.
   const [frozen, setFrozen] = useState<{ input: DeckInput; index: number; key: number } | null>(null)
-  if (open && input && !frozen) setFrozen({ input, index, key: ++shots })
+  // A exportação nunca leva os nós vazios do editor (`placeholders`).
+  if (open && input && !frozen) setFrozen({ input: { ...input, placeholders: false }, index, key: ++shots })
   if (!open && frozen) setFrozen(null)
 
   useEffect(() => {
@@ -60,10 +61,10 @@ export function SeeExport({
 
   const now = shot && frozen && shot.key === frozen.key ? shot : null
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={`Como vai sair · slide ${index + 1}`} description="O mesmo desenho da imagem gerada.">
+    <Modal open={open} onOpenChange={onOpenChange} title={`Como vai sair · slide ${(frozen?.index ?? index) + 1}`} description="O mesmo desenho da imagem gerada.">
       <div className="mx-auto aspect-[4/5] w-full max-w-90 overflow-hidden rounded-sm bg-muted">
         {now?.svg ? (
-          <img src={svgDataUri(now.svg)} alt={`Slide ${index + 1} como vai sair`} className="size-full" />
+          <img src={svgDataUri(now.svg)} alt={`Slide ${(frozen?.index ?? index) + 1} como vai sair`} className="size-full" />
         ) : now?.error ? (
           <p className="grid size-full place-items-center p-6 text-center text-sm text-text-secondary">Não deu para desenhar agora. Tente de novo.</p>
         ) : (

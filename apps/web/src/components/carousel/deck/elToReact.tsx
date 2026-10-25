@@ -1,5 +1,7 @@
 import type { El } from '@repo/render/layout'
-import { createElement, type CSSProperties, type ReactNode } from 'react'
+'use client'
+
+import { createElement, useState, type CSSProperties, type ReactNode } from 'react'
 
 export type DeckField = 'title' | 'body' | 'cta'
 export type DeckEditing = { slide: number; field: DeckField }
@@ -31,6 +33,9 @@ function convert(node: unknown, o: ElToReactOptions, slide: number, key?: number
   // O satori usa o `style` do React (camelCase, números em px): passa como está.
   const props: Record<string, unknown> = { key, style: p.style as CSSProperties | undefined }
   for (const [k, v] of Object.entries(p)) if (k.startsWith('data-')) props[k] = v
+  if (node.type === 'img' && typeof p['data-avatar'] === 'string') {
+    return <AvatarImg key={key} src={String(p.src)} size={Number(p.width) || 96} style={p.style as CSSProperties | undefined} initials={p['data-avatar']} accent={String(p['data-accent'] ?? '#1D9BF0')} onAccent={String(p['data-on-accent'] ?? '#FFFFFF')} />
+  }
   if (node.type === 'img') {
     props.src = p.src
     props.width = p.width
@@ -46,6 +51,36 @@ function convert(node: unknown, o: ElToReactOptions, slide: number, key?: number
   return createElement(node.type, props, convert(p.children, o, here))
 }
 
+/**
+ * Foto do cabeçalho: se a URL falhar (objeto que sumiu, 400), cai nas iniciais no destaque,
+ * como o desenho faz sem foto (`templates/common.ts`).
+ */
+function AvatarImg({ src, size, style, initials, accent, onAccent }: { src: string; size: number; style: CSSProperties | undefined; initials: string; accent: string; onAccent: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (failed === src) {
+    return (
+      <div
+        data-avatar-fallback=""
+        style={{
+          display: 'flex',
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          background: accent,
+          color: onAccent,
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: Math.round(size * 0.4),
+          fontWeight: 700,
+        }}
+      >
+        {initials}
+      </div>
+    )
+  }
+  return <img src={src} width={size} height={size} alt="" style={style} onError={() => setFailed(src)} />
+}
+
 /** Árvore `El` (a mesma do satori) → React no DOM. Mantém os `data-*` (o editor acha os campos por eles). */
 export function elToReact(el: El, o: ElToReactOptions = {}): ReactNode {
   return convert(el, o, -1)
@@ -56,7 +91,8 @@ export function fieldMetrics(node: El): { size: number; width: number; font: str
   const style = (node.props.style ?? {}) as Record<string, unknown>
   const size = Number(node.props['data-size']) || 48
   const first = Array.isArray(node.props.children) ? (node.props.children as unknown[]).find(isEl) : undefined
-  const lh = first ? Number.parseFloat(String((first.props.style as Record<string, unknown> | undefined)?.lineHeight ?? '')) : NaN
+  // Linha da primeira linha desenhada; o nó vazio (`data-empty`) traz a entrelinha no próprio style.
+  const lh = Number.parseFloat(String((first ? (first.props.style as Record<string, unknown> | undefined)?.lineHeight : style.lineHeight) ?? ''))
   return {
     size,
     width: Number(node.props['data-width']) || 920,
