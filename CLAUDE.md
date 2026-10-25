@@ -298,6 +298,18 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
   (3000), que precisam estar livres, e não lê o `.env` da raiz.
 - **Seletor de rede:** global, via `?rede=` (`apps/web/src/lib/platform.ts`);
   sem o parâmetro = todas.
+- **Celular e PWA** (spec `2026-10-25-mobile-e-pwa-design.md`): abaixo de `md` (768 px) o shell é
+  `MobileHeader` (logo + menu da conta com Configurações/Admin) e `BottomNav` (4 abas; some no editor de
+  carrossel, `hidesBottomNav`). Regras: campo com 16 px abaixo de `md` (`max-md:text-body-lg`, senão o
+  iPhone dá zoom), alvo de toque ≥ 40 px com a variante `coarse:` (`@custom-variant` no `globals.css`),
+  `pt-safe`/`pb-safe` (`env(safe-area-inset-*)`, `viewportFit: 'cover'`) em tudo preso nas bordas, e
+  tabela larga vira cartões com `useIsMobile()` (Coletas, Admin; a Biblioteca fica na grade). Pipeline:
+  uma coluna por tela com snap e "Mover para…" no card (`planMoveTo`). PWA sem service worker:
+  `app/manifest.ts`, ícones gerados do logo (`lib/brand-icon.tsx`: `app/icon.tsx`, `apple-icon.tsx`,
+  `app/icons/[name]`), fora do `proxy.ts`; "Instalar app" no menu da conta (`useInstallPrompt`:
+  convite do Chrome ou passo a passo do iOS). O nonce do OAuth vai também ao `localStorage` (a volta
+  pode cair numa janela do navegador fora do app); sem nonce → `motivo=other_window`. E2E do celular:
+  `e2e/mobile.spec.ts` (iPhone 13 no Chromium).
 - Mudou `[auth]` no `supabase/config.toml` (ex.: redirects)? Reinicie a stack
   do creatorhub: `pnpm exec supabase stop && pnpm exec supabase start`.
 

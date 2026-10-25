@@ -296,9 +296,10 @@ export function DailyResearch({ day, onDay }: { day?: string; onDay: (day: strin
   return (
     <div className="flex flex-col gap-5">
       {data && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <DayNav research={data} onDay={onDay} />
-          <p className="min-w-0 flex-1 text-sm text-text-tertiary">{sourcesSummary(data)}</p>
+          {/* No celular o resumo das fontes desce para a linha de baixo, inteira. */}
+          <p className="min-w-0 flex-1 text-sm text-text-tertiary max-sm:order-last max-sm:basis-full">{sourcesSummary(data)}</p>
           <RunButton job={job.data} />
         </div>
       )}

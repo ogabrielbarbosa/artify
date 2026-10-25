@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 /** O `beforeinstallprompt` do Chrome/Edge/Android (fora do lib.dom). */
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
@@ -15,6 +15,8 @@ function isStandalone(): boolean {
   )
 }
 
+const noSubscribe = () => () => {}
+
 /** iPhone, iPod e iPad (o iPadOS se diz Mac, mas tem toque). */
 function isIos(): boolean {
   const ua = window.navigator.userAgent
@@ -24,18 +26,19 @@ function isIos(): boolean {
 /** "Instalar app": guarda o convite do navegador ou cai no passo a passo do iOS; some quando já instalado. */
 export function useInstallPrompt(): { mode: InstallMode; install: () => Promise<void> } {
   const [event, setEvent] = useState<InstallPromptEvent | null>(null)
-  const [fallback, setFallback] = useState<InstallMode>(null)
+  const [installed, setInstalled] = useState(false)
+  // iPhone fora do app: só o passo a passo. Lido do navegador (no servidor, nada).
+  const ios = useSyncExternalStore(noSubscribe, () => isIos() && !isStandalone(), () => false)
 
   useEffect(() => {
     if (isStandalone()) return
-    if (isIos()) setFallback('ios')
     const onPrompt = (e: Event) => {
       e.preventDefault()
       setEvent(e as InstallPromptEvent)
     }
     const onInstalled = () => {
       setEvent(null)
-      setFallback(null)
+      setInstalled(true)
     }
     window.addEventListener('beforeinstallprompt', onPrompt)
     window.addEventListener('appinstalled', onInstalled)
@@ -52,5 +55,5 @@ export function useInstallPrompt(): { mode: InstallMode; install: () => Promise<
     setEvent(null)
   }, [event])
 
-  return { mode: event ? 'prompt' : fallback, install }
+  return { mode: event ? 'prompt' : ios && !installed ? 'ios' : null, install }
 }

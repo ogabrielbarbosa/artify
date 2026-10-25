@@ -220,14 +220,15 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
 
   return (
     <section aria-label={name} className="flex flex-col gap-3 px-4 py-3.5">
-      <div className="flex items-center gap-4">
-        <div className="min-w-0 flex-1">{main}</div>
+      {/* No celular o resumo ocupa a linha e o selo e o botão descem (lado a lado não cabem). */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:flex-nowrap">
+        <div className="min-w-0 flex-1 max-sm:basis-full">{main}</div>
         {account && !active && (
-          <Badge tone={broken ? 'error' : 'neutral'} size="sm">
+          <Badge tone={broken ? 'error' : 'neutral'} size="sm" className="shrink-0">
             Desconectado
           </Badge>
         )}
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="shrink-0 max-sm:ml-auto">{action}</div>}
       </div>
       {alerts}
       <ConfirmDialog
