@@ -169,7 +169,7 @@ describe('Perguntas do seu público', () => {
   it('conectado sem o escopo pede para reconectar', async () => {
     connect(false)
     await renderPage()
-    expect(await within(await panel()).findByText('Reconecte o Instagram e autorize os comentários.')).toBeTruthy()
+    expect(await within(await panel()).findByText('Desconecte e conecte o Instagram de novo, autorizando os comentários.')).toBeTruthy()
   })
 
   it('no LinkedIn: disponível só para Instagram', async () => {

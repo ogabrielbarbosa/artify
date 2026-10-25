@@ -37,7 +37,7 @@ describe('LABELS', () => {
         video: 'Vídeo',
       },
       cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre', research: 'Pesquisa do dia' },
-      jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou' },
+      jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou', canceled: 'Cancelada' },
       jobKind: {
         ingest_account: 'Coleta inicial',
         sync_account: 'Atualização',
@@ -47,6 +47,9 @@ describe('LABELS', () => {
         sync_profile: 'Atualização do perfil',
         research_day: 'Pesquisa do dia',
         voice_guide: 'Guia de voz',
+        publish_card: 'Publicação',
+        collect_comments: 'Comentários',
+        render_carousel: 'Imagens do carrossel',
       },
       researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
       researchDecision: { make: 'Fazer', maybe: 'Talvez' },

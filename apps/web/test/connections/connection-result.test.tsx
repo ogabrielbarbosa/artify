@@ -24,13 +24,13 @@ describe('useConnectionResult', () => {
   })
 
   it('erro: toast traduzido e tira rede/resultado/motivo, mantendo o returnTo', async () => {
-    nav.params = new URLSearchParams('returnTo=%2Fonboarding%3Fpasso%3D1&rede=instagram&resultado=erro&motivo=account_mismatch')
+    nav.params = new URLSearchParams('returnTo=%2Fonboarding%3Fpasso%3D1&rede=instagram&resultado=erro&motivo=account_in_use')
     render(<Probe />)
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         tone: 'error',
         title: 'Não deu para conectar',
-        description: 'Você entrou com outra conta. Entre com a conta própria que está em Minhas redes ou use Trocar @.',
+        description: 'Essa conta já está conectada em outro workspace. Desconecte lá ou peça acesso a ele.',
       }),
     )
     expect(nav.replace).toHaveBeenCalledWith('/conexoes?returnTo=%2Fonboarding%3Fpasso%3D1')

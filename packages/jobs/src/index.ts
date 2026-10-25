@@ -113,3 +113,9 @@ export { collectComments, type CollectCommentsData } from './handlers/collect-co
 export { clusterComments, CommentClusters } from './comments/cluster.js'
 export { authorHash, discardReason, normalizeKeyword, type DiscardReason } from './comments/filter.js'
 export { renderCarousel, type RenderCarouselData } from './handlers/render-carousel.js'
+
+// I — coletas: cancelar e itens brutos
+export { cancelJob } from './cancel.js'
+export { isCanceled } from './store/jobs.js'
+export { saveJobItems, boundedRaw, type JobItem, type JobItemFate } from './store/job-items.js'
+export { cleanupJobItems } from './handlers/job-item-cleanup.js'

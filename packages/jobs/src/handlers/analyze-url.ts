@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { createServiceDb, schema, type Origin, type Platform } from '@repo/db'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
-import { failJob, startJob } from '../store/jobs.js'
+import { failJob, isCanceled, startJob } from '../store/jobs.js'
+import { saveJobItems } from '../store/job-items.js'
 import { upsertPosts } from '../store/posts.js'
 
 export type AnalyzeUrlData = {
@@ -22,6 +23,7 @@ export type AnalyzeUrlData = {
 export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<void> {
   // Payload legado: jobs enfileirados antes do registro de plataformas não têm `platform`.
   const platform: Platform = (data as { platform?: Platform }).platform ?? 'instagram'
+  if (await isCanceled(deps.sql, data.jobId)) return
   const post = await deps.platforms[platform].fetchPost(data.url)
   if (!post) {
     await failJob(deps.sql, data.jobId, 'not_found')
@@ -69,6 +71,13 @@ export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<v
     capturedAt: deps.now(),
   })
   const postId = upserted!.postId
+  await saveJobItems(deps.sql, {
+    companyId: data.companyId,
+    jobId: data.jobId,
+    source: 'apify',
+    items: [{ position: 0, externalId: post.externalId, postId, fate: upserted!.isNew ? 'new' : 'existing', raw: post.raw }],
+  })
+  if (await isCanceled(deps.sql, data.jobId)) return
 
   const [row] = await db
     .select({ analysisStatus: schema.post.analysisStatus })

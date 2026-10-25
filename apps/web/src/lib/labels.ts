@@ -31,6 +31,9 @@ export type JobKind =
   | 'sync_profile'
   | 'research_day'
   | 'voice_guide'
+  | 'publish_card'
+  | 'collect_comments'
+  | 'render_carousel'
 
 export const LABELS = {
   platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
@@ -64,7 +67,7 @@ export const LABELS = {
     video: 'Vídeo',
   },
   cardSource: { own: 'Meu post', rival: 'Inspiração', reference: 'Inspiração', reddit: 'Reddit', free: 'Livre', research: 'Pesquisa do dia' },
-  jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou' },
+  jobStatus: { queued: 'Na fila', running: 'Em andamento', succeeded: 'Concluído', failed: 'Falhou', canceled: 'Cancelada' },
   jobKind: {
     ingest_account: 'Coleta inicial',
     sync_account: 'Atualização',
@@ -74,6 +77,9 @@ export const LABELS = {
     sync_profile: 'Atualização do perfil',
     research_day: 'Pesquisa do dia',
     voice_guide: 'Guia de voz',
+    publish_card: 'Publicação',
+    collect_comments: 'Comentários',
+    render_carousel: 'Imagens do carrossel',
   },
   researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
   researchDecision: { make: 'Fazer', maybe: 'Talvez' },

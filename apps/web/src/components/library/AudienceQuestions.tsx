@@ -158,9 +158,9 @@ export function AudienceQuestions({ companyId }: { companyId: string }) {
   if (!s.hasCommentsScope) {
     return (
       <Shell>
-        <p className="text-sm text-text-secondary">Reconecte o Instagram e autorize os comentários.</p>
+        <p className="text-sm text-text-secondary">Desconecte e conecte o Instagram de novo, autorizando os comentários.</p>
         <Button asChild size="sm" variant="outline">
-          <Link href="/conexoes">Reconectar</Link>
+          <Link href="/conexoes">Abrir Minhas redes</Link>
         </Button>
       </Shell>
     )

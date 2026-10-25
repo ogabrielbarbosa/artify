@@ -111,17 +111,20 @@ describe('linkOwnAccountForConnection', () => {
     expect(r).toEqual({ accountId: id })
   })
 
-  it('Instagram: outro @ → account_mismatch com os dois @', async () => {
+  it('Instagram: outro @ → troca a conta própria (apaga a antiga, cadastra a nova na mesma pessoa)', async () => {
     const u = await user()
-    await own(u, 'instagram', 'ogabarbosa')
-    const err = (await linkOwnAccountForConnection(deps(), ctxOf(u), {
+    const old = await own(u, 'instagram', 'ogabarbosa')
+    calls.length = 0
+    const r = await linkOwnAccountForConnection(deps(), ctxOf(u), {
       platform: 'instagram',
-      username: 'outra',
-      displayName: null,
-    }).catch((e) => e)) as ActionError
-    expect(err.code).toBe('account_mismatch')
-    expect(err.detail).toContain('@ogabarbosa')
-    expect(err.detail).toContain('@outra')
+      username: 'Outra',
+      displayName: 'Outra Conta',
+    })
+    expect(r.accountId).not.toBe(old)
+    expect(await adminSql`select 1 from account where id = ${old}`).toHaveLength(0)
+    const [acc] = await adminSql`select kind, handle, creator_id from account where id = ${r.accountId}`
+    expect(acc).toMatchObject({ kind: 'own', handle: 'outra', creator_id: await creatorFor(u.companyId, 'own') })
+    expect(calls.filter((c) => c.method === 'enqueueIngest')).toHaveLength(1)
   })
 
   it('Instagram sem conta própria → cadastra e enfileira a ingestão', async () => {

@@ -595,17 +595,23 @@ isOneToOne: false
                   ]
                 },"job": {
                   Row: {
-                    "account_id": string | null,"card_id": string | null,"company_id": string,"created_at": string,"created_by": string | null,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"progress": number,"started_at": string | null,"status": Database["public"]['Enums']["job_status"],"total": number | null
+                    "account_id": string | null,"canceled_at": string | null,"canceled_by": string | null,"card_id": string | null,"company_id": string,"created_at": string,"created_by": string | null,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"progress": number,"started_at": string | null,"status": Database["public"]['Enums']["job_status"],"total": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"card_id"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
+                    "account_id"?: string | null,"canceled_at"?: string | null,"canceled_by"?: string | null,"card_id"?: string | null,"company_id": string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
                   }
                   Update: {
-                    "account_id"?: string | null,"card_id"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
+                    "account_id"?: string | null,"canceled_at"?: string | null,"canceled_by"?: string | null,"card_id"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"progress"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"total"?: number | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "job_canceled_by_fkey"
+      columns: ["canceled_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "job_card_fkey"
       columns: ["company_id","card_id"]
 isOneToOne: false
@@ -629,6 +635,44 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profile"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"job_item": {
+                  Row: {
+                    "company_id": string,"created_at": string,"external_id": string | null,"fate": string,"id": string,"job_id": string,"position": number,"post_id": string | null,"raw": NonNullable<Json>,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"external_id"?: string | null,"fate": string,"id"?: string,"job_id": string,"position": number,"post_id"?: string | null,"raw": NonNullable<Json>,"source": string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"external_id"?: string | null,"fate"?: string,"id"?: string,"job_id"?: string,"position"?: number,"post_id"?: string | null,"raw"?: NonNullable<Json>,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_item_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_item_job_fkey"
+      columns: ["company_id","job_id"]
+isOneToOne: false
+      referencedRelation: "job"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "job_item_post_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "job_item_post_fkey"
+      columns: ["company_id","post_id"]
+isOneToOne: false
+      referencedRelation: "post_with_score"
+      referencedColumns: ["company_id","id"]
     }
                   ]
                 },"mcp_audit_log": {
@@ -1136,6 +1180,32 @@ isOneToOne: false
 "backfill_slide_ids":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"cancel_job":
+{ Args: { "p_job_id": string,"p_profile": string }; Returns: {
+              "account_id": string | null,
+"canceled_at": string | null,
+"canceled_by": string | null,
+"card_id": string | null,
+"company_id": string,
+"created_at": string,
+"created_by": string | null,
+"error": string | null,
+"finished_at": string | null,
+"id": string,
+"kind": string,
+"origin": Database["public"]['Enums']["origin"],
+"origin_detail": string | null,
+"progress": number,
+"started_at": string | null,
+"status": Database["public"]['Enums']["job_status"],
+"total": number | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "job"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "carousel_style_valid":
 { Args: { "s": Json }; Returns: boolean
                            },
@@ -1163,6 +1233,8 @@ isOneToOne: false
 "increment_job_progress":
 { Args: { "p_job_id": string }; Returns: {
               "account_id": string | null,
+"canceled_at": string | null,
+"canceled_by": string | null,
 "card_id": string | null,
 "company_id": string,
 "created_at": string,
@@ -1249,7 +1321,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_kind": "own"|"rival"|"reference","account_status": "active"|"not_found"|"paused","analysis_status": "pending"|"done"|"failed","card_format": "reel"|"carousel"|"text"|"image"|"document"|"video","card_media_kind": "video"|"image"|"document","card_publish_status": "none"|"scheduled"|"publishing"|"published"|"failed","card_source": "own"|"rival"|"reference"|"reddit"|"free"|"research","card_status": "idea"|"script"|"ready"|"published","company_role": "owner"|"admin"|"member","creator_kind": "own"|"rival","job_status": "queued"|"running"|"succeeded"|"failed","origin": "web"|"mcp"|"automation"|"api","platform": "instagram"|"linkedin","post_format": "reel"|"carousel"|"image"|"text"|"document"|"video","research_source": "x"|"reddit"|"web"|"github"
+            "account_kind": "own"|"rival"|"reference","account_status": "active"|"not_found"|"paused","analysis_status": "pending"|"done"|"failed","card_format": "reel"|"carousel"|"text"|"image"|"document"|"video","card_media_kind": "video"|"image"|"document","card_publish_status": "none"|"scheduled"|"publishing"|"published"|"failed","card_source": "own"|"rival"|"reference"|"reddit"|"free"|"research","card_status": "idea"|"script"|"ready"|"published","company_role": "owner"|"admin"|"member","creator_kind": "own"|"rival","job_status": "queued"|"running"|"succeeded"|"failed"|"canceled","origin": "web"|"mcp"|"automation"|"api","platform": "instagram"|"linkedin","post_format": "reel"|"carousel"|"image"|"text"|"document"|"video","research_source": "x"|"reddit"|"web"|"github"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1365,7 +1437,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_kind": ["own", "rival", "reference"],"account_status": ["active", "not_found", "paused"],"analysis_status": ["pending", "done", "failed"],"card_format": ["reel", "carousel", "text", "image", "document", "video"],"card_media_kind": ["video", "image", "document"],"card_publish_status": ["none", "scheduled", "publishing", "published", "failed"],"card_source": ["own", "rival", "reference", "reddit", "free", "research"],"card_status": ["idea", "script", "ready", "published"],"company_role": ["owner", "admin", "member"],"creator_kind": ["own", "rival"],"job_status": ["queued", "running", "succeeded", "failed"],"origin": ["web", "mcp", "automation", "api"],"platform": ["instagram", "linkedin"],"post_format": ["reel", "carousel", "image", "text", "document", "video"],"research_source": ["x", "reddit", "web", "github"]
+            "account_kind": ["own", "rival", "reference"],"account_status": ["active", "not_found", "paused"],"analysis_status": ["pending", "done", "failed"],"card_format": ["reel", "carousel", "text", "image", "document", "video"],"card_media_kind": ["video", "image", "document"],"card_publish_status": ["none", "scheduled", "publishing", "published", "failed"],"card_source": ["own", "rival", "reference", "reddit", "free", "research"],"card_status": ["idea", "script", "ready", "published"],"company_role": ["owner", "admin", "member"],"creator_kind": ["own", "rival"],"job_status": ["queued", "running", "succeeded", "failed", "canceled"],"origin": ["web", "mcp", "automation", "api"],"platform": ["instagram", "linkedin"],"post_format": ["reel", "carousel", "image", "text", "document", "video"],"research_source": ["x", "reddit", "web", "github"]
           }
         }
 } as const

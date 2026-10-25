@@ -25,6 +25,8 @@ const KIND: Record<keyof JobsPort, string> = {
   // E
   enqueueCollectComments: 'collect_comments',
   enqueueRenderCarousel: 'render_carousel',
+  // I: não enfileira
+  cancelJob: '',
 }
 
 let sql: Sql

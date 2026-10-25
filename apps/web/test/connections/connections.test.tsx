@@ -97,7 +97,6 @@ const json = (status: number, body: unknown) =>
   })
 
 let seq = 0
-let failOwnAdd = false
 let failOwnExists = false
 
 function account(handle: string, kind: string, over: Row = {}): Row {
@@ -170,7 +169,6 @@ async function api(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     const platform = linkedin ? 'linkedin' : 'instagram'
     const handle = (linkedin ? linkedin[1]! : raw.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '').replace(/^@/, '')).toLowerCase()
     if (/falha/.test(raw)) return json(400, { error: 'invalid_handle' })
-    if (body.kind === 'own' && failOwnAdd) return json(400, { error: 'invalid_handle' })
     if (body.kind === 'own' && failOwnExists) return json(409, { error: 'own_exists', detail: 'já existe uma conta própria no LinkedIn; remova-a antes' })
     const existing = db.account.find((a) => a.handle === handle && a.platform === platform)
     if (existing && existing.kind !== 'reference') return json(409, { error: 'account_exists' })
@@ -227,7 +225,6 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   setActingCompany(null)
   seq = 0
-  failOwnAdd = false
   failOwnExists = false
   db.account = []
   db.failKind = null
@@ -261,7 +258,7 @@ async function renderPage() {
 }
 
 describe('Conexões', () => {
-  it('Minha conta é uma linha (sem card) e "Sincronizar perfil" chama a rota sync-profile', async () => {
+  it('Minha conta é uma linha (sem card), sem Sincronizar perfil, Trocar @ nem Coletar histórico', async () => {
     db.account.push(
       account('ogabarbosa', 'own', {
         display_name: 'Gabriel Barbosa',
@@ -270,29 +267,15 @@ describe('Conexões', () => {
         snapshots: [{ followers: 7965, following: 302, post_count: 9, captured_at: '2026-10-15T10:00:00Z' }],
       }),
     )
-    const user = await renderPage()
+    await renderPage()
 
     const section = await screen.findByRole('region', { name: 'Minha conta' })
     const row = await within(section).findByRole('listitem')
     expect(within(row).getByText('@ogabarbosa')).toBeInTheDocument()
     expect(within(section).queryByRole('article')).not.toBeInTheDocument()
-    await user.click(within(section).getByRole('button', { name: 'Sincronizar perfil' }))
-
-    await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-1/sync-profile')).toHaveLength(1))
-    expect(callsTo('POST', '/v1/accounts/a-1/sync')).toHaveLength(0)
-    expect(within(section).getByRole('button', { name: 'Trocar @' })).toBeInTheDocument()
-  })
-
-  it('"Coletar histórico completo" da Minha conta chama a rota ingest', async () => {
-    db.account.push(account('ogabarbosa', 'own'))
-    const user = await renderPage()
-
-    const section = await screen.findByRole('region', { name: 'Minha conta' })
-    await user.click(await within(section).findByRole('button', { name: 'Ações de @ogabarbosa' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Coletar histórico completo' }))
-
-    await waitFor(() => expect(callsTo('POST', '/v1/accounts/a-1/ingest')).toHaveLength(1))
-    expect(callsTo('POST', '/v1/accounts/a-1/sync')).toHaveLength(0)
+    expect(within(section).queryByRole('button', { name: 'Sincronizar perfil' })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Trocar @' })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Ações de @ogabarbosa' })).not.toBeInTheDocument()
   })
 
   it('"Coletar histórico completo" do rival chama a rota ingest', async () => {
@@ -436,7 +419,7 @@ describe('Conexões', () => {
     await waitFor(() => expect(screen.queryByText('@dra.julianasmile')).not.toBeInTheDocument())
   })
 
-  it('conta own not_found mostra o alerta e o botão Trocar @', async () => {
+  it('conta own not_found mostra o alerta, sem Trocar @', async () => {
     db.account.push(
       account('clinicasorriso', 'own', {
         status: 'not_found',
@@ -461,83 +444,7 @@ describe('Conexões', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Não encontramos @clinicasorriso ou a conta é privada')
-    expect(within(alert).getByRole('button', { name: 'Trocar @' })).toBeInTheDocument()
-  })
-
-  it('Trocar @ remove a própria e adiciona a nova; se a nova falhar, fica no formulário de Conexões', async () => {
-    db.account.push(account('clinicasorriso', 'own', { posts: [{ count: 50 }] }))
-    const user = await renderPage()
-    const meCalls = () => callsTo('GET', '/v1/me').length
-    await screen.findByText('@clinicasorriso')
-    const meBefore = meCalls()
-
-    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
-    expect(dialog).toHaveTextContent('Os posts de @clinicasorriso serão apagados')
-    failOwnAdd = true
-    await user.type(within(dialog).getByLabelText('Novo @'), '@clinica.nova')
-    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
-
-    await waitFor(() => expect(callsTo('DELETE', '/v1/accounts/a-1')).toHaveLength(1))
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: '@clinica.nova', kind: 'own', creatorId: 'p-1' })
-    // Sem conta: o formulário do onboarding, com o erro, sem ir para o onboarding.
-    expect(await screen.findByLabelText('@ do seu Instagram')).toBeInTheDocument()
-    expect(screen.getByText(/Não deu para adicionar @clinica\.nova/)).toBeInTheDocument()
-    expect(nav.replace).not.toHaveBeenCalled()
-    expect(meCalls()).toBe(meBefore)
-  })
-
-  it('Trocar @ com sucesso remove, adiciona e só então recarrega o /v1/me', async () => {
-    db.account.push(account('clinicasorriso', 'own', { posts: [{ count: 50 }] }))
-    const user = await renderPage()
-    await screen.findByText('@clinicasorriso')
-    const meBefore = callsTo('GET', '/v1/me').length
-
-    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
-    await user.type(within(dialog).getByLabelText('Novo @'), '@clinica.nova')
-    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
-
-    expect(await screen.findByText('@clinica.nova')).toBeInTheDocument()
-    expect(callsTo('DELETE', '/v1/accounts/a-1')).toHaveLength(1)
-    expect(bodyOf(callsTo('POST', '/v1/accounts')[0]!)).toEqual({ input: '@clinica.nova', kind: 'own', creatorId: 'p-1' })
-    const order = fetchMock.mock.calls.map(([u, i]) => `${i?.method ?? 'GET'} ${new URL(String(u)).pathname}`)
-    const del = order.indexOf('DELETE /v1/accounts/a-1')
-    const post = order.indexOf('POST /v1/accounts')
-    expect(del).toBeLessThan(post)
-    await waitFor(() => expect(callsTo('GET', '/v1/me').length).toBeGreaterThan(meBefore))
-    expect(order.lastIndexOf('GET /v1/me')).toBeGreaterThan(post)
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  })
-
-  it('Trocar @ para um @ que já é rival não apaga nada', async () => {
-    db.account.push(account('clinicasorriso', 'own'))
-    db.account.push(account('dra.julianasmile', 'rival'))
-    const user = await renderPage()
-    await screen.findByText('@dra.julianasmile')
-
-    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
-    await user.type(within(dialog).getByLabelText('Novo @'), 'instagram.com/Dra.JulianaSmile')
-    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
-
-    expect(await within(dialog).findByText('Essa conta já está em Perfis de inspiração')).toBeInTheDocument()
-    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'DELETE')).toHaveLength(0)
-    expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
-  })
-
-  it('Trocar @ para o mesmo @ não faz nada', async () => {
-    db.account.push(account('clinicasorriso', 'own'))
-    const user = await renderPage()
-    await screen.findByText('@clinicasorriso')
-
-    await user.click(screen.getByRole('button', { name: 'Trocar @' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Trocar @clinicasorriso?' })
-    await user.type(within(dialog).getByLabelText('Novo @'), '@ClinicaSorriso')
-    await user.click(within(dialog).getByRole('button', { name: 'Trocar @' }))
-
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
-    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === 'DELETE' || i?.method === 'POST')).toHaveLength(0)
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('sem conta própria mostra o formulário do onboarding', async () => {
@@ -607,6 +514,16 @@ describe('Conexões', () => {
     await screen.findByText('Adicione perfis de inspiração para comparar e achar ideias')
     expect(screen.queryByText(/subreddit/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Subreddits' })).not.toBeInTheDocument()
+  })
+
+  it('I — cada linha do histórico abre o detalhe da coleta; cancelada aparece como "Cancelada"', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.job.push(job({ status: 'canceled', account: { handle: 'clinicasorriso' } }))
+    await renderPage()
+    const region = await screen.findByRole('region', { name: /Histórico de coletas/ })
+    const link = await within(region).findByRole('link', { name: 'Atualização' })
+    expect(link).toHaveAttribute('href', `/conexoes/coletas/${db.job[0]!.id}`)
+    expect(within(region).getByText('Cancelada')).toBeInTheDocument()
   })
 
   it('histórico mostra origem "Automático" para automation', async () => {

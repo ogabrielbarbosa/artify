@@ -18,7 +18,7 @@ import {
   syncProfileTool,
 } from './tools/accounts.js'
 import { listCreatorsTool, linkAccountToCreatorTool } from './tools/creators.js'
-import { getJobTool } from './tools/jobs.js'
+import { cancelJobTool, getJobTool } from './tools/jobs.js'
 import {
   adaptPipelineCardTool,
   createPipelineCardsTool,
@@ -115,6 +115,8 @@ export const TOOLS: ToolDef<any, any>[] = [
   // A — ciclo de aprendizado
   getPipelineResultsTool,
   getJobTool,
+  // I — coletas
+  cancelJobTool,
   addAccountTool,
   removeAccountTool,
   syncAccountTool,

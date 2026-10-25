@@ -9,7 +9,7 @@ import { saoPauloDate } from '../research/dates.js'
 import { planResearch } from '../research/plan.js'
 import { saveResearchRun } from '../research/store.js'
 import type { ResearchSource } from '../research/types.js'
-import { failJob, finishJob, markJobRunning } from '../store/jobs.js'
+import { failJob, finishJob, isCanceled, markJobRunning } from '../store/jobs.js'
 
 export type ResearchJobData = { companyId: string; jobId: string } & JobOrigin
 
@@ -22,6 +22,9 @@ const EMPTY_EVALUATION: ResearchEvaluation = { ideas: [], also_noted: [], skippe
  * lançar (não adianta tentar de novo); erro do Gemini e `all_sources_failed` lançam.
  */
 export async function researchDay(deps: JobDeps, data: ResearchJobData): Promise<void> {
+  // I — cancelado entre as etapas: não grava `research_run` (o que já existir fica como está).
+  const canceled = () => isCanceled(deps.sql, data.jobId)
+  if (await canceled()) return
   await markJobRunning(deps.sql, data.jobId)
   const today = saoPauloDate(deps.now())
 
@@ -32,12 +35,15 @@ export async function researchDay(deps: JobDeps, data: ResearchJobData): Promise
   }
 
   const plan = await planResearch(deps.ai, ctx, today)
+  if (await canceled()) return
   const { items, stats } = await collectSources(deps, plan, today)
+  if (await canceled()) return
   if ((Object.keys(stats) as ResearchSource[]).every((s) => stats[s].error !== undefined)) {
     throw new Error('all_sources_failed')
   }
 
   const evaluation = items.length > 0 ? await evaluateResearch(deps.ai, ctx, items) : EMPTY_EVALUATION
+  if (await canceled()) return
   await saveResearchRun(deps.sql, {
     companyId: data.companyId,
     jobId: data.jobId,

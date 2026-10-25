@@ -11,7 +11,7 @@ import {
 import { COMMENTS_RECENT_MEDIA_LIMIT, COMMENTS_WINDOW_DAYS } from '../config.js'
 import { getConnectionToken, reportConnectionFailure } from '../connections/store.js'
 import type { JobDeps } from '../deps.js'
-import { failJob, finishJob, markJobRunning } from '../store/jobs.js'
+import { failJob, finishJob, isCanceled, markJobRunning } from '../store/jobs.js'
 
 export type CollectCommentsData = { jobId: string; companyId: string; accountId: string }
 
@@ -28,6 +28,7 @@ const FRESH_MS = DAY
 export async function collectComments(deps: JobDeps, data: CollectCommentsData): Promise<void> {
   const { sql } = deps
   const { jobId, companyId, accountId } = data
+  if (await isCanceled(sql, jobId)) return
   if (!deps.connections?.instagram) return failJob(sql, jobId, 'not_configured')
   const token = await getConnectionToken(sql, accountId, 'instagram')
   if (!token) return failJob(sql, jobId, 'not_connected')
@@ -46,7 +47,7 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
     const medias = (await ig.listRecentMedia(token.externalUserId, COMMENTS_RECENT_MEDIA_LIMIT)).filter(
       (m) => m.timestamp.getTime() >= since,
     )
-    await sql`update public.job set total = ${medias.length}, progress = 0 where id = ${jobId}`
+    await sql`update public.job set total = ${medias.length}, progress = 0 where id = ${jobId} and status <> 'canceled'`
     await linkOrphanComments(sql, accountId)
     const state = await mediaState(sql, accountId)
     const posts = await postIdsByShortcode(sql, accountId, medias.map((m) => m.shortcode))
@@ -56,6 +57,8 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
     let denied: OfficialApiError | null = null
 
     for (const m of medias) {
+      // I — cancelado: o que já foi lido fica; não agrupa nem fecha (o job já está `canceled`).
+      if (await isCanceled(sql, jobId)) return
       const prev = state.get(m.id)
       const fresh =
         prev && prev.commentsCount === m.commentsCount && now.getTime() - prev.collectedAt.getTime() < FRESH_MS
@@ -67,7 +70,7 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
           read++
         }
       } else read++
-      await sql`update public.job set progress = progress + 1 where id = ${jobId}`
+      await sql`update public.job set progress = progress + 1 where id = ${jobId} and status <> 'canceled'`
     }
     // Todas as mídias recusadas por permissão: o escopo de comentários saiu da conexão.
     if (denied && read === 0) throw denied
@@ -80,6 +83,8 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
     throw err
   }
 
+  // I — cancelado durante a última mídia: não chama o Gemini para agrupar.
+  if (await isCanceled(sql, jobId)) return
   await clusterComments(deps, companyId)
   await finishJob(sql, jobId)
 }

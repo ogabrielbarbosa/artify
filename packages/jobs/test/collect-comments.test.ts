@@ -3,6 +3,7 @@ import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { OfficialApiError, type IgComment, type IgMedia } from '@repo/integrations'
 import { COMMENTS_SCOPE } from '../src/config.js'
 import { enqueueCollectComments } from '../src/enqueue.js'
+import { cancelJob } from '../src/cancel.js'
 import { collectComments } from '../src/handlers/collect-comments.js'
 import { callsTo, fakeConnections, fakeInstagramOfficial, useTestKeys } from './fakes-official.js'
 import { endTestSql, FIXED_NOW, fakeAI, fakeDeps, testSql } from './fakes.js'
@@ -153,6 +154,24 @@ describe('collectComments', () => {
     expect(job.status).toBe('succeeded')
     expect(job.progress).toBe(2)
     expect(job.total).toBe(2)
+  })
+
+  it('cancelado durante a última mídia: não agrupa nem fecha (I)', async () => {
+    const m1 = media()
+    let s!: Awaited<ReturnType<typeof setup>>
+    s = await setup({
+      medias: [m1],
+      comments: async () => {
+        await cancelJob(testSql(), { jobId: s.jobId, canceledBy: s.u.userId })
+        return [comment('Como conecta no WhatsApp?')]
+      },
+    })
+    const prompts: string[] = []
+    const deps = fakeDeps({ connections: s.conns.deps, ai: groupingAI(prompts) })
+    await collectComments(deps, { jobId: s.jobId, companyId: s.u.companyId, accountId: s.accountId })
+    expect(prompts).toEqual([])
+    expect(await questionsOf(s.u.companyId)).toHaveLength(0)
+    expect((await getJob(s.jobId)).status).toBe('canceled')
   })
 
   it('segunda rodada: incremental pelo comments_count e não duplica', async () => {

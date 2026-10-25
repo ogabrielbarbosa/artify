@@ -6,7 +6,7 @@ const f = seedFixture('e2e')
 
 test.use({ storageState: storageStateFor('creator') })
 
-test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sincronizar perfil" põe o sync_profile na fila', async ({ page }) => {
+test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e o cartão só tem Conectar', async ({ page }) => {
   await page.goto('/conexoes')
   await expect(page.getByRole('heading', { name: 'Conexões', level: 1 })).toBeVisible()
 
@@ -15,12 +15,13 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sinc
   const linkedin = section.getByRole('list', { name: 'Minha conta no LinkedIn' })
   await expect(instagram.getByRole('button', { name: `@${f.own}`, exact: true })).toBeVisible()
   await expect(linkedin.getByRole('button', { name: `in/${f.ownLinkedin}`, exact: true })).toBeVisible()
-  // A linha é só o resumo: o perfil do LinkedIn não fica aberto. F: sem conexão oficial, as duas contas
-  // ficam em modo limitado e cada cartão oferece a conexão.
+  // A linha é só o resumo: o perfil do LinkedIn não fica aberto. Sem conexão oficial, cada cartão
+  // oferece só a conexão: nada de Sincronizar, Trocar @ ou Coletar histórico (as rotinas das 4h atualizam).
   await expect(section.getByRole('link', { name: /Abrir no LinkedIn/ })).toHaveCount(0)
-  await expect(section.getByRole('region', { name: 'Instagram' }).getByText('Limitado')).toBeVisible()
+  await expect(section.getByRole('region', { name: 'Instagram' }).getByText('Desconectado')).toBeVisible()
   await expect(section.getByRole('button', { name: 'Conectar com Instagram' })).toBeVisible()
   await expect(section.getByRole('button', { name: 'Conectar LinkedIn' })).toBeVisible()
+  await expect(section.getByRole('button', { name: /Sincronizar perfil|Trocar @|Trocar perfil|Reconectar/ })).toHaveCount(0)
 
   // Clicar no nome do Instagram abre o drawer com o perfil completo.
   await instagram.getByRole('button', { name: `@${f.own}`, exact: true }).click()
@@ -46,16 +47,6 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e "Sinc
   await linkedin.getByRole('button', { name: `in/${f.ownLinkedin}`, exact: true }).click()
   await expect(page.getByRole('dialog', { name: `in/${f.ownLinkedin}` }).getByRole('link', { name: /Abrir no LinkedIn/ })).toBeVisible()
   await page.keyboard.press('Escape')
-
-  await instagram.getByRole('button', { name: 'Sincronizar perfil' }).click()
-
-  // Sem workers o job fica na fila: a aba Coletas mostra o sync_profile da conta.
-  await page.getByRole('navigation', { name: 'Conexões' }).getByRole('link', { name: 'Coletas' }).click()
-  await expect(page).toHaveURL('/conexoes/coletas')
-  const history = page.getByRole('region', { name: /Histórico de coletas/ })
-  const row = history.getByRole('row').filter({ hasText: 'Atualização do perfil' })
-  await expect(row).toContainText(`@${f.own}`)
-  await expect(row).toContainText('Na fila')
 })
 
 test('Conexões: cada perfil de inspiração acompanhado é um cartão por pessoa, com "+ LinkedIn" para a rede que falta', async ({ page }) => {

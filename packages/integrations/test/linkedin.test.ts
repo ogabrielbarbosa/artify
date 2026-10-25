@@ -87,6 +87,10 @@ describe('normalizeLiProfile', () => {
 })
 
 describe('normalizeLiPost', () => {
+  it('I — guarda o item do actor em raw', () => {
+    expect(normalizeLiPost(posts[0])!.raw).toBe(posts[0])
+  })
+
   it('formato de cada post', () => {
     const [text, image, doc, video] = posts.map((p) => normalizeLiPost(p)!) as [Post, Post, Post, Post, Post]
     expect(text.format).toBe('text')

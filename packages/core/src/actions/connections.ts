@@ -2,7 +2,7 @@ import { and, count, eq, ne } from 'drizzle-orm'
 import { schema, withUser, type Platform } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { detectProfile } from '../normalize.js'
-import { addAccount } from './accounts.js'
+import { addAccount, removeAccount } from './accounts.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 
 /**
@@ -14,7 +14,7 @@ export type ConnectionIdentityInput = { platform: Platform; username: string | n
 async function ownAccountOf(deps: ActionDeps, ctx: RequestContext, platform: Platform) {
   return withUser(deps.sql, ctx.userId, async (tx) => {
     const [row] = await tx
-      .select({ id: schema.account.id, handle: schema.account.handle })
+      .select({ id: schema.account.id, handle: schema.account.handle, creatorId: schema.account.creatorId })
       .from(schema.account)
       .where(
         and(
@@ -27,8 +27,8 @@ async function ownAccountOf(deps: ActionDeps, ctx: RequestContext, platform: Pla
   })
 }
 
-/** Perfil do LinkedIn já cadastrado na company como inspiração (rival ou referência)? */
-async function inspirationHas(deps: ActionDeps, ctx: RequestContext, handle: string): Promise<boolean> {
+/** Perfil da rede já cadastrado na company como inspiração (rival ou referência)? */
+async function inspirationHas(deps: ActionDeps, ctx: RequestContext, platform: Platform, handle: string): Promise<boolean> {
   return withUser(deps.sql, ctx.userId, async (tx) => {
     const [row] = await tx
       .select({ id: schema.account.id })
@@ -36,7 +36,7 @@ async function inspirationHas(deps: ActionDeps, ctx: RequestContext, handle: str
       .where(
         and(
           eq(schema.account.companyId, ctx.companyId),
-          eq(schema.account.platform, 'linkedin'),
+          eq(schema.account.platform, platform),
           eq(schema.account.handle, handle),
           ne(schema.account.kind, 'own'),
         ),
@@ -59,7 +59,8 @@ export async function prepareConnection(
   platform: Platform,
   opts: { profileUrl?: string } = {},
 ): Promise<{ ownAccount: { id: string; handle: string } | null; handle: string | null }> {
-  const ownAccount = await ownAccountOf(deps, ctx, platform)
+  const found = await ownAccountOf(deps, ctx, platform)
+  const ownAccount = found ? { id: found.id, handle: found.handle } : null
   if (platform !== 'linkedin') return { ownAccount, handle: null }
   const raw = opts.profileUrl?.trim()
   if (!raw) {
@@ -71,10 +72,10 @@ export async function prepareConnection(
     throw new ActionError('invalid_handle', 'cole o link do seu perfil (linkedin.com/in/seu-nome)')
   }
   if (ownAccount && ownAccount.handle.toLowerCase() !== detected.handle) {
-    throw new ActionError('own_exists', `seu LinkedIn aqui é in/${ownAccount.handle}; use Trocar perfil em Conexões → Minhas redes`)
+    throw new ActionError('own_exists', `seu LinkedIn aqui é in/${ownAccount.handle}; conecte com esse perfil`)
   }
   // O `addAccount own` do complete falharia com account_exists depois do OAuth: avisa antes.
-  if (!ownAccount && (await inspirationHas(deps, ctx, detected.handle))) {
+  if (!ownAccount && (await inspirationHas(deps, ctx, 'linkedin', detected.handle))) {
     throw new ActionError('account_exists', 'Esse perfil já está em Inspiração; remova de lá antes de conectar como seu')
   }
   return { ownAccount, handle: detected.handle }
@@ -82,8 +83,10 @@ export async function prepareConnection(
 
 /**
  * O `resolveAccount` do `completeConnection`: liga a conexão à conta própria da
- * rede. Instagram: mesmo @ (sem caixa) → ela; outro @ → `account_mismatch`;
- * sem conta própria → cadastra a conta pelo @ (ingestão de sempre). LinkedIn: a
+ * rede. Instagram: mesmo @ (sem caixa) → ela; outro @ → troca a conta própria
+ * (o OAuth prova que a pessoa tem acesso ao novo @: a antiga sai com os posts e
+ * a nova nasce na mesma pessoa); sem conta própria → cadastra a conta pelo @
+ * (ingestão de sempre). LinkedIn: a
  * conta própria, ou (F) cria pelo handle que veio no state.
  */
 export async function linkOwnAccountForConnection(
@@ -106,16 +109,16 @@ export async function linkOwnAccountForConnection(
   }
   const username = (identity.username ?? '').toLowerCase()
   if (!username) throw new ActionError('invalid_handle', 'a rede não devolveu o @ da conta')
-  if (own) {
-    if (own.handle.toLowerCase() === username) return { accountId: own.id }
-    throw new ActionError(
-      'account_mismatch',
-      `Sua conta própria no Instagram é @${own.handle} e você entrou como @${username}. Entre com @${own.handle} ou use Trocar @ em Conexões → Minhas redes`,
-    )
+  if (own?.handle.toLowerCase() === username) return { accountId: own.id }
+  // O `addAccount own` falharia com account_exists depois de já ter apagado a conta antiga.
+  if (await inspirationHas(deps, ctx, 'instagram', username)) {
+    throw new ActionError('account_exists', `@${username} já está em Inspiração; remova de lá antes de conectar como seu`)
   }
+  if (own) await removeAccount(deps, ctx, own.id)
   const { account } = await addAccount(deps, ctx, {
     input: `@${username}`,
     kind: 'own',
+    ...(own?.creatorId ? { creatorId: own.creatorId } : {}),
     ...(identity.displayName ? { displayName: identity.displayName } : {}),
   })
   return { accountId: account.id }

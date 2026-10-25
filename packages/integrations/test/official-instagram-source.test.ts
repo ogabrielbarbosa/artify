@@ -44,6 +44,12 @@ describe('listMedia', () => {
 })
 
 describe('igMediaToPost', () => {
+  it('I — guarda a mídia lida em raw', async () => {
+    const f = fakeFetch([['GET', { json: officialFixture('ig-media-page-1') }]])
+    const [reel] = await client(f).listMedia(IG_USER, { limit: 1 })
+    expect(igMediaToPost(reel!, 'gabarbosa')!.raw).toBe(reel)
+  })
+
   it('reel: shortcode, curtidas, comentários, vídeo e o media id', async () => {
     const f = fakeFetch([['GET', { json: officialFixture('ig-media-page-1') }]])
     const [reel] = await client(f).listMedia(IG_USER, { limit: 1 })

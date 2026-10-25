@@ -21,6 +21,7 @@ import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from '.
 import { audienceRoutes } from './routes/audience.js'
 import { carouselRoutes } from './routes/carousel.js'
 import { carouselEditorRoutes } from './routes/carousel-editor.js'
+import { jobRoutes } from './routes/jobs.js'
 
 /**
  * `ai` só existe com o Gemini configurado (sem ele a busca responde
@@ -101,6 +102,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // E — comentários e carrossel
   app.route('/v1', audienceRoutes(actions))
   app.route('/v1', carouselRoutes(actions))
+  // I — coletas
+  app.route('/v1', jobRoutes(actions))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

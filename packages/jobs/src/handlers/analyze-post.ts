@@ -3,7 +3,7 @@ import { createServiceDb, schema } from '@repo/db'
 import { analyzeReel, analyzeSlides, analyzeText } from '../analysis/analyze.js'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { DownloadError } from '../media.js'
-import { incrementProgress } from '../store/jobs.js'
+import { incrementProgress, isCanceled } from '../store/jobs.js'
 
 type PostAnalysisRow = typeof schema.postAnalysis.$inferInsert
 type AnalysisFields = Omit<PostAnalysisRow, 'id' | 'companyId' | 'postId' | 'model' | 'embedding' | 'createdAt'>
@@ -69,6 +69,8 @@ const embeddingText = (summary: string | null, hook: string | null | undefined) 
  * (reanálise), é substituída.
  */
 export async function analyzePost(deps: JobDeps, data: AnalyzePostData): Promise<void> {
+  // I — coleta cancelada: o post fica `pending` (reanalisável), sem gastar IA.
+  if (data.jobId && (await isCanceled(deps.sql, data.jobId))) return
   const db = createServiceDb(deps.sql)
   const [post] = await db
     .select({

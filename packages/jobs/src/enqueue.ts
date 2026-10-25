@@ -12,6 +12,7 @@ import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 import { disconnectConnection } from './connections/store.js'
 import { cancelPublish, requestPublish, schedulePublish } from './publishing/transitions.js'
+import { cancelJob } from './cancel.js'
 
 export type EnqueueDeps = Pick<JobDeps, 'sql' | 'enqueue'>
 
@@ -245,5 +246,7 @@ export function createJobsPort(deps: EnqueueDeps) {
     // E — comentários e carrossel
     enqueueCollectComments: (a: Parameters<typeof enqueueCollectComments>[1]) => enqueueCollectComments(deps, a),
     enqueueRenderCarousel: (a: Parameters<typeof enqueueRenderCarousel>[1]) => enqueueRenderCarousel(deps, a),
+    // I — coletas
+    cancelJob: (a: { jobId: string; canceledBy: string | null }) => cancelJob(deps.sql, a),
   }
 }

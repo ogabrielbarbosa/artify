@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import { createGetJobTool, MAX_JOB_WAIT_MS, runTool } from '../../src/mcp/index.js'
+import type { JobsPort } from '../../src/index.js'
 import { account, makeCaller, type U } from './helpers.js'
 
 let sql: Sql
@@ -136,5 +137,64 @@ describe('get_job', () => {
     const id = await job(a.companyId, 'running')
     expect((await call('get_job', { job_id: id, wait_seconds: 61 }, a))._meta?.code).toBe('invalid_body')
     expect((await call('get_job', { job_id: id, wait_seconds: -1 }, a))._meta?.code).toBe('invalid_body')
+  })
+})
+
+// I — coletas
+describe('get_job com job cancelado', () => {
+  it('wait_seconds não espera e o texto diz cancelado', async () => {
+    const id = await job(a.companyId, 'canceled', { progress: 2, total: 5 })
+    const t0 = Date.now()
+    const res = await call('get_job', { job_id: id, wait_seconds: 30 }, a)
+    expect(Date.now() - t0).toBeLessThan(1000)
+    expect(res.structuredContent).toMatchObject({ status: 'canceled', progress: 2, total: 5 })
+    expect(res.content[0].text).toBe('Job sync_account cancelado (2/5).')
+  })
+})
+
+describe('cancel_job', () => {
+  const portCalls: { jobId: string; canceledBy: string | null }[] = []
+  // Port fake com o mesmo efeito do real na linha de `job` (o pg-boss fica de fora).
+  const jobs = new Proxy({} as JobsPort, {
+    get: (_t, method) =>
+      method === 'cancelJob'
+        ? async (a: { jobId: string; canceledBy: string | null }) => {
+            portCalls.push(a)
+            const [r] = await adminSql<{ id: string | null }[]>`select id from public.cancel_job(${a.jobId}, ${a.canceledBy})`
+            return { canceled: Boolean(r?.id) }
+          }
+        : () => Promise.reject(new Error('não enfileira')),
+  })
+  const cancel = (id: string, u: U) => makeCaller(sql, jobs)('cancel_job', { job_id: id }, u)
+
+  it('cancela job running com quem cancelou', async () => {
+    const id = await job(a.companyId, 'running', { progress: 1, total: 3 })
+    const res = await cancel(id, a)
+    expect(res.isError).toBeUndefined()
+    expect(res.structuredContent).toEqual({ id, status: 'canceled' })
+    expect(res.content[0].text).toContain('Coleta cancelada')
+    expect(portCalls.at(-1)).toEqual({ jobId: id, canceledBy: a.userId })
+    const [row] = await adminSql<{ status: string }[]>`select status from public.job where id = ${id}`
+    expect(row!.status).toBe('canceled')
+  })
+
+  it('job de outra company ou id inválido → not_found', async () => {
+    const foreign = await job(b.companyId, 'running')
+    expect((await cancel(foreign, a))._meta?.code).toBe('not_found')
+    expect((await cancel('abc', a))._meta?.code).toBe('not_found')
+  })
+
+  it('job já terminado → not_cancelable', async () => {
+    const id = await job(a.companyId, 'succeeded')
+    expect((await cancel(id, a))._meta?.code).toBe('not_cancelable')
+  })
+
+  it('kind fora da lista (publish_card) → not_cancelable, sem chamar o port', async () => {
+    const [r] = await adminSql<{ id: string }[]>`
+      insert into public.job (company_id, kind, status, origin) values (${a.companyId}, 'publish_card', 'running', 'mcp')
+      returning id`
+    const before = portCalls.length
+    expect((await cancel(r!.id, a))._meta?.code).toBe('not_cancelable')
+    expect(portCalls.length).toBe(before)
   })
 })

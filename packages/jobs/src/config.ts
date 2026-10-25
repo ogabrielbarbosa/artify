@@ -132,3 +132,11 @@ export const COMMENTS_RETENTION_DAYS = 90
 export const COMMENTS_SCOPE = 'instagram_business_manage_comments'
 /** Teto de um `render_carousel` (8 slides levam ~2–4 s). */
 export const RENDER_EXPIRE_SECONDS = 300
+
+// I — coletas: itens brutos de cada coleta de posts (`job_item`).
+/** Limpeza dos itens às 3h45 (depois da `card_media_cleanup` das 3h30). */
+export const JOB_ITEM_CLEANUP_CRON = '45 3 * * *'
+/** Os itens ficam 30 dias. */
+export const JOB_ITEM_RETENTION_DAYS = 30
+/** Bruto acima disto (JSON serializado) vira `{ truncated: true, bytes }`. */
+export const JOB_ITEM_RAW_MAX_BYTES = 256 * 1024

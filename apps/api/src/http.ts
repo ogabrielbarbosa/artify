@@ -25,6 +25,7 @@ const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   not_publishable: 400,
   account_mismatch: 409,
   own_account_required: 409,
+  not_cancelable: 409,
 }
 
 /** `ActionError` vira `{ error: code, detail? }` com o status do código (`detail` é o texto para a pessoa, quando há); o resto segue para o `onError`. */
