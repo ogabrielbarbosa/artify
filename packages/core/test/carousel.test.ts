@@ -1,15 +1,11 @@
-import { DEFAULT_DESIGN } from '@repo/render/hash'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, withUser, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { renderHash } from '@repo/render/hash'
+import { DEFAULT_DESIGN, deckHash } from '@repo/render/hash'
 import {
   ActionError,
   cardRenderInfo,
-  createCarouselTemplate,
-  setDefaultCarouselTemplate,
-  updateCarouselTemplate,
   renderCarousel,
   type ActionDeps,
   type JobsPort,
@@ -119,40 +115,33 @@ describe('renderCarousel', () => {
 })
 
 describe('cardRenderInfo', () => {
-  it('render legado: stale muda com o slide, não com o padrão da company (compara com o visual gravado)', async () => {
+  it('render com design: stale muda com o slide e com o visual efetivo (marca ou card)', async () => {
     const u = await user()
     const content = { slides: slides(2), cta: 'Comenta', caption: null }
     const c = await card(u, { content })
-    const style = { background: 'branco', accent: 'azul', font: 'inter' } as const
-    const hash = renderHash({ template: { base: 'classico', style, options: {} }, slides: content.slides, cta: 'Comenta' })
+    const hash = deckHash({ design: DEFAULT_DESIGN, slides: content.slides, cta: 'Comenta' })
     await adminSql`
-      insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
-      values (${u.companyId}, ${c}, 'classico', ${adminSql.json(style)}, ${hash}, 2, ${adminSql.json([{ slide: 2, code: 'body_truncated' }])}, 'web')`
-    const info = (cc: unknown) => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc, carouselTemplateId: null }))
-    expect(await info(content)).toMatchObject({ template: 'classico', slide_count: 2, stale: false, warnings: [{ slide: 2, code: 'body_truncated' }] })
+      insert into carousel_render (company_id, card_id, template, style, design, content_hash, slide_count, warnings, origin)
+      values (${u.companyId}, ${c}, 'tweet', '{}', ${adminSql.json(DEFAULT_DESIGN)}, ${hash}, 2, ${adminSql.json([{ slide: 2, code: 'body_truncated' }])}, 'web')`
+    const info = (cc: unknown, design: unknown = null) =>
+      withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content: cc, carouselDesign: design }))
+    const ok = await info(content)
+    expect(ok).toMatchObject({ slide_count: 2, stale: false, warnings: [{ slide: 2, code: 'body_truncated' }] })
+    expect(ok).not.toHaveProperty('template')
     expect((await info({ ...content, slides: slides(2, { body: 'Outro' }) }))!.stale).toBe(true)
-    // "Meu visual" da migration (criado depois do render, nunca editado): segue atualizado.
-    const [mv] = await adminSql<{ id: string }[]>`
-      insert into carousel_template (company_id, name, base, style, is_default)
-      values (${u.companyId}, 'Meu visual', 'classico', ${adminSql.json(style)}, true) returning id`
-    expect((await info(content))!.stale).toBe(false)
-    // Editar o "Meu visual" depois do render desatualiza.
-    await updateCarouselTemplate(deps(), ctxOf(u), mv!.id, { style: { ...style, accent: 'verde' } })
+    expect((await info(content, { accent: '#00FF00' }))!.stale).toBe(true)
+    await adminSql`insert into carousel_look (company_id, design) values (${u.companyId}, ${adminSql.json({ background: '#111111' })})`
     expect((await info(content))!.stale).toBe(true)
   })
 
-  it('render legado: trocar o padrão da company depois do render desatualiza', async () => {
+  it('render de antes do formato único (sem design) é sempre desatualizado', async () => {
     const u = await user()
     const content = { slides: slides(1), cta: null, caption: null }
     const c = await card(u, { content })
-    const style = { background: 'branco', accent: 'azul', font: 'inter' } as const
-    const hash = renderHash({ template: { base: 'classico', style, options: {} }, slides: content.slides, cta: null })
+    const hash = deckHash({ design: DEFAULT_DESIGN, slides: content.slides, cta: null })
     await adminSql`insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, origin)
-      values (${u.companyId}, ${c}, 'classico', ${adminSql.json(style)}, ${hash}, 1, 'web')`
-    const info = () => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content, carouselTemplateId: null }))
-    expect((await info())!.stale).toBe(false)
-    const t = await createCarouselTemplate(deps(), ctxOf(u), { name: 'Verde', style: { background: 'branco', accent: 'verde', font: 'inter' } })
-    await setDefaultCarouselTemplate(deps(), ctxOf(u), t.id)
+      values (${u.companyId}, ${c}, 'tweet', '{}'::jsonb, ${hash}, 1, 'web')`
+    const info = () => withUser(sql, u.userId, (tx) => cardRenderInfo(tx, u.companyId, { id: c, content, carouselDesign: null }))
     expect((await info())!.stale).toBe(true)
   })
 })

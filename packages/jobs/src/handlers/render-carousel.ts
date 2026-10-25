@@ -5,7 +5,6 @@ import {
   parseDesign,
   renderContentProblem,
   type CarouselDesign,
-  type CarouselTemplate,
   type SlideWarning,
 } from '@repo/render/hash'
 import type { JobDeps } from '../deps.js'
@@ -19,8 +18,8 @@ export type RenderCarouselData = {
   cardId: string
   /** Visual efetivo ao enfileirar; ausente = job antigo na fila (carrega marca + override do card). */
   design?: CarouselDesign
-  /** Jobs antigos na fila; ignorados. */
-  template?: CarouselTemplate
+  /** Só em jobs enfileirados antes do formato único; ignorados (o visual vem de `design`). */
+  template?: string
   templateId?: string
   /** Substituir a mídia subida à mão (a pessoa confirmou). Ausente = `false`. */
   replace?: boolean
@@ -34,8 +33,8 @@ const W = 1080
 const H = 1350
 
 /**
- * Job `render_carousel` (spec E2): desenha os slides do card no template e
- * visual da company, sobe os JPEGs (e o PDF do documento) no `card-media` e,
+ * Job `render_carousel`: desenha os slides do card no formato único, no visual do
+ * payload (ou o efetivo de agora), com as fotos dos slides, sobe os JPEGs (e o PDF do documento) no `card-media` e,
  * numa transação, troca o render anterior e a mídia subida à mão. No documento
  * do LinkedIn só o PDF vira `card_media` (a regra de D não aceita imagem); os
  * JPEGs ficam em `carousel_render.slide_paths` (miniaturas). Os objetos das

@@ -42,7 +42,7 @@ describe('deckApi', () => {
   })
 
   it('saveSlide → PATCH do slide e devolve os avisos', async () => {
-    m.fetch.mockResolvedValueOnce({ slide: {}, total: 2, warnings: [{ slide: 1, code: 'body_truncated' }], fit: [] })
+    m.fetch.mockResolvedValueOnce({ slide: {}, total: 2, warnings: [{ slide: 1, code: 'body_truncated' }] })
     const r = await deckApi.saveSlide('k-1', 's_aaaaaaaa', { photoId: null })
     expect(m.fetch).toHaveBeenCalledWith('/v1/pipeline/k-1/slides/s_aaaaaaaa', { method: 'PATCH', json: { photoId: null } })
     expect(r.warnings).toEqual([{ slide: 1, code: 'body_truncated' }])

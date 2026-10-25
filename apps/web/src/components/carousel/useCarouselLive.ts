@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { CLAUDE_ACTIVE_MS, type ActivityRow, type CarouselEditorApi } from '@/lib/queries/carousel-editor'
+import { CLAUDE_ACTIVE_MS, type ActivityRow, type DeckApi } from '@/lib/queries/carousel-deck'
 
 export const cardKey = (companyId: string, cardId: string) => ['carousel-card', companyId, cardId] as const
 const TOUCH_MS = 2_000
@@ -15,7 +15,7 @@ export const isRemote = (row: ActivityRow, userId: string) => row.origin !== 'we
  * cada linha relê o card, guarda no feed e, se veio de fora, destaca o slide por 2 s.
  */
 export function useCarouselLive(
-  api: Pick<CarouselEditorApi, 'loadActivity' | 'subscribeActivity'>,
+  api: Pick<DeckApi, 'loadActivity' | 'subscribeActivity'>,
   companyId: string,
   cardId: string,
   userId: string,

@@ -8,9 +8,8 @@ import { invalidBody, readBody } from '../http.js'
 const RenderBody = z.object({ replace: z.boolean().optional() })
 
 /**
- * E — carrossel desenhado: gerar as imagens do card no template dele. Montado em
- * `/v1`. (H: o visual e a prévia JPEG saíram; o visual é o template, e a prévia
- * roda no navegador.)
+ * Carrossel desenhado: gerar as imagens do card no visual efetivo dele (marca + card).
+ * Montado em `/v1`. A prévia roda no navegador.
  */
 export function carouselRoutes(deps: ActionDeps) {
   return new Hono<AppEnv>().post('/pipeline/:id/render', async (c) => {

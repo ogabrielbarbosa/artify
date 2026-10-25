@@ -12,8 +12,8 @@ apagar e visualizar tudo) e o **servidor MCP** conectado ao próprio
 ChatGPT/Claude (as mesmas ações em conversa, e é lá que ideias e roteiros são
 gerados). Não há chat no app. O backend coleta, analisa (Gemini), guarda e
 publica pela API oficial nas contas conectadas; não gera vídeo nem imagem com IA;
-slides por template (os slides de carrossel e documento saem de um layout fixo
-com a marca da pessoa, em `packages/render`).
+slides num formato fixo (os slides de carrossel e documento saem do formato
+único, o Tweet, com a marca e o visual da pessoa, em `packages/render`).
 
 O Gabriel vende mentoria/implementação por cima do SaaS, por isso existe o
 **superadmin** que entra em qualquer company.
@@ -66,7 +66,7 @@ Superpowers, abaixo.
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
 | `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
-| `packages/render/` | Slides do carrossel por template (satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), fontes e Twemoji embutidos; puro, sem banco. Entradas `@repo/render/browser` (prévia do editor, o mesmo desenho do worker) e `@repo/render/fit` (aviso de corte, sem satori). O `core` importa só `@repo/render/hash` e `@repo/render/fit`; o web, `hash` e `browser` (por `import()` dinâmico) |
+| `packages/render/` | Slides do carrossel no formato único (árvore de layout por slide → satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), 10 fontes e Twemoji embutidos; puro, sem banco. Entradas `@repo/render/hash` (tipos, `CarouselDesign`, `deckHash`/`deckStale`, limites), `@repo/render/fit` (avisos de corte e do método, sem satori), `@repo/render/layout` (a medida no navegador, sem satori: o editor em DOM) e `@repo/render/browser` (o satori no navegador, só o "Ver como vai sair"). O `core` importa só `hash` e `fit`; o web, `hash`, `layout` (no Web Worker) e `browser` (por `import()` dinâmico) |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
 
@@ -196,40 +196,53 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   `update_audience_question` e no painel da aba Pesquisa do dia. LinkedIn
   fora (sem API de comentários).
 - **Carrossel desenhado:** `render_carousel` (tool, `POST
-  /v1/pipeline/:id/render`, botão "Gerar imagens" na aba Imagens do editor) renderiza os slides do card
-  no template dele (`carousel_template`, ver editor abaixo) e grava os JPEGs (e o PDF do documento
-  do LinkedIn) em `card_media`, substituindo os anteriores. No documento só o
-  PDF vira `card_media` (a regra de publicação do LinkedIn não aceita imagem);
-  as miniaturas vêm de `carousel_render.slide_paths`. Texto que não cabe
-  desce a escada de tamanhos e, no fim, corta com aviso. Nunca IA de imagem.
-- **Editor de carrossel** (`/carrosseis`, spec
-  `docs/superpowers/specs/2026-10-23-h-editor-de-carrossel-design.md`): lista
-  carrosséis (Instagram) e documentos (LinkedIn) e edita slide a slide com
-  prévia no navegador (`@repo/render/browser`: satori + harfbuzz em WASM, com o
-  `fs`/`harfbuzzjs` apelidados no `next.config.ts`, as TTF e o `hb.wasm` copiados
-  para `public/render/` pelo `scripts/copy-render-assets.mjs` e o Twemoji do
-  jsDelivr). Os slides têm `id` (`s_` + 8) e são editados um a um
-  (`set_carousel_slide`, `remove_carousel_slide`,
-  `PATCH /v1/pipeline/:id/slides/:slideId`), sem `expectedUpdatedAt`; o painel do
-  card na pipeline só mostra os slides. Cada edição grava `card_activity`
-  (Realtime, 30 dias): o editor aberto relê o card e mostra o Claude escrevendo.
-  Templates em `carousel_template` (sistema: Clássico e Tweet, só leitura; da
-  company: criados e editados só no app, em `/carrosseis/templates`, um padrão);
-  o card guarda `carousel_template_id` (nulo = padrão → Clássico). O "Visual do
-  carrossel" saiu de Configurações e `carousel_style` não é mais escrito (virou o
-  template "Meu visual"). Tools: `get_carousel_kit` (com o `editor_url`),
-  `set_carousel_slide`, `remove_carousel_slide`, `apply_carousel_template`;
-  `render_carousel` aceita o nome do template; gerar com outro template grava esse
-  template no card. Os apelidos `classico`/`tweet` são a **base**, não o template do
-  sistema: ficam com o template atual do card, o padrão da company ou o único da
-  company com aquela base, e só então o do sistema. O apelido não liga para caixa nem
-  acento ("Tweet", "CLÁSSICO"); no empate de nome, o template da company vence o do sistema. "Desatualizadas" (`renderStale` em `@repo/render/hash`, igual no core e no
-  web): render com `template_id` compara com aquele template e fica desatualizado se
-  o card mudar de template; render legado (sem `template_id`) compara com o
-  `template` + `style` gravados nele e fica desatualizado se o template que o card
-  usa foi editado ou virou padrão depois do render (`updated_at` além do `created_at`
-  do template e do render; o "Meu visual" da migration, sem edição, não desatualiza). `WEB_PUBLIC_URL` (api e MCP) monta o
-  `editor_url`.
+  /v1/pipeline/:id/render` → `{ jobId, slideCount }`, "Gerar imagens" no editor) desenha os slides
+  do card no **formato único** (Tweet: foto, nome, @, verificado, título e texto) com o visual efetivo
+  gravado no payload do job, e grava os JPEGs (e o PDF do documento do LinkedIn) em `card_media`,
+  substituindo os anteriores. No documento só o PDF vira `card_media` (a regra de publicação do
+  LinkedIn não aceita imagem); as miniaturas vêm de `carousel_render.slide_paths`. O worker baixa as
+  fotos dos slides do bucket `carousel-photos` (service role; a que falhar sai com o aviso
+  `photo_missing`) e grava `carousel_render.design` e `content_hash = deckHash({ design, slides
+  (title, body, photo_id), cta })`; job antigo sem `design` usa o efetivo atual. As colunas legadas
+  `carousel_render.template`/`style`/`template_id` (NOT NULL) recebem valores fixos. Texto que não cabe
+  desce a escada de 8 degraus e, no fim, corta com aviso (`*_truncated` com `overflow_chars`). Nunca IA de imagem.
+- **Visual do carrossel (`CarouselDesign`, spec
+  `docs/superpowers/specs/2026-10-24-i-carrossel-formato-unico-design.md`):** cores livres
+  (`background`, `text`, `muted`, `accent`, `photo_text`, `overlay`), fontes (`FONTS`: 10, OFL, título e
+  texto separados), tamanhos, entrelinha, alinhamento, posição e chaves de layout (`show_header`,
+  `show_verified`, `show_counter`, `cover_hint`). Camadas: padrão do sistema ← visual da marca
+  (`carousel_look`, um por company) ← override do card (`pipeline_card.carousel_design`, só as chaves
+  que diferem). `parseDesign`/`mergeDesign`/`diffDesign` em `@repo/render/hash`; destaque com
+  `**trecho**`. "Desatualizadas" = `deckStale` (igual no core e no web): hash diferente ou render sem
+  `design` (de antes do formato único). **Fotos:** biblioteca `carousel_photo` por company (só as com
+  `ready`), bucket privado `carousel-photos` (5 MB, JPEG), upload só no app por URL assinada
+  (`POST /v1/carousel-photos` → PUT → `…/:id/complete`; `DELETE /v1/carousel-photos/:id`); o slide
+  guarda `photo_id`. Os templates (`carousel_template`, `carousel_style`, `carousel_template_id`)
+  ficam no banco sem leitura nem escrita (a tabela cai num ciclo seguinte); `/carrosseis/templates`
+  redireciona para `/carrosseis`.
+- **Editor de carrossel** (`/carrosseis/[id]`, `apps/web/src/components/carousel/deck/`): o slide é
+  desenhado em **DOM** a partir da mesma árvore de layout do worker (`@repo/render/layout` num Web
+  Worker, `lib/render/layout.worker.ts`; fontes de `public/render/`, copiadas pelo
+  `scripts/copy-render-assets.mjs` com o `hb.wasm`); clicar no texto edita no lugar (salva com
+  debounce, blur e `pagehide`). No app a pessoa edita **texto e visual** (painel Visual: presets, cores,
+  tipografia, layout, foto do slide, "Usar como padrão da marca"; legenda e CTA na gaveta); a
+  **estrutura** (criar, tirar, reordenar slides) é só pelo MCP. "Ver como vai sair" desenha no satori
+  do navegador (`@repo/render/browser`, `import()` dinâmico). Os slides têm `id` (`s_` + 8); cada
+  escrita grava `card_activity` (Realtime, 30 dias) e o editor aberto mostra o Claude **ao vivo**:
+  digitação animada do texto novo, segue o slide que o Claude mexe, esqueleto nos slides do plano
+  (`outline_set`) com corpo vazio, selo "novo" e, se a pessoa está no mesmo campo, conflito com
+  "Ver · Usar o do Claude". API: `PATCH /v1/pipeline/:id/slides/:slideId` (`title`, `body`,
+  `photoId`), `PATCH …/carousel` (`cta`, `caption`), `PATCH …/carousel-design` (`patch`, `reset`,
+  `promote`), `PUT /v1/carousel-look`; `carousel-from` cria o card vazio do "Novo carrossel". O painel
+  do card na pipeline só mostra os slides. Tools: `get_carousel_kit` (visual da marca e do card,
+  fontes, presets, fotos, `fit_hints`, `rules` do método, `editor_url`), `set_carousel_outline` (a
+  lista de títulos: mantém, cria e tira), `set_carousel_slide` (+ `photo_id`, `after_slide_id`),
+  `remove_carousel_slide`, `reorder_carousel_slides`, `set_carousel_design` (`scope` `card` ou
+  `company`, `reset`, `promote`) e `render_carousel`. Toda escrita devolve `warnings` (corte,
+  `low_contrast` e os do método: `cover_over_10_words`, `body_over_15_words`, `over_8_slides`); avisos
+  nunca bloqueiam. O playbook `escrever_carrossel` segue o **método do Noe** (formato, 3 capas para
+  escolher, plano com `set_carousel_outline`, slide a slide, CTA "Comenta **PALAVRA**" no último
+  slide). `WEB_PUBLIC_URL` (api e MCP) monta o `editor_url`.
 
 **Fixtures do Apify** (`packages/integrations/fixtures/`) hoje são
 **sintéticas** (nomes de campo reais do actor). Para gravar reais (custa
@@ -671,15 +684,16 @@ http://127.0.0.1:55323 ou o da nuvem),
 - Gabriel confirma que o app da Meta pede `instagram_business_manage_comments`,
   reconecta a própria conta e roda "Ler comentários agora".
 
-### Pendente antes de produção (editor de carrossel, H1)
+### Pendente antes de produção (carrossel formato único, I)
 
-- Feito em 2026-10-23: `db push` da `20261025000100`, `0101` e `0300` na nuvem (backfill conferido: o
-  `carousel_style` virou o template "Meu visual", nenhum slide sem `id`); `WEB_PUBLIC_URL` na Vercel do MCP
-  (Production e Preview) e no `fly.toml` (**sem ela o MCP de produção não sobe**); deploy de web, mcp e api.
-- `pnpm --filter @repo/mcp test:bundle` (depois do `pnpm build`) confere que o pacote da função leva tudo o que
-  o MCP importa, TTF do `@repo/render/fit` incluídas (rastreio do `@vercel/nft`, como a Vercel).
-- Teste manual: abrir `/carrosseis/<id>`, pedir no Claude.ai "faz o carrossel do card X" e ver os slides
-  nascendo; depois "Gerar imagens".
+- Migration `20261026000100_carrossel_formato_unico.sql` (`supabase db push`) antes do merge em `main` e do
+  redeploy de api (Fly), mcp e web: só soma (`carousel_look`, `carousel_photo` + bucket `carousel-photos`,
+  `pipeline_card.carousel_design`, `carousel_render.design` e o backfill dos templates para o visual da marca).
+- `pnpm --filter @repo/mcp test:bundle` (depois do `pnpm build`): o pacote da função leva as fontes novas
+  (WOFF) do `@repo/render/fit` (rastreio do `@vercel/nft`, como a Vercel).
+- Teste manual: abrir `/carrosseis/<id>`, pedir no Claude.ai "escreve o carrossel do card X" e ver o plano e
+  os slides chegando ao vivo; mudar o visual; "Gerar imagens". As imagens geradas antes do formato único
+  aparecem "Desatualizadas" (gere de novo).
 
 ### Pendente antes de produção (pesquisa do dia)
 

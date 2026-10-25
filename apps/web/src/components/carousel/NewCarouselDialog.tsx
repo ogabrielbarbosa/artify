@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Button, Input, Modal, SearchInput, Segmented, useToast } from '@/components/ui'
 import type { PlatformName } from '@/lib/labels'
 import { LABELS } from '@/lib/labels'
-import type { CarouselEditorApi } from '@/lib/queries/carousel-editor'
+import type { CarouselListApi } from '@/lib/queries/carousel-list'
 
 const PLATFORMS: { value: PlatformName; label: string }[] = [
   { value: 'instagram', label: 'Instagram' },
@@ -14,7 +14,7 @@ const PLATFORMS: { value: PlatformName; label: string }[] = [
 ]
 
 /** "Novo carrossel": card vazio de carrossel (Instagram) ou documento (LinkedIn), direto no editor. */
-export function NewBlankDialog({ api, companyId, open, onOpenChange }: { api: CarouselEditorApi; companyId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function NewBlankDialog({ api, companyId, open, onOpenChange }: { api: CarouselListApi; companyId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter()
   const { toast } = useToast()
   const [platform, setPlatform] = useState<PlatformName>('instagram')
@@ -51,7 +51,7 @@ export function NewBlankDialog({ api, companyId, open, onOpenChange }: { api: Ca
 }
 
 /** "A partir de um conteúdo": escolhe um card pronto (qualquer formato) e cria o carrossel ligado a ele. */
-export function FromContentDialog({ api, companyId, open, onOpenChange }: { api: CarouselEditorApi; companyId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function FromContentDialog({ api, companyId, open, onOpenChange }: { api: CarouselListApi; companyId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter()
   const { toast } = useToast()
   const [query, setQuery] = useState('')

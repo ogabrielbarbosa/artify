@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { SYSTEM_TEMPLATE_IDS } from '@repo/render/hash'
 import {
   ActionError,
   cardEditorUrl,
@@ -73,7 +72,8 @@ describe('setCarouselSlide', () => {
     const u = await user()
     const id = await card(u)
     const end = await setCarouselSlide(deps(), ctxOf(u), { cardId: id, title: 'Três', body: 'x' })
-    expect(end).toMatchObject({ slide: { position: 3, title: 'Três', body: 'x' }, total: 3, fit: [] })
+    expect(end).toMatchObject({ slide: { position: 3, title: 'Três', body: 'x' }, total: 3, warnings: [] })
+    expect(end).not.toHaveProperty('fit')
     expect(end.slide.id).toMatch(/^s_[0-9a-z]{8}$/)
     const first = await setCarouselSlide(deps(), ctxOf(u), { cardId: id, position: 1, title: 'Zero' })
     expect(first.slide).toMatchObject({ position: 1, title: 'Zero', body: '' })
@@ -125,27 +125,24 @@ describe('setCarouselSlide', () => {
     const id = await card(u, { slides: [S('s_aaaaaaaa', 'Um'), S('s_bbbbbbbb', 'Dois'), S('s_cccccccc', 'Três')] })
     // No formato único 1200 caracteres cabem na escada de tamanhos: sem corte, só o aviso do método.
     const r = await setCarouselSlide(deps(), ctxOf(u), { cardId: id, slideId: 's_bbbbbbbb', body: 'palavra '.repeat(150).trim() })
-    expect(r.fit).toEqual([])
     expect(r.warnings).toEqual([{ slide: 2, code: 'body_over_15_words' }])
   })
 })
 
 describe('removeCarouselSlide e setCarouselMeta', () => {
-  it('remove, reordena com todos os ids e grava CTA/legenda', async () => {
+  it('remove e grava CTA/legenda', async () => {
     const u = await user()
     const id = await card(u, { slides: [S('s_aaaaaaaa', 'A'), S('s_bbbbbbbb', 'B'), S('s_cccccccc', 'C')] })
     expect(await removeCarouselSlide(deps(), ctxOf(u), { cardId: id, slideId: 's_bbbbbbbb' })).toEqual({ total: 2 })
     expect(await codeOf(removeCarouselSlide(deps(), ctxOf(u), { cardId: id, slideId: 's_bbbbbbbb' }))).toBe('not_found')
-    expect(await codeOf(setCarouselMeta(deps(), ctxOf(u), { cardId: id, order: ['s_cccccccc'] }))).toBe('invalid_args')
-    const r = await setCarouselMeta(deps(), ctxOf(u), { cardId: id, order: ['s_cccccccc', 's_aaaaaaaa'], cta: 'Comenta', caption: 'Legenda' })
+    const r = await setCarouselMeta(deps(), ctxOf(u), { cardId: id, cta: 'Comenta', caption: 'Legenda' })
     expect(r.slides.map((s) => [s.id, s.position])).toEqual([
-      ['s_cccccccc', 1],
-      ['s_aaaaaaaa', 2],
+      ['s_aaaaaaaa', 1],
+      ['s_cccccccc', 2],
     ])
     expect(await slidesOfCard(id)).toMatchObject({ cta: 'Comenta' })
     expect((await activity(id)).map((a) => [a.action, a.slide_id, a.fields])).toEqual([
       ['slide_removed', 's_bbbbbbbb', []],
-      ['slide_moved', null, []],
       ['meta_set', null, ['cta', 'caption']],
     ])
   })
@@ -168,18 +165,15 @@ describe('createCarouselFromCard', () => {
 })
 
 describe('getCarouselKit', () => {
-  it('templates, limites e o card com o editor_url', async () => {
+  it('visual, limites e o card com o editor_url', async () => {
     const u = await user()
     const id = await card(u)
     const kit = await getCarouselKit(deps(), ctxOf(u), { cardId: id, webUrl: 'https://app.exemplo' })
-    expect(kit.templates.map((t) => t.name)).toEqual(['Clássico', 'Tweet'])
-    expect(kit.default_template_id).toBe(SYSTEM_TEMPLATE_IDS.classico)
-    expect(kit.fit_hints.tweet).toEqual({ title: 60, body: 400 })
+    expect(kit.card!.fit_hints).toEqual({ title: 60, body: 400 })
     expect(kit.card).toMatchObject({
       id,
       title: 'Meu carrossel',
       platform: 'instagram',
-      template: { id: SYSTEM_TEMPLATE_IDS.classico },
       slides: [
         { id: 's_aaaaaaaa', position: 1 },
         { id: 's_bbbbbbbb', position: 2 },

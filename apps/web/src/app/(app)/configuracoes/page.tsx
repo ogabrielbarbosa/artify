@@ -10,7 +10,7 @@ import { ProjectForm } from '@/components/settings/ProjectForm'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { useWorkspace } from '@/lib/workspace'
 
-/** Configurações (mapa §8): meu negócio, guia de voz, projeto, perfil, senha e zona de perigo (o visual do carrossel está em Carrosséis → Templates). */
+/** Configurações (mapa §8): meu negócio, guia de voz, projeto, perfil, senha e zona de perigo (o visual do carrossel fica no editor de cada carrossel). */
 export default function ConfiguracoesPage() {
   const { companyName } = useWorkspace()
   return (

@@ -1,6 +1,6 @@
-import { ACCENTS, BACKGROUNDS, FONTS, type Brand, type CarouselStyle } from '../hash.js'
-import { toBase64 } from '../base64.js'
-import type { Run } from '../text.js'
+import type { Brand } from './hash.js'
+import { toBase64 } from './base64.js'
+import type { Run } from './text.js'
 
 /** Elemento do satori (forma do React sem o React). */
 export type El = { type: string; props: Record<string, unknown> & { children?: unknown; style?: Record<string, unknown> } }
@@ -12,13 +12,6 @@ export const el = (type: string, style: Record<string, unknown>, children?: unkn
   type,
   props: { ...extra, style, ...(children === undefined ? {} : { children }) },
 })
-
-export type Palette = { bg: string; text: string; muted: string; accent: string; onAccent: string; family: string; dark: boolean }
-export function paletteOf(style: CarouselStyle): Palette {
-  const bg = BACKGROUNDS[style.background]
-  const ac = ACCENTS[style.accent]
-  return { bg: bg.hex, text: bg.text, muted: bg.muted, accent: ac.hex, onAccent: ac.onAccent, family: FONTS[style.font].family, dark: bg.dark }
-}
 
 /** Linhas prontas: uma `div` por linha, `white-space: pre`, runs em `span`. */
 export function textLines(
@@ -43,7 +36,7 @@ export function initials(name: string): string {
   return (parts.length > 1 ? `${parts[0]![0]}${parts[1]![0]}` : (parts[0] ?? '?').slice(0, 2)).toUpperCase()
 }
 
-export function avatar(brand: Brand, size: number, p: Pick<Palette, 'accent' | 'onAccent'>): El {
+export function avatar(brand: Brand, size: number, p: { accent: string; onAccent: string }): El {
   const src = brand.avatarPng ? `data:image/png;base64,${toBase64(brand.avatarPng)}` : brand.avatarUrl
   if (src) return el('img', { width: size, height: size, borderRadius: size / 2 }, undefined, { src, width: size, height: size })
   return el(

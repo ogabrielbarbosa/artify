@@ -1,6 +1,5 @@
 export * from './hash.js'
-export { renderDeckSvgs, renderDeckSvgsAt, renderSlideSvgs, renderSlideSvgsAt } from './render.js'
-export { fitSlides } from './layout-slides.js'
+export { renderDeckSvgs, renderDeckSvgsAt } from './render.js'
 export { fitDeck } from './deck.js'
 export { layoutText, fitLadder } from './layout.js'
 export { avatarToPng, svgToJpeg } from './raster.js'

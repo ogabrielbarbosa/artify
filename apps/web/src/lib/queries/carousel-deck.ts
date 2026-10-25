@@ -5,12 +5,24 @@ import { apiFetch } from '../api'
 import { avatarUrl } from '../avatar'
 import type { CardStatus, PlatformName } from '../labels'
 import { getSupabaseBrowser } from '../supabase-browser'
-import { carouselEditorApi, type ActivityRow } from './carousel-editor'
 
 /**
- * I — editor do formato único: leituras pelo Supabase (JWT, sempre filtrando por
+ * Editor do carrossel (formato único): leituras pelo Supabase (JWT, sempre filtrando por
  * `company_id`), escritas pela api. Injetável nos testes.
  */
+export type ActivityRow = {
+  id: number
+  action: string
+  slide_id: string | null
+  fields: string[]
+  origin: 'web' | 'mcp' | 'automation' | 'api'
+  origin_detail: string | null
+  created_by: string | null
+  created_at: string
+}
+/** "Claude escrevendo agora" dura um minuto depois da última atividade do MCP. */
+export const CLAUDE_ACTIVE_MS = 60_000
+
 export type DeckSlide = { id: string; title: string; body: string; photo_id: string | null }
 export type DeckCard = {
   id: string
@@ -30,7 +42,6 @@ export type DeckSlideSaved = {
   slide: { id: string; position: number; title: string; body: string; photo_id?: string | null }
   total: number
   warnings: SlideWarning[]
-  fit: SlideWarning[]
 }
 
 export type DeckApi = {
@@ -152,9 +163,31 @@ export const deckApi: DeckApi = {
       return url ? [{ id: r.id, url, width: r.width, height: r.height }] : []
     })
   },
-  // Task 14 move para cá; até lá, as mesmas do editor de H.
-  loadActivity: (companyId, cardId) => carouselEditorApi.loadActivity(companyId, cardId),
-  subscribeActivity: (companyId, cardId, onRow) => carouselEditorApi.subscribeActivity(companyId, cardId, onRow),
+  async loadActivity(companyId, cardId) {
+    const { data, error } = await getSupabaseBrowser()
+      .from('card_activity')
+      .select('id, action, slide_id, fields, origin, origin_detail, created_by, created_at')
+      .eq('company_id', companyId)
+      .eq('card_id', cardId)
+      .order('created_at', { ascending: false })
+      .limit(50)
+    if (error) throw error
+    return (data ?? []) as ActivityRow[]
+  },
+  subscribeActivity(companyId, cardId, onRow) {
+    const supabase = getSupabaseBrowser()
+    const channel = supabase
+      .channel(`card-activity:${cardId}:${Math.random().toString(36).slice(2)}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'card_activity', filter: `card_id=eq.${cardId}` },
+        (p: { new: ActivityRow & { company_id?: string } }) => {
+          if (!p.new.company_id || p.new.company_id === companyId) onRow(p.new)
+        },
+      )
+      .subscribe()
+    return () => void supabase.removeChannel(channel)
+  },
   saveSlide: (cardId, slideId, patch, opts) =>
     apiFetch(`/v1/pipeline/${enc(cardId)}/slides/${enc(slideId)}`, { method: 'PATCH', json: patch, ...(opts?.keepalive ? { keepalive: true } : {}) }),
   saveMeta: (cardId, meta, opts) =>
@@ -179,6 +212,16 @@ export const deckApi: DeckApi = {
   async deletePhoto(id) {
     await apiFetch(`/v1/carousel-photos/${enc(id)}`, { method: 'DELETE' })
   },
-  getToken: () => carouselEditorApi.getToken(),
-  sendNow: (companyId, path, method, body, token) => carouselEditorApi.sendNow(companyId, path, method, body, token),
+  async getToken() {
+    const { data } = await getSupabaseBrowser().auth.getSession()
+    return data.session?.access_token ?? null
+  },
+  sendNow(companyId, path, method, body, token) {
+    void fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
+      method,
+      keepalive: true,
+      headers: { authorization: `Bearer ${token}`, 'x-company-id': companyId, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => {})
+  },
 }

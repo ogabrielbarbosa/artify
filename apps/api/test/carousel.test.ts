@@ -86,7 +86,7 @@ describe('carrossel', () => {
     const res = await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'tweet' }) // ignorado (I)
     expect(res.status).toBe(202)
     const body = await res.json()
-    expect(body).toMatchObject({ slideCount: 1, template: 'classico' })
+    expect(body).toEqual({ jobId: expect.any(String), slideCount: 1 })
     const [job] = await adminSql`select kind, card_id from job where id = ${body.jobId}`
     expect(job).toMatchObject({ kind: 'render_carousel', card_id: c })
     expect(sent.at(-1)).toMatchObject({ queue: 'render_carousel', data: { cardId: c } })

@@ -3,7 +3,7 @@ import { layoutDeck } from '../src/deck.js'
 import { DEFAULT_DESIGN, type Brand, type CarouselDesign } from '../src/hash.js'
 import { fitDeck } from '../src/fit.js'
 import { layoutSlide } from '../src/format.js'
-import type { El } from '../src/templates/common.js'
+import type { El } from '../src/el.js'
 
 const BRAND: Brand = { displayName: 'Gabriel Barbosa', handle: 'ogabarbosa', avatarPng: null, isVerified: true }
 

@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Badge, Button, EmptyState, PlatformIcon, Skeleton } from '@/components/ui'
 import type { CardStatus } from '@/lib/labels'
 import { usePlatformFilter } from '@/lib/platform'
-import { carouselEditorApi, type CarouselEditorApi, type CarouselListRow } from '@/lib/queries/carousel-editor'
+import { carouselListApi, type CarouselListApi, type CarouselListRow } from '@/lib/queries/carousel-list'
 import { useWorkspace } from '@/lib/workspace'
 import { FromContentDialog, NewBlankDialog } from './NewCarouselDialog'
 
@@ -23,7 +23,7 @@ const RENDER_BADGE = {
   stale: { label: 'Desatualizadas', tone: 'warning' },
 } as const
 
-function Thumb({ row, api }: { row: CarouselListRow; api: CarouselEditorApi }) {
+function Thumb({ row, api }: { row: CarouselListRow; api: CarouselListApi }) {
   const url = useQuery({ queryKey: ['carousel-thumb', row.thumbPath], queryFn: () => api.thumbUrl(row.thumbPath!), enabled: Boolean(row.thumbPath), staleTime: 300_000 })
   return (
     <div className="grid aspect-[4/5] w-16 shrink-0 place-items-center overflow-hidden rounded-sm border border-border bg-muted">
@@ -33,7 +33,7 @@ function Thumb({ row, api }: { row: CarouselListRow; api: CarouselEditorApi }) {
 }
 
 /** Tela Carrosséis (H): os carrosséis (Instagram) e documentos (LinkedIn) da pipeline, para abrir no editor. */
-export function CarouselList({ api = carouselEditorApi }: { api?: CarouselEditorApi }) {
+export function CarouselList({ api = carouselListApi }: { api?: CarouselListApi }) {
   const { companyId } = useWorkspace()
   const platform = usePlatformFilter()
   const [statuses, setStatuses] = useState<CardStatus[]>(['script', 'ready'])

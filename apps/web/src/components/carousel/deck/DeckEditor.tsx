@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn'
 import { LABELS } from '@/lib/labels'
 import { renderApi as defaultRenderApi, type RenderApi } from '@/lib/queries/carousel'
 import { deckApi, type DeckApi, type DeckCard, type DeckSlide } from '@/lib/queries/carousel-deck'
-import { CLAUDE_ACTIVE_MS, type ActivityRow } from '@/lib/queries/carousel-editor'
+import { CLAUDE_ACTIVE_MS, type ActivityRow } from '@/lib/queries/carousel-deck'
 import { useDeckLayout } from '@/lib/render/useDeckLayout'
 import { useWorkspace } from '@/lib/workspace'
 import { ActivityDrawer } from '../ActivityDrawer'
@@ -829,8 +829,6 @@ export function DeckEditor({
         open={drawer === 'activity'}
         onOpenChange={(o) => setDrawer(o ? 'activity' : null)}
         activity={live.activity}
-        slides={slides}
-        userId={userId}
         describe={(r) => activitySentence(r, slideNumber, userId, slides.length)}
         live
       />
@@ -856,10 +854,9 @@ export function DeckEditor({
           cardId={data.id}
           platform={data.platform}
           format={data.format}
-          content={{ slides, cta: ctaInput }}
+          content={{ slides: slideInputs, cta: ctaInput }}
           publishStatus={data.publishStatus}
-          template={undefined}
-          stale={stale}
+          design={design}
           onWarningClick={(n) => {
             setDrawer(null)
             userGoTo(n - 1)

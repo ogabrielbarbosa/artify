@@ -1,7 +1,7 @@
 import { layoutDeck } from './deck.js'
 import { FONTS, type CarouselDesign, type DeckInput, type SlideWarning } from './hash.js'
 import { setSources } from './sources.js'
-import type { El } from './templates/common.js'
+import type { El } from './el.js'
 
 /** Arquivos de fonte do visual: título, texto e a Inter de reserva (400 e 700), sem repetir. */
 export const designFontFiles = (d: CarouselDesign): string[] => [

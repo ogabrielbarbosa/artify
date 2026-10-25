@@ -83,7 +83,7 @@ function setup(card = baseCard()) {
     loadPhotos: vi.fn(async () => []),
     loadActivity: vi.fn(async () => []),
     subscribeActivity: vi.fn(() => () => {}),
-    saveSlide: vi.fn(async () => ({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [], fit: [] })),
+    saveSlide: vi.fn(async () => ({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [] })),
     saveMeta: vi.fn(async () => ({})),
     saveCardDesign: vi.fn(async () => ({})),
     saveBrandDesign: vi.fn(async () => ({})),

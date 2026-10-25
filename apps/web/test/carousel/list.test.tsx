@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { CarouselList } from '../../src/components/carousel/CarouselList'
 import { ToastProvider } from '../../src/components/ui'
-import type { CarouselEditorApi, CarouselListRow } from '../../src/lib/queries/carousel-editor'
+import type { CarouselListApi, CarouselListRow } from '../../src/lib/queries/carousel-list'
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), params: new URLSearchParams() }))
 vi.mock('next/navigation', () => ({
@@ -43,7 +43,7 @@ function fakeApi(rows: CarouselListRow[] = [row()]) {
     searchSources: vi.fn(async () => [{ id: 'r-1', title: 'Reel do Claude', platform: 'instagram', format: 'reel', status: 'ready' }]),
     createBlank: vi.fn(async () => ({ cardId: 'novo-1' })),
     createFrom: vi.fn(async () => ({ cardId: 'novo-2' })),
-  } as unknown as CarouselEditorApi
+  } as unknown as CarouselListApi
 }
 
 describe('CarouselList', () => {

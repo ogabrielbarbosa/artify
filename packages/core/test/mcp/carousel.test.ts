@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { renderHash } from '@repo/render/hash'
+import { DEFAULT_DESIGN, deckHash } from '@repo/render/hash'
 import type { JobsPort } from '../../src/index.js'
 import { makeCaller, type U } from './helpers.js'
 
@@ -59,15 +59,21 @@ describe('render_carousel', () => {
   it('get_pipeline_card mostra o render e os avisos', async () => {
     const u = await user()
     const c = await card(u)
-    // O card usa o Tweet do sistema: o render dele está em dia.
-    await adminSql`update pipeline_card set carousel_template_id = '00000000-0000-4000-8000-000000000002' where id = ${c}`
-    const hash = renderHash({ template: { base: 'tweet', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: SLIDES, cta: null })
+    // Render no visual padrão (o efetivo do card): está em dia.
+    const hash = deckHash({ design: DEFAULT_DESIGN, slides: SLIDES, cta: null })
     await adminSql`
-      insert into carousel_render (company_id, card_id, template, style, content_hash, slide_count, warnings, origin)
-      values (${u.companyId}, ${c}, 'tweet', '{}'::jsonb, ${hash}, 3, ${adminSql.json([{ slide: 3, code: 'body_truncated' }])}, 'web')`
+      insert into carousel_render (company_id, card_id, template, style, design, content_hash, slide_count, warnings, origin)
+      values (${u.companyId}, ${c}, 'tweet', '{}'::jsonb, ${adminSql.json(DEFAULT_DESIGN)}, ${hash}, 3, ${adminSql.json([{ slide: 3, code: 'body_truncated' }])}, 'web')`
     const res = await call('get_pipeline_card', { card_id: c }, u)
-    expect((res.structuredContent as any).render).toMatchObject({ template: 'tweet', slide_count: 3, stale: false })
+    const data = res.structuredContent as any
+    expect(data.render).toMatchObject({ slide_count: 3, stale: false })
+    expect(data.render).not.toHaveProperty('template')
+    expect(data).not.toHaveProperty('carousel_template')
+    expect(data.editor_url).toMatch(new RegExp(`/carrosseis/${c}$`))
+    expect(res.content[0].text).toContain('Imagens: 3 slides gerados.')
     expect(res.content[0].text).toContain('slide 3: texto cortado, encurte o texto')
+    expect(res.content[0].text).toContain('Editor ao vivo: ')
+    expect(res.content[0].text).not.toMatch(/template|clássico/i)
     const none = await call('get_pipeline_card', { card_id: await card(u) }, u)
     expect((none.structuredContent as any).render).toBeNull()
   })

@@ -4,4 +4,4 @@ import { setSources } from './sources.js'
 // Entrada Node: fontes e Twemoji do disco.
 setSources(nodeSources)
 
-export { renderDeckSvgs, renderDeckSvgsAt, renderSlideSvgs, renderSlideSvgsAt } from './renderer.js'
+export { renderDeckSvgs, renderDeckSvgsAt } from './renderer.js'

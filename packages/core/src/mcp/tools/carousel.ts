@@ -10,9 +10,6 @@ const Input = z.object({
 })
 const Output = z.object({ job_id: z.string(), slide_count: z.number().int() })
 
-/** Legado (Task 14 tira): o `get_pipeline_card` ainda cita a base do render antigo. */
-export const TEMPLATE_PT = { classico: 'clássico', tweet: 'tweet' } as const
-
 export const renderCarouselTool: ToolDef<typeof Input, typeof Output> = {
   name: 'render_carousel',
   title: 'Gerar as imagens do carrossel',

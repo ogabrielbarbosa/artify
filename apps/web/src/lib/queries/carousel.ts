@@ -1,21 +1,17 @@
 'use client'
 
-import type { CarouselTemplate } from '@repo/render/hash'
 import { apiFetch } from '../api'
 import { getSupabaseBrowser } from '../supabase-browser'
 
-/** E — imagens geradas do card (`render_carousel`). O visual é o template do card (H). */
+/** Imagens geradas do card (`render_carousel`), no visual efetivo do card. */
 
 // --- Imagens do card (render_carousel) ---
 
 export type CardRenderRow = {
   id: string
-  template: CarouselTemplate
-  template_id: string | null
-  style: Record<string, unknown>
   content_hash: string
   /** Visual efetivo usado (formato único); null = render antigo, sempre desatualizado. */
-  design?: unknown | null
+  design: unknown | null
   slide_count: number
   slide_paths: string[]
   warnings: { slide: number; code: string }[]
@@ -28,7 +24,7 @@ export type CardRenderState = { render: CardRenderRow | null; job: RenderJobRow 
 export type RenderApi = {
   load(companyId: string, cardId: string): Promise<CardRenderState>
   signedUrl(path: string, download?: string): Promise<string | null>
-  start(companyId: string, cardId: string, body: { template?: string; replace: boolean }): Promise<{ jobId: string }>
+  start(companyId: string, cardId: string, body: { replace: boolean }): Promise<{ jobId: string }>
   /** Realtime de `carousel_render` e `job` da company; devolve o cancelamento. */
   subscribe?(companyId: string, onChange: () => void): () => void
 }
@@ -41,7 +37,7 @@ export const renderApi: RenderApi = {
     const [render, job, media] = await Promise.all([
       supabase
         .from('carousel_render')
-        .select('id, template, template_id, style, design, content_hash, slide_count, slide_paths, warnings, created_at')
+        .select('id, design, content_hash, slide_count, slide_paths, warnings, created_at')
         .eq('company_id', companyId)
         .eq('card_id', cardId)
         .maybeSingle(),

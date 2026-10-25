@@ -1,4 +1,4 @@
-import type { ActivityRow } from './queries/carousel-editor'
+import type { ActivityRow } from './queries/carousel-deck'
 
 const FIELD_PT: Record<string, string> = { title: 'o título', body: 'o texto', cta: 'o CTA', caption: 'a legenda', photo_id: 'a foto' }
 
@@ -52,9 +52,6 @@ export function activitySentence(row: ActivityRow, slideNumber: (id: string) => 
       break
     case 'design_set':
       what = 'mudou o visual'
-      break
-    case 'template_applied':
-      what = 'trocou o template'
       break
     case 'render_started':
       what = 'pediu as imagens'

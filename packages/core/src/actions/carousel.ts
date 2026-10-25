@@ -1,15 +1,14 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
-import { renderContentProblem, renderStale, type CarouselTemplate, type SlideWarning } from '@repo/render/hash'
+import { deckStale, renderContentProblem, type SlideWarning } from '@repo/render/hash'
 import type { RequestContext } from '../context.js'
 import { ActionError, originOf, type ActionDeps } from './deps.js'
 import { lockCard } from './pipeline.js'
 import { loadDesignTx } from './carousel-design.js'
-import { resolveCardTemplate, resolvedOf } from './carousel-templates.js'
 import { logActivity, slidesOf } from './slides.js'
 
 /**
- * E — carrossel desenhado por template. O core valida e enfileira; quem desenha
+ * Carrossel desenhado no formato único. O core valida e enfileira; quem desenha
  * é o worker (`render_carousel`). Do `@repo/render` só entra o subpath `hash`
  * (JS puro, sem sharp).
  */
@@ -22,9 +21,8 @@ import { logActivity, slidesOf } from './slides.js'
 export async function renderCarousel(
   deps: ActionDeps,
   ctx: RequestContext,
-  // `template` ainda é aceito e ignorado (chamadores antigos, até as tarefas 9/10/14).
-  a: { cardId: string; template?: string; replace?: boolean },
-): Promise<{ jobId: string; slideCount: number; template: CarouselTemplate; templateId: string | null }> {
+  a: { cardId: string; replace?: boolean },
+): Promise<{ jobId: string; slideCount: number }> {
   const { design, slideCount, cardId } = await withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockCard(tx, ctx, a.cardId)
     const ok = (card.platform === 'instagram' && card.format === 'carousel') || (card.platform === 'linkedin' && card.format === 'document')
@@ -61,51 +59,29 @@ export async function renderCarousel(
     replace: a.replace ?? false,
     ...originOf(ctx),
   })
-  // `template`/`templateId` só para chamadores antigos (saem na tarefa 14).
-  return { jobId, slideCount, template: 'classico', templateId: null }
+  return { jobId, slideCount }
 }
 
-export type CardRenderInfo = {
-  template: CarouselTemplate
-  created_at: string
-  slide_count: number
-  stale: boolean
-  warnings: SlideWarning[]
-}
+export type CardRenderInfo = { created_at: string; slide_count: number; stale: boolean; warnings: SlideWarning[] }
 
-/** O último render do card e se ficou desatualizado (texto ou visual mudou depois). */
+/** O último render do card e se ficou desatualizado; render sem `design` (de antes do formato único) conta como desatualizado. */
 export async function cardRenderInfo(
   tx: Tx,
   companyId: string,
-  card: { id: string; content: unknown; carouselTemplateId: string | null },
+  card: { id: string; content: unknown; carouselDesign: unknown },
 ): Promise<CardRenderInfo | null> {
   const [r] = await tx
     .select()
     .from(schema.carouselRender)
     .where(and(eq(schema.carouselRender.cardId, card.id), eq(schema.carouselRender.companyId, companyId)))
   if (!r) return null
-  // Regra em `renderStale` (@repo/render/hash), a mesma do web.
-  const t = await resolveCardTemplate(tx, companyId, card.carouselTemplateId)
+  // Regra em `deckStale` (@repo/render/hash), a mesma do web.
+  const { effective } = await loadDesignTx(tx, companyId, card)
   const { slides, cta } = slidesOf(card.content)
-  const stale = renderStale({
-    contentHash: r.contentHash,
-    renderTemplateId: r.templateId,
-    renderStored: { base: r.template, style: r.style as Parameters<typeof renderStale>[0]['renderStored']['style'] },
-    cardTemplateId: t.id,
-    cardTemplateExplicit: card.carouselTemplateId !== null,
-    cardLook: resolvedOf(t),
-    slides,
-    cta,
-    renderCreatedAt: new Date(r.createdAt).toISOString(),
-    cardTemplateCreatedAt: t.created_at,
-    cardTemplateUpdatedAt: t.updated_at,
-  })
   return {
-    template: r.template,
     created_at: new Date(r.createdAt).toISOString(),
     slide_count: r.slideCount,
-    stale,
+    stale: deckStale({ contentHash: r.contentHash, renderDesign: r.design, current: { design: effective, slides, cta } }),
     warnings: (r.warnings ?? []) as SlideWarning[],
   }
 }
-

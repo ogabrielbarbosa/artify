@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import {
-  getCarouselKitV2,
+  getCarouselKit,
   removeCarouselSlide,
   reorderCarouselSlides,
   setCarouselOutline,
@@ -128,7 +128,7 @@ export const getCarouselKitTool: ToolDef<typeof KitInput, typeof KitOutput> = {
   // Não é só leitura: em card antigo grava os ids de slide que faltam (uma vez; depois é igual).
   annotations: { idempotentHint: true },
   async handler(ctx, args, tc) {
-    const kit = await getCarouselKitV2(tc.deps, ctx, { webUrl: webUrlOf(tc.deps), ...(args.card_id ? { cardId: args.card_id } : {}) })
+    const kit = await getCarouselKit(tc.deps, ctx, { webUrl: webUrlOf(tc.deps), ...(args.card_id ? { cardId: args.card_id } : {}) })
     const lines: string[] = []
     const c = kit.card
     if (c) {

@@ -41,10 +41,11 @@ try {
     await import(${JSON.stringify(join(out, 'apps/mcp/dist/app.js'))})
     const core = await import(${JSON.stringify(join(out, 'packages/core/dist/mcp/index.js'))})
     if (!core.TOOLS.some((t) => t.name === 'set_carousel_slide')) throw new Error('tools do carrossel ausentes')
-    const { fitSlides } = await import(${JSON.stringify(join(out, 'packages/render/dist/fit.js'))})
-    const w = fitSlides({ template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} },
-      slides: [{ title: 'Capa 🚀', body: 'x' }, { title: 'Meio', body: 'palavra '.repeat(150).trim() }], cta: null })
-    if (!w.some((x) => x.code === 'body_truncated')) throw new Error('fitSlides sem as fontes: ' + JSON.stringify(w))
+    const { fitDeck, DEFAULT_DESIGN } = await import(${JSON.stringify(join(out, 'packages/render/dist/fit.js'))})
+    // Poppins (WOFF) no título e Merriweather no texto: as fontes novas têm de estar no pacote.
+    const design = { ...DEFAULT_DESIGN, title_font: 'poppins', body_font: 'merriweather' }
+    const w = fitDeck({ design, slides: [{ title: 'Capa 🚀', body: 'x' }, { title: 'Meio', body: 'palavra '.repeat(600).trim() }], cta: null })
+    if (!w.some((x) => x.code === 'body_truncated')) throw new Error('fitDeck sem as fontes: ' + JSON.stringify(w))
     console.log('ok: ' + ${files.size} + ' arquivos; app e fit importam do pacote')
   `
   execFileSync('node', ['--input-type=module', '-e', probe], { stdio: 'inherit', cwd: out, env: { ...process.env, NODE_PATH: '' } })

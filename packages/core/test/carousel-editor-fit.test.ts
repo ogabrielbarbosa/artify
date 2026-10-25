@@ -6,7 +6,7 @@ import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db
 // A medida do texto quebrou (ex.: fonte que não entrou no pacote da Vercel): o slide salva assim mesmo.
 vi.mock('@repo/render/fit', async (orig) => ({
   ...(await orig<typeof import('@repo/render/fit')>()),
-  fitSlides: () => {
+  fitDeck: () => {
     throw new Error('ENOENT: inter-400.ttf')
   },
 }))
@@ -25,7 +25,7 @@ afterAll(async () => {
 })
 
 describe('setCarouselSlide sem a medida do texto', () => {
-  it('salva o slide e devolve fit vazio', async () => {
+  it('salva o slide e devolve warnings vazio', async () => {
     const u = await createTestUser()
     created.push(u.userId)
     const [c] = await adminSql<{ id: string }[]>`
@@ -34,7 +34,7 @@ describe('setCarouselSlide sem a medida do texto', () => {
     const jobs = new Proxy({} as never, { get: () => async () => ({ jobId: randomUUID() }) })
     const ctx = { userId: u.userId, companyId: u.companyId, isPlatformAdmin: false, actingAsAdmin: false, origin: 'mcp' as const, originDetail: 'Claude' }
     const r = await setCarouselSlide({ sql, jobs }, ctx, { cardId: c!.id, title: 'Capa', body: 'x' })
-    expect(r).toMatchObject({ total: 1, fit: [] })
+    expect(r).toMatchObject({ total: 1, warnings: [] })
     const [row] = await adminSql<{ content: { slides: { title: string }[] } }[]>`select content from pipeline_card where id = ${c!.id}`
     expect(row!.content.slides[0]!.title).toBe('Capa')
   })

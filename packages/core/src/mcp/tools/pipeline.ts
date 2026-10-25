@@ -1,9 +1,7 @@
 import { cardRenderInfo } from '../../actions/carousel.js'
 import { isSlideCard } from '../../actions/carousel-card.js'
 import { cardEditorUrl } from '../../actions/carousel-editor.js'
-import { resolveCardTemplate } from '../../actions/carousel-templates.js'
 import { webUrlOf } from '../../actions/deps.js'
-import { TEMPLATE_PT } from './carousel.js'
 import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser, type Tx } from '@repo/db'
@@ -379,7 +377,6 @@ const GetCardOutput = CardItem.extend(PublishFields).extend({
   // E — carrossel desenhado
   render: z
     .object({
-      template: z.enum(['classico', 'tweet']),
       created_at: z.string(),
       slide_count: z.number().int(),
       stale: z.boolean().describe('O texto ou o visual mudou depois de gerar: gere de novo.'),
@@ -387,11 +384,7 @@ const GetCardOutput = CardItem.extend(PublishFields).extend({
     })
     .nullable()
     .describe('Imagens geradas por `render_carousel` (carrossel e documento), ou null.'),
-  // H — editor de carrossel
-  carousel_template: z
-    .object({ id: z.string(), name: z.string(), base: z.enum(['classico', 'tweet']) })
-    .nullable()
-    .describe('Template do carrossel/documento (o do card, o padrão ou o Clássico); null em outros formatos.'),
+  // Editor de carrossel
   editor_url: z.string().nullable().describe('Editor do carrossel no app, para a pessoa acompanhar ao vivo; null em outros formatos.'),
 })
 
@@ -417,13 +410,13 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_reddit_post_id: string | null
           source_research_idea_id: string | null
           published_post_id: string | null
-          carousel_template_id: string | null
+          carousel_design: unknown
         }
       >(dsql`
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
-          c.source_research_idea_id, c.published_post_id, c.planned_for, c.carousel_template_id, ${CARD_RESULT_COLUMNS},
+          c.source_research_idea_id, c.published_post_id, c.planned_for, c.carousel_design, ${CARD_RESULT_COLUMNS},
           ${PUBLISH_COLUMNS}
         from public.pipeline_card c
         ${cardResultJoin('c')}
@@ -463,9 +456,8 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
       const source_research_idea = c.source_research_idea_id
         ? await loadResearchIdea(tx, ctx.companyId, c.source_research_idea_id)
         : null
-      const render = await cardRenderInfo(tx, ctx.companyId, { id: c.id, content: c.content, carouselTemplateId: c.carousel_template_id })
+      const render = await cardRenderInfo(tx, ctx.companyId, { id: c.id, content: c.content, carouselDesign: c.carousel_design })
       const slideCard = isSlideCard(c)
-      const tpl = slideCard ? await resolveCardTemplate(tx, ctx.companyId, c.carousel_template_id) : null
       const editor_url = slideCard ? cardEditorUrl(webUrlOf(tc.deps), c.id) : null
 
       const {
@@ -476,7 +468,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         source_reddit_post_id,
         source_research_idea_id,
         published_post_id,
-        carousel_template_id: _tpl,
+        carousel_design: _design,
         ...withPublish
       } = c
       const { rest, extra } = splitPublish(withPublish)
@@ -500,7 +492,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...(source_research_idea ? researchIdeaLines(source_research_idea) : []),
         ...(!source_post && !source_reddit_post && !source_research_idea ? ['Sem post de origem.'] : []),
         ...(render ? renderLines(render) : []),
-        ...(tpl ? [`Template: ${tpl.name}. Editor ao vivo: ${editor_url}`] : []),
+        ...(editor_url ? [`Editor ao vivo: ${editor_url}`] : []),
       ]
       return {
         summary: lines.join('\n'),
@@ -518,7 +510,6 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_reddit_post,
           source_research_idea,
           render,
-          carousel_template: tpl ? { id: tpl.id, name: tpl.name, base: tpl.base } : null,
           editor_url,
         },
       }
@@ -531,10 +522,11 @@ const WARNING_PT: Record<string, string> = {
   body_truncated: 'texto cortado, encurte o texto',
   cta_truncated: 'CTA cortado, encurte o CTA',
   unsupported_chars: 'caracteres que a fonte não desenha foram removidos',
+  photo_missing: 'a foto do slide não baixou e o slide saiu sem foto',
 }
 function renderLines(r: NonNullable<Awaited<ReturnType<typeof cardRenderInfo>>>): string[] {
   return [
-    `Imagens: ${r.slide_count} slides no template ${TEMPLATE_PT[r.template]}${r.stale ? ' (desatualizadas: o texto ou o visual mudou; gere de novo com `render_carousel`)' : ''}.`,
+    `Imagens: ${r.slide_count} slides gerados${r.stale ? ' (desatualizadas: o texto ou o visual mudou; gere de novo com `render_carousel`)' : ''}.`,
     ...r.warnings.map((w) => `- slide ${w.slide}: ${WARNING_PT[w.code] ?? w.code}`),
   ]
 }

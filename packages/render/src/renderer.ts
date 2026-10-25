@@ -1,10 +1,9 @@
 import satori from 'satori'
 import { layoutDeck } from './deck.js'
-import { FONTS, type CarouselDesign, type DeckInput, type FontKey, type RenderInput, type SlideWarning } from './hash.js'
+import { FONTS, type CarouselDesign, type DeckInput, type FontKey, type SlideWarning } from './hash.js'
 import { emojiSvg } from './emoji.js'
 import { fontBuffer } from './fonts.js'
-import { layoutSlides } from './layout-slides.js'
-import { H, W } from './templates/common.js'
+import { H, W } from './el.js'
 
 /** As fontes pedidas mais a Inter de reserva, sem repetir família. */
 function fontsOf(keys: FontKey[]) {
@@ -13,7 +12,6 @@ function fontsOf(keys: FontKey[]) {
   )
 }
 
-const fontsFor = (input: RenderInput) => fontsOf([input.template.style.font])
 /** Título, texto e a Inter. */
 const fontsForDesign = (d: CarouselDesign) => fontsOf([d.title_font, d.body_font])
 
@@ -26,39 +24,10 @@ const toSvg = (el: unknown, fonts: ReturnType<typeof fontsOf>) =>
   })
 
 /**
- * SVG de cada slide (texto em curvas), no template e visual pedidos. Uma
- * chamada do satori por vez. Avisos por slide (1 = primeiro): corte e
- * caracteres removidos. Fontes e emoji vêm de `sources` (Node ou navegador).
+ * SVG de cada slide do formato único (texto em curvas), no visual pedido e com as fotos
+ * de `photos`. Uma chamada do satori por vez. Avisos por slide (1 = primeiro). Fontes e
+ * emoji vêm de `sources` (Node ou navegador).
  */
-export async function renderSlideSvgs(input: RenderInput): Promise<{ svgs: string[]; warnings: SlideWarning[] }> {
-  const { svgs, warnings } = await renderSlideSvgsAt(
-    input,
-    input.slides.map((_, i) => i),
-  )
-  return { svgs: input.slides.map((_, i) => svgs[i]!), warnings }
-}
-
-/**
- * Só os slides pedidos (índice a partir de 0), cada um na posição real (capa,
- * contador, CTA no último): a prévia do editor redesenha só o que mudou. Os
- * avisos são de todos os slides (a medida é barata; o satori não).
- */
-export async function renderSlideSvgsAt(
-  input: RenderInput,
-  indices: number[],
-): Promise<{ svgs: Record<number, string>; warnings: SlideWarning[] }> {
-  const fonts = fontsFor(input)
-  const { els, warnings } = layoutSlides(input)
-  const svgs: Record<number, string> = {}
-  for (const i of indices) {
-    const el = els[i]
-    if (!el) continue
-    svgs[i] = await toSvg(el, fonts)
-  }
-  return { svgs, warnings }
-}
-
-/** SVG de cada slide do formato único, no visual pedido (com as fotos de `photos`). */
 export async function renderDeckSvgs(input: DeckInput): Promise<{ svgs: string[]; warnings: SlideWarning[] }> {
   const { svgs, warnings } = await renderDeckSvgsAt(
     input,

@@ -73,7 +73,6 @@ afterAll(async () => {
   await adminSql.end()
 })
 
-const SYS_TWEET = '00000000-0000-4000-8000-000000000002'
 async function card(u: TestUser, format = 'carousel', platform = 'instagram') {
   const [r] = await adminSql<{ id: string }[]>`
     insert into pipeline_card (company_id, title, platform, format, content, status, origin)
@@ -82,33 +81,32 @@ async function card(u: TestUser, format = 'carousel', platform = 'instagram') {
   return r!.id
 }
 
-describe('editor de carrossel (H)', () => {
-  it('slides: criar 201, mudar 200, tirar 200; corpo inválido 400; outra company 404', async () => {
+describe('editor de carrossel', () => {
+  it('PATCH slide: texto 200 com avisos; corpo inválido 400; outra company 404', async () => {
     const c = await card(a)
-    const add = await call(a, 'POST', `/v1/pipeline/${c}/slides`, { title: 'Dois', body: 'y' })
-    expect(add.status).toBe(201)
-    const created = await add.json()
-    expect(created).toMatchObject({ slide: { position: 2, title: 'Dois' }, total: 2, fit: [] })
-    const sid = created.slide.id
-    const patch = await call(a, 'PATCH', `/v1/pipeline/${c}/slides/${sid}`, { body: 'novo', position: 1 })
+    const patch = await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { body: 'novo' })
     expect(patch.status).toBe(200)
-    expect((await patch.json()).slide).toMatchObject({ id: sid, position: 1, body: 'novo' })
-    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/slides/${sid}`, { title: 5 })).status).toBe(400)
-    expect((await call(b, 'PATCH', `/v1/pipeline/${c}/slides/${sid}`, { title: 'x' })).status).toBe(404)
-    const del = await call(a, 'DELETE', `/v1/pipeline/${c}/slides/${sid}`)
-    expect(del.status).toBe(200)
-    expect(await del.json()).toEqual({ total: 1 })
+    const j = await patch.json()
+    expect(j).toMatchObject({ slide: { id: 's_aaaaaaaa', position: 1, body: 'novo' }, total: 1 })
+    expect(j.warnings).toBeInstanceOf(Array)
+    expect(j).not.toHaveProperty('fit')
+    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { title: 5 })).status).toBe(400)
+    expect((await call(b, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { title: 'x' })).status).toBe(404)
   })
 
-  it('PATCH /carousel: ordem, CTA e template', async () => {
+  it('estrutura e templates saíram do app: criar/tirar slide e /carousel-templates são 404; order e templateId são ignorados', async () => {
     const c = await card(a)
-    const meta = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel`, { order: ['s_aaaaaaaa'], cta: 'Comenta', caption: 'L' })
+    expect((await call(a, 'POST', `/v1/pipeline/${c}/slides`, { title: 'Dois', body: 'y' })).status).toBe(404)
+    expect((await call(a, 'DELETE', `/v1/pipeline/${c}/slides/s_aaaaaaaa`)).status).toBe(404)
+    expect((await call(a, 'POST', '/v1/carousel-templates', { name: 'Meu' })).status).toBe(404)
+    expect((await call(a, 'PATCH', `/v1/carousel-templates/${randomUUID()}`, { name: 'x' })).status).toBe(404)
+    expect((await call(a, 'DELETE', `/v1/carousel-templates/${randomUUID()}`)).status).toBe(404)
+    expect((await call(a, 'POST', `/v1/carousel-templates/${randomUUID()}/default`)).status).toBe(404)
+    const meta = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel`, { order: [], templateId: randomUUID(), cta: 'Comenta' })
     expect(meta.status).toBe(200)
-    expect((await meta.json()).slides).toHaveLength(1)
-    const tpl = await call(a, 'PATCH', `/v1/pipeline/${c}/carousel`, { templateId: SYS_TWEET })
-    expect(tpl.status).toBe(200)
-    expect((await tpl.json()).template.id).toBe(SYS_TWEET)
-    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/carousel`, { order: 'x' })).status).toBe(400)
+    expect((await meta.json()).slides.map((s: { id: string }) => s.id)).toEqual(['s_aaaaaaaa'])
+    const [row] = await adminSql<{ content: { cta: string } }[]>`select content from pipeline_card where id = ${c}`
+    expect(row).toMatchObject({ content: { cta: 'Comenta' } })
   })
 
   it('POST /carousel-from cria o carrossel a partir de outro card', async () => {
@@ -118,23 +116,6 @@ describe('editor de carrossel (H)', () => {
     const { cardId } = await res.json()
     const [row] = await adminSql`select format, parent_card_id from pipeline_card where id = ${cardId}`
     expect(row).toMatchObject({ format: 'carousel', parent_card_id: reel })
-  })
-
-  it('templates: criar, mudar, padrão, apagar; sistema 403; nome repetido 409', async () => {
-    const res = await call(a, 'POST', '/v1/carousel-templates', { name: 'Meu', base: 'tweet' })
-    expect(res.status).toBe(201)
-    const { template } = await res.json()
-    expect(template).toMatchObject({ name: 'Meu', base: 'tweet', system: false })
-    expect((await call(a, 'POST', '/v1/carousel-templates', { name: 'meu' })).status).toBe(409)
-    const up = await call(a, 'PATCH', `/v1/carousel-templates/${template.id}`, { options: { show_counter: false } })
-    expect(up.status).toBe(200)
-    expect((await up.json()).template.options).toEqual({ show_counter: false })
-    expect((await call(a, 'POST', `/v1/carousel-templates/${template.id}/default`)).status).toBe(204)
-    expect((await call(a, 'PATCH', `/v1/carousel-templates/${SYS_TWEET}`, { name: 'x' })).status).toBe(403)
-    const del = await call(a, 'DELETE', `/v1/carousel-templates/${template.id}`)
-    expect(del.status).toBe(200)
-    expect(await del.json()).toEqual({ cards: 0 })
-    expect((await call(a, 'POST', '/v1/carousel-templates', { nome: 'x' })).status).toBe(400)
   })
 })
 
@@ -152,14 +133,17 @@ describe('visual e fotos do carrossel (I)', () => {
 
   it('PATCH slide com foto: 200 { slide, total, warnings }; null tira a foto; corpo inválido 400', async () => {
     const c = await card(a)
-    const mk = await call(a, 'POST', '/v1/carousel-photos', { bytes: 1000, width: 1080, height: 1350 }, withPhotos())
+    const app = withPhotos()
+    const mk = await call(a, 'POST', '/v1/carousel-photos', { bytes: 1000, width: 1080, height: 1350 }, app)
     const { photoId } = await mk.json()
+    // Foto só vale depois de concluída (`ready`).
+    expect((await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { photoId })).status).toBe(404)
+    expect((await call(a, 'POST', `/v1/carousel-photos/${photoId}/complete`, undefined, app)).status).toBe(200)
     const r = await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { title: 'Novo', photoId })
     expect(r.status).toBe(200)
     const j = await r.json()
     expect(j).toMatchObject({ slide: { id: 's_aaaaaaaa', title: 'Novo' }, total: 1 })
     expect(j.warnings).toBeInstanceOf(Array)
-    expect(j.templateName).toBeUndefined()
     const off = await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { photoId: null })
     expect(off.status).toBe(200)
     expect((await call(a, 'PATCH', `/v1/pipeline/${c}/slides/s_aaaaaaaa`, { photoId: 5 })).status).toBe(400)
@@ -222,9 +206,10 @@ describe('visual e fotos do carrossel (I)', () => {
     expect((await call(a, 'POST', '/v1/carousel-photos', { bytes: 1000, width: 1080, height: 1350 })).status).toBe(503)
   })
 
-  it('render ignora o campo template', async () => {
+  it('render ignora o campo template e devolve só o job e a contagem', async () => {
     const c = await card(a)
     const r = await call(a, 'POST', `/v1/pipeline/${c}/render`, { template: 'tweet' })
     expect(r.status).toBe(202)
+    expect(Object.keys(await r.json()).sort()).toEqual(['jobId', 'slideCount'])
   })
 })

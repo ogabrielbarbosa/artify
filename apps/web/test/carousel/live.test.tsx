@@ -9,7 +9,7 @@ import { ToastProvider } from '../../src/components/ui'
 import { activitySentence } from '../../src/lib/carousel-activity'
 import type { RenderApi } from '../../src/lib/queries/carousel'
 import type { DeckApi, DeckCard } from '../../src/lib/queries/carousel-deck'
-import type { ActivityRow } from '../../src/lib/queries/carousel-editor'
+import type { ActivityRow } from '../../src/lib/queries/carousel-deck'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/carrosseis/k-1',
@@ -94,7 +94,7 @@ function setup(initial = baseCard(), activity: ActivityRow[] = []) {
       state.emit = cb
       return () => {}
     }),
-    saveSlide: vi.fn(async () => ({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [], fit: [] })),
+    saveSlide: vi.fn(async () => ({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [] })),
     saveMeta: vi.fn(async () => ({})),
     saveCardDesign: vi.fn(async () => ({})),
     saveBrandDesign: vi.fn(async () => ({})),
@@ -238,7 +238,7 @@ describe('Claude ao vivo no editor', () => {
     s.api.saveSlide.mockImplementation(
       () =>
         new Promise((resolve) => {
-          release = () => resolve({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [], fit: [] })
+          release = () => resolve({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [] })
         }),
     )
     render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)

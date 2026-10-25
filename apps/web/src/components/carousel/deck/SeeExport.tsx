@@ -4,7 +4,7 @@ import type { BrowserRenderer } from '@repo/render/browser'
 import type { DeckInput } from '@repo/render/hash'
 import { useEffect, useState } from 'react'
 import { Modal, Skeleton } from '@/components/ui'
-import { browserLoaders, svgDataUri } from '@/lib/render/preview'
+import { browserLoaders, svgDataUri } from '@/lib/render/loaders'
 
 export type ExportRenderer = Pick<BrowserRenderer, 'prepareDeck' | 'renderDeckSvgsAt'>
 

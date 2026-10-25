@@ -1,6 +1,6 @@
 import { contrastRatio, FONTS, type Brand, type CarouselDesign, type SlideWarningCode } from './hash.js'
 import { fitLadder } from './layout.js'
-import { avatar, el, H, handleOf, initials, textLines, verifiedBadge, W, type El } from './templates/common.js'
+import { avatar, el, H, handleOf, initials, textLines, verifiedBadge, W, type El } from './el.js'
 
 /** O formato único: coluna de 920 no centro, cabeçalho opcional, título e texto na escada. */
 const COL_W = 920

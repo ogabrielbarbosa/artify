@@ -1,13 +1,13 @@
 import { PDFDocument } from 'pdf-lib'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import type { RenderInput } from '../src/hash.js'
+import { DEFAULT_DESIGN, type DeckInput } from '../src/hash.js'
 import { jpegsToPdf } from '../src/pdf.js'
 import { avatarToPng, svgToJpeg } from '../src/raster.js'
-import { renderSlideSvgs } from '../src/render.js'
+import { renderDeckSvgs } from '../src/render.js'
 
-const input = (n: number): RenderInput => ({
-  template: { base: 'classico', style: { background: 'creme', accent: 'roxo', font: 'montserrat' }, options: {} },
+const input = (n: number): DeckInput => ({
+  design: { ...DEFAULT_DESIGN, background: '#F6F1E7', accent: '#7C3AED', title_font: 'montserrat', body_font: 'montserrat' },
   brand: { displayName: 'Ana', handle: 'ana', avatarPng: null, isVerified: false },
   slides: Array.from({ length: n }, (_, i) => ({ title: `Slide ${i + 1}`, body: 'Um texto de exemplo para o slide. '.repeat(6) })),
   cta: 'Comenta PAID',
@@ -15,7 +15,7 @@ const input = (n: number): RenderInput => ({
 
 describe('svgToJpeg', () => {
   it('JPEG 1080×1350 sRGB 4:4:4', async () => {
-    const { svgs } = await renderSlideSvgs(input(1))
+    const { svgs } = await renderDeckSvgs(input(1))
     const m = await sharp(await svgToJpeg(svgs[0]!)).metadata()
     expect(m).toMatchObject({ format: 'jpeg', width: 1080, height: 1350, space: 'srgb', chromaSubsampling: '4:4:4' })
   })
@@ -24,7 +24,7 @@ describe('svgToJpeg', () => {
     const t0 = Date.now()
     const rss0 = process.memoryUsage().rss
     let peak = rss0
-    const { svgs } = await renderSlideSvgs(input(8))
+    const { svgs } = await renderDeckSvgs(input(8))
     for (const svg of svgs) {
       await svgToJpeg(svg)
       peak = Math.max(peak, process.memoryUsage().rss)
@@ -36,7 +36,7 @@ describe('svgToJpeg', () => {
 
 describe('jpegsToPdf', () => {
   it('uma página 1080×1350 por slide', async () => {
-    const { svgs } = await renderSlideSvgs(input(3))
+    const { svgs } = await renderDeckSvgs(input(3))
     const jpegs = await Promise.all(svgs.map(svgToJpeg))
     const pdf = await PDFDocument.load(await jpegsToPdf(jpegs))
     expect(pdf.getPageCount()).toBe(3)

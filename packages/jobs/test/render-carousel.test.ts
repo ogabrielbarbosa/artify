@@ -49,7 +49,7 @@ describe('renderCarousel', () => {
     const s = await setup()
     const store = fakeCardMediaStore()
     const jobId = await s.job()
-    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
     const r = await renderOf(s.cardId)
     const puts = store.calls.filter((c) => c.method === 'put').map((c) => c.args)
     expect(puts.map((p) => p[0])).toEqual([1, 2, 3].map((n) => `${s.u.companyId}/${s.cardId}/render-${r!.id}-0${n}.jpg`))
@@ -77,7 +77,7 @@ describe('renderCarousel', () => {
     const s = await setup({ platform: 'linkedin' })
     const store = fakeCardMediaStore()
     const jobId = await s.job()
-    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'tweet' })
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
     const media = await mediaOf(s.cardId)
     expect(media.map((m) => [m.kind, m.mime, m.position])).toEqual([['document', 'application/pdf', 0]])
     const r = await renderOf(s.cardId)
@@ -90,7 +90,7 @@ describe('renderCarousel', () => {
     const s = await setup()
     const store = fakeCardMediaStore()
     const deps = fakeDeps({ cardMedia: store })
-    await renderCarousel(deps, { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+    await renderCarousel(deps, { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId })
     const first = await renderOf(s.cardId)
     const manual = `${s.u.companyId}/${s.cardId}/manual.jpg`
     const video = `${s.u.companyId}/${s.cardId}/video.mp4`
@@ -98,7 +98,7 @@ describe('renderCarousel', () => {
       insert into card_media (company_id, card_id, kind, path, mime, bytes, position, status, origin)
       values (${s.u.companyId}, ${s.cardId}, 'image', ${manual}, 'image/jpeg', 10, 5, 'ready', 'web'),
              (${s.u.companyId}, ${s.cardId}, 'video', ${video}, 'video/mp4', 10, 6, 'ready', 'web')`
-    await renderCarousel(deps, { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId, template: 'tweet', replace: true })
+    await renderCarousel(deps, { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId, replace: true })
     const second = await renderOf(s.cardId)
     expect(second!.id).not.toBe(first!.id)
     const media = await mediaOf(s.cardId)
@@ -121,7 +121,7 @@ describe('renderCarousel', () => {
       return put(path, bytes, mime)
     }
     await expect(
-      renderCarousel(fakeDeps({ cardMedia: store }), { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId, template: 'classico' }),
+      renderCarousel(fakeDeps({ cardMedia: store }), { jobId: await s.job(), companyId: s.u.companyId, cardId: s.cardId }),
     ).rejects.toThrow('storage 500')
     const removed = store.calls.find((c) => c.method === 'remove')!.args[0] as string[]
     expect(removed).toHaveLength(2)
@@ -135,7 +135,7 @@ describe('renderCarousel', () => {
       const s = await setup(o)
       const store = fakeCardMediaStore()
       const jobId = await s.job()
-      await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+      await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
       expect((await getJob(jobId)).error).toBe('invalid_content')
       expect(store.calls).toHaveLength(0)
     }
@@ -149,7 +149,6 @@ describe('renderCarousel', () => {
       jobId: await s.job(),
       companyId: s.u.companyId,
       cardId: s.cardId,
-      template: 'classico',
     })
     expect(avatars.reads).toEqual([`${s.u.companyId}/a.jpg`])
     const t = await setup({ avatar: true })
@@ -158,7 +157,6 @@ describe('renderCarousel', () => {
       jobId,
       companyId: t.u.companyId,
       cardId: t.cardId,
-      template: 'classico',
     })
     expect((await getJob(jobId)).status).toBe('succeeded')
   })
@@ -248,7 +246,7 @@ describe('renderCarousel: revalida na transação (revisão final)', () => {
       return put(path, bytes, mime)
     }
     const jobId = await s.job()
-    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
     expect((await getJob(jobId)).error).toBe('conflict')
     expect(await mediaOf(s.cardId)).toHaveLength(0)
     expect(store.objects.size).toBe(0)
@@ -262,7 +260,7 @@ describe('renderCarousel: revalida na transação (revisão final)', () => {
       values (${s.u.companyId}, ${s.cardId}, 'image', ${manual}, 'image/jpeg', 10, 0, 'ready', 'web')`
     const store = fakeCardMediaStore()
     const jobId = await s.job()
-    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico', replace: false })
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, replace: false })
     expect((await getJob(jobId)).error).toBe('conflict')
     expect((await mediaOf(s.cardId)).map((m) => m.path)).toEqual([manual])
     expect(store.objects.size).toBe(0)
@@ -273,7 +271,7 @@ describe('renderCarousel: revalida na transação (revisão final)', () => {
     const s = await setup({ content: { slides: many, cta: null, caption: null } })
     const store = fakeCardMediaStore()
     const jobId = await s.job()
-    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId, template: 'classico' })
+    await renderCarousel(fakeDeps({ cardMedia: store }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
     expect((await getJob(jobId)).error).toBe('invalid_content')
     expect(store.calls).toHaveLength(0)
   })

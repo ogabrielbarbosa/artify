@@ -1,4 +1,4 @@
-import { renderHash } from '@repo/render/hash'
+import { DEFAULT_DESIGN, deckHash } from '@repo/render/hash'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -17,14 +17,13 @@ const render = (ui: ReactElement) =>
     </QueryClientProvider>,
   )
 
-const TEMPLATE = { base: 'classico' as const, style: { background: 'branco' as const, accent: 'azul' as const, font: 'inter' as const }, options: {} }
 const SLIDES = [
   { title: 'Capa', body: 'x' },
   { title: 'Meio', body: 'y' },
   { title: 'Fim', body: 'z' },
 ]
 const content = { slides: SLIDES, cta: null }
-const hash = renderHash({ template: { base: 'classico', style: { background: 'branco', accent: 'azul', font: 'inter' }, options: {} }, slides: SLIDES, cta: null })
+const hash = deckHash({ design: DEFAULT_DESIGN, slides: SLIDES, cta: null })
 
 function fakeApi(state: Partial<CardRenderState> = {}) {
   const api: RenderApi = {
@@ -36,9 +35,7 @@ function fakeApi(state: Partial<CardRenderState> = {}) {
 }
 const rendered = (o: Record<string, unknown> = {}) => ({
   id: 'r-1',
-  template: 'classico' as const,
-  template_id: null as string | null,
-  style: { background: 'branco', accent: 'azul', font: 'inter' } as Record<string, unknown>,
+  design: DEFAULT_DESIGN as unknown,
   content_hash: hash,
   slide_count: 3,
   slide_paths: ['c/k/render-r-1-01.jpg', 'c/k/render-r-1-02.jpg', 'c/k/render-r-1-03.jpg'],
@@ -46,41 +43,35 @@ const rendered = (o: Record<string, unknown> = {}) => ({
   created_at: '2026-10-23T12:00:00Z',
   ...o,
 })
-const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', template: TEMPLATE, templateId: 'sys-classico', templateExplicit: false }
+const props = { companyId: 'c', cardId: 'k', platform: 'instagram' as const, format: 'carousel' as const, content, publishStatus: 'none', design: DEFAULT_DESIGN }
 
 describe('RenderSection', () => {
-  it('gera no template do card, sem escolher aqui (H)', async () => {
+  it('gera no visual do card, sem escolher aqui', async () => {
     const api = fakeApi()
     render(<RenderSection {...props} api={api} />)
-    expect(screen.queryByRole('radiogroup', { name: 'Template' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Gerar imagens' }))
     await waitFor(() => expect(api.start).toHaveBeenCalledWith('c', 'k', { replace: false }))
   })
 
-  it('render legado (E2) com o visual gravado não aparece desatualizado mesmo com outro visual no card (H)', async () => {
-    const other = { ...TEMPLATE, style: { ...TEMPLATE.style, accent: 'verde' as const } }
-    render(<RenderSection {...props} template={other} api={fakeApi({ render: rendered() })} />)
-    expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
-    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
+  it('visual efetivo diferente do usado no render aparece desatualizado (deckStale)', async () => {
+    render(<RenderSection {...props} design={{ ...DEFAULT_DESIGN, accent: '#16A34A' }} api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByText('Desatualizadas: o texto ou o visual mudou depois de gerar')).toBeInTheDocument()
   })
 
-  it('render legado: o template do card editado depois do render aparece desatualizado; sem edição, não (H)', async () => {
-    const created = '2026-10-25T00:00:00Z'
-    const { unmount } = render(<RenderSection {...props} templateCreatedAt={created} templateUpdatedAt={created} api={fakeApi({ render: rendered() })} />)
-    expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
-    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
-    unmount()
-    render(<RenderSection {...props} templateCreatedAt={created} templateUpdatedAt="2026-10-26T00:00:00Z" api={fakeApi({ render: rendered() })} />)
-    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
+  it('foto trocada num slide desatualiza', async () => {
+    const slides = SLIDES.map((s, i) => ({ ...s, photo_id: i === 0 ? 'p-1' : null }))
+    render(<RenderSection {...props} content={{ slides, cta: null }} api={fakeApi({ render: rendered() })} />)
+    expect(await screen.findByText('Desatualizadas: o texto ou o visual mudou depois de gerar')).toBeInTheDocument()
   })
 
-  it('render de outro template que o do card aparece desatualizado (H)', async () => {
-    render(<RenderSection {...props} api={fakeApi({ render: rendered({ template_id: 'outro' }) })} />)
-    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
+  it('render de antes do formato único (sem design) aparece desatualizado', async () => {
+    render(<RenderSection {...props} api={fakeApi({ render: rendered({ design: null }) })} />)
+    expect(await screen.findByText('Desatualizadas: o texto ou o visual mudou depois de gerar')).toBeInTheDocument()
   })
 
-  it('aviso de corte chama onWarningClick com o slide (H)', async () => {
+  it('aviso de corte chama onWarningClick com o slide', async () => {
     const onWarningClick = vi.fn()
     render(<RenderSection {...props} onWarningClick={onWarningClick} api={fakeApi({ render: rendered({ warnings: [{ slide: 2, code: 'body_truncated' }] }) })} />)
     const user = userEvent.setup()
@@ -135,7 +126,7 @@ describe('RenderSection', () => {
     expect(await screen.findByRole('button', { name: 'Gerar de novo' })).toBeInTheDocument()
     expect(await screen.findByAltText('Slide 1')).toHaveAttribute('src', 'https://signed/c/k/render-r-1-01.jpg')
     expect(screen.getByText(/texto cortado/)).toBeInTheDocument()
-    expect(screen.queryByText('Desatualizadas: o texto mudou depois de gerar')).not.toBeInTheDocument()
+    expect(screen.queryByText('Desatualizadas: o texto ou o visual mudou depois de gerar')).not.toBeInTheDocument()
     await user.click(screen.getAllByRole('button').find((b) => b.querySelector('img[alt="Slide 2"]'))!)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Slide 2 de 3')).toBeInTheDocument()
@@ -149,7 +140,7 @@ describe('RenderSection', () => {
         </ToastProvider>
       </QueryClientProvider>,
     )
-    expect(await screen.findByText('Desatualizadas: o texto mudou depois de gerar')).toBeInTheDocument()
+    expect(await screen.findByText('Desatualizadas: o texto ou o visual mudou depois de gerar')).toBeInTheDocument()
   })
 
   it('documento: Baixar PDF', async () => {

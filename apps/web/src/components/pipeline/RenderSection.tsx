@@ -1,6 +1,6 @@
 'use client'
 
-import { renderStale, type ResolvedTemplate } from '@repo/render/hash'
+import { deckStale, type CarouselDesign } from '@repo/render/hash'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, FileText, Images } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -13,6 +13,7 @@ const WARNING_PT: Record<string, string> = {
   body_truncated: 'texto cortado',
   cta_truncated: 'CTA cortado',
   unsupported_chars: 'caracteres removidos (a fonte não desenha)',
+  photo_missing: 'a foto não carregou e o slide saiu sem foto',
 }
 const ERROR_PT: Record<string, string> = {
   invalid_content: 'O card ficou sem slides ou mudou de formato.',
@@ -52,20 +53,15 @@ function DownloadLink({ api, path, name, label, children }: { api: RenderApi; pa
 
 /**
  * Seção "Imagens" do editor de carrossel (Instagram e documento do LinkedIn):
- * gera os slides no template do card (`render_carousel`), mostra o andamento, as
- * miniaturas, os avisos de corte e se ficaram desatualizadas.
+ * gera os slides no visual efetivo do card (`render_carousel`), mostra o andamento,
+ * as miniaturas, os avisos de corte e se ficaram desatualizadas (`deckStale`).
  */
 export function RenderSection({
   companyId,
   cardId,
   content,
   publishStatus,
-  template,
-  templateId,
-  templateExplicit = false,
-  templateCreatedAt,
-  templateUpdatedAt,
-  stale: staleOverride,
+  design,
   onWarningClick,
   api = renderApi,
 }: {
@@ -73,19 +69,10 @@ export function RenderSection({
   cardId: string | null
   platform: PlatformName
   format: CardFormat
-  content: { slides: { title: string; body: string }[]; cta: string | null }
+  content: { slides: { title: string; body: string; photo_id?: string | null }[]; cta: string | null }
   publishStatus: string | null | undefined
-  /** Template do card, já resolvido (o mesmo que o worker vai usar). */
-  template: ResolvedTemplate | undefined
-  /** Id do template do card, já resolvido. */
-  templateId?: string
-  /** O card tem template escolhido (`carousel_template_id`), não o padrão. */
-  templateExplicit?: boolean
-  /** Quando o template do card nasceu e mudou (ISO): render legado fica desatualizado se ele mudou depois. */
-  templateCreatedAt?: string
-  templateUpdatedAt?: string
-  /** Desatualizadas, já calculado fora (formato único, `deckStale`): vence o cálculo por template. */
-  stale?: boolean
+  /** Visual efetivo do card (padrão ← marca ← card): o mesmo que o worker vai usar. */
+  design: CarouselDesign
   /** Clique no aviso de corte de um slide (1 = primeiro). */
   onWarningClick?: (slide: number) => void
   api?: RenderApi
@@ -120,24 +107,10 @@ export function RenderSection({
       : locked
         ? 'A publicação está agendada ou em andamento: cancele para gerar de novo.'
         : null
-  const stale =
-    staleOverride !== undefined
-      ? Boolean(render) && staleOverride
-      : render && template && templateId
-      ? renderStale({
-          contentHash: render.content_hash,
-          renderTemplateId: render.template_id,
-          renderStored: { base: render.template, style: render.style },
-          cardTemplateId: templateId,
-          cardTemplateExplicit: templateExplicit,
-          cardLook: template,
-          slides: content.slides,
-          cta: content.cta,
-          renderCreatedAt: render.created_at,
-          ...(templateCreatedAt ? { cardTemplateCreatedAt: templateCreatedAt } : {}),
-          ...(templateUpdatedAt ? { cardTemplateUpdatedAt: templateUpdatedAt } : {}),
-        })
-      : false
+  // Render sem `design` (de antes do formato único) é sempre desatualizado.
+  const stale = render
+    ? deckStale({ contentHash: render.content_hash, renderDesign: render.design ?? null, current: { design, slides: content.slides, cta: content.cta } })
+    : false
 
   async function start(replace: boolean) {
     if (!cardId) return
@@ -164,7 +137,7 @@ export function RenderSection({
         </h3>
         {stale && (
           <Badge tone="warning" size="sm">
-            Desatualizadas: o texto mudou depois de gerar
+            Desatualizadas: o texto ou o visual mudou depois de gerar
           </Badge>
         )}
       </div>
@@ -182,11 +155,7 @@ export function RenderSection({
               <button
                 type="button"
                 className="underline"
-                onClick={() =>
-                  onWarningClick
-                    ? onWarningClick(w.slide)
-                    : (document.querySelector(`[aria-label="Texto do slide ${w.slide}"]`) as HTMLElement | null)?.focus()
-                }
+                onClick={() => onWarningClick?.(w.slide)}
               >
                 Slide {w.slide}
               </button>

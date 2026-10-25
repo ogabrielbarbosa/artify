@@ -1,7 +1,7 @@
 import { methodWarnings, type Brand, type DeckInput, type SlideWarning, type SlideWarningCode } from './hash.js'
 import { hasEmoji } from './emoji.js'
 import { layoutSlide } from './format.js'
-import type { El } from './templates/common.js'
+import type { El } from './el.js'
 import { normalizeText, stripUnsupported } from './text.js'
 
 /** Só a medida usa a marca para nada: o cabeçalho tem altura fixa. */

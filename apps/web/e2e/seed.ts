@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto'
 import type { TxSql } from '@repo/db'
 import { adminSql, databaseUrl, deleteTestUsers, makePlatformAdmin } from '@repo/db/testing'
+import { deckHash, mergeDesign } from '@repo/render/hash'
 import { metrics, ownSpecs, postedHoursOffset, rivalSpecs, seedFixture, type PostSpec, type SeedFixture } from './fixture'
 import { assertLocalDatabase, assertLocalSupabase } from './local-db'
 
@@ -296,8 +297,9 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
   })
   const carousel = {
     slides: [
-      { title: 'Cinco mitos', body: 'Que fazem você perder clientes' },
-      { title: 'Mito 1', body: 'Postar todo dia é obrigatório' },
+      { id: 's_seed0001', title: 'Cinco mitos', body: 'Que fazem você **perder** clientes' },
+      { id: 's_seed0002', title: 'Mito 1', body: 'Postar todo dia é **obrigatório**' },
+      { id: 's_seed0003', title: 'Mito 2', body: 'Quanto mais hashtag, **mais alcance**' },
     ],
     cta: 'Salve para consultar depois',
   }
@@ -358,16 +360,16 @@ async function insertCreatorData(tx: Tx, f: SeedFixture, u: SeedUser) {
 }
 
 /**
- * E — 4 perguntas do público (uma de cada tipo) e um render de exemplo no card
- * `rendered` (2 slides; os objetos não existem no Storage: a miniatura falha
- * calada, o que basta para a tela).
+ * E — 4 perguntas do público (uma de cada tipo), o visual da marca (`carousel_look`) e
+ * um render de exemplo no card `rendered` (3 slides; os objetos não existem no Storage:
+ * a miniatura falha calada, o que basta para a tela).
  */
 async function insertAudienceAndRender(
   tx: Tx,
   f: SeedFixture,
   u: SeedUser,
   cardId: string,
-  carousel: { slides: { title: string; body: string }[]; cta: string | null },
+  carousel: { slides: { id: string; title: string; body: string }[]; cta: string | null },
 ) {
   const c = u.companyId
   const example = (excerpt: string, likes: number) => [{ comment_id: `seed-${likes}`, post_id: null, excerpt, like_count: likes }]
@@ -383,26 +385,27 @@ async function insertAudienceAndRender(
       values (${c}, 'instagram', ${text}, ${kind}, ${mentions}, ${mentions * 3}, now() - interval '5 days', now() - interval '1 day',
         ${tx.json(examples as never)})`
   }
-  const paths = [1, 2].map((n) => `${c}/${cardId}/render-seed-0${n}.jpg`)
+  // Visual da marca: fundo creme e destaque roxo (o editor e o render partem dele).
+  const look = { background: '#F6F1E7', accent: '#7C3AED' }
+  await tx`insert into public.carousel_look (company_id, design, updated_by) values (${c}, ${tx.json(look)}, ${u.id})`
+  // Render em dia com o visual efetivo (padrão ← marca): `template`/`style` são as colunas legadas (NOT NULL).
+  const design = mergeDesign(look)
+  const paths = carousel.slides.map((_, n) => `${c}/${cardId}/render-seed-0${n + 1}.jpg`)
   const [r] = await tx<{ id: string }[]>`
-    insert into public.carousel_render (company_id, card_id, template, style, content_hash, slide_count, slide_paths, origin, created_by)
-    values (${c}, ${cardId}, 'classico', ${tx.json({ background: 'branco', accent: 'azul', font: 'inter' })}, 'seed', 2,
-      ${`{${paths.join(',')}}`}::text[], 'web', ${u.id})
+    insert into public.carousel_render (company_id, card_id, template, style, design, content_hash, slide_count, slide_paths, origin, created_by)
+    values (${c}, ${cardId}, 'tweet', '{}'::jsonb, ${tx.json(design)}, ${deckHash({ design, slides: carousel.slides, cta: carousel.cta })},
+      ${paths.length}, ${`{${paths.join(',')}}`}::text[], 'web', ${u.id})
     returning id`
   for (const [position, path] of paths.entries()) {
     await tx`
       insert into public.card_media (company_id, card_id, kind, path, mime, bytes, width, height, position, status, origin, created_by, render_id)
       values (${c}, ${cardId}, 'image', ${path}, 'image/jpeg', 300000, 1080, 1350, ${position}, 'ready', 'web', ${u.id}, ${r!.id})`
   }
-  // H — editor de carrossel: o visual da company como template padrão e o Claude escrevendo no card.
-  await tx`
-    insert into public.carousel_template (company_id, name, base, style, is_default, created_by, updated_by)
-    values (${c}, 'Meu visual', 'classico', ${tx.json({ background: 'branco', accent: 'azul', font: 'inter' })}, true, ${u.id}, ${u.id})`
+  // O Claude criou o plano do carrossel há uma hora (a gaveta Atividade mostra).
   await tx`
     insert into public.card_activity (company_id, card_id, action, fields, origin, origin_detail, created_by, created_at)
-    values (${c}, ${cardId}, 'slides_replaced', '{slides}', 'mcp', 'Claude', ${u.id}, now() - interval '1 hour')`
+    values (${c}, ${cardId}, 'outline_set', '{}', 'mcp', 'Claude', ${u.id}, now() - interval '1 hour')`
   void f
-  void carousel
 }
 
 /** Segunda company (a do superadmin): conta própria com poucos posts e um card. */

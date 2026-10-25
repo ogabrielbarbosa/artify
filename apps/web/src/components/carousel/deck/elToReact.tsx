@@ -112,7 +112,7 @@ function convert(node: unknown, o: ElToReactOptions, slide: number, key?: number
 
 /**
  * Foto do cabeçalho: se a URL falhar (objeto que sumiu, 400), cai nas iniciais no destaque,
- * como o desenho faz sem foto (`templates/common.ts`).
+ * como o desenho faz sem foto (`el.ts` do `@repo/render`).
  */
 function AvatarImg({ src, size, style, initials, accent, onAccent }: { src: string; size: number; style: CSSProperties | undefined; initials: string; accent: string; onAccent: string }) {
   const [failed, setFailed] = useState<string | null>(null)

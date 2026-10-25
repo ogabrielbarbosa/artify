@@ -1,4 +1,5 @@
-// Prévia do carrossel no navegador (H): copia as TTF do @repo/render e o hb.wasm do harfbuzzjs para public/render/.
+// Editor de carrossel no navegador: copia as fontes do @repo/render (DOM e medida) e o hb.wasm do harfbuzzjs
+// (o satori do "Ver como vai sair") para public/render/.
 // Roda antes do dev e do build (o Twemoji vem do jsDelivr, na mesma versão do @repo/render).
 import { cpSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'

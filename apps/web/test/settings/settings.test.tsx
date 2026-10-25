@@ -179,7 +179,7 @@ describe('Configurações', () => {
     expect(screen.getByRole('button', { name: 'Trocar senha' })).toBeEnabled()
   })
 
-  it('não tem mais o Visual do carrossel (H: foi para Carrosséis → Templates)', async () => {
+  it('não tem mais o Visual do carrossel (fica no editor de cada carrossel)', async () => {
     renderPage()
     expect(screen.queryByText('Visual do carrossel')).not.toBeInTheDocument()
   })

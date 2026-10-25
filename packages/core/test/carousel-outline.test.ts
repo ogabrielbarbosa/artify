@@ -4,7 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import {
   ActionError,
-  getCarouselKitV2,
+  getCarouselKit,
   reorderCarouselSlides,
   setCarouselOutline,
   setCarouselSlide,
@@ -135,7 +135,7 @@ describe('setCarouselSlide: afterSlideId e foto', () => {
     expect(r.warnings.map((w) => w.code)).toContain('over_8_slides')
     const cover = await setCarouselSlide(deps(), ctxOf(u), { cardId: id, slideId: 's_aaaaaaa0', title: 'um dois três quatro cinco seis sete oito nove dez onze' })
     expect(cover.warnings.map((w) => w.code)).toContain('cover_over_10_words')
-    expect(cover.fit).toEqual([])
+    expect(cover.warnings.filter((w) => w.code.endsWith('_truncated'))).toEqual([])
   })
 })
 
@@ -150,12 +150,12 @@ describe('reorderCarouselSlides', () => {
   })
 })
 
-describe('getCarouselKitV2', () => {
+describe('getCarouselKit', () => {
   it('traz design efetivo, fotos, regras e render nulo', async () => {
     const u = await user()
     const ph = await photo(u)
     const id = await card(u, [S('s_aaaaaaaa', 'A')])
-    const kit = await getCarouselKitV2(deps(), ctxOf(u), { cardId: id, webUrl: 'https://web.test' })
+    const kit = await getCarouselKit(deps(), ctxOf(u), { cardId: id, webUrl: 'https://web.test' })
     expect(kit.photos.map((p) => p.id)).toEqual([ph])
     expect(kit.rules.length).toBeGreaterThan(0)
     expect(kit.card).toMatchObject({ id, render: null, design_override: null, editor_url: `https://web.test/carrosseis/${id}` })
