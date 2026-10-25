@@ -7,6 +7,8 @@ export {
   normalizeIgProfile,
 } from './apify/instagram.js'
 export { createLinkedInSource, normalizeLiPost, normalizeLiProfile } from './apify/linkedin.js'
+export { createLinkedInProfileSearch, linkedinImageId } from './apify/linkedin-search.js'
+export type { LinkedInCandidate, LinkedInProfileSearch } from './apify/linkedin-search.js'
 export { createPlatforms } from './platforms.js'
 export type { Platform, PlatformSource, Platforms, Post, PostFormat, Profile } from './platform.js'
 export { createRedditSource, normalizeRedditPost } from './reddit/apify.js'

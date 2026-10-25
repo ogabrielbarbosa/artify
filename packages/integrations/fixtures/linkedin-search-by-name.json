@@ -1,0 +1,33 @@
+[
+  {
+    "id": "ACoAAA1",
+    "publicIdentifier": "Gabriel-Barbosa-Dev",
+    "linkedinUrl": "https://www.linkedin.com/in/Gabriel-Barbosa-Dev",
+    "firstName": "Gabriel",
+    "lastName": "Barbosa",
+    "headline": "Criador de conteúdo sobre IA",
+    "location": { "linkedinText": "São José dos Campos, São Paulo, Brasil" },
+    "photo": "https://media.licdn.com/dms/image/v2/D4D03AQGabriel1/profile-displayphoto-shrink_800_800/profile-displayphoto-shrink_800_800/0/1700000000000?e=1767225600&v=beta&t=abc"
+  },
+  {
+    "id": "ACoAAA2",
+    "publicIdentifier": "gabriel-barbosa-42",
+    "linkedinUrl": "https://www.linkedin.com/in/gabriel-barbosa-42",
+    "firstName": "Gabriel",
+    "lastName": "Barbosa",
+    "headline": "Engenheiro civil",
+    "location": { "linkedinText": "Recife, Pernambuco, Brasil" },
+    "photo": "https://media.licdn.com/dms/image/v2/C4E03AQOutro/profile-displayphoto-shrink_800_800/0/1600000000000?e=1&v=beta&t=x"
+  },
+  {
+    "id": "ACoAAA3",
+    "publicIdentifier": "gbarbosa",
+    "linkedinUrl": "https://www.linkedin.com/in/gbarbosa",
+    "firstName": "Gabriel",
+    "lastName": "Barbosa",
+    "headline": null,
+    "location": null,
+    "photo": null
+  },
+  { "error": "Profile not found" }
+]
