@@ -164,7 +164,7 @@ export function Stage({ els, index, onIndex, editing, onFieldClick, renderEditor
                 <SlideView
                   el={el}
                   scale={scale}
-                  writing={writing ?? null}
+                  writing={writing && writing.slide === i ? writing : null}
                   {...(current && editing ? { editing } : {})}
                   {...(current && onFieldClick ? { onFieldClick: (f: DeckField) => onFieldClick(i, f) } : {})}
                   {...(current ? { renderEditor: (f: DeckField, node: El) => renderEditor(f, node, i) } : {})}
@@ -228,7 +228,7 @@ function SkeletonSlide({ n, onClick }: { n: number; onClick?: () => void }) {
       data-skeleton=""
       onClick={onClick}
       className={cn(
-        'flex size-full flex-col justify-center gap-[3.2%] rounded-[6px] bg-white/5 p-[7%] outline outline-1 -outline-offset-1 outline-[#d97757]/40',
+        'flex size-full flex-col justify-center gap-[3.2%] rounded-[6px] bg-white/5 p-[7%] outline outline-1 -outline-offset-1 outline-brand-orange/40',
         onClick && 'cursor-text',
       )}
     >
@@ -239,8 +239,8 @@ function SkeletonSlide({ n, onClick }: { n: number; onClick?: () => void }) {
       {[60, 48, 54, 29].map((w, k) => (
         <span key={k} className="h-2.5 rounded-[4px] bg-white/8" style={{ width: `${w}%` }} />
       ))}
-      <span className="flex items-center gap-1.5 pt-1.5 text-caption text-[#f0a183]">
-        <Sparkles aria-hidden className="size-3 text-[#d97757]" />
+      <span className="flex items-center gap-1.5 pt-1.5 text-caption text-brand-orange">
+        <Sparkles aria-hidden className="size-3 text-brand-orange" />
         Claude criando o slide {n}
       </span>
     </div>

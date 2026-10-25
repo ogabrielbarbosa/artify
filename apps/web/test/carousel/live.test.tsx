@@ -232,6 +232,52 @@ describe('Claude ao vivo no editor', () => {
     expect(s.api.saveSlide).not.toHaveBeenCalled()
   })
 
+  it('continuou digitando durante o salvar e o Claude mexe em outro slide: sem toast, sem animar o próprio texto', async () => {
+    const s = setup()
+    let release = () => {}
+    s.api.saveSlide.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ slide: { id: 's', position: 1, title: '', body: '' }, total: 3, warnings: [], fit: [] })
+        }),
+    )
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo slide' }))
+    fireEvent.click(stageField('title')!)
+    const box = await screen.findByRole('textbox', { name: 'Título' })
+    vi.useFakeTimers()
+    box.textContent = 'Peça o plano A'
+    fireEvent.input(box)
+    await tick(600)
+    expect(s.api.saveSlide).toHaveBeenCalledWith('k-1', 's_bbbbbbbb', { title: 'Peça o plano A' })
+    // Segue digitando com o PATCH no ar.
+    box.textContent = 'Peça o plano AB'
+    fireEvent.input(box)
+    // O banco tem o "A" salvo e o Claude muda o slide 3.
+    const c = withSlide(withSlide(baseCard(), 's_bbbbbbbb', { title: 'Peça o plano A' }), 's_cccccccc', { body: 'Sempre, antes do commit' })
+    await s.claude(c, row({ slide_id: 's_cccccccc', fields: ['body'] }))
+    await act(async () => release())
+    await tick(0)
+    expect(screen.queryByText('O Claude mudou este texto')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Título' })).toHaveTextContent('Peça o plano AB')
+    expect(screen.getByRole('region', { name: 'Slide atual' }).querySelector('[data-claude-writing]')).toBeNull()
+  })
+
+  it('campo aberto não conta como parado: o Claude não tira a pessoa do campo', async () => {
+    const s = setup()
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo slide' }))
+    fireEvent.click(stageField('title')!)
+    await screen.findByRole('textbox', { name: 'Título' })
+    vi.useFakeTimers()
+    await tick(15_000)
+    await s.claude(withSlide(baseCard(), 's_cccccccc', { body: 'Sempre, antes do commit' }), row({ slide_id: 's_cccccccc', fields: ['body'] }))
+    expect(screen.getByText('Slide 2 de 3')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Título' })).toBeInTheDocument()
+  })
+
   it('slide criado pelo Claude ganha o selo "novo" por 5 s', async () => {
     const s = setup()
     render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)

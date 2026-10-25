@@ -22,7 +22,7 @@ import { cardKey, isRemote, useCarouselLive } from '../useCarouselLive'
 import { CaptionDrawer } from './CaptionDrawer'
 import { CutNotice, cutOf } from './CutNotice'
 import { EditableField } from './EditableField'
-import { CLAUDE_COLOR, fieldMetrics, type DeckEditing, type DeckField } from './elToReact'
+import { fieldMetrics, type DeckEditing, type DeckField } from './elToReact'
 import { EmptyDeck } from './EmptyDeck'
 import { SeeExport, type ExportRenderer } from './SeeExport'
 import { SlideRail } from './SlideRail'
@@ -47,6 +47,9 @@ const FRESH_MS = 5_000
 /** Esqueleto: body vazio até 10 min depois do plano do Claude. */
 const OUTLINE_MS = 10 * 60_000
 type Conflict = { slideId: string; field: DeckField; text: string }
+/** O que as linhas remotas disseram ter mudado: só isso conta como do Claude no card relido. */
+type Claims = { keys: Set<string>; titles: boolean; newSlides: boolean; all: boolean; cta: boolean }
+const noClaims = (): Claims => ({ keys: new Set(), titles: false, newSlides: false, all: false, cta: false })
 
 const isEmpty = (o: object) => Object.keys(o).length === 0
 /** Relógio dos handlers (fora do render). */
@@ -101,16 +104,40 @@ export function DeckEditor({
   const lastLocal = useRef(0)
   const remoteAt = useRef(0)
   const remoteAction = useRef<string | null>(null)
+  const claims = useRef<Claims>(noClaims())
+  /** Texto no ar (PATCH sem resposta): voltar do banco igual a ele é eco, não o Claude. */
+  const inflight = useRef(new Map<string, Draft>())
+  const inflightCta = useRef<string | undefined>(undefined)
+  const editingRef = useRef<DeckEditing | null>(null)
+  const freshTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  useEffect(() => {
+    const ts = freshTimers.current
+    return () => {
+      for (const t of ts) clearTimeout(t)
+      ts.clear()
+    }
+  }, [])
   /** Para onde pular quando o card relido chegar. */
   const jump = useRef<{ id: string } | { firstEmpty: true } | null>(null)
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set())
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const onRemote = (row: ActivityRow) => {
     const t = Date.now()
+    if (t - remoteAt.current > REMOTE_WINDOW_MS) claims.current = noClaims()
     remoteAt.current = t
     remoteAction.current = row.action
+    const cl = claims.current
+    if (row.action === 'slide_set' && row.slide_id) for (const f of row.fields) cl.keys.add(`${row.slide_id}:${f}`)
+    if (row.action === 'slide_added' && row.slide_id) cl.newSlides = true
+    if (row.action === 'outline_set') {
+      cl.titles = true
+      cl.newSlides = true
+    }
+    if (row.action === 'slides_replaced') cl.all = true
+    if (row.action === 'meta_set' && row.fields.includes('cta')) cl.cta = true
     let follow = followingRef.current
-    if (!follow && t - lastLocal.current >= FOLLOW_IDLE_MS) {
+    // Campo aberto não é estar parado: o Claude não tira a pessoa dele.
+    if (!follow && editingRef.current === null && t - lastLocal.current >= FOLLOW_IDLE_MS) {
       follow = true
       setFollowing(true)
     }
@@ -127,6 +154,9 @@ export function DeckEditor({
     }
   }
   const live = useCarouselLive(api, companyId, cardId, userId, onRemote)
+  useEffect(() => {
+    editingRef.current = editing
+  }, [editing])
 
   const [panel, setPanel] = useState<'visual' | null>(null)
   const [drawer, setDrawer] = useState<'activity' | 'caption' | 'images' | 'export' | null>(null)
@@ -193,6 +223,11 @@ export function DeckEditor({
     () => (data ? { design, slides: shownInputs, cta: ctaShown, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
     [data, design, shownInputs, ctaShown, photoMap, brand.data],
   )
+  // "Ver como vai sair" mostra o de verdade, não o parcial da digitação.
+  const realInput = useMemo<DeckInput | null>(
+    () => (data ? { design, slides: slideInputs, cta: ctaInput, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
+    [data, design, slideInputs, ctaInput, photoMap, brand.data],
+  )
   const writingIdx = tw.active ? slides.findIndex((s) => s.id === tw.active!.slideId) : -1
   const writing: DeckEditing | null = tw.active && writingIdx >= 0 ? { slide: writingIdx, field: tw.active.field } : null
   // Só os slides em edição ou em digitação são remedidos a cada tecla/quadro; o CTA mexe na medida toda.
@@ -210,13 +245,27 @@ export function DeckEditor({
     const prev = prevData.current
     prevData.current = data
     if (!prev || !data || prev === data) return
-    if (Date.now() - remoteAt.current > REMOTE_WINDOW_MS) return
+    if (Date.now() - remoteAt.current > REMOTE_WINDOW_MS) {
+      // Janela vencida: nada mais é atribuído ao Claude, nem o pulo pendente.
+      claims.current = noClaims()
+      jump.current = null
+      return
+    }
     const before = new Set(prev.slides.map((s) => s.id))
+    const cl = claims.current
     // Slides vazios do plano viram esqueleto: os títulos deles não entram na fila de digitação.
     const outline = remoteAction.current === 'outline_set'
     const play: FieldChange[] = []
     for (const c of diffFields(prev, data)) {
-      if (outline && !before.has(c.slideId)) continue
+      const key = `${c.slideId}:${c.field}`
+      const isNew = !before.has(c.slideId)
+      const claimed = cl.all || (c.field === 'cta' ? cl.cta : cl.keys.has(key) || (cl.newSlides && isNew) || (cl.titles && c.field === 'title'))
+      // Mudança que nenhuma linha remota anunciou (ex.: o próprio salvar): só aplica.
+      if (!claimed) continue
+      cl.keys.delete(key)
+      if (outline && isNew) continue
+      const sent = c.field === 'cta' ? inflightCta.current : inflight.current.get(c.slideId)?.[c.field]
+      if (sent === c.to) continue // eco do PATCH que ainda está no ar
       const local = c.field === 'cta' ? metaRef.current.cta : draftsRef.current[c.slideId]?.[c.field]
       if (local === c.to) continue // o próprio texto voltando do salvar
       if (local !== undefined) {
@@ -231,7 +280,11 @@ export function DeckEditor({
     const added = data.slides.filter((s) => !before.has(s.id)).map((s) => s.id)
     if (added.length) {
       setFresh((cur) => new Set([...cur, ...added]))
-      setTimeout(() => setFresh((cur) => new Set([...cur].filter((id) => !added.includes(id)))), FRESH_MS)
+      const t = setTimeout(() => {
+        freshTimers.current.delete(t)
+        setFresh((cur) => new Set([...cur].filter((id) => !added.includes(id))))
+      }, FRESH_MS)
+      freshTimers.current.add(t)
     }
 
     const j = jump.current
@@ -322,9 +375,14 @@ export function DeckEditor({
     timers.current.delete(slideId)
     const sent = draftsRef.current[slideId]
     if (!sent || isEmpty(sent)) return
+    inflight.current.set(slideId, sent)
     try {
-      await track(api.saveSlide(cardId, slideId, sent))
-      await refresh()
+      try {
+        await track(api.saveSlide(cardId, slideId, sent))
+        await refresh()
+      } finally {
+        if (inflight.current.get(slideId) === sent) inflight.current.delete(slideId)
+      }
       // Só sai do rascunho o que não mudou enquanto o PATCH ia.
       setDrafts((cur) => {
         const now = cur[slideId]
@@ -379,9 +437,14 @@ export function DeckEditor({
     metaTimers.current.delete(field)
     const value = metaRef.current[field]
     if (value === undefined) return
+    if (field === 'cta') inflightCta.current = value
     try {
-      await track(api.saveMeta(cardId, { [field]: value || null }))
-      await refresh()
+      try {
+        await track(api.saveMeta(cardId, { [field]: value || null }))
+        await refresh()
+      } finally {
+        if (field === 'cta' && inflightCta.current === value) inflightCta.current = undefined
+      }
       setMeta((cur) => {
         if (cur[field] !== value) return cur
         const next = { ...cur }
@@ -807,7 +870,7 @@ export function DeckEditor({
       <SeeExport
         open={drawer === 'export'}
         onOpenChange={(o) => setDrawer(o ? 'export' : null)}
-        input={input}
+        input={realInput}
         index={index}
         {...(exportRenderer ? { renderer: exportRenderer } : {})}
       />
@@ -850,7 +913,7 @@ function ConflictNotice({ text, onUse, onClose }: { text: string; onUse(): void;
       className="fixed bottom-4 left-1/2 z-[60] flex w-80 max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-popover px-3.5 py-3 shadow-overlay"
     >
       <div className="flex items-start gap-3">
-        <Sparkles aria-hidden className="mt-px size-4 shrink-0" style={{ color: CLAUDE_COLOR }} />
+        <Sparkles aria-hidden className="mt-px size-4 shrink-0 text-brand-orange" />
         <p className="min-w-0 flex-1 text-sm font-medium text-text-primary">O Claude mudou este texto</p>
         <button type="button" aria-label="Fechar" onClick={onClose} className="cursor-pointer text-text-secondary hover:text-text-primary">
           <X aria-hidden className="size-3.5" />

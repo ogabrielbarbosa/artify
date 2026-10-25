@@ -2,7 +2,7 @@
 
 import type { El } from '@repo/render/layout'
 import { Scissors } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { SLIDE_W, SlideView } from './SlideView'
 
@@ -85,7 +85,7 @@ export function SlideRail({
               <span
                 className={cn(
                   'hidden text-micro md:block',
-                  current ? 'text-brand' : it.cut ? 'text-warning' : it.creating ? 'text-[#d97757]' : 'text-text-tertiary',
+                  current ? 'text-brand' : it.cut ? 'text-warning' : it.creating ? 'text-brand-orange' : 'text-text-tertiary',
                 )}
               >
                 {it.creating ? `${i + 1} · criando` : i + 1}
@@ -111,7 +111,7 @@ function SkeletonThumb() {
 }
 
 /** Miniatura: no celular menor, pela mesma árvore. */
-function Thumb({ el }: { el: El | null | undefined }) {
+const Thumb = memo(function Thumb({ el }: { el: El | null | undefined }) {
   if (!el) return <div className="aspect-[4/5] w-8.5 animate-pulse rounded-[3px] bg-accent-surface md:w-18" />
   return (
     <>
@@ -119,4 +119,4 @@ function Thumb({ el }: { el: El | null | undefined }) {
       <SlideView el={el} scale={THUMB_W / SLIDE_W} className="hidden rounded-[3px] md:block" />
     </>
   )
-}
+})

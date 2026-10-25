@@ -17,8 +17,9 @@ export type ElToReactOptions = {
   writing?: DeckEditing
 }
 
-/** Cor do Claude (MJkXR). */
-export const CLAUDE_COLOR = '#d97757'
+/** Cor do Claude (MJkXR): o token `brand-orange` do tema. */
+export const CLAUDE_COLOR = 'var(--color-brand-orange)'
+const CLAUDE_ON = 'var(--color-brand-orange-foreground)'
 
 /** Cursor no fim do texto: entra no último nó com filhos (a última linha). */
 function withCursor(children: unknown, size: number): unknown[] {
@@ -50,7 +51,7 @@ function WritingLabel() {
         padding: '6px 16px',
         borderRadius: '0 10px 10px 10px',
         background: CLAUDE_COLOR,
-        color: '#1a0d07',
+        color: CLAUDE_ON,
         fontFamily: 'Inter, system-ui, sans-serif',
         fontSize: 24,
         fontWeight: 600,

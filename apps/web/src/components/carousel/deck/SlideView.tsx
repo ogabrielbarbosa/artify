@@ -1,7 +1,7 @@
 'use client'
 
 import type { El } from '@repo/render/layout'
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { elToReact, type DeckEditing, type DeckField } from './elToReact'
 import { fontFaceCss } from './fonts.css'
 
@@ -29,7 +29,7 @@ export function DeckFonts() {
  * Slide desenhado em DOM a partir da árvore `El` da medida: caixa 1080×1350 com
  * `transform: scale`, dentro de um invólucro do tamanho escalado.
  */
-export function SlideView({
+function SlideViewImpl({
   el,
   scale,
   editing,
@@ -65,3 +65,24 @@ export function SlideView({
     </div>
   )
 }
+
+const sameEditing = (a: DeckEditing | null | undefined, b: DeckEditing | null | undefined) =>
+  a === b || (!!a && !!b && a.slide === b.slide && a.field === b.field)
+
+/**
+ * Só redesenha quando a árvore (`el`, mesma referência se o slide não foi remedido), a escala ou
+ * a digitação do Claude mudam: a 20 quadros/s, os outros slides não reconvertem. Em edição,
+ * sempre redesenha (o campo depende do valor atual). Os handlers chamam os do pai, estáveis.
+ */
+export const SlideView = memo(
+  SlideViewImpl,
+  (a, b) =>
+    !a.editing &&
+    !b.editing &&
+    a.el === b.el &&
+    a.scale === b.scale &&
+    a.className === b.className &&
+    sameEditing(a.writing, b.writing) &&
+    !a.onFieldClick === !b.onFieldClick &&
+    !a.renderEditor === !b.renderEditor,
+)
