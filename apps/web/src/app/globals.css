@@ -27,12 +27,12 @@
   --color-primary-foreground: #09090b;
 
   /* brand */
-  --color-brand: #e4ff57;
-  --color-brand-foreground: #0b0d02;
-  --color-brand-muted: #e4ff571a;
-  --color-brand-border: #e4ff5733;
-  --color-brand-border-strong: #e4ff5766;
-  --color-brand-lime: #f9ffbd;
+  --color-brand: #ea643c;
+  --color-brand-foreground: #1a0904;
+  --color-brand-muted: #ea643c1a;
+  --color-brand-border: #ea643c33;
+  --color-brand-border-strong: #ea643c66;
+  --color-brand-lime: #ffd6c6;
   --color-brand-blue: #e0eaff;
   --color-brand-silver: #dedede;
   --color-brand-orange: #d97757;
@@ -41,14 +41,14 @@
   --color-accent-blue: #93b4ff;
 
   /* outlier scale */
-  --color-outlier-viral: #e4ff57;
-  --color-outlier-viral-fg: #0b0d02;
-  --color-outlier-hit: #a8c23a;
-  --color-outlier-above: #5f6e2b;
+  --color-outlier-viral: #ea643c;
+  --color-outlier-viral-fg: #1a0904;
+  --color-outlier-hit: #b4502f;
+  --color-outlier-above: #6b3322;
   --color-outlier-average: #3f3f46;
   --color-outlier-below: #27272a;
   /* literal do badge "Acima da média" no .pen (não é variável lá) */
-  --color-outlier-above-fg: #c8d68f;
+  --color-outlier-above-fg: #f2b8a2;
 
   /* semantic */
   --color-success: #22c55e;  --color-success-muted: #22c55e1f;
