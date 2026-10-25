@@ -55,6 +55,7 @@ export function igMediaToPost(m: IgMedia, ownerHandle: string): Post | null {
     shares: null,
     platformData: { source: 'official', ig_media_id: m.id },
     media: { videoUrl: format === 'reel' ? m.mediaUrl : null, slideUrls },
+    raw: m,
   }
 }
 

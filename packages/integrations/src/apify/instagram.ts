@@ -92,6 +92,7 @@ export function normalizeIgPost(raw: unknown): Post {
     shares: null,
     platformData: {},
     media: { videoUrl: r.videoUrl ?? null, slideUrls },
+    raw,
   }
 }
 

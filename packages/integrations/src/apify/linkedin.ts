@@ -259,6 +259,7 @@ export function normalizeLiPost(raw: unknown, pages?: string[]): Post | null {
       videoUrl: format === 'video' ? videoUrl : null,
       slideUrls: format === 'image' ? images : format === 'document' ? (pages ?? (cover ? [cover] : [])) : [],
     },
+    raw,
   }
 }
 

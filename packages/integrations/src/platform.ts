@@ -36,6 +36,8 @@ export type Post = {
   shares: number | null
   platformData: Record<string, unknown>
   media: { videoUrl: string | null; slideUrls: string[] } // transitório
+  /** I — o item como a fonte devolveu, antes de normalizar; só vai para `job_item`. */
+  raw?: unknown
 }
 
 export interface PlatformSource {

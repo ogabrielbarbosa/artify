@@ -16,6 +16,11 @@ describe('normalizeIgPost', () => {
     expect(normalizeIgProfile(fx('ig-profile-scraper-public')[0])?.platformData).toEqual({})
   })
 
+  it('I — guarda o item do actor em raw', () => {
+    const raw = byType('Video')
+    expect(normalizeIgPost(raw).raw).toBe(raw)
+  })
+
   it('Video vira reel com views de videoPlayCount e videoUrl', () => {
     const raw = byType('Video')
     const p = normalizeIgPost(raw)
