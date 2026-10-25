@@ -18,9 +18,33 @@ beforeEach(() => {
   nav.replace.mockReset()
   api.fetch.mockReset()
   sessionStorage.clear()
+  localStorage.clear()
 })
 
 describe('ConnectReturn', () => {
+  // App instalado: a rede pode devolver em outra janela (a aba do navegador), sem o sessionStorage.
+  it('volta em outra janela do mesmo navegador: usa o nonce do localStorage', async () => {
+    localStorage.setItem(NONCE_KEY, 'nonce-2')
+    nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
+    api.fetch.mockResolvedValue({ platform: 'instagram', returnTo: '/conexoes' })
+    render(<ConnectReturn />)
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/conexoes?rede=instagram&resultado=ok'))
+    expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/complete', {
+      method: 'POST',
+      json: { code: 'abc', state: 'st', nonce: 'nonce-2' },
+    })
+    expect(localStorage.getItem(NONCE_KEY)).toBeNull()
+  })
+
+  it('sem nonce nenhum: nem chama a api e explica que voltou em outra janela', async () => {
+    nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
+    render(<ConnectReturn />)
+    await waitFor(() =>
+      expect(nav.replace).toHaveBeenCalledWith('/conexoes?rede=instagram&resultado=erro&motivo=other_window'),
+    )
+    expect(api.fetch).not.toHaveBeenCalled()
+  })
+
   it('conclui com code, state e o nonce guardado; volta para o returnTo', async () => {
     sessionStorage.setItem(NONCE_KEY, 'nonce-1')
     window.history.replaceState(null, '', '/conexoes/retorno?rede=instagram&code=abc&state=st')
@@ -40,6 +64,7 @@ describe('ConnectReturn', () => {
   })
 
   it('erro do complete volta com o motivo', async () => {
+    sessionStorage.setItem(NONCE_KEY, 'nonce-1')
     nav.params = new URLSearchParams('rede=instagram&code=abc&state=st')
     api.fetch.mockRejectedValue(new ApiError(400, 'state_invalid'))
     render(<ConnectReturn />)
@@ -49,6 +74,7 @@ describe('ConnectReturn', () => {
   })
 
   it('erro volta para onde a pessoa começou (onboarding), não para /conexoes', async () => {
+    sessionStorage.setItem(NONCE_KEY, 'nonce-1')
     sessionStorage.setItem(RETURN_KEY, '/onboarding?passo=1')
     nav.params = new URLSearchParams('rede=linkedin&code=abc&state=st')
     api.fetch.mockRejectedValue(new ApiError(409, 'account_exists'))
@@ -78,6 +104,9 @@ describe('startConnection', () => {
     expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=1' } })
     expect(sessionStorage.getItem(NONCE_KEY)).toBe('n-2')
     expect(sessionStorage.getItem(RETURN_KEY)).toBe('/onboarding?passo=1')
+    // Cópia no localStorage: o app instalado pode receber a volta numa janela do navegador.
+    expect(localStorage.getItem(NONCE_KEY)).toBe('n-2')
+    expect(localStorage.getItem(RETURN_KEY)).toBe('/onboarding?passo=1')
     expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x')
     vi.unstubAllGlobals()
   })

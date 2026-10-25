@@ -102,7 +102,9 @@ export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(
 
 /**
  * Começa o OAuth: a api devolve a URL de autorização da rede e o nonce, que fica
- * no `sessionStorage` desta aba até a página de retorno concluir.
+ * no `sessionStorage` desta aba até a página de retorno concluir. Uma cópia vai para o
+ * `localStorage`: no app instalado (PWA) a rede pode devolver numa janela do navegador, que não
+ * vê o `sessionStorage` do app (o nonce continua preso a este navegador).
  */
 export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conexoes'): Promise<void> {
   const { authorizeUrl, nonce } = await apiFetch<{ authorizeUrl: string; nonce: string }>(`/v1/connections/${platform}/start`, {
@@ -110,8 +112,10 @@ export async function startConnection(platform: Platform, returnTo: ReturnTo = '
     json: { returnTo },
   })
   try {
-    sessionStorage.setItem(NONCE_KEY, nonce)
-    sessionStorage.setItem(RETURN_KEY, returnTo)
+    for (const storage of [sessionStorage, localStorage]) {
+      storage.setItem(NONCE_KEY, nonce)
+      storage.setItem(RETURN_KEY, returnTo)
+    }
   } catch {
     // Sem storage (aba privada restrita): a volta cai em "link venceu".
   }
@@ -131,6 +135,8 @@ export function useDisconnect(companyId: string) {
 export const CONNECTION_ERRORS: Record<string, string> = {
   access_denied: 'Você cancelou a conexão.',
   state_invalid: 'O link de conexão venceu ou foi aberto em outro navegador. Tente de novo.',
+  other_window:
+    'A conexão voltou numa janela diferente da que começou. Abra o autor.ai no navegador e conecte de novo por lá.',
   forbidden: 'Você não tem acesso a este workspace.',
   exchange_failed: 'A rede recusou a conexão. Tente de novo.',
   not_professional:
