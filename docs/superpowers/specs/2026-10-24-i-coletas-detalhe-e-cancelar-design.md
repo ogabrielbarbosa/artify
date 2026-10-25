@@ -34,10 +34,10 @@ Decisões do Gabriel nesta conversa:
 
 ### 3.1 Status `canceled`
 
-Migration `20261026000100_job_canceled.sql`: `alter type public.job_status add value 'canceled'` (sozinha:
+Migration `20261026000700_job_canceled.sql`: `alter type public.job_status add value 'canceled'` (sozinha:
 o valor novo não pode ser usado na mesma transação em que nasce).
 
-Migration `20261026000101_coletas.sql`:
+Migration `20261026000701_coletas.sql`:
 
 - `job.canceled_at timestamptz`, `job.canceled_by uuid references profile on delete set null`.
 - `increment_job_progress` recriado: job `canceled` (ou já fechado) **não** soma progresso
@@ -198,6 +198,6 @@ comentários, `job_item` no MCP.
 
 ## 9. Produção
 
-Migrations `20261026000100` e `0101` (`supabase db push`) antes do merge em `main` e do redeploy de api
+Migrations `20261026000700` e `0701` (`supabase db push`) antes do merge em `main` e do redeploy de api
 (Fly: cron novo), mcp e web. Só somam (o valor de enum novo não quebra o código antigo, que nunca o
 grava; a função recriada mantém a assinatura).
