@@ -66,7 +66,7 @@ Superpowers, abaixo.
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
 | `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
-| `packages/render/` | Slides do carrossel no formato único (árvore de layout por slide → satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), 10 fontes e Twemoji embutidos; puro, sem banco. Entradas `@repo/render/hash` (tipos, `CarouselDesign`, `deckHash`/`deckStale`, limites), `@repo/render/fit` (avisos de corte e do método, sem satori), `@repo/render/layout` (a medida no navegador, sem satori: o editor em DOM) e `@repo/render/browser` (o satori no navegador, só o "Ver como vai sair"). O `core` importa só `hash` e `fit`; o web, `hash`, `layout` (no Web Worker) e `browser` (por `import()` dinâmico) |
+| `packages/render/` | Slides do carrossel no formato único (árvore de layout por slide → satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), 10 fontes e Twemoji embutidos; puro, sem banco. Entradas `@repo/render/hash` (tipos, `CarouselDesign`, `deckHash`/`deckStale`, limites), `@repo/render/fit` (avisos de corte e do método, sem satori), `@repo/render/layout` (a medida no navegador, sem satori: o editor em DOM) e `@repo/render/browser` (o satori no navegador; hoje sem uso no web, desde que o "Ver como vai sair" saiu). O `core` importa só `hash` e `fit`; o web, `hash` e `layout` (no Web Worker) |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
 
@@ -226,8 +226,9 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   `scripts/copy-render-assets.mjs` com o `hb.wasm`); clicar no texto edita no lugar (salva com
   debounce, blur e `pagehide`). No app a pessoa edita **texto e visual** (painel Visual: presets, cores,
   tipografia, layout, foto do slide, "Usar como padrão da marca"; legenda e CTA na gaveta); a
-  **estrutura** (criar, tirar, reordenar slides) é só pelo MCP. "Ver como vai sair" desenha no satori
-  do navegador (`@repo/render/browser`, `import()` dinâmico). Os slides têm `id` (`s_` + 8); cada
+  **estrutura** (criar, tirar, reordenar slides) é só pelo MCP. A barra mostra título, ícone da rede, bolinha
+  do status (leva à pipeline), "Claude editando" (espiral, só ao vivo) e "Baixar imagens" (gaveta com
+  Gerar de novo / Baixar todas). Os slides têm `id` (`s_` + 8); cada
   escrita grava `card_activity` (Realtime, 30 dias) e o editor aberto mostra o Claude **ao vivo**:
   digitação animada do texto novo, segue o slide que o Claude mexe, esqueleto nos slides do plano
   (`outline_set`) com corpo vazio, selo "novo" e, se a pessoa está no mesmo campo, conflito com
