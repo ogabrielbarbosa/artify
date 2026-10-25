@@ -55,22 +55,20 @@ describe('matchLinkedInProfile', () => {
     expect(attach).toHaveBeenCalledWith({ companyId: u.companyId, userId: u.userId, handle: 'gabriel-dev' })
   })
 
-  it('nenhum bate → needs_confirmation com até 3 candidatos', async () => {
+  it('nenhum bate → needs_confirmation sem candidatos (homônimo não é sugerido)', async () => {
     const { u, connectionId } = await pendingConnection()
     const { d, attach } = deps([cand('a', 'X1'), cand('b', 'X2'), cand('c', null), cand('d', 'X3')])
     await matchLinkedInProfile(d, { connectionId, companyId: u.companyId })
     expect(attach).not.toHaveBeenCalled()
-    const c = await conn(connectionId)
-    expect(c!.profile_status).toBe('needs_confirmation')
-    expect((c!.profile_candidates as LinkedInCandidate[]).map((x) => x.handle)).toEqual(['a', 'b', 'c'])
+    expect(await conn(connectionId)).toMatchObject({ profile_status: 'needs_confirmation', profile_candidates: [] })
   })
 
-  it('dois com a mesma foto → não escolhe; os que bateram vêm primeiro', async () => {
+  it('dois com a mesma foto → não escolhe; sugere só os que bateram', async () => {
     const { u, connectionId } = await pendingConnection()
     const { d, attach } = deps([cand('x', 'X1'), cand('a', 'MINHA'), cand('b', 'MINHA')])
     await matchLinkedInProfile(d, { connectionId, companyId: u.companyId })
     expect(attach).not.toHaveBeenCalled()
-    expect(((await conn(connectionId))!.profile_candidates as LinkedInCandidate[]).map((x) => x.handle)).toEqual(['a', 'b', 'x'])
+    expect(((await conn(connectionId))!.profile_candidates as LinkedInCandidate[]).map((x) => x.handle)).toEqual(['a', 'b'])
   })
 
   it('sem foto no OAuth → nunca liga sozinho', async () => {

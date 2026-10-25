@@ -14,8 +14,8 @@ describe('createLinkedInProfileSearch', () => {
       firstName: 'Gabriel',
       lastName: 'Barbosa',
       strictSearch: true,
-      maxPages: 1,
-      maxItems: 10,
+      maxPages: 3,
+      maxItems: 30,
     })
     expect(found).toEqual([
       {
@@ -28,6 +28,27 @@ describe('createLinkedInProfileSearch', () => {
       expect.objectContaining({ handle: 'gabriel-barbosa-42' }),
       { handle: 'gbarbosa', name: 'Gabriel Barbosa', headline: null, location: null, photo: null },
     ])
+  })
+
+  it('modo Short: lê `name` e `position` (não vem firstName nem headline)', async () => {
+    const runActor = vi.fn<RunActor>(async () => [
+      {
+        id: 'ACoAAB',
+        name: 'Gabriel Barbosa',
+        position: 'CTO & Cofounder @ Tupi Fintech',
+        linkedinUrl: 'https://www.linkedin.com/in/bielversallini',
+        publicIdentifier: 'bielversallini',
+        location: { linkedinText: 'Curitiba, PR' },
+      },
+    ])
+    const [c] = await createLinkedInProfileSearch('tok', { runActor }).searchByName({ firstName: 'Gabriel', lastName: 'Barbosa' })
+    expect(c).toEqual({
+      handle: 'bielversallini',
+      name: 'Gabriel Barbosa',
+      headline: 'CTO & Cofounder @ Tupi Fintech',
+      location: 'Curitiba, PR',
+      photo: null,
+    })
   })
 
   it('nome de uma palavra: sobrenome vazio e busca sem strict', async () => {

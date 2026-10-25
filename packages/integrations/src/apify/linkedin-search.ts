@@ -21,6 +21,9 @@ const lstr = z.string().nullish().catch(null)
 const rawSchema = z
   .object({
     publicIdentifier: z.string().min(1),
+    // O modo Short devolve `name` e `position`; o Full, `firstName`/`lastName` e `headline`.
+    name: lstr,
+    position: lstr,
     firstName: lstr,
     lastName: lstr,
     headline: lstr,
@@ -35,8 +38,8 @@ function toCandidate(raw: unknown): LinkedInCandidate | null {
   const r = p.data
   return {
     handle: r.publicIdentifier.toLowerCase(),
-    name: [r.firstName, r.lastName].filter(Boolean).join(' ') || r.publicIdentifier,
-    headline: r.headline ?? null,
+    name: r.name || [r.firstName, r.lastName].filter(Boolean).join(' ') || r.publicIdentifier,
+    headline: r.headline || r.position || null,
     location: r.location?.linkedinText ?? null,
     photo: r.photo ?? null,
   }
@@ -52,8 +55,9 @@ export function createLinkedInProfileSearch(apifyToken: string, opts: { runActor
         lastName,
         // Sem sobrenome, o strict não acharia ninguém.
         strictSearch: lastName.trim() !== '',
-        maxPages: 1,
-        maxItems: 10,
+        // Nome comum (ex.: "Gabriel Barbosa") enche a primeira página de homônimos; 3 páginas = 30 perfis.
+        maxPages: 3,
+        maxItems: 30,
       })
       return items.map(toCandidate).filter((c): c is LinkedInCandidate => c !== null)
     },

@@ -5,8 +5,9 @@ import { Alert, Avatar, Button, Input, LinkedinIcon } from '@/components/ui'
 import type { LinkedInCandidate } from '@/lib/queries/networks'
 
 /**
- * LinkedIn conectado sem perfil: a busca pela foto do OAuth não teve certeza. A pessoa escolhe um
- * dos candidatos ("Sou eu") ou cola o link; o erro da api aparece no campo.
+ * LinkedIn conectado sem perfil: o login do LinkedIn não devolve o endereço do perfil e a busca pela
+ * foto do OAuth não teve certeza. Só aparecem candidatos com a mesma foto ("Sou eu"); sem nenhum, a
+ * pessoa cola o link. O erro da api aparece no campo.
  */
 export function LinkedInMatch({
   candidates,
@@ -43,10 +44,16 @@ export function LinkedInMatch({
       title={
         candidates.length > 0
           ? 'Não achamos seu perfil para ler os posts. É um destes?'
-          : 'Não achamos seu perfil para ler os posts. Cole o link dele.'
+          : 'Falta o link do seu perfil para ler os posts'
       }
       description={
         <div className="mt-2 flex flex-col gap-3">
+          {candidates.length === 0 && (
+            <p className="text-body text-text-secondary">
+              O login do LinkedIn só passa nome e foto, não o endereço do perfil. No LinkedIn, abra seu perfil e toque em
+              Compartilhar perfil → Copiar link.
+            </p>
+          )}
           {candidates.length > 0 && (
             <ul className="flex flex-col gap-2">
               {candidates.map((c) => (

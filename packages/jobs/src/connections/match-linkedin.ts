@@ -16,7 +16,8 @@ function splitName(name: string): { firstName: string; lastName: string } {
  * LinkedIn conectado sem conta: acha o perfil (o OIDC não devolve o endereço). Busca por nome no
  * Apify e compara o id da foto do OAuth com o de cada candidato; exatamente um bateu → liga pelo
  * caso de uso do core (`attachLinkedInProfile`, o mesmo do "É um destes?"). Qualquer dúvida ou
- * falha → `needs_confirmation` com até 3 candidatos, e a pessoa escolhe no app.
+ * falha → `needs_confirmation`: só os candidatos com a mesma foto (até 3) viram "É um destes?";
+ * homônimo de foto diferente nunca é sugerido, e sem nenhum a pessoa cola o link.
  */
 export async function matchLinkedInProfile(deps: JobDeps, data: MatchLinkedInData): Promise<void> {
   const [c] = await deps.sql<{ display_name: string | null; picture_url: string | null; connected_by: string | null }[]>`
@@ -43,6 +44,5 @@ export async function matchLinkedInProfile(deps: JobDeps, data: MatchLinkedInDat
       console.error('match_linkedin_profile: não ligou a conta:', safeErrorText(err))
     }
   }
-  const ordered = [...same, ...found.filter((f) => !same.includes(f))]
-  await markProfileCandidates(deps.sql, { connectionId: data.connectionId, candidates: ordered.slice(0, MAX_CANDIDATES) })
+  await markProfileCandidates(deps.sql, { connectionId: data.connectionId, candidates: same.slice(0, MAX_CANDIDATES) })
 }

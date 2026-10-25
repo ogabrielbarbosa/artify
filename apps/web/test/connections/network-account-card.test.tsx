@@ -180,7 +180,7 @@ describe('NetworkAccountCard — LinkedIn', () => {
 
   it('sem candidatos: só o colar link', () => {
     render(<NetworkAccountCard {...li} connection={pending({ profile_status: 'needs_confirmation', profile_candidates: [] })} />)
-    expect(screen.getByText('Não achamos seu perfil para ler os posts. Cole o link dele.')).toBeInTheDocument()
+    expect(screen.getByText('Falta o link do seu perfil para ler os posts')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sou eu' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Link do seu perfil')).toBeInTheDocument()
   })
