@@ -120,7 +120,7 @@ export function layoutSlide(s: SlideCtx): {
   const column: El[] = []
   if (d.show_header) {
     const nameRow: El[] = [el('div', { display: 'flex', fontSize: 40, fontWeight: 700, color: text }, s.brand.displayName)]
-    if (d.show_verified && s.brand.isVerified) nameRow.push(el('div', { display: 'flex', marginLeft: 10 }, [verifiedBadge(36, d.accent)]))
+    if (d.show_verified && s.brand.isVerified) nameRow.push(el('div', { display: 'flex', marginLeft: 10 }, [verifiedBadge(36)]))
     column.push(
       el('div', { display: 'flex', alignItems: 'center', marginBottom: 40, fontFamily: FONTS[d.body_font].family }, [
         withFallback(avatar(s.brand, 96, { accent: d.accent, onAccent: onAccent(d.accent) }), s.brand, d.accent),

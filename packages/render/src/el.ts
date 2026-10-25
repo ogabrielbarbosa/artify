@@ -1,6 +1,7 @@
 import type { Brand } from './hash.js'
 import { toBase64 } from './base64.js'
 import type { Run } from './text.js'
+import { INSTAGRAM_VERIFIED_SVG } from './verified.js'
 
 /** Elemento do satori (forma do React sem o React). */
 export type El = { type: string; props: Record<string, unknown> & { children?: unknown; style?: Record<string, unknown> } }
@@ -57,17 +58,9 @@ export function avatar(brand: Brand, size: number, p: { accent: string; onAccent
   )
 }
 
-const verified = (color: string) =>
-  'data:image/svg+xml;base64,' +
-  toBase64(
-    new TextEncoder().encode(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${color}"/>` +
-      '<path d="M7 12.5l3.2 3.2L17.5 8.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    ),
-  )
+const VERIFIED_SRC = 'data:image/svg+xml;base64,' + toBase64(new TextEncoder().encode(INSTAGRAM_VERIFIED_SVG))
 
-/** Selo de verificado; `color` é o destaque (padrão, o azul de hoje). */
-export const verifiedBadge = (size: number, color = '#1D9BF0'): El =>
-  el('img', { width: size, height: size }, undefined, { src: verified(color), width: size, height: size })
+/** Selo de verificado do Instagram: o SVG oficial, no azul dele, nunca a cor de destaque. */
+export const verifiedBadge = (size: number): El => el('img', { width: size, height: size }, undefined, { src: VERIFIED_SRC, width: size, height: size })
 
 export const handleOf = (h: string) => `@${h.replace(/^@/, '')}`
