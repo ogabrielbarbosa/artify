@@ -3,6 +3,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ChevronsUpDown,
+  Download,
   LayoutDashboard,
   LibraryBig,
   LogOut,
@@ -19,6 +20,7 @@ import { signOut } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { usePlatformFilter, withPlatform } from '@/lib/platform'
 import { useWorkspace, type Workspace } from '@/lib/workspace'
+import { useInstallApp } from './InstallApp'
 import { Logo } from './Logo'
 
 /** `scoped`: o link carrega o filtro global de rede (`?rede=`). */
@@ -75,12 +77,14 @@ export const displayName = (ws: Workspace) => ws.name?.trim() || ws.email
 export const projectLabel = (ws: Workspace) => (ws.actingAsAdmin ? `${ws.companyName} (admin)` : ws.companyName)
 
 /**
- * Menu do avatar: Perfil → /configuracoes, Sair → encerra a sessão e vai para /login. No celular
+ * Menu do avatar: Perfil → /configuracoes, Instalar app (quando o navegador deixa), Sair → encerra a
+ * sessão e vai para /login. No celular
  * (`withNav`) também leva a Configurações e Admin, que no desktop ficam no rodapé da barra lateral.
  */
 export function UserMenuItems({ withNav = false }: { withNav?: boolean }) {
   const router = useRouter()
   const ws = useWorkspace()
+  const installApp = useInstallApp()
   return (
     <>
       {withNav && (
@@ -99,6 +103,11 @@ export function UserMenuItems({ withNav = false }: { withNav?: boolean }) {
       <DropdownMenuItem icon={UserRound} onSelect={() => router.push('/configuracoes')}>
         Perfil
       </DropdownMenuItem>
+      {installApp.available && (
+        <DropdownMenuItem icon={Download} onSelect={installApp.start}>
+          Instalar app
+        </DropdownMenuItem>
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuItem icon={LogOut} onSelect={() => void signOut()}>
         Sair

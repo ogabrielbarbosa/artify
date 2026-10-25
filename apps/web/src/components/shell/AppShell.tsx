@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn'
 import { makeQueryClient } from '@/lib/query-client'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { AppSidebar } from './AppSidebar'
+import { InstallAppProvider } from './InstallApp'
 import { JobIndicator } from './JobIndicator'
 import { BottomNav, hidesBottomNav } from './BottomNav'
 import { MobileHeader } from './MobileHeader'
@@ -21,7 +22,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ToastProvider>
-          <WorkspaceProvider>{children}</WorkspaceProvider>
+          <WorkspaceProvider>
+            <InstallAppProvider>{children}</InstallAppProvider>
+          </WorkspaceProvider>
         </ToastProvider>
       </TooltipProvider>
     </QueryClientProvider>

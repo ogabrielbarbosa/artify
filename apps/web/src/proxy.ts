@@ -79,5 +79,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|render/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  // Fora: estáticos, fontes do render e o PWA (manifest e ícones gerados), que o navegador busca sem sessão.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|render/|manifest.webmanifest|icon|apple-icon|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 }

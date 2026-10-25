@@ -109,4 +109,12 @@ describe('matcher do proxy', () => {
     expect(matches('/render/fonts/inter-400.ttf')).toBe(false)
     expect(matches('/carrosseis/k-1')).toBe(true)
   })
+
+  it('não passa pelo manifest e pelos ícones do PWA (o navegador busca sem sessão)', () => {
+    expect(matches('/manifest.webmanifest')).toBe(false)
+    expect(matches('/icon')).toBe(false)
+    expect(matches('/apple-icon')).toBe(false)
+    expect(matches('/icons/maskable-512.png')).toBe(false)
+    expect(matches('/conexoes')).toBe(true)
+  })
 })
