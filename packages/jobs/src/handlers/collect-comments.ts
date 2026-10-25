@@ -83,6 +83,8 @@ export async function collectComments(deps: JobDeps, data: CollectCommentsData):
     throw err
   }
 
+  // I — cancelado durante a última mídia: não chama o Gemini para agrupar.
+  if (await isCanceled(sql, jobId)) return
   await clusterComments(deps, companyId)
   await finishJob(sql, jobId)
 }

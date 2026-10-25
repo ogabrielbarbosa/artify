@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema, type Sql } from '@repo/db'
 import type { JobOrigin } from '../deps.js'
 import type { ResearchEvaluation } from './evaluate.js'
@@ -8,7 +8,8 @@ import type { CollectedItem, SourceStats } from './types.js'
  * Passo 5 da skill: grava run, itens e ideias numa transação só (nada de
  * `research_*` existe antes disto). Refs viram ids dos itens gravados; o
  * `rank` é contíguo a partir de 1. Reprocessar o mesmo job (retry depois de
- * gravar) troca a run anterior em vez de duplicar.
+ * gravar) troca a run anterior em vez de duplicar. I — job cancelado → `null`, sem gravar: o lock da
+ * linha do job ordena com o `cancel_job`, que também a atualiza.
  */
 export async function saveResearchRun(
   sql: Sql,
@@ -22,8 +23,10 @@ export async function saveResearchRun(
     evaluation: ResearchEvaluation
     model: string
   } & JobOrigin,
-): Promise<{ runId: string }> {
+): Promise<{ runId: string } | null> {
   return createServiceDb(sql).transaction(async (tx) => {
+    const [job] = await tx.execute<{ status: string }>(dsql`select status from public.job where id = ${a.jobId} for update`)
+    if (job?.status === 'canceled') return null
     await tx.delete(schema.researchRun).where(eq(schema.researchRun.jobId, a.jobId))
     const [run] = await tx
       .insert(schema.researchRun)

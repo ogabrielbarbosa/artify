@@ -31,8 +31,9 @@ export async function saveJobItems(
     if (rows.length === 0) return
     await tx`
       insert into public.job_item (company_id, job_id, position, external_id, post_id, fate, raw, source)
-      select ${a.companyId}, ${a.jobId}, x.position, x.external_id, x.post_id, x.fate, x.raw, ${a.source}
+      select ${a.companyId}, ${a.jobId}, x.position, x.external_id, x.post_id, x.fate, coalesce(x.raw, 'null'::jsonb), ${a.source}
       from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
         as x(position int, external_id text, post_id uuid, fate text, raw jsonb)`
+    // `null` do JSON vira NULL de SQL no recordset; o coalesce guarda o jsonb `null` (fonte sem `raw`).
   })
 }

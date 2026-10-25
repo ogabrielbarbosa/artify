@@ -73,6 +73,19 @@ describe('collectAccount grava job_item', () => {
     expect(items[2]!.post_id).toBeNull()
   })
 
+  it('post sem raw grava o item com bruto null em vez de derrubar a coleta', async () => {
+    const s = await scenario()
+    const { raw: _raw, ...noRaw } = fixturePosts()[0]!
+    await ingestAccount(fakeDeps({ instagram: fakeInstagram({ posts: [noRaw as Post] }) }), {
+      accountId: s.accountId,
+      companyId: s.companyId,
+      jobId: s.jobId,
+    })
+    const items = await itemsOf(s.jobId)
+    expect(items).toHaveLength(1)
+    expect(items[0]!.raw).toBeNull()
+  })
+
   it('retry do mesmo job não duplica os itens', async () => {
     const s = await scenario()
     const data = { accountId: s.accountId, companyId: s.companyId, jobId: s.jobId }

@@ -3,8 +3,10 @@ import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { schema } from '@repo/db'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
+import { cancelJob } from '../src/cancel.js'
 import { researchDay } from '../src/handlers/research.js'
 import { saoPauloDate } from '../src/research/dates.js'
+import { saveResearchRun } from '../src/research/store.js'
 import { createJob } from '../src/store/jobs.js'
 import { endTestSql, fakeAI, fakeDeps, fakeReddit, fakeTrends, FIXED_NOW, testSql } from './fakes.js'
 import { created, db, getJob, newCompany } from './helpers.js'
@@ -161,6 +163,22 @@ describe('researchDay', () => {
     await researchDay(deps, data)
     expect(await runsOf(u.companyId)).toHaveLength(1)
     expect(await ideasOf(u.companyId)).toHaveLength(9)
+  })
+
+  it('cancelado logo antes de gravar: saveResearchRun não grava a run (I)', async () => {
+    const { u, jobId, data } = await setup()
+    await cancelJob(testSql(), { jobId, canceledBy: u.userId })
+    const saved = await saveResearchRun(testSql(), {
+      ...data,
+      runDate: saoPauloDate(FIXED_NOW),
+      plan: planFixture,
+      stats: {} as never,
+      items: [],
+      evaluation: { ideas: [], skipped_repeats: 0 } as never,
+      model: 'm',
+    })
+    expect(saved).toBeNull()
+    expect(await runsOf(u.companyId)).toHaveLength(0)
   })
 
   it('dedupe vai ao prompt: títulos das ideias de ontem', async () => {
