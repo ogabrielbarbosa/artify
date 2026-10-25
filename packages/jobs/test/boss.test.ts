@@ -219,6 +219,8 @@ describe('pg-boss', () => {
     await scheduleCrons(boss)
     const schedules = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
     expect(schedules.get('weekly_brief')).toMatchObject({ cron: '0 5 * * 1', timezone: 'America/Sao_Paulo' })
+    // I — coletas: limpeza dos itens brutos.
+    expect(schedules.get('job_item_cleanup')).toMatchObject({ cron: '45 3 * * *', timezone: 'America/Sao_Paulo' })
     expect(WEEKLY_BRIEF_CRON).toBe('0 5 * * 1')
   })
 

@@ -1,8 +1,17 @@
-import { eq, sql as dsql } from 'drizzle-orm'
+import { and, eq, ne, sql as dsql } from 'drizzle-orm'
 import { createServiceDb, schema, type Sql } from '@repo/db'
 import type { JobOrigin } from '../deps.js'
 
 export type JobKind = (typeof schema.jobKinds)[number]
+
+/** I — transições nunca mexem em job cancelado: um handler atrasado (retry, análise em voo) não o reabre. */
+const open = (jobId: string) => and(eq(schema.job.id, jobId), ne(schema.job.status, 'canceled'))
+
+/** I — checkpoint dos handlers: o job foi cancelado pela pessoa (`cancel_job`)? */
+export async function isCanceled(sql: Sql, jobId: string): Promise<boolean> {
+  const [row] = await sql<{ status: string }[]>`select status from public.job where id = ${jobId}`
+  return row?.status === 'canceled'
+}
 
 export async function createJob(
   sql: Sql,
@@ -39,7 +48,7 @@ export async function startJob(sql: Sql, jobId: string, total: number): Promise<
       finishedAt: done ? dsql`now()` : null,
       error: null,
     })
-    .where(eq(schema.job.id, jobId))
+    .where(open(jobId))
 }
 
 /** Marca `running` sem `total` (jobs de uma etapa só, como `research_day`); num retry, limpa o erro. */
@@ -47,7 +56,7 @@ export async function markJobRunning(sql: Sql, jobId: string): Promise<void> {
   await createServiceDb(sql)
     .update(schema.job)
     .set({ status: 'running', startedAt: dsql`coalesce(${schema.job.startedAt}, now())`, finishedAt: null, error: null })
-    .where(eq(schema.job.id, jobId))
+    .where(open(jobId))
 }
 
 /** Fecha como `succeeded` sem mexer em `total`/`progress` (jobs sem contagem, como `sync_profile`). */
@@ -60,14 +69,14 @@ export async function finishJob(sql: Sql, jobId: string): Promise<void> {
       finishedAt: dsql`now()`,
       error: null,
     })
-    .where(eq(schema.job.id, jobId))
+    .where(open(jobId))
 }
 
 export async function failJob(sql: Sql, jobId: string, error: string): Promise<void> {
   await createServiceDb(sql)
     .update(schema.job)
     .set({ status: 'failed', error, finishedAt: dsql`now()` })
-    .where(eq(schema.job.id, jobId))
+    .where(open(jobId))
 }
 
 /** Atômico no banco (`increment_job_progress`): fecha o job quando `progress` alcança `total`. */

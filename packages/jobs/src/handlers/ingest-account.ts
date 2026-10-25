@@ -5,7 +5,8 @@ import { ownSourceFor, type OwnSource } from '../connections/own-source.js'
 import { reportConnectionFailure } from '../connections/store.js'
 import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { INGEST_POST_LIMIT } from '../config.js'
-import { failJob, startJob } from '../store/jobs.js'
+import { failJob, isCanceled, startJob } from '../store/jobs.js'
+import { saveJobItems, type JobItem } from '../store/job-items.js'
 import { refreshProfile } from './profile.js'
 import { upsertPosts } from '../store/posts.js'
 
@@ -15,7 +16,9 @@ export type AccountJobData = { accountId: string; companyId: string; jobId: stri
  * Caminho comum de `ingestAccount` e `syncAccount`. Com `profile`, coleta o
  * perfil antes (`refreshProfile`); sem, só confere que a conta existe. Erros do
  * Apify lançam (o pg-boss faz o retry); perfil inexistente ou privado é
- * definitivo e não lança.
+ * definitivo e não lança. I — grava um `job_item` por item que a rede devolveu
+ * e para nos checkpoints se a pessoa cancelou: antes do perfil, antes do fetch
+ * e depois dele (aí grava o que veio e não enfileira análise).
  */
 export async function collectAccount(
   deps: JobDeps,
@@ -25,6 +28,7 @@ export async function collectAccount(
   const db = createServiceDb(deps.sql)
   const where = and(eq(schema.account.id, data.accountId), eq(schema.account.companyId, data.companyId))
 
+  if (await isCanceled(deps.sql, data.jobId)) return
   if (opts.profile) {
     const result = await refreshProfile(deps, { companyId: data.companyId, accountId: data.accountId })
     if (result !== 'ok') {
@@ -48,6 +52,7 @@ export async function collectAccount(
     return
   }
 
+  if (await isCanceled(deps.sql, data.jobId)) return
   const fetchOpts = { limit: INGEST_POST_LIMIT, ...(opts.newerThan ? { newerThan: opts.newerThan } : {}) }
   // F — conta própria conectada: o oficial é a fonte; caiu (auth, permissão, cota), o Apify no mesmo run.
   const own = await ownSourceFor(deps, { id: data.accountId, kind: account.kind, platform: account.platform, handle: account.handle })
@@ -63,7 +68,8 @@ export async function collectAccount(
   const fetched = officialPosts ?? (await deps.platforms[account.platform].fetchPosts(account.handle, fetchOpts))
   // O actor pode devolver posts fixados antigos mesmo com `onlyPostsNewerThan`.
   const newerThan = opts.newerThan
-  const posts = newerThan ? fetched.filter((p) => p.postedAt >= newerThan) : fetched
+  const inWindow = (p: Post) => !newerThan || p.postedAt >= newerThan
+  const posts = fetched.filter(inWindow)
 
   const upserted = await upsertPosts(deps.sql, {
     companyId: data.companyId,
@@ -75,6 +81,25 @@ export async function collectAccount(
     ...(officialPosts ? { source: 'official_basic' as const } : {}),
   })
   const fresh = upserted.filter((u) => u.isNew)
+  const byExternal = new Map(upserted.map((u) => [u.post.externalId, u]))
+  const items = fetched.map((p, position): JobItem => {
+    const u = inWindow(p) ? byExternal.get(p.externalId) : undefined
+    return {
+      position,
+      externalId: p.externalId,
+      postId: u?.postId ?? null,
+      fate: u ? (u.isNew ? 'new' : 'existing') : p.isPinned ? 'skipped_pinned' : 'skipped_old',
+      raw: p.raw,
+    }
+  })
+  await saveJobItems(deps.sql, {
+    companyId: data.companyId,
+    jobId: data.jobId,
+    source: officialPosts ? 'official' : 'apify',
+    items,
+  })
+  // Cancelado durante o fetch: o que veio fica (posts e itens); os novos ficam `pending`, sem análise.
+  if (await isCanceled(deps.sql, data.jobId)) return
 
   // Num retry da ingestão, os mesmos posts voltam como `isNew` (first_job_id é
   // este job) e são reenviados com o mesmo `singletonKey` `${jobId}:${postId}`

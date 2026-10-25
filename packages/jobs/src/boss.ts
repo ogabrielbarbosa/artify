@@ -23,7 +23,9 @@ import {
   RETRY_DELAY_SECONDS,
   WEEKLY_BRIEF_CRON,
   VOICE_GUIDE_DEBOUNCE_S,
+  JOB_ITEM_CLEANUP_CRON,
 } from './config.js'
+import { cleanupJobItems } from './handlers/job-item-cleanup.js'
 // C2 — métricas oficiais do Instagram
 import {
   OFFICIAL_INSIGHTS_CONCURRENCY,
@@ -149,6 +151,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['daily_official_insights', retries],
   ['official_insights', { ...retries, policy: 'exclusive', expireInSeconds: OFFICIAL_INSIGHTS_EXPIRE_SECONDS }],
   ['render_carousel', { ...retries, expireInSeconds: RENDER_EXPIRE_SECONDS, deadLetter: 'job_failed' }],
+  // I — coletas: limpeza diária dos itens brutos.
+  ['job_item_cleanup', { ...retries, policy: 'singleton' }],
 ]
 
 /**
@@ -274,6 +278,8 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work<CollectCommentsData>('collect_comments', each((j) => collectComments(deps, j.data)))
   await boss.work('daily_comments', each(async () => void (await dailyComments(deps))))
   await boss.work<RenderCarouselData>('render_carousel', { localConcurrency: 1 }, each((j) => renderCarousel(deps, j.data)))
+  // I — coletas
+  await boss.work('job_item_cleanup', each(async () => void (await cleanupJobItems(deps))))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -371,6 +377,8 @@ export async function scheduleCrons(boss: PgBoss, deps?: Pick<JobDeps, 'connecti
   await boss.schedule('daily_profiles', DAILY_PROFILES_CRON, null, { tz: CRON_TZ })
   // A — ciclo de aprendizado: brief semanal às segundas 5h.
   await boss.schedule('weekly_brief', WEEKLY_BRIEF_CRON, null, { tz: CRON_TZ })
+  // I — coletas: itens brutos saem depois de 30 dias.
+  await boss.schedule('job_item_cleanup', JOB_ITEM_CLEANUP_CRON, null, { tz: CRON_TZ })
   // O sync de subreddits saiu: quem já tinha o cron antigo o perde; sem ele, nada a remover.
   try {
     await boss.unschedule('daily_reddit')

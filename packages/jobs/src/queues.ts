@@ -30,6 +30,8 @@ export const QUEUES = {
   collect_comments: 'collect_comments',
   daily_comments: 'daily_comments',
   render_carousel: 'render_carousel',
+  // I — coletas
+  job_item_cleanup: 'job_item_cleanup',
 } as const
 
 export type QueueName = keyof typeof QUEUES
