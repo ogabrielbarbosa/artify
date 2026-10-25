@@ -23,12 +23,14 @@ export function Column({
   status,
   cards,
   onOpen,
+  onMoveTo,
   onNew,
   showPlatform,
 }: {
   status: CardStatus
   cards: PipelineCardItem[]
   onOpen: (id: string) => void
+  onMoveTo?: (id: string, status: CardStatus) => void
   onNew: (status: CardStatus) => void
   /** Ícone da rede em cada card (visão "Todas"). */
   showPlatform?: boolean
@@ -40,7 +42,8 @@ export function Column({
       ref={setNodeRef}
       aria-label={label}
       className={cn(
-        'flex w-68 shrink-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-subtle p-2.5 transition-colors',
+        // No celular, uma coluna por tela (o quadro encaixa nela ao deslizar); no desktop, 272.
+        'flex w-[85vw] max-w-85 shrink-0 snap-start flex-col gap-2.5 rounded-lg border border-border bg-surface-subtle p-2.5 transition-colors md:w-68',
         'md:min-h-[calc(100dvh-196px)]',
         isOver && 'border-border-strong',
       )}
@@ -63,7 +66,7 @@ export function Column({
       <SortableContext id={columnId(status)} items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex min-h-16 flex-col gap-2.5">
           {cards.map((card) => (
-            <PipelineCard key={card.id} card={card} onOpen={onOpen} showPlatform={showPlatform} />
+            <PipelineCard key={card.id} card={card} onOpen={onOpen} onMoveTo={onMoveTo} showPlatform={showPlatform} />
           ))}
         </ul>
       </SortableContext>

@@ -4,13 +4,14 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Clock, Eye, Heart, LoaderCircle, PencilLine } from 'lucide-react'
 import Link from 'next/link'
-import { useId, type KeyboardEvent } from 'react'
+import { useId, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Button, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative, toSaoPauloLocal } from '@/lib/format'
-import { LABELS } from '@/lib/labels'
+import { LABELS, type CardStatus } from '@/lib/labels'
 import { cardResultOf, staleDays } from '@/lib/pipeline'
 import type { PipelineCardItem, Sibling } from '@/lib/queries/pipeline'
+import { MoveToMenu } from './MoveToMenu'
 
 /** "criado há 2 h" (nunca editado) · "atualizado há 20 min" · "publicado há 2 d" (com post ligado) · "para 27/10 18:00" (no calendário). */
 export function cardDateText(card: PipelineCardItem): string {
@@ -98,11 +99,14 @@ export function PipelineCardBody({
   titleId,
   showPlatform = false,
   onOpenSibling,
+  action,
 }: {
   card: PipelineCardItem
   titleId?: string
   showPlatform?: boolean
   onOpenSibling?: (id: string) => void
+  /** Ação no canto do título (o "Mover para…" do quadro). */
+  action?: ReactNode
 }) {
   const Icon = FORMAT_ICONS[card.format]
   const now = new Date()
@@ -122,6 +126,7 @@ export function PipelineCardBody({
             <PlatformIcon platform={card.platform} className="size-3.5 text-text-secondary" />
           </span>
         )}
+        {action}
       </div>
       {/* Uma linha só, como no design: a fonte encurta com reticências, a origem fica inteira. */}
       <div className="flex w-full min-w-0 items-center gap-1.5">
@@ -189,10 +194,13 @@ export const cardBoxClass =
 export function PipelineCard({
   card,
   onOpen,
+  onMoveTo,
   showPlatform,
 }: {
   card: PipelineCardItem
   onOpen: (id: string) => void
+  /** "Mover para…" sem arrastar. */
+  onMoveTo?: (id: string, status: CardStatus) => void
   showPlatform?: boolean
 }) {
   const titleId = useId()
@@ -221,7 +229,13 @@ export function PipelineCard({
         isDragging && 'opacity-40',
       )}
     >
-      <PipelineCardBody card={card} titleId={titleId} showPlatform={showPlatform} onOpenSibling={onOpen} />
+      <PipelineCardBody
+        card={card}
+        titleId={titleId}
+        showPlatform={showPlatform}
+        onOpenSibling={onOpen}
+        action={onMoveTo && <MoveToMenu current={card.status} title={card.title} onSelect={(s) => onMoveTo(card.id, s)} />}
+      />
       {editorHref && <EditorButton href={editorHref} />}
     </li>
   )

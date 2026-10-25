@@ -151,7 +151,7 @@ function BoardSkeleton() {
   return (
     <div className="flex gap-4 overflow-hidden" aria-busy>
       {CARD_STATUSES.map((s) => (
-        <div key={s} className="flex w-68 shrink-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-subtle p-2.5">
+        <div key={s} className="flex w-[85vw] max-w-85 shrink-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-subtle p-2.5 md:w-68">
           <Skeleton className="h-6 w-28" />
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-28 w-full" />

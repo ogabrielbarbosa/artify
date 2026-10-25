@@ -18,9 +18,11 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useRef, useState } from 'react'
 import { useToast } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import { LABELS, type CardStatus } from '@/lib/labels'
 import { CARD_STATUSES, useMoveCard, type PipelineCardItem, type PipelineColumns } from '@/lib/queries/pipeline'
-import { Column } from './Column'
+import { Column, STATUS_DOT } from './Column'
+import { planMoveTo } from './MoveToMenu'
 import { cardBoxClass, PipelineCardBody } from './PipelineCard'
 
 type Drag = {
@@ -95,6 +97,30 @@ export function Board({
   )
 
   const view = drag?.columns ?? columns
+
+  const failedMove = () =>
+    toast({ title: 'Não deu para mover o card', description: 'Ele voltou para onde estava.', tone: 'error' })
+
+  /** "Mover para…" do card: topo da coluna de destino; Publicado sem post abre o seletor. */
+  function moveTo(id: string, status: CardStatus) {
+    const plan = planMoveTo(columns, id, status)
+    if (!plan) return
+    if (plan.kind === 'needs_post') return onNeedsPublishedPost(id)
+    move.mutate(plan.input, { onError: failedMove })
+  }
+
+  // Celular: uma coluna por tela; a fileira de cima diz qual está à vista e leva às outras.
+  const scroller = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(0)
+  const columnStep = () => {
+    const first = scroller.current?.firstElementChild as HTMLElement | null
+    return first ? first.offsetWidth + 16 : 1
+  }
+  const onScroll = () => {
+    const el = scroller.current
+    if (el) setVisible(Math.min(CARD_STATUSES.length - 1, Math.round(el.scrollLeft / columnStep())))
+  }
+  const goTo = (i: number) => scroller.current?.scrollTo({ left: i * columnStep(), behavior: 'smooth' })
   const active = drag && !drag.done ? CARD_STATUSES.flatMap((s) => drag.columns[s]).find((c) => c.id === drag.id) : null
 
   function onDragStart({ active: a }: DragStartEvent) {
@@ -149,7 +175,7 @@ export function Board({
       {
         onError: () => {
           setDrag(null)
-          toast({ title: 'Não deu para mover o card', description: 'Ele voltou para onde estava.', tone: 'error' })
+          failedMove()
         },
       },
     )
@@ -185,10 +211,35 @@ export function Board({
         },
       }}
     >
-      {/* O quadro rola na horizontal dentro dele; a página nunca. */}
-      <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8">
+      <nav aria-label="Colunas" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 md:hidden">
+        {CARD_STATUSES.map((s, i) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => goTo(i)}
+            aria-current={visible === i ? 'true' : undefined}
+            className={cn(
+              'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-caption font-medium whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-ring',
+              visible === i ? 'border-border-strong bg-accent-surface text-text-primary' : 'border-border text-text-secondary',
+            )}
+          >
+            <span aria-hidden className={cn('size-1.5 rounded-full', STATUS_DOT[s])} />
+            {LABELS.cardStatus[s]}
+            <span className="font-mono text-micro text-text-tertiary">{view[s].length}</span>
+          </button>
+        ))}
+      </nav>
+      {/* O quadro rola na horizontal dentro dele; a página nunca. No celular encaixa coluna a coluna (menos durante o arraste). */}
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        className={cn(
+          '-mx-4 flex scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 md:-mx-8 md:px-8',
+          !drag && 'max-md:snap-x max-md:snap-mandatory',
+        )}
+      >
         {CARD_STATUSES.map((s) => (
-          <Column key={s} status={s} cards={view[s]} onOpen={onOpen} onNew={onNew} showPlatform={showPlatform} />
+          <Column key={s} status={s} cards={view[s]} onOpen={onOpen} onMoveTo={moveTo} onNew={onNew} showPlatform={showPlatform} />
         ))}
       </div>
       <DragOverlay>
