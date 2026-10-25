@@ -11,7 +11,8 @@ vi.mock('../../src/lib/api', async (orig) => ({ ...(await orig<object>()), apiFe
 
 const { ConnectReturn } = await import('../../src/components/networks/ConnectReturn')
 const { ApiError } = await import('../../src/lib/api')
-const { NONCE_KEY, startConnection } = await import('../../src/lib/queries/networks')
+const { NONCE_KEY, RETURN_KEY, startConnection } = await import('../../src/lib/queries/networks')
+const { needsOnboarding } = await import('../../src/components/shell/AppShell')
 
 beforeEach(() => {
   nav.replace.mockReset()
@@ -47,6 +48,17 @@ describe('ConnectReturn', () => {
     )
   })
 
+  it('erro volta para onde a pessoa começou (onboarding), não para /conexoes', async () => {
+    sessionStorage.setItem(RETURN_KEY, '/onboarding?passo=1')
+    nav.params = new URLSearchParams('rede=linkedin&code=abc&state=st')
+    api.fetch.mockRejectedValue(new ApiError(409, 'account_exists'))
+    render(<ConnectReturn />)
+    await waitFor(() =>
+      expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=1&rede=linkedin&resultado=erro&motivo=account_exists'),
+    )
+    expect(sessionStorage.getItem(RETURN_KEY)).toBeNull()
+  })
+
   it('cancelou na rede: não chama a api', async () => {
     nav.params = new URLSearchParams('rede=linkedin&error=access_denied&state=st')
     render(<ConnectReturn />)
@@ -65,6 +77,7 @@ describe('startConnection', () => {
     await startConnection('instagram', '/onboarding?passo=1')
     expect(api.fetch).toHaveBeenCalledWith('/v1/connections/instagram/start', { method: 'POST', json: { returnTo: '/onboarding?passo=1' } })
     expect(sessionStorage.getItem(NONCE_KEY)).toBe('n-2')
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe('/onboarding?passo=1')
     expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x')
     vi.unstubAllGlobals()
   })
@@ -78,5 +91,17 @@ describe('página de retorno', () => {
     const old = await import('../../src/app/(app)/conectar/redes/retorno/page')
     expect(old.metadata).toMatchObject({ referrer: 'no-referrer' })
     expect(old.default).toBe(page.default)
+  })
+})
+
+describe('trava do onboarding no AppShell', () => {
+  const sem = { ownAccount: null, actingAsAdmin: false } as unknown as Parameters<typeof needsOnboarding>[0]
+  it('sem conta própria manda para o onboarding', () => {
+    expect(needsOnboarding(sem, '/pipeline')).toBe(true)
+    expect(needsOnboarding(sem, '/conexoes')).toBe(true)
+  })
+  it('a volta do OAuth passa: é ela que cria a primeira conta própria', () => {
+    expect(needsOnboarding(sem, '/conexoes/retorno')).toBe(false)
+    expect(needsOnboarding(sem, '/conectar/redes/retorno')).toBe(false)
   })
 })

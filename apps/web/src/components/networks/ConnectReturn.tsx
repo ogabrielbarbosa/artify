@@ -4,13 +4,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { Skeleton } from '@/components/ui'
 import { ApiError, apiFetch } from '@/lib/api'
-import { NONCE_KEY } from '@/lib/queries/networks'
+import { isReturnTo, NONCE_KEY, RETURN_KEY } from '@/lib/queries/networks'
 
-function takeNonce(): string | undefined {
+function take(key: string): string | undefined {
   try {
-    const n = sessionStorage.getItem(NONCE_KEY) ?? undefined
-    sessionStorage.removeItem(NONCE_KEY)
-    return n
+    const v = sessionStorage.getItem(key) ?? undefined
+    sessionStorage.removeItem(key)
+    return v
   } catch {
     return undefined
   }
@@ -41,14 +41,16 @@ export function ConnectReturn() {
     const rede = params.get('rede') ?? ''
     const code = params.get('code')
     const state = params.get('state') ?? ''
-    const nonce = takeNonce()
+    const nonce = take(NONCE_KEY)
+    const started = take(RETURN_KEY) ?? null
+    const back = isReturnTo(started) ? started : '/conexoes'
     // Tira code/state da barra de endereço antes de qualquer requisição (histórico, Referer, extensões).
     window.history.replaceState(window.history.state, '', window.location.pathname)
     if (rede !== 'instagram' && rede !== 'linkedin') return router.replace('/conexoes')
-    if (!code) return router.replace(withResult('/conexoes', rede, params.get('error') ? 'access_denied' : 'state_invalid'))
+    if (!code) return router.replace(withResult(back, rede, params.get('error') ? 'access_denied' : 'state_invalid'))
     apiFetch<{ returnTo: string }>(`/v1/connections/${rede}/complete`, { method: 'POST', json: { code, state, nonce } })
       .then((r) => router.replace(withResult(r.returnTo, rede)))
-      .catch((err) => router.replace(withResult('/conexoes', rede, err instanceof ApiError ? err.code : 'internal')))
+      .catch((err) => router.replace(withResult(back, rede, err instanceof ApiError ? err.code : 'internal')))
   }, [params, router])
 
   return (

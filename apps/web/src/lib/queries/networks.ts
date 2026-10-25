@@ -70,6 +70,8 @@ export function useNetworks(companyId: string) {
 
 /** Onde a aba guarda o nonce do OAuth até a volta da rede (só este navegador conclui). */
 export const NONCE_KEY = 'autorai_oauth_nonce'
+/** De onde a aba começou o OAuth: a volta com erro mostra o motivo ali (sem conta própria, /conexoes cai no onboarding). */
+export const RETURN_KEY = 'autorai_oauth_return'
 
 /** Caminhos de volta aceitos pela api (lista fechada). */
 export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(\/conexoes|\/onboarding(\?passo=\d{1,2})?)$/.test(v)
@@ -91,6 +93,7 @@ export async function startConnection(
   })
   try {
     sessionStorage.setItem(NONCE_KEY, nonce)
+    sessionStorage.setItem(RETURN_KEY, returnTo)
   } catch {
     // Sem storage (aba privada restrita): a volta cai em "link venceu".
   }

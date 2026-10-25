@@ -1,7 +1,7 @@
 'use client'
 
 import { QueryClientProvider } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ToastProvider, TooltipProvider } from '@/components/ui'
 import { useActiveJobs } from '@/lib/queries/jobs'
@@ -38,18 +38,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
 }
 
+/** Volta do OAuth: é ela que cria a primeira conta própria, então não pode cair na trava. */
+const OAUTH_RETURN = ['/conexoes/retorno', '/conectar/redes/retorno']
+
 /**
  * Sem conta própria a company ainda não passou pelo onboarding. O superadmin dentro de uma
  * company alheia fica no app (o Dashboard mostra o estado "Adicione seu Instagram").
  */
-function needsOnboarding(ws: ReturnType<typeof useWorkspace>) {
-  return !ws.ownAccount && !ws.actingAsAdmin
+export function needsOnboarding(ws: Pick<ReturnType<typeof useWorkspace>, 'ownAccount' | 'actingAsAdmin'>, pathname: string) {
+  return !ws.ownAccount && !ws.actingAsAdmin && !OAUTH_RETURN.includes(pathname)
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {
   const ws = useWorkspace()
   const router = useRouter()
-  const redirect = needsOnboarding(ws)
+  const pathname = usePathname()
+  const redirect = needsOnboarding(ws, pathname)
   const { jobs } = useActiveJobs(ws.companyId)
 
   useEffect(() => {
