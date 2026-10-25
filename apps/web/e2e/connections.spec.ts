@@ -11,8 +11,8 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e o car
   await expect(page.getByRole('heading', { name: 'Conexões', level: 1 })).toBeVisible()
 
   const section = page.getByRole('region', { name: 'Minha conta' })
-  const instagram = section.getByRole('list', { name: 'Minha conta no Instagram' })
-  const linkedin = section.getByRole('list', { name: 'Minha conta no LinkedIn' })
+  const instagram = section.getByRole('group', { name: 'Minha conta no Instagram' })
+  const linkedin = section.getByRole('group', { name: 'Minha conta no LinkedIn' })
   await expect(instagram.getByRole('button', { name: `@${f.own}`, exact: true })).toBeVisible()
   await expect(linkedin.getByRole('button', { name: `in/${f.ownLinkedin}`, exact: true })).toBeVisible()
   // A linha é só o resumo: o perfil do LinkedIn não fica aberto. Sem conexão oficial, cada cartão

@@ -270,8 +270,9 @@ describe('Conexões', () => {
     await renderPage()
 
     const section = await screen.findByRole('region', { name: 'Minha conta' })
-    const row = await within(section).findByRole('listitem')
+    const row = await within(section).findByRole('group', { name: 'Minha conta no Instagram' })
     expect(within(row).getByText('@ogabarbosa')).toBeInTheDocument()
+    expect(within(row).queryByText('Você')).not.toBeInTheDocument()
     expect(within(section).queryByRole('article')).not.toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Sincronizar perfil' })).not.toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Trocar @' })).not.toBeInTheDocument()
@@ -358,7 +359,7 @@ describe('Conexões', () => {
     expect(name).toHaveFocus()
   })
 
-  it('Minha conta mostra "N posts coletados" e a barra de progresso do job', async () => {
+  it('Minha conta mostra "N posts coletados" e "Coletando", sem a barra de progresso do job', async () => {
     db.account.push(
       account('ogabarbosa', 'own', {
         display_name: 'Gabriel Barbosa',
@@ -382,7 +383,8 @@ describe('Conexões', () => {
 
     const section = await screen.findByRole('region', { name: 'Minha conta' })
     expect(await within(section).findByText('Gabriel Barbosa · 9 posts coletados')).toBeInTheDocument()
-    expect(within(section).getByRole('progressbar', { name: /@ogabarbosa$/ })).toBeInTheDocument()
+    expect(within(section).getByText('Coletando')).toBeInTheDocument()
+    expect(within(section).queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
   it('as linhas de rivais mostram a foto pelo avatar_path', async () => {
@@ -832,8 +834,7 @@ describe('Conexões por pessoa', () => {
 
     const section = await screen.findByRole('region', { name: 'Minha conta' })
     expect(await within(section).findByText('@clinicasorriso')).toBeInTheDocument()
-    // Sem bloco por rede e sem o perfil aberto: a linha é só o resumo.
-    expect(within(section).queryByRole('group')).not.toBeInTheDocument()
+    // Sem o perfil aberto: a linha é só o resumo.
     expect(within(section).queryByText('Ajudo empresas a crescer.')).not.toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Conectar LinkedIn' })).not.toBeInTheDocument()
 
