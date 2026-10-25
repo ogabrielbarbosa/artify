@@ -118,6 +118,14 @@ describe('schedulePublication', () => {
     }
   })
 
+  it('LinkedIn conectado antes de achar o perfil → not_connected pedindo para confirmar o perfil', async () => {
+    const s = await setup({ platform: 'linkedin' })
+    await adminSql`update platform_connection set account_id = null, profile_status = 'needs_confirmation' where company_id = ${s.u.companyId}`
+    await adminSql`delete from account where id = ${s.accountId}`
+    const p = schedulePublication(deps(), ctxOf(s.u), s.cardId, { plannedFor: inHours(2) })
+    expect(await detailOf(p)).toBe('confirme seu perfil do LinkedIn em Conexões → Minhas redes no app')
+  })
+
   it('reel sem vídeo → not_publishable com o problema', async () => {
     const s = await setup({ video: false })
     const p = schedulePublication(deps(), ctxOf(s.u), s.cardId, { plannedFor: inHours(2) })

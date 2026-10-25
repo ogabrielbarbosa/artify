@@ -79,6 +79,10 @@ async function readyToPublish(tx: Tx, ctx: RequestContext, cardId: string): Prom
 function assertPublishable(r: Ready): void {
   if (!r.accountId || !r.connection?.canPublish) {
     const net = NETWORK[r.card.platform as Platform]
+    // LinkedIn conectado antes de achar o perfil (a conta própria nasce quando o perfil é ligado).
+    if (!r.accountId && r.connection?.status === 'active') {
+      throw new ActionError('not_connected', `confirme seu perfil do ${net} em Conexões → Minhas redes no app`)
+    }
     const why =
       r.connection && r.connection.status !== 'active'
         ? `a conexão com o ${net} venceu ou foi desfeita`
