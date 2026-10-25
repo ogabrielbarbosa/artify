@@ -195,6 +195,17 @@ describe('renderCarousel com o design (formato único)', () => {
     expect((await renderOf(s.cardId))!.design).toEqual(DEFAULT_DESIGN)
   })
 
+  it('photo_id fora de uuid renderiza sem a foto (photo_missing), sem lançar', async () => {
+    const s = await setup()
+    await adminSql`update pipeline_card set content = ${adminSql.json({ slides: [{ title: 'A', body: 'x', photo_id: "x') or 1=1 --" }], cta: null, caption: null })} where id = ${s.cardId}`
+    const jobId = await s.job()
+    const photos = fakeCardMediaStore()
+    await renderCarousel(fakeDeps({ cardMedia: fakeCardMediaStore(), carouselPhotos: photos }), { jobId, companyId: s.u.companyId, cardId: s.cardId })
+    expect((await getJob(jobId)).status).toBe('succeeded')
+    const r = await renderOf(s.cardId)
+    expect(r!.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ slide: 1, code: 'photo_missing' })]))
+  })
+
   it('foto: baixa uma vez por photo_id e renderiza; foto que não existe → aviso photo_missing', async () => {
     const jpg = new Uint8Array(await sharp({ create: { width: 40, height: 40, channels: 3, background: '#336699' } }).jpeg().toBuffer())
     const s = await setup()

@@ -686,6 +686,9 @@ http://127.0.0.1:55323 ou o da nuvem),
 
 ### Pendente antes de produção (carrossel formato único, I)
 
+- **Ordem do deploy:** 1) `supabase db push` da `20261026000100`; 2) `fly deploy --remote-only` (api + workers: o
+  novo MCP enfileira payloads `design` e o novo web chama `/v1/carousel-design`, `/v1/carousel-photos` e
+  `/v1/carousel-look`); 3) merge em `main` (a Vercel publica web e MCP).
 - Migration `20261026000100_carrossel_formato_unico.sql` (`supabase db push`) antes do merge em `main` e do
   redeploy de api (Fly), mcp e web: só soma (`carousel_look`, `carousel_photo` + bucket `carousel-photos`,
   `pipeline_card.carousel_design`, `carousel_render.design` e o backfill dos templates para o visual da marca).

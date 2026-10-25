@@ -499,7 +499,7 @@ const READ_TOOLS = [
   // E — comentários e carrossel
   'list_audience_questions',
 ]
-const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now', 'remove_carousel_slide']
+const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now', 'remove_carousel_slide', 'set_carousel_outline']
 const WRITE_TOOLS = [
   'update_business_profile',
   'regenerate_voice_guide',
@@ -607,7 +607,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await client.close()
   })
 
-  it('anotações: leituras readOnlyHint, as 3 destrutivas destructiveHint', async () => {
+  it('anotações: leituras readOnlyHint, as destrutivas destructiveHint', async () => {
     const client = await mcpClient(srv.url, adminToken)
     const { tools } = await client.listTools()
     const byName = new Map(tools.map((t) => [t.name, t]))

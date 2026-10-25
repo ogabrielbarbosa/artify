@@ -4,7 +4,7 @@ import { ActionError } from './deps.js'
 import { normalizeSlides, SLIDE_ID } from './slides.js'
 
 /** Slide de carrossel/documento; o `id` (H) o core sempre preenche na escrita. */
-const Slide = z.object({ id: z.string().regex(SLIDE_ID, 'id de slide inválido').optional(), title: z.string(), body: z.string() })
+const Slide = z.object({ id: z.string().regex(SLIDE_ID, 'id de slide inválido').optional(), title: z.string(), body: z.string(), photo_id: z.string().uuid().nullish() })
 
 // Conteúdo do card por formato. Chaves em snake_case, como no `content` jsonb e
 // nas tools do MCP; `.strict()` rejeita chave de outro formato.

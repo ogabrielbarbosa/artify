@@ -45,6 +45,9 @@ describe('deckHash / deckStale', () => {
     expect(deckHash({ ...base, cta: 'oi' })).not.toBe(h)
     expect(deckHash({ ...base, slides: [{ id: 'b', ...slide() }] })).toBe(h)
   })
+  it('cta vazio e nulo geram o mesmo hash', () => {
+    expect(deckHash({ ...base, cta: '' })).toBe(deckHash({ ...base, cta: null }))
+  })
   it('stale', () => {
     const contentHash = deckHash(base)
     expect(deckStale({ contentHash, renderDesign: null, current: base })).toBe(true)

@@ -144,7 +144,7 @@ export function deckHash(input: Omit<DeckInput, 'brand' | 'photos'>): string {
     canonical({
       design: input.design,
       slides: input.slides.map((s) => ({ title: s.title, body: s.body, photo_id: s.photo_id ?? null })),
-      cta: input.cta ?? null,
+      cta: input.cta || null,
     }),
   )
 }

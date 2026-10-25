@@ -181,7 +181,7 @@ export const setCarouselOutlineTool: ToolDef<typeof OutlineInput, typeof Outline
     'ao vivo; depois escreva cada slide com `set_carousel_slide`. Avisos não bloqueiam.',
   input: OutlineInput,
   output: OutlineOutput,
-  annotations: {},
+  annotations: { destructiveHint: true },
   async handler(ctx, args, tc) {
     const r = await setCarouselOutline(tc.deps, ctx, {
       cardId: args.card_id,

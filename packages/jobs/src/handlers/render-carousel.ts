@@ -174,9 +174,11 @@ async function resolveDesign(sql: JobDeps['sql'], companyId: string, cardId: str
 }
 
 /** Baixa cada foto distinta uma vez, em sequência (máquina de 1 GB). Falha = foto fica fora (`photo_missing`). */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 async function loadPhotos(deps: JobDeps, companyId: string, slides: { photo_id?: string | null }[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
-  const ids = [...new Set(slides.map((s) => s.photo_id).filter((x): x is string => !!x))]
+  const ids = [...new Set(slides.map((s) => s.photo_id).filter((x): x is string => !!x && UUID_RE.test(x)))]
   if (!ids.length || !deps.carouselPhotos) return out
   const rows = await deps.sql<{ id: string; path: string }[]>`
     select id, path from public.carousel_photo where company_id = ${companyId} and id in ${deps.sql(ids)}`

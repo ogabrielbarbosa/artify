@@ -36,6 +36,8 @@ export function useCarouselLive(
     return api.subscribeActivity(companyId, cardId, (row) => {
       setLive((cur) => (cur.some((r) => r.id === row.id) ? cur : [row, ...cur]))
       void qc.invalidateQueries({ queryKey: cardKey(companyId, cardId) })
+      // Visual da marca pode ter mudado (set_carousel_design com escopo company/promote).
+      if (isRemote(row, userId)) void qc.invalidateQueries({ queryKey: ['carousel-look', companyId] })
       if (row.origin === 'mcp') setLastMcp(Date.now())
       if (isRemote(row, userId)) {
         remote.current(row)

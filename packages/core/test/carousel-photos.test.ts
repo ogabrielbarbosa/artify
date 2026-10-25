@@ -9,6 +9,7 @@ import {
   deleteCarouselPhoto,
   listCarouselPhotosTx,
   setCarouselSlide,
+  updatePipelineCard,
   type ActionDeps,
   type CardMediaPort,
   type JobsPort,
@@ -104,6 +105,24 @@ describe('fotos do carrossel', () => {
     expect((await listed()).map((p) => p.id)).toEqual([a.photoId])
     expect((await adminSql<{ bytes: number }[]>`select bytes from carousel_photo where id = ${a.photoId}`)[0]!.bytes).toBe(777)
     await set()
+  })
+
+  it('patch de conteúdo (legenda) preserva o photo_id; photo_id fora de uuid é rejeitado', async () => {
+    const u = await user()
+    const [c] = await adminSql<{ id: string }[]>`
+      insert into pipeline_card (company_id, title, platform, format, content, status, origin)
+      values (${u.companyId}, 'C', 'instagram', 'carousel', ${adminSql.json({ slides: [{ id: 's_aaaaaaaa', title: 'Um', body: '' }], cta: null, caption: null } as never)}, 'script', 'web')
+      returning id`
+    const a = await createCarouselPhoto(deps(), ctxOf(u), { bytes: 1000, width: 10, height: 10 })
+    objects.set(a.path, { bytes: 777, mime: 'image/jpeg' })
+    await completeCarouselPhoto(deps(), ctxOf(u), { photoId: a.photoId })
+    await setCarouselSlide(deps(), ctxOf(u), { cardId: c!.id, slideId: 's_aaaaaaaa', photoId: a.photoId })
+    await updatePipelineCard(deps(), ctxOf(u), c!.id, { content: { caption: 'x' } })
+    const [row] = await adminSql<{ content: { slides: { photo_id?: string }[]; caption: string } }[]>`select content from pipeline_card where id = ${c!.id}`
+    expect(row!.content.caption).toBe('x')
+    expect(row!.content.slides[0]!.photo_id).toBe(a.photoId)
+    const bad = updatePipelineCard(deps(), ctxOf(u), c!.id, { content: { slides: [{ id: 's_aaaaaaaa', title: 'Um', body: '', photo_id: 'nao-uuid' }] } })
+    expect(await codeOf(bad)).toBe('invalid_content')
   })
 
   it('createUploadUrl que falha não deixa linha', async () => {

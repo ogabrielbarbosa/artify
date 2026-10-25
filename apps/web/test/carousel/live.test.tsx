@@ -169,6 +169,16 @@ describe('Claude ao vivo no editor', () => {
     vi.useRealTimers()
   })
 
+  it('design_set remoto relê o visual da marca', async () => {
+    const s = setup()
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    await screen.findByText('Slide 1 de 3')
+    vi.useFakeTimers()
+    const before = s.api.loadBrandDesign.mock.calls.length
+    await s.claude(baseCard(), row({ action: 'design_set', fields: ['accent'] }))
+    expect(s.api.loadBrandDesign.mock.calls.length).toBeGreaterThan(before)
+  })
+
   it('pula para o slide do Claude e o texto cresce do prefixo comum até o fim em 1,5 s', async () => {
     const s = setup()
     render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
