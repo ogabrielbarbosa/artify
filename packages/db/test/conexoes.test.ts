@@ -172,3 +172,44 @@ describe('platform_connection', () => {
     expect(rows).toHaveLength(0)
   })
 })
+
+describe('LinkedIn só com o botão (conexão sem conta)', () => {
+  const insertNoAccount = (companyId: string, platform: 'instagram' | 'linkedin', status: string | null = 'searching') =>
+    adminSql`
+      insert into platform_connection (company_id, platform, account_id, external_user_id, display_name, picture_url,
+        profile_status, profile_candidates, token_ciphertext, token_key_id, origin, origin_detail)
+      values (${companyId}, ${platform}, null, 'sub-1', 'Fulano de Tal', 'https://media.licdn.com/dms/image/v2/X1/p/0/1',
+        ${status}, ${adminSql.json([{ handle: 'fulano' }])}, 'v1.k.iv.ct.tag', 'k', 'web', 'linkedin_oauth')`
+
+  it('LinkedIn aceita account_id nulo; Instagram não', async () => {
+    const c = await createTestUser({ companyName: 'Sem conta' })
+    created.push(c.userId)
+    await insertNoAccount(c.companyId, 'linkedin')
+    expect(await pgErrorOf(insertNoAccount(c.companyId, 'instagram'))).toMatch(/platform_connection_account_required/)
+  })
+
+  it('profile_status só aceita os três estados', async () => {
+    const c = await createTestUser({ companyName: 'Status' })
+    created.push(c.userId)
+    expect(await pgErrorOf(insertNoAccount(c.companyId, 'linkedin', 'x'))).toMatch(/platform_connection_profile_status_check/)
+  })
+
+  it('authenticated lê foto, estado e candidatos pela view', async () => {
+    const c = await createTestUser({ companyName: 'View' })
+    created.push(c.userId)
+    await insertNoAccount(c.companyId, 'linkedin')
+    const rows = await asAuthenticated(
+      adminSql,
+      c.userId,
+      (tx) => tx`select account_id, picture_url, profile_status, profile_candidates from platform_connection_public`,
+    )
+    expect(rows).toEqual([
+      {
+        account_id: null,
+        picture_url: 'https://media.licdn.com/dms/image/v2/X1/p/0/1',
+        profile_status: 'searching',
+        profile_candidates: [{ handle: 'fulano' }],
+      },
+    ])
+  })
+})

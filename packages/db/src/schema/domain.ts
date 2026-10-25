@@ -646,7 +646,8 @@ export const platformConnection = pgTable(
   {
     ...common(),
     platform: platform('platform').notNull(),
-    accountId: uuid('account_id').notNull(),
+    /** Nulo só no LinkedIn, entre o OAuth e achar o perfil (migration 20261027000200). */
+    accountId: uuid('account_id'),
     externalUserId: text('external_user_id').notNull(),
     appScopedUserId: text('app_scoped_user_id'),
     username: text('username'),
@@ -666,9 +667,13 @@ export const platformConnection = pgTable(
     connectedBy: uuid('connected_by').references(() => profile.id, { onDelete: 'set null' }),
     connectedAt: timestamp('connected_at', tz).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+    pictureUrl: text('picture_url'),
+    profileStatus: text('profile_status', { enum: ['searching', 'matched', 'needs_confirmation'] }),
+    profileCandidates: jsonb('profile_candidates'),
     ...originColumns(),
   },
   (t) => [
+    check('platform_connection_account_required', sql`account_id is not null or platform = 'linkedin'`),
     unique('platform_connection_company_platform_key').on(t.companyId, t.platform),
     unique('platform_connection_company_id_id_key').on(t.companyId, t.id),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
