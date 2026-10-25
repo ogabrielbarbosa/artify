@@ -263,8 +263,8 @@ export function useRemoveAccount(): UseMutationResult<void, ApiError, { id: stri
   return useConnectionMutation(
     (companyId, { id }: { id: string }) =>
       apiFetch<void>(`/v1/accounts/${encodeURIComponent(id)}`, { method: 'DELETE', companyId }),
-    // Sem `['me']`: "Trocar @" remove e adiciona a própria em sequência, e um /v1/me sem conta
-    // no meio mandaria o shell para o onboarding. Quem remove a própria sem trocar invalida o `me`.
+    // Sem `['me']`: um /v1/me sem conta própria mandaria o shell para o onboarding. Quem remove a
+    // própria invalida o `me`.
     // Os posts da conta saem junto (Biblioteca, Dashboard) e os cards perdem a fonte.
     (companyId) => [
       accountsKey(companyId),

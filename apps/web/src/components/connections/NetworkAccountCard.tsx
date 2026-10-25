@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Link2Off, RefreshCw, X } from 'lucide-react'
+import { Check, Link2Off, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Alert, Badge, Button, ConfirmDialog, Input, LinkedinIcon, PlatformIcon } from '@/components/ui'
 import { sameName } from '@/lib/name-check'
@@ -12,7 +12,7 @@ const ddmm = (iso: string) =>
   new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }).format(new Date(iso))
 
 const ERROR_TEXT: Record<string, string> = {
-  decrypt_failed: 'A chave de segurança do servidor mudou; reconecte.',
+  decrypt_failed: 'A chave de segurança do servidor mudou; conecte de novo.',
 }
 
 const IGNORE_KEY = (connectionId: string) => `autorai_namecheck_ignored:${connectionId}`
@@ -37,9 +37,9 @@ export type NetworkAccountCardProps = {
   /** OAuth; no LinkedIn sem conta, com o link do perfil. */
   onConnect: (profileUrl?: string) => void
   onDisconnect: () => Promise<void> | void
-  /** Linha da conta e as ações dela (Sincronizar, Trocar…), montadas por quem tem os dados. */
+  /** Linha da conta, montada por quem tem os dados. */
   children?: ReactNode
-  /** Formulário do modo limitado (@ ou link sem conexão), mostrado quando não há conta. */
+  /** Formulário do modo limitado (@ ou link sem conexão): só quando o servidor não tem as chaves da rede e não há conta. */
   limitedForm?: ReactNode
   /** Versão do onboarding (sem a moldura de cartão). */
   compact?: boolean
@@ -55,14 +55,14 @@ function Perm({ ok, children }: { ok: boolean; children: string }) {
 }
 
 /**
- * F — uma rede em Conexões → Minhas redes: conta, conexão oficial e coleta num
- * cartão só. Estados na tabela 2.2 do spec `2026-10-23-f-conexoes-unificadas`.
+ * F — uma rede em Conexões → Minhas redes: conta e conexão oficial num cartão só.
+ * Conectada → Desconectar; sem conexão (nunca, desconectada, vencida ou desfeita)
+ * → Conectar. Nada de Reconectar: para renovar, desconecta e conecta de novo.
  */
 export function NetworkAccountCard(p: NetworkAccountCardProps) {
   const { platform, available, connection, account, scheduledCount, busy, onConnect, onDisconnect, children, limitedForm, compact } = p
   const name = NAME[platform]
   const [confirm, setConfirm] = useState(false)
-  const [showLimited, setShowLimited] = useState(false)
   const [link, setLink] = useState('')
   const [linkError, setLinkError] = useState<string | null>(null)
   const [ignored, setIgnored] = useState(() => readIgnored(connection?.id))
@@ -74,7 +74,8 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
 
   let badge: ReactNode = null
   if (account && conn && !broken) badge = <Badge tone="success" size="sm">{platform === 'instagram' ? 'Oficial' : 'Conectado'}</Badge>
-  else if (account) badge = <Badge tone="neutral" size="sm">Limitado</Badge>
+  else if (account && conn) badge = <Badge tone="error" size="sm">Desconectado</Badge>
+  else if (account) badge = <Badge tone="neutral" size="sm">Desconectado</Badge>
 
   function submitLink(e: FormEvent) {
     e.preventDefault()
@@ -85,9 +86,17 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
     onConnect(link.trim())
   }
 
+  const connectButton = (
+    <div>
+      <Button onClick={() => onConnect()} loading={busy}>
+        {connectLabel}
+      </Button>
+    </div>
+  )
+
   let body: ReactNode
   if (!account) {
-    if (!available || showLimited) {
+    if (!available) {
       body = limitedForm
     } else if (platform === 'instagram') {
       body = (
@@ -95,14 +104,7 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
           <p className="text-body text-text-secondary">
             Conecte sua conta profissional: o autor.ai lê seus posts e métricas direto do Instagram e publica no horário.
           </p>
-          <div className="flex flex-col items-start gap-2">
-            <Button onClick={() => onConnect()} loading={busy}>
-              {connectLabel}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowLimited(true)}>
-              Conta pessoal ou sem acesso? Acompanhar pelo @
-            </Button>
-          </div>
+          {connectButton}
         </>
       )
     } else {
@@ -125,35 +127,32 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
             spellCheck={false}
             error={linkError}
           />
-          <div className="flex flex-col items-start gap-2">
+          <div>
             <Button type="submit" loading={busy}>
               {connectLabel}
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowLimited(true)}>
-              Só acompanhar pelo link, sem publicar
             </Button>
           </div>
         </form>
       )
     }
-  } else if (!conn) {
+  } else if (!conn || broken) {
+    // Sem conexão, vencida ou desfeita: só Conectar (no LinkedIn, com a conta que já existe).
     body = (
       <>
         {children}
-        {available && (
-          <div className="flex flex-col gap-2">
-            <p className="text-caption text-text-secondary">
-              {platform === 'instagram'
-                ? 'Sem a conexão oficial: sem alcance, salvamentos, comentários nem publicação.'
-                : 'Sem a conexão: o autor.ai não publica por você.'}
-            </p>
-            <div>
-              <Button onClick={() => onConnect()} loading={busy}>
-                {connectLabel}
-              </Button>
-            </div>
-          </div>
+        {conn && broken && (
+          <Alert
+            tone="error"
+            title={conn.status === 'expired' ? 'A conexão venceu' : 'A conexão foi desfeita'}
+            description={[
+              conn.last_error ? (ERROR_TEXT[conn.last_error] ?? conn.last_error) : null,
+              scheduledCount > 0 ? `${scheduledCount} agendado(s) vão falhar se você não conectar de novo.` : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          />
         )}
+        {available && connectButton}
       </>
     )
   } else {
@@ -195,36 +194,25 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
             }
           />
         )}
-        {!broken && !conn.can_publish && (
-          <Alert tone="warning" title="Você desmarcou a permissão de publicar" description="Reconecte e aceite a permissão para agendar posts." />
-        )}
-        {!broken && conn.expiring_soon && conn.expires_at && (
-          <Alert tone="warning" title={`Reconecte até ${ddmm(conn.expires_at)} para não perder os agendamentos`} />
-        )}
-        {broken && (
+        {!conn.can_publish && (
           <Alert
-            tone="error"
-            title={conn.status === 'expired' ? 'A conexão venceu' : 'A conexão foi desfeita'}
-            description={[
-              conn.last_error ? (ERROR_TEXT[conn.last_error] ?? conn.last_error) : null,
-              scheduledCount > 0 ? `${scheduledCount} agendado(s) vão falhar se você não reconectar.` : null,
-              platform === 'instagram' ? 'Enquanto isso seguimos pelo @.' : null,
-            ]
-              .filter(Boolean)
-              .join(' ')}
+            tone="warning"
+            title="Você desmarcou a permissão de publicar"
+            description="Desconecte e conecte de novo aceitando a permissão para agendar posts."
           />
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => onConnect()} loading={busy}>
-            <RefreshCw className="size-4" />
-            Reconectar
+        {conn.expiring_soon && conn.expires_at && (
+          <Alert
+            tone="warning"
+            title={`A conexão vence em ${ddmm(conn.expires_at)}`}
+            description="Depois disso, conecte de novo para não perder os agendamentos."
+          />
+        )}
+        <div>
+          <Button variant="outline" onClick={() => setConfirm(true)}>
+            <Link2Off className="size-4" />
+            Desconectar
           </Button>
-          {!broken && (
-            <Button variant="outline" onClick={() => setConfirm(true)}>
-              <Link2Off className="size-4" />
-              Desconectar
-            </Button>
-          )}
         </div>
       </>
     )

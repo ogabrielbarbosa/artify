@@ -475,8 +475,12 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   Coletas (`/conexoes/coletas`); volta do OAuth em `/conexoes/retorno`. `/conectar` e
   `/conectar/redes` são redirects (307) no `next.config.ts`, com a query. Não há mais CTA
   "Conectar assistente" na sidebar.
-- A conta própria entra pela conexão oficial (`NetworkAccountCard`, um cartão por rede); o @/link
-  sem conexão é o "modo limitado". LinkedIn: link + OAuth no mesmo clique (`POST …/linkedin/start`
+- A conta própria entra **só** pela conexão oficial (`NetworkAccountCard`, um cartão por rede): o
+  cartão tem Conectar (sem conexão, vencida ou desfeita) ou Desconectar, e nada mais (sem Reconectar,
+  Trocar @, Sincronizar perfil nem Coletar histórico: o `daily_sync` e o `daily_profiles` das 4h
+  atualizam). Conectar o Instagram com outro @ troca a conta própria (o OAuth prova o acesso; a antiga
+  sai com os posts). O @/link sem conexão ("modo limitado") só aparece com o servidor sem as chaves
+  da rede (local e testes). LinkedIn: link + OAuth no mesmo clique (`POST …/linkedin/start`
   com `profileUrl`; o handle vai no `state`, campo `h`); a conta só nasce no `complete`. Avisos de
   nome (OIDC × perfil coletado, Instagram × LinkedIn) por `sameName` no web.
 - Instagram conectado e ativo com `instagram_business_basic`: `ownSourceFor` (`packages/jobs/src/connections/own-source.ts`)

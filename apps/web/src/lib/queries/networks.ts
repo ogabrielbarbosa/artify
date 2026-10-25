@@ -114,11 +114,10 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   exchange_failed: 'A rede recusou a conexão. Tente de novo.',
   not_professional:
     'O Instagram precisa ser uma conta profissional (Empresa ou Criador de conteúdo). No app do Instagram: Configurações → Tipo de conta e ferramentas → Mudar para conta profissional.',
-  account_mismatch: 'Você entrou com outra conta. Entre com a conta própria que está em Minhas redes ou use Trocar @.',
   account_in_use: 'Essa conta já está conectada em outro workspace. Desconecte lá ou peça acesso a ele.',
   own_account_required: 'Informe o link do seu perfil do LinkedIn para conectar.',
   invalid_handle: 'Esse link não é de um perfil do LinkedIn. Cole linkedin.com/in/seu-nome.',
-  own_exists: 'Seu LinkedIn aqui é outro perfil. Use Trocar perfil antes de conectar um novo.',
+  own_exists: 'Seu LinkedIn aqui é outro perfil. Conecte com o perfil que está em Minhas redes.',
   account_exists: 'Esse perfil já está em Inspiração; remova de lá antes de conectar como seu.',
   not_configured: 'Conexão indisponível neste ambiente.',
   internal: 'Algo deu errado ao conectar. Tente de novo.',

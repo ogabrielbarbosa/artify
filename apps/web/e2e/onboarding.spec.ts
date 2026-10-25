@@ -1,4 +1,27 @@
 import { expect, test, type Page } from '@playwright/test'
+import { supabaseEnv } from './env'
+
+const API_URL = `http://localhost:${process.env.E2E_API_PORT ?? 8787}`
+
+/**
+ * O E2E não segue a rede: cria a conta própria pela api com a sessão da pessoa, como o
+ * `complete` do OAuth faria (`addAccount own`, ingestão na fila).
+ */
+async function addOwnAccount(email: string, password: string, handle: string) {
+  const { supabaseUrl, anonKey } = supabaseEnv()
+  const auth = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: anonKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  const { access_token: token } = (await auth.json()) as { access_token: string }
+  const res = await fetch(`${API_URL}/v1/accounts`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ input: `@${handle}`, kind: 'own' }),
+  })
+  expect(res.status).toBe(201)
+}
 
 /** Cadastra um usuário novo (e-mail `e2e-…`, apagado no próximo seed) e passa pelo passo 1. */
 async function signUpAndConnect(page: Page, prefix: string) {
@@ -8,21 +31,23 @@ async function signUpAndConnect(page: Page, prefix: string) {
   await page.goto('/cadastro')
   await page.getByLabel('Nome', { exact: true }).fill('Pessoa de Teste')
   await page.getByLabel('Nome do projeto ou marca').fill(`Projeto E2E ${stamp}`)
-  await page.getByLabel('E-mail').fill(`e2e-${prefix}-${stamp}@teste.dev`)
-  await page.getByLabel('Senha', { exact: true }).fill('senha-forte-e2e-123')
+  const email = `e2e-${prefix}-${stamp}@teste.dev`
+  const password = 'senha-forte-e2e-123'
+  await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel('Senha', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Criar conta' }).click()
 
-  // Passo 1 (F): os cartões de Minhas redes. O OAuth está disponível (chaves de mentira), mas o E2E
-  // não segue a rede: entra pelo modo limitado (@).
+  // Passo 1 (F): os cartões de Minhas redes. O OAuth está disponível (chaves de mentira) e é a única
+  // entrada (sem modo limitado); o E2E não segue a rede e cria a conta pela api.
   await expect(page).toHaveURL(/\/onboarding\?passo=1$/)
   await expect(page.getByRole('heading', { name: 'Conecte suas redes' })).toBeVisible()
   const instagram = page.getByRole('region', { name: 'Instagram' })
   await expect(instagram.getByRole('button', { name: 'Conectar com Instagram' })).toBeVisible()
-  await instagram.getByRole('button', { name: 'Conta pessoal ou sem acesso? Acompanhar pelo @' }).click()
-  await instagram.getByLabel('@ do seu Instagram').fill(`@${handle}`)
-  await instagram.getByRole('button', { name: 'Acompanhar' }).click()
+  await expect(instagram.getByRole('button', { name: /Acompanhar pelo @/ })).toHaveCount(0)
+  await addOwnAccount(email, password, handle)
+  await page.reload()
   await expect(instagram.getByRole('button', { name: `@${handle}`, exact: true })).toBeVisible()
-  await expect(instagram.getByText('Limitado')).toBeVisible()
+  await expect(instagram.getByText('Desconectado')).toBeVisible()
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByRole('heading', { name: 'Seus perfis de inspiração' })).toBeVisible()
   return handle

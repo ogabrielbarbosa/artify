@@ -42,14 +42,13 @@ beforeEach(() => {
 })
 
 describe('NetworkAccountCard — Instagram', () => {
-  it('nada: Conectar com Instagram e o link do modo limitado', async () => {
+  it('nada: só Conectar com Instagram, sem modo limitado', async () => {
     const onConnect = vi.fn()
     render(<NetworkAccountCard {...ig} onConnect={onConnect} />)
     await userEvent.click(screen.getByRole('button', { name: 'Conectar com Instagram' }))
     expect(onConnect).toHaveBeenCalledWith()
     expect(screen.queryByRole('form', { name: 'modo limitado' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Conta pessoal ou sem acesso? Acompanhar pelo @' }))
-    expect(screen.getByRole('form', { name: 'modo limitado' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
   it('sem chaves no servidor: o campo do @ direto, sem botão de OAuth', () => {
@@ -58,29 +57,43 @@ describe('NetworkAccountCard — Instagram', () => {
     expect(screen.queryByRole('button', { name: 'Conectar com Instagram' })).not.toBeInTheDocument()
   })
 
-  it('pelo @: selo Limitado, a linha da conta e Conectar com Instagram', () => {
+  it('conta sem conexão: selo Desconectado, a linha da conta e só Conectar com Instagram', () => {
     render(
       <NetworkAccountCard {...ig} account={{ handle: 'ogabarbosa', display_name: 'Gabriel' }}>
         <p>linha da conta</p>
       </NetworkAccountCard>,
     )
-    expect(screen.getByText('Limitado')).toBeInTheDocument()
+    expect(screen.getByText('Desconectado')).toBeInTheDocument()
     expect(screen.getByText('linha da conta')).toBeInTheDocument()
-    expect(screen.getByText(/Sem a conexão oficial/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Conectar com Instagram' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
-  it('conectado: selo Oficial, quem conectou, validade, permissões, Reconectar e Desconectar', () => {
+  it('conectado: selo Oficial, quem conectou, validade, permissões e só Desconectar', () => {
     render(<NetworkAccountCard {...ig} account={{ handle: 'ogabarbosa', display_name: 'Gabriel' }} connection={conn()} />)
     expect(screen.getByText('Oficial')).toBeInTheDocument()
     expect(screen.getByText('Conectado por Fulano em 23/10 · Vale até 22/12')).toBeInTheDocument()
     expect(screen.getByText('Publicar').querySelector('svg')).toHaveAttribute('aria-label', 'sim')
     expect(screen.getByText('Comentários').querySelector('svg')).toHaveAttribute('aria-label', 'não')
-    expect(screen.getByRole('button', { name: 'Reconectar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reconectar' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Desconectar' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
-  it('vencido: Reconectar e "seguimos pelo @", com os agendados', () => {
+  it('sem permissão de publicar ou perto de vencer: pede desconectar e conectar de novo', () => {
+    render(
+      <NetworkAccountCard
+        {...ig}
+        account={{ handle: 'ogabarbosa', display_name: 'Gabriel' }}
+        connection={conn({ can_publish: false, expiring_soon: true })}
+      />,
+    )
+    expect(screen.getByText(/Desconecte e conecte de novo/)).toBeInTheDocument()
+    expect(screen.getByText('A conexão vence em 22/12')).toBeInTheDocument()
+    expect(screen.queryByText(/Reconecte/)).not.toBeInTheDocument()
+  })
+
+  it('vencido: o aviso com os agendados e só Conectar', () => {
     render(
       <NetworkAccountCard
         {...ig}
@@ -91,8 +104,9 @@ describe('NetworkAccountCard — Instagram', () => {
     )
     expect(screen.getByText('A conexão venceu')).toBeInTheDocument()
     expect(screen.getByText(/2 agendado\(s\) vão falhar/)).toBeInTheDocument()
-    expect(screen.getByText(/Enquanto isso seguimos pelo @/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Desconectar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reconectar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Conectar com Instagram' })).toBeInTheDocument()
   })
 
   it('desconectar pede confirmação', async () => {
@@ -121,10 +135,10 @@ describe('NetworkAccountCard — LinkedIn', () => {
     expect(screen.getByText('Cole o link do seu perfil (linkedin.com/in/seu-nome)')).toBeInTheDocument()
   })
 
-  it('só acompanhar pelo link abre o modo limitado', async () => {
+  it('sem o "só acompanhar pelo link"', () => {
     render(<NetworkAccountCard {...li} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Só acompanhar pelo link, sem publicar' }))
-    expect(screen.getByRole('form', { name: 'modo limitado' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Só acompanhar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'modo limitado' })).not.toBeInTheDocument()
   })
 
   it('pelo link: Conectar LinkedIn sem pedir o link de novo', async () => {

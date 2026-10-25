@@ -272,8 +272,9 @@ describe('Onboarding', () => {
     await user.click(await screen.findByRole('button', { name: 'Conectar com Instagram' }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://www.instagram.com/oauth/authorize?state=x'))
     expect(bodyOf(callsTo('POST', '/v1/connections/instagram/start')[0]!)).toEqual({ returnTo: '/onboarding?passo=1' })
-    // O modo limitado continua a um clique.
-    expect(screen.getByRole('button', { name: 'Conta pessoal ou sem acesso? Acompanhar pelo @' })).toBeInTheDocument()
+    // Com o OAuth disponível não há modo limitado: a única entrada é a conexão oficial.
+    expect(screen.queryByLabelText('@ do seu Instagram')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Acompanhar pelo @/ })).not.toBeInTheDocument()
   })
 
   it('passo 1 adiciona conta own (sem nicho), depois mostra o passo 2', async () => {

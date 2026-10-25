@@ -282,12 +282,16 @@ describe('complete', () => {
     expect(new Date(after!.connected_at).getTime()).toBe(new Date(first!.connected_at).getTime())
   })
 
-  it('outro @ → 409 account_mismatch; fora da company → 403', async () => {
+  it('outro @ → troca a conta própria pela do OAuth; fora da company → 403', async () => {
     const u = await signUp()
-    await own(u, 'instagram', 'outraconta')
-    const mismatch = await connect(u)
-    expect(mismatch.status).toBe(409)
-    expect((await mismatch.json()).error).toBe('account_mismatch')
+    const old = await own(u, 'instagram', 'outraconta')
+    const swapped = await connect(u)
+    expect(swapped.status).toBe(200)
+    expect(await adminSql`select 1 from account where id = ${old}`).toHaveLength(0)
+    const [conn] = await adminSql`
+      select a.handle from platform_connection pc join account a on a.id = pc.account_id
+      where pc.company_id = ${u.companyId} and pc.platform = 'instagram'`
+    expect(conn!.handle).not.toBe('outraconta')
     const v = await signUp()
     const { state, nonce } = await begin(v, 'instagram')
     await adminSql`delete from company_user where profile_id = ${v.userId}`
