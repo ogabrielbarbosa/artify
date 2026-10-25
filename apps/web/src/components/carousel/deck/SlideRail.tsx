@@ -30,14 +30,11 @@ export function SlideRail({
   items,
   index,
   onIndex,
-  limit,
   right,
 }: {
   items: RailItem[]
   index: number
   onIndex(i: number): void
-  /** "até 20 no Instagram". */
-  limit: string
   /** Lado direito no computador (atalhos do Visual). */
   right?: ReactNode
 }) {
@@ -48,10 +45,6 @@ export function SlideRail({
 
   return (
     <div className="flex h-16.5 shrink-0 items-center gap-6 border-t border-border bg-bg px-4 md:h-35 md:px-6">
-      <div className="hidden w-55 shrink-0 flex-col gap-1 md:flex">
-        <p className="text-sm text-text-primary">{items.length === 1 ? '1 slide' : `${items.length} slides`} · peça ao Claude para adicionar ou reordenar</p>
-        <p className="text-caption text-text-tertiary">{limit}</p>
-      </div>
       <ol ref={list} aria-label="Slides" className="flex min-w-0 flex-1 items-start gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] md:justify-center-safe md:gap-3">
         {items.map((it, i) => {
           const current = i === index

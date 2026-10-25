@@ -194,7 +194,8 @@ describe('DeckEditor', () => {
     const s = setup()
     render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
     await screen.findByText('Slide 1 de 3')
-    expect(screen.getByText('3 slides · peça ao Claude para adicionar ou reordenar')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver como vai sair' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Baixar imagens/ }).length).toBeGreaterThan(0)
     for (const name of [/Adicionar/i, /Duplicar/i, /Remover/i]) expect(screen.queryByRole('button', { name })).toBeNull()
   })
 

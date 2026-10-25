@@ -2,7 +2,7 @@
 
 import { deckStale, type CarouselDesign } from '@repo/render/hash'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Download, FileText, Images } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, ConfirmDialog, Modal, useToast } from '@/components/ui'
 import type { CardFormat, PlatformName } from '@/lib/labels'
@@ -24,6 +24,8 @@ const ERROR_PT: Record<string, string> = {
 export const renderableCard = (platform: PlatformName, format: CardFormat) =>
   (platform === 'instagram' && format === 'carousel') || (platform === 'linkedin' && format === 'document')
 
+const slideName = (i: number) => `slide-${String(i + 1).padStart(2, '0')}.jpg`
+
 function Thumb({ path, index, api, onOpen }: { path: string; index: number; api: RenderApi; onOpen: () => void }) {
   const url = useQuery({ queryKey: ['render-thumb', path], queryFn: () => api.signedUrl(path), staleTime: 300_000 })
   return (
@@ -31,7 +33,7 @@ function Thumb({ path, index, api, onOpen }: { path: string; index: number; api:
       <button type="button" onClick={onOpen} className="aspect-[4/5] overflow-hidden rounded-md border border-border bg-muted">
         {url.data && <img src={url.data} alt={`Slide ${index + 1}`} className="size-full object-cover" />}
       </button>
-      <DownloadLink api={api} path={path} name={`slide-${String(index + 1).padStart(2, '0')}.jpg`} label={`Baixar slide ${index + 1}`} />
+      <DownloadLink api={api} path={path} name={slideName(index)} label={`Baixar slide ${index + 1}`} />
     </div>
   )
 }
@@ -83,6 +85,7 @@ export function RenderSection({
   const state = useQuery({ queryKey: key, queryFn: () => api.load(companyId, cardId!), enabled: Boolean(cardId) })
   const [confirm, setConfirm] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [viewer, setViewer] = useState<number | null>(null)
 
   useEffect(() => {
@@ -112,6 +115,8 @@ export function RenderSection({
     ? deckStale({ contentHash: render.content_hash, renderDesign: render.design ?? null, current: { design, slides: content.slides, cta: content.cta } })
     : false
 
+  const paths = render?.slide_paths ?? []
+
   async function start(replace: boolean) {
     if (!cardId) return
     setStarting(true)
@@ -125,27 +130,60 @@ export function RenderSection({
       setConfirm(false)
     }
   }
+  // Um <a download> por imagem, em sequência (o navegador pode pedir para liberar vários downloads).
+  async function downloadAll() {
+    setDownloading(true)
+    try {
+      for (const [i, path] of paths.entries()) {
+        const url = await api.signedUrl(path, slideName(i))
+        if (!url) throw new Error('sem url')
+        const a = document.createElement('a')
+        a.href = url
+        a.download = slideName(i)
+        a.click()
+        await new Promise((r) => setTimeout(r, 250))
+      }
+    } catch {
+      toast({ title: 'Não deu para baixar as imagens', description: 'Tente de novo em instantes.', tone: 'error' })
+    } finally {
+      setDownloading(false)
+    }
+  }
   const onGenerate = () => (s && s.manualCount > 0 ? setConfirm(true) : void start(false))
-  const paths = render?.slide_paths ?? []
 
   return (
-    <section aria-label="Imagens" className="flex flex-col gap-3 border-t border-border pt-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h3 className="flex items-center gap-2 text-body font-medium text-text-primary">
-          <Images aria-hidden className="size-4" />
-          Imagens
-        </h3>
-        {stale && (
-          <Badge tone="warning" size="sm">
-            Desatualizadas: o texto ou o visual mudou depois de gerar
-          </Badge>
-        )}
+    <section aria-label="Imagens" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-caption text-text-secondary">
+          {active
+            ? `Gerando ${job!.progress}/${job!.total ?? content.slides.length}…`
+            : paths.length > 0
+              ? `${paths.length} ${paths.length === 1 ? 'imagem' : 'imagens'}`
+              : 'Nenhuma imagem gerada ainda'}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant={paths.length > 0 ? 'secondary' : 'primary'}
+            loading={starting}
+            disabled={Boolean(why) || Boolean(active) || starting}
+            onClick={onGenerate}
+          >
+            {render ? 'Gerar de novo' : 'Gerar imagens'}
+          </Button>
+          {paths.length > 0 && (
+            <Button size="sm" loading={downloading} disabled={Boolean(active) || downloading} onClick={() => void downloadAll()}>
+              <Download aria-hidden />
+              Baixar todas
+            </Button>
+          )}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" loading={starting} disabled={Boolean(why) || Boolean(active) || starting} onClick={onGenerate}>
-          {active ? `Gerando ${job!.progress}/${job!.total ?? content.slides.length}…` : render ? 'Gerar de novo' : 'Gerar imagens'}
-        </Button>
-      </div>
+      {stale && (
+        <Badge tone="warning" size="sm" className="self-start">
+          Desatualizadas: o texto ou o visual mudou depois de gerar
+        </Badge>
+      )}
       {why && <p className="text-caption text-text-tertiary">{why}</p>}
       {failed && <Alert tone="error" title="A geração falhou" description={ERROR_PT[failed.error ?? ''] ?? 'Tente de novo em instantes.'} />}
       {render && render.warnings.length > 0 && (

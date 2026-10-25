@@ -3,7 +3,7 @@
 import { deckStale, DESIGN_PRESETS, diffDesign, mergeDesign, RENDER_LIMITS, type CarouselDesign, type DeckInput } from '@repo/render/hash'
 import type { El } from '@repo/render/layout'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, Images, MessageSquareText, Palette, Sparkles, X } from 'lucide-react'
+import { Download, Eye, MessageSquareText, Palette, Sparkles, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RenderSection } from '@/components/pipeline/RenderSection'
@@ -11,10 +11,9 @@ import { Button, Drawer, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { activitySentence } from '@/lib/carousel-activity'
 import { cn } from '@/lib/cn'
-import { LABELS } from '@/lib/labels'
 import { renderApi as defaultRenderApi, type RenderApi } from '@/lib/queries/carousel'
 import { deckApi, type DeckApi, type DeckCard, type DeckSlide } from '@/lib/queries/carousel-deck'
-import { CLAUDE_ACTIVE_MS, type ActivityRow } from '@/lib/queries/carousel-deck'
+import { type ActivityRow } from '@/lib/queries/carousel-deck'
 import { useDeckLayout } from '@/lib/render/useDeckLayout'
 import { useWorkspace } from '@/lib/workspace'
 import { ActivityDrawer } from '../ActivityDrawer'
@@ -24,7 +23,6 @@ import { CutNotice, cutOf } from './CutNotice'
 import { EditableField } from './EditableField'
 import { fieldMetrics, type DeckEditing, type DeckField } from './elToReact'
 import { EmptyDeck } from './EmptyDeck'
-import { SeeExport, type ExportRenderer } from './SeeExport'
 import { SlideRail } from './SlideRail'
 import { Stage } from './Stage'
 import { TopBar, type ImagesState, type SaveState } from './TopBar'
@@ -55,11 +53,6 @@ const isEmpty = (o: object) => Object.keys(o).length === 0
 /** Relógio dos handlers (fora do render). */
 const clock = () => Date.now()
 
-function minutesAgo(iso: string, now: number): string {
-  const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000))
-  return min < 60 ? `há ${min} min` : min < 1440 ? `há ${Math.floor(min / 60)} h` : `há ${Math.floor(min / 1440)} d`
-}
-
 /**
  * Editor do carrossel de formato único (I): o slide desenhado em DOM pela mesma árvore
  * do worker, texto editado no próprio slide e o painel Visual. Estrutura (criar, tirar,
@@ -69,12 +62,10 @@ export function DeckEditor({
   cardId,
   api = deckApi,
   renderApi = defaultRenderApi,
-  exportRenderer,
 }: {
   cardId: string
   api?: DeckApi
   renderApi?: RenderApi
-  exportRenderer?: ExportRenderer
 }) {
   const { companyId, userId } = useWorkspace()
   const qc = useQueryClient()
@@ -159,10 +150,10 @@ export function DeckEditor({
   }, [editing])
 
   const [panel, setPanel] = useState<'visual' | null>(null)
-  const [drawer, setDrawer] = useState<'activity' | 'caption' | 'images' | 'export' | null>(null)
+  const [drawer, setDrawer] = useState<'activity' | 'caption' | 'images' | null>(null)
   const [saving, setSaving] = useState(0)
   const [saveError, setSaveError] = useState(false)
-  // Relógio do "Claude editou há N min".
+  // Relógio do esqueleto do plano (`outline_set` recente).
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000)
@@ -222,11 +213,6 @@ export function DeckEditor({
     // `placeholders`: campo vazio continua clicável (e o editor não desmonta ao apagar tudo).
     () => (data ? { design, slides: shownInputs, cta: ctaShown, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
     [data, design, shownInputs, ctaShown, photoMap, brand.data],
-  )
-  // "Ver como vai sair" mostra o de verdade, não o parcial da digitação.
-  const realInput = useMemo<DeckInput | null>(
-    () => (data ? { design, slides: slideInputs, cta: ctaInput, photos: photoMap, placeholders: true, ...(brand.data ? { brand: brand.data } : {}) } : null),
-    [data, design, slideInputs, ctaInput, photoMap, brand.data],
   )
   const writingIdx = tw.active ? slides.findIndex((s) => s.id === tw.active!.slideId) : -1
   const writing: DeckEditing | null = tw.active && writingIdx >= 0 ? { slide: writingIdx, field: tw.active.field } : null
@@ -641,7 +627,6 @@ export function DeckEditor({
 
   const cut = cutOf(layout.warnings, index + 1)
   const save: SaveState = saving > 0 ? 'saving' : saveError ? 'error' : 'saved'
-  const lastMcp = live.activity.find((a) => a.origin === 'mcp')
   const outline = live.activity.find((a) => a.action === 'outline_set' && isRemote(a, userId))
   const outlineRecent = outline ? now - Date.parse(outline.created_at) < OUTLINE_MS : false
   const skeletons = slides.map((s, i) => outlineRecent && !locked && s.body === '' && editing?.slide !== i)
@@ -649,12 +634,6 @@ export function DeckEditor({
     const i = slides.findIndex((s) => s.id === id)
     return i >= 0 ? i + 1 : null
   }
-  const presence = live.claudeActive ? (
-    <Presence active label="Claude escrevendo agora" />
-  ) : lastMcp && now - Date.parse(lastMcp.created_at) > CLAUDE_ACTIVE_MS ? (
-    <Presence label={`Claude editou ${minutesAgo(lastMcp.created_at, now)}`} />
-  ) : null
-  const limit = `até ${RENDER_LIMITS.slides[data.platform]} no ${LABELS.platform[data.platform]}`
 
   const renderEditor = (field: DeckField, node: El, slide: number) => {
     const m = fieldMetrics(node)
@@ -719,11 +698,10 @@ export function DeckEditor({
         platform={data.platform}
         status={data.status}
         save={save}
-        presence={presence}
+        claudeEditing={live.claudeActive}
         images={images}
         onActivity={() => setDrawer('activity')}
         onCaption={() => setDrawer('caption')}
-        onSeeExport={() => setDrawer('export')}
         onImages={() => setDrawer('images')}
       />
       {locked && (
@@ -792,12 +770,11 @@ export function DeckEditor({
           }))}
           index={index}
           onIndex={userGoTo}
-          limit={limit}
           right={quick}
         />
       )}
 
-      {/* Celular: Visual · Legenda · Gerar imagens. */}
+      {/* Celular: Visual · Legenda · Baixar imagens. */}
       <div className="flex shrink-0 items-center gap-2 bg-bg px-4 pt-2.5 pb-7 md:hidden">
         <button
           type="button"
@@ -820,8 +797,8 @@ export function DeckEditor({
           onClick={() => setDrawer('images')}
           className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-pill bg-primary text-body font-medium text-primary-foreground"
         >
-          <Images aria-hidden className="size-4" />
-          Gerar imagens
+          <Download aria-hidden className="size-4" />
+          Baixar imagens
         </button>
       </div>
 
@@ -864,31 +841,7 @@ export function DeckEditor({
           api={renderApi}
         />
       </Drawer>
-      <SeeExport
-        open={drawer === 'export'}
-        onOpenChange={(o) => setDrawer(o ? 'export' : null)}
-        input={realInput}
-        index={index}
-        {...(exportRenderer ? { renderer: exportRenderer } : {})}
-      />
     </div>
-  )
-}
-
-function Presence({ label, active = false }: { label: string; active?: boolean }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-2 rounded-pill border pr-3 pl-1.5 text-caption',
-        active ? 'border-brand-orange/50 bg-brand-orange-muted text-brand-orange' : 'border-border text-text-secondary',
-      )}
-    >
-      <span className="grid size-5.5 place-items-center rounded-full bg-brand-orange-muted text-brand-orange">
-        <Sparkles aria-hidden className={cn('size-3', active && 'animate-pulse')} />
-      </span>
-      <span className="hidden md:inline">{label}</span>
-      {active && <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand-orange ring-2 ring-brand-orange/30" />}
-    </span>
   )
 }
 

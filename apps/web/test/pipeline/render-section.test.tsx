@@ -116,7 +116,8 @@ describe('RenderSection', () => {
   it('andamento do job', async () => {
     const api = fakeApi({ job: { id: 'j', status: 'running', progress: 3, total: 8, error: null, created_at: '2026-10-23T12:00:00Z' } })
     render(<RenderSection {...props} api={api} />)
-    expect(await screen.findByRole('button', { name: 'Gerando 3/8…' })).toBeDisabled()
+    expect(await screen.findByText('Gerando 3/8…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gerar imagens' })).toBeDisabled()
   })
 
   it('miniaturas, lightbox, avisos e selo de desatualizadas', async () => {
@@ -141,6 +142,19 @@ describe('RenderSection', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByText('Desatualizadas: o texto ou o visual mudou depois de gerar')).toBeInTheDocument()
+  })
+
+  it('Baixar todas baixa cada slide com o nome dele', async () => {
+    const api = fakeApi({ render: rendered() })
+    const clicked: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.download)
+    })
+    render(<RenderSection {...props} api={api} />)
+    expect(await screen.findByText('3 imagens')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Baixar todas' }))
+    await waitFor(() => expect(clicked).toEqual(['slide-01.jpg', 'slide-02.jpg', 'slide-03.jpg']), { timeout: 3000 })
+    click.mockRestore()
   })
 
   it('documento: Baixar PDF', async () => {
