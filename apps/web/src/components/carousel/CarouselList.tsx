@@ -110,7 +110,6 @@ export function CarouselList({ api = carouselEditorApi }: { api?: CarouselEditor
                       <PlatformIcon platform={r.platform} className="size-3.5" />
                       <span>{STATUS.find((s) => s.value === r.status)?.label}</span>
                       <span>{r.slideCount === 1 ? '1 slide' : `${r.slideCount} slides`}</span>
-                      <span>{r.templateName}</span>
                     </span>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

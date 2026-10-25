@@ -30,7 +30,6 @@ const row = (o: Partial<CarouselListRow> = {}): CarouselListRow => ({
   format: 'carousel',
   status: 'script',
   slideCount: 8,
-  templateName: 'Meu visual',
   render: 'stale',
   thumbPath: null,
   lastMcpAt: null,
@@ -48,13 +47,13 @@ function fakeApi(rows: CarouselListRow[] = [row()]) {
 }
 
 describe('CarouselList', () => {
-  it('lista com rede, slides, template e selo das imagens; padrão Roteiro + Pronto', async () => {
+  it('lista com rede, slides e selo das imagens, sem template; padrão Roteiro + Pronto', async () => {
     const api = fakeApi()
     render(<CarouselList api={api} />)
     const item = await screen.findByRole('link', { name: /5 erros no Claude/ })
     expect(item).toHaveAttribute('href', '/carrosseis/k-1')
     expect(within(item).getByText('8 slides')).toBeInTheDocument()
-    expect(within(item).getByText('Meu visual')).toBeInTheDocument()
+    expect(within(item).queryByText(/Clássico|Tweet|Meu visual/)).toBeNull()
     expect(within(item).getByText('Desatualizadas')).toBeInTheDocument()
     expect(api.list).toHaveBeenCalledWith('c-1', { platform: null, statuses: ['script', 'ready'] })
   })

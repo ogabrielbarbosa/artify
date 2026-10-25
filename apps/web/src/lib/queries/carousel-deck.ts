@@ -49,6 +49,10 @@ export type DeckApi = {
   /** Cria a linha, envia o JPEG na URL assinada e conclui. */
   uploadPhoto(file: Blob, width: number, height: number): Promise<{ id: string }>
   deletePhoto(id: string): Promise<void>
+  /** Token já resolvido para o flush do `pagehide` (não dá para esperar `await getSession()`). */
+  getToken(): Promise<string | null>
+  /** Envio síncrono com `keepalive` e o token em mãos. */
+  sendNow(companyId: string, path: string, method: 'PATCH', body: unknown, token: string): void
 }
 
 const PHOTO_URL_TTL = 3600
@@ -170,4 +174,6 @@ export const deckApi: DeckApi = {
   async deletePhoto(id) {
     await apiFetch(`/v1/carousel-photos/${enc(id)}`, { method: 'DELETE' })
   },
+  getToken: () => carouselEditorApi.getToken(),
+  sendNow: (companyId, path, method, body, token) => carouselEditorApi.sendNow(companyId, path, method, body, token),
 }

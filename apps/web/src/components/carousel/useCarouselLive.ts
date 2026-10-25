@@ -15,7 +15,7 @@ export const isRemote = (row: ActivityRow, userId: string) => row.origin !== 'we
  * cada linha relê o card, guarda no feed e, se veio de fora, destaca o slide por 2 s.
  */
 export function useCarouselLive(
-  api: CarouselEditorApi,
+  api: Pick<CarouselEditorApi, 'loadActivity' | 'subscribeActivity'>,
   companyId: string,
   cardId: string,
   userId: string,

@@ -1,9 +1,12 @@
 'use client'
 
 import {
+  deckStale,
+  mergeDesign,
+  parseDesign,
+  type CarouselDesign,
   DEFAULT_STYLE,
   parseTemplateOptions,
-  renderStale,
   SYSTEM_TEMPLATE_IDS,
   type Brand,
   type CarouselStyle,
@@ -65,7 +68,6 @@ export type CarouselListRow = {
   format: 'carousel' | 'document'
   status: CardStatus
   slideCount: number
-  templateName: string
   render: RenderState
   thumbPath: string | null
   lastMcpAt: string | null
@@ -115,6 +117,22 @@ export function resolveTemplate(templates: TemplateRow[], id: string | null): Te
   )
 }
 export const resolvedOf = (t: TemplateRow): ResolvedTemplate => ({ base: t.base, style: t.style, options: t.options })
+
+/** Visual gravado → só as chaves válidas; inválido vira null. */
+function designOrNull(v: unknown): Partial<CarouselDesign> | null {
+  if (v === null || v === undefined) return null
+  try {
+    return parseDesign(v)
+  } catch {
+    return null
+  }
+}
+
+/** Slides com a foto (`photo_id` entra no hash do formato único). */
+function photoSlides(content: unknown, slides: EditorSlide[]): { title: string; body: string; photo_id: string | null }[] {
+  const raw = (content as { slides?: { photo_id?: unknown }[] } | null)?.slides ?? []
+  return slides.map((s, i) => ({ title: s.title, body: s.body, photo_id: typeof raw[i]?.photo_id === 'string' ? (raw[i]!.photo_id as string) : null }))
+}
 
 function slidesOf(content: unknown): { slides: EditorSlide[]; cta: string | null; caption: string | null; missingIds: boolean } {
   const c = (content ?? {}) as { slides?: unknown; cta?: unknown; caption?: unknown }
@@ -192,22 +210,23 @@ export const carouselEditorApi: CarouselEditorApi = {
     const supabase = getSupabaseBrowser()
     let q = supabase
       .from('pipeline_card')
-      .select('id, title, platform, format, status, content, carousel_template_id, updated_at')
+      .select('id, title, platform, format, status, content, carousel_design, updated_at')
       .eq('company_id', companyId)
       .in('format', ['carousel', 'document'])
       .in('status', f.statuses)
       .order('updated_at', { ascending: false })
       .limit(100)
     if (f.platform) q = q.eq('platform', f.platform)
-    const [cards, templates] = await Promise.all([q, carouselEditorApi.loadTemplates(companyId)])
+    const [cards, look] = await Promise.all([q, supabase.from('carousel_look').select('design').eq('company_id', companyId).maybeSingle()])
     if (cards.error) throw cards.error
+    if (look.error) throw look.error
     const rows = cards.data ?? []
     const ids = rows.map((r) => r.id)
     const [renders, activity] = ids.length
       ? await Promise.all([
           supabase
             .from('carousel_render')
-            .select('card_id, template, template_id, style, content_hash, slide_paths, created_at')
+            .select('card_id, design, content_hash, slide_paths')
             .eq('company_id', companyId)
             .in('card_id', ids),
           supabase
@@ -224,28 +243,17 @@ export const carouselEditorApi: CarouselEditorApi = {
     const renderBy = new Map((renders.data ?? []).map((r) => [r.card_id, r]))
     const lastMcp = new Map<string, string>()
     for (const a of activity.data ?? []) if (!lastMcp.has(a.card_id) || a.created_at > lastMcp.get(a.card_id)!) lastMcp.set(a.card_id, a.created_at)
+    const brandDesign = designOrNull(look.data?.design)
     return rows.map((r) => {
       const { slides, cta } = slidesOf(r.content)
-      const t = resolveTemplate(templates, r.carousel_template_id)
       const rr = renderBy.get(r.id)
+      // Formato único: o visual efetivo (marca ← card) e as fotos entram no hash; render sem `design`, desatualizado.
+      const design = mergeDesign(brandDesign, designOrNull(r.carousel_design))
       const render: RenderState = !rr
         ? 'none'
-        : t &&
-            !renderStale({
-              contentHash: rr.content_hash,
-              renderTemplateId: rr.template_id,
-              renderStored: { base: rr.template as CarouselTemplate, style: rr.style as Record<string, unknown> },
-              cardTemplateId: t.id,
-              cardTemplateExplicit: r.carousel_template_id !== null,
-              cardLook: resolvedOf(t),
-              slides,
-              cta,
-              renderCreatedAt: rr.created_at,
-              ...(t.created_at ? { cardTemplateCreatedAt: t.created_at } : {}),
-              ...(t.updated_at ? { cardTemplateUpdatedAt: t.updated_at } : {}),
-            })
-          ? 'fresh'
-          : 'stale'
+        : deckStale({ contentHash: rr.content_hash, renderDesign: rr.design, current: { design, slides: photoSlides(r.content, slides), cta } })
+          ? 'stale'
+          : 'fresh'
       return {
         id: r.id,
         title: r.title,
@@ -253,7 +261,6 @@ export const carouselEditorApi: CarouselEditorApi = {
         format: r.format as 'carousel' | 'document',
         status: r.status,
         slideCount: slides.length,
-        templateName: t?.name ?? 'Clássico',
         render,
         thumbPath: rr?.slide_paths?.[0] ?? null,
         lastMcpAt: lastMcp.get(r.id) ?? null,

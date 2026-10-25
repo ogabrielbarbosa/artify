@@ -65,6 +65,7 @@ export function RenderSection({
   templateExplicit = false,
   templateCreatedAt,
   templateUpdatedAt,
+  stale: staleOverride,
   onWarningClick,
   api = renderApi,
 }: {
@@ -83,6 +84,8 @@ export function RenderSection({
   /** Quando o template do card nasceu e mudou (ISO): render legado fica desatualizado se ele mudou depois. */
   templateCreatedAt?: string
   templateUpdatedAt?: string
+  /** Desatualizadas, já calculado fora (formato único, `deckStale`): vence o cálculo por template. */
+  stale?: boolean
   /** Clique no aviso de corte de um slide (1 = primeiro). */
   onWarningClick?: (slide: number) => void
   api?: RenderApi
@@ -118,7 +121,9 @@ export function RenderSection({
         ? 'A publicação está agendada ou em andamento: cancele para gerar de novo.'
         : null
   const stale =
-    render && template && templateId
+    staleOverride !== undefined
+      ? Boolean(render) && staleOverride
+      : render && template && templateId
       ? renderStale({
           contentHash: render.content_hash,
           renderTemplateId: render.template_id,

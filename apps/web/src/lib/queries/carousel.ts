@@ -14,6 +14,8 @@ export type CardRenderRow = {
   template_id: string | null
   style: Record<string, unknown>
   content_hash: string
+  /** Visual efetivo usado (formato único); null = render antigo, sempre desatualizado. */
+  design?: unknown | null
   slide_count: number
   slide_paths: string[]
   warnings: { slide: number; code: string }[]
@@ -39,7 +41,7 @@ export const renderApi: RenderApi = {
     const [render, job, media] = await Promise.all([
       supabase
         .from('carousel_render')
-        .select('id, template, template_id, style, content_hash, slide_count, slide_paths, warnings, created_at')
+        .select('id, template, template_id, style, design, content_hash, slide_count, slide_paths, warnings, created_at')
         .eq('company_id', companyId)
         .eq('card_id', cardId)
         .maybeSingle(),

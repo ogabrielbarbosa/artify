@@ -11,25 +11,26 @@ const EMOJI_BASE = 'https://cdn.jsdelivr.net/npm/@twemoji/svg@15.0.0/'
 
 let instance: Promise<PreviewRenderer> | null = null
 
+/** Fontes de `/render/fonts/` e Twemoji do jsDelivr: o que o `@repo/render/browser` baixa. */
+export const browserLoaders = {
+  loadFont: async (file: string) => {
+    const res = await fetch(`/render/fonts/${file}`)
+    if (!res.ok) throw new Error(`fonte ${file}: ${res.status}`)
+    return res.arrayBuffer()
+  },
+  loadEmoji: async (name: string) => {
+    const res = await fetch(`${EMOJI_BASE}${name}.svg`).catch(() => null)
+    return res?.ok ? new Uint8Array(await res.arrayBuffer()) : null
+  },
+}
+
 /**
  * O desenho do worker, no navegador. Carregado por `import()` só quando a prévia
  * aparece: importado no topo, o SSR tentaria carregar o `hb.wasm` do harfbuzz no Node.
  * As TTF vêm de `/render/fonts/` (copiadas pelo `scripts/copy-render-assets.mjs`).
  */
 export function getRenderer(): Promise<PreviewRenderer> {
-  instance ??= import('@repo/render/browser').then(({ createBrowserRenderer }) =>
-    createBrowserRenderer({
-      loadFont: async (file) => {
-        const res = await fetch(`/render/fonts/${file}`)
-        if (!res.ok) throw new Error(`fonte ${file}: ${res.status}`)
-        return res.arrayBuffer()
-      },
-      loadEmoji: async (name) => {
-        const res = await fetch(`${EMOJI_BASE}${name}.svg`).catch(() => null)
-        return res?.ok ? new Uint8Array(await res.arrayBuffer()) : null
-      },
-    }),
-  )
+  instance ??= import('@repo/render/browser').then(({ createBrowserRenderer }) => createBrowserRenderer(browserLoaders))
   return instance
 }
 
