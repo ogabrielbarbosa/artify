@@ -136,7 +136,7 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   access_denied: 'Você cancelou a conexão.',
   state_invalid: 'O link de conexão venceu ou foi aberto em outro navegador. Tente de novo.',
   other_window:
-    'A conexão voltou numa janela diferente da que começou. Abra o autor.ai no navegador e conecte de novo por lá.',
+    'O link de conexão venceu ou voltou numa janela diferente da que começou (como o app instalado). Abra o autor.ai no navegador e conecte de novo por lá.',
   forbidden: 'Você não tem acesso a este workspace.',
   exchange_failed: 'A rede recusou a conexão. Tente de novo.',
   not_professional:

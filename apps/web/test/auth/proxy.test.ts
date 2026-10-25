@@ -116,5 +116,7 @@ describe('matcher do proxy', () => {
     expect(matches('/apple-icon')).toBe(false)
     expect(matches('/icons/maskable-512.png')).toBe(false)
     expect(matches('/conexoes')).toBe(true)
+    // Só as rotas exatas: uma tela futura que comece com "icon" continua protegida.
+    expect(matches('/iconografia')).toBe(true)
   })
 })

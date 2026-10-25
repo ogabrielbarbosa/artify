@@ -72,7 +72,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
   if (redirect) return null
   return (
     // Altura da janela: só o conteúdo rola; faixa, menu do topo e barra lateral ficam no lugar.
-    <div className="flex h-dvh flex-col overflow-hidden bg-bg-deep pt-safe">
+    <div className="flex h-dvh flex-col overflow-hidden pt-safe max-md:bg-bg-deep">
       <SuperadminBanner />
       <MobileHeader />
       <div className="flex min-h-0 flex-1">
