@@ -69,15 +69,16 @@ describe('NetworkAccountCard — Instagram', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
-  it('conectado: selo Oficial, quem conectou, validade, permissões e só Desconectar', () => {
+  it('conectado: sem selo nem permissões; só o menu ⋮ com a validade e Desconectar', async () => {
     render(<NetworkAccountCard {...ig} account={{ handle: 'ogabarbosa', display_name: 'Gabriel' }} connection={conn()} />)
-    expect(screen.getByText('Oficial')).toBeInTheDocument()
-    expect(screen.getByText('Conectado por Fulano em 23/10 · Vale até 22/12')).toBeInTheDocument()
-    expect(screen.getByText('Publicar').querySelector('svg')).toHaveAttribute('aria-label', 'sim')
-    expect(screen.getByText('Comentários').querySelector('svg')).toHaveAttribute('aria-label', 'não')
-    expect(screen.queryByRole('button', { name: 'Reconectar' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Desconectar' })).toBeInTheDocument()
+    expect(screen.queryByText('Oficial')).not.toBeInTheDocument()
+    expect(screen.queryByText('Publicar')).not.toBeInTheDocument()
+    expect(screen.queryByText('Desconectado')).not.toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Ações do Instagram' }))
+    expect(screen.getByText('Conectado em 23/10 · vale até 22/12')).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Desconectar' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Reconectar' })).not.toBeInTheDocument()
   })
 
   it('sem permissão de publicar ou perto de vencer: pede desconectar e conectar de novo', () => {
@@ -112,7 +113,9 @@ describe('NetworkAccountCard — Instagram', () => {
   it('desconectar pede confirmação', async () => {
     const onDisconnect = vi.fn()
     render(<NetworkAccountCard {...ig} account={{ handle: 'x', display_name: null }} connection={conn()} onDisconnect={onDisconnect} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Desconectar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ações do Instagram' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Desconectar' }))
+    expect(onDisconnect).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Desconectar' }))
     expect(onDisconnect).toHaveBeenCalled()
   })
@@ -171,6 +174,6 @@ describe('NetworkAccountCard — LinkedIn', () => {
       />,
     )
     expect(screen.queryByText(/Confira o link/)).not.toBeInTheDocument()
-    expect(screen.getByText('Conectado')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ações do LinkedIn' })).toBeInTheDocument()
   })
 })

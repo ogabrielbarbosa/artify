@@ -1,8 +1,20 @@
 'use client'
 
-import { Check, Link2Off, X } from 'lucide-react'
+import { EllipsisVertical, Link2Off } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Alert, Badge, Button, ConfirmDialog, Input, LinkedinIcon, PlatformIcon } from '@/components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Input,
+  LinkedinIcon,
+  PlatformIcon,
+} from '@/components/ui'
 import { sameName } from '@/lib/name-check'
 import type { Platform } from '@/lib/platform'
 import type { NetworkConnection } from '@/lib/queries/networks'
@@ -37,30 +49,21 @@ export type NetworkAccountCardProps = {
   /** OAuth; no LinkedIn sem conta, com o link do perfil. */
   onConnect: (profileUrl?: string) => void
   onDisconnect: () => Promise<void> | void
-  /** Linha da conta, montada por quem tem os dados. */
+  /** Resumo da conta (perfil, seguidores, status), montado por quem tem os dados. */
   children?: ReactNode
+  /** Aviso da conta (ex.: perfil não encontrado), abaixo da linha. */
+  notice?: ReactNode
   /** Formulário do modo limitado (@ ou link sem conexão): só quando o servidor não tem as chaves da rede e não há conta. */
   limitedForm?: ReactNode
-  /** Versão do onboarding (sem a moldura de cartão). */
-  compact?: boolean
-}
-
-function Perm({ ok, children }: { ok: boolean; children: string }) {
-  return (
-    <li className="flex items-center gap-1.5">
-      {ok ? <Check aria-label="sim" className="size-4 text-success" /> : <X aria-label="não" className="size-4 text-text-tertiary" />}
-      {children}
-    </li>
-  )
 }
 
 /**
- * F — uma rede em Conexões → Minhas redes: conta e conexão oficial num cartão só.
- * Conectada → Desconectar; sem conexão (nunca, desconectada, vencida ou desfeita)
+ * F — uma rede em Conexões → Minhas redes: uma linha com a rede, o resumo da conta e a ação.
+ * Conectada → menu ⋮ com Desconectar; sem conexão (nunca, desconectada, vencida ou desfeita)
  * → Conectar. Nada de Reconectar: para renovar, desconecta e conecta de novo.
  */
 export function NetworkAccountCard(p: NetworkAccountCardProps) {
-  const { platform, available, connection, account, scheduledCount, busy, onConnect, onDisconnect, children, limitedForm, compact } = p
+  const { platform, available, connection, account, scheduledCount, busy, onConnect, onDisconnect, children, notice, limitedForm } = p
   const name = NAME[platform]
   const [confirm, setConfirm] = useState(false)
   const [link, setLink] = useState('')
@@ -70,12 +73,9 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
   // Desconectado pelo usuário (revogado sem erro) conta como sem conexão.
   const conn = connection && !(connection.status === 'revoked' && !connection.last_error) ? connection : null
   const broken = conn !== null && conn.status !== 'active'
+  const live = conn && !broken ? conn : null
+  const active = live !== null
   const connectLabel = platform === 'instagram' ? 'Conectar com Instagram' : 'Conectar LinkedIn'
-
-  let badge: ReactNode = null
-  if (account && conn && !broken) badge = <Badge tone="success" size="sm">{platform === 'instagram' ? 'Oficial' : 'Conectado'}</Badge>
-  else if (account && conn) badge = <Badge tone="error" size="sm">Desconectado</Badge>
-  else if (account) badge = <Badge tone="neutral" size="sm">Desconectado</Badge>
 
   function submitLink(e: FormEvent) {
     e.preventDefault()
@@ -87,148 +87,155 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
   }
 
   const connectButton = (
-    <div>
-      <Button onClick={() => onConnect()} loading={busy}>
-        {connectLabel}
-      </Button>
-    </div>
+    <Button onClick={() => onConnect()} loading={busy}>
+      {connectLabel}
+    </Button>
   )
 
-  let body: ReactNode
-  if (!account) {
-    if (!available) {
-      body = limitedForm
-    } else if (platform === 'instagram') {
-      body = (
-        <>
-          <p className="text-body text-text-secondary">
-            Conecte sua conta profissional: o autor.ai lê seus posts e métricas direto do Instagram e publica no horário.
-          </p>
-          {connectButton}
-        </>
+  // O meio da linha (a conta ou o convite) e a ação à direita.
+  let main: ReactNode
+  let action: ReactNode = null
+  if (account) {
+    main = children
+    if (live) {
+      action = (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" icon={EllipsisVertical} aria-label={`Ações do ${name}`} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-64">
+            <p className="px-2.5 py-1.5 text-caption text-text-tertiary">
+              Conectado em {ddmm(live.connected_at)}
+              {live.expires_at ? ` · vale até ${ddmm(live.expires_at)}` : ''}
+            </p>
+            <DropdownMenuItem icon={Link2Off} destructive onSelect={() => setConfirm(true)}>
+              Desconectar
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )
-    } else {
-      body = (
-        <form onSubmit={submitLink} noValidate className="flex flex-col gap-3">
-          <p className="text-body text-text-secondary">
-            Conectamos sua conta para publicar e lemos seus posts pelo link público.
-          </p>
-          <Input
-            label="Link do seu perfil"
-            icon={LinkedinIcon}
-            value={link}
-            onChange={(e) => {
-              setLink(e.target.value)
-              setLinkError(null)
-            }}
-            placeholder="linkedin.com/in/seu-nome"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            error={linkError}
-          />
-          <div>
-            <Button type="submit" loading={busy}>
-              {connectLabel}
-            </Button>
-          </div>
-        </form>
-      )
+    } else if (available) {
+      action = connectButton
     }
-  } else if (!conn || broken) {
-    // Sem conexão, vencida ou desfeita: só Conectar (no LinkedIn, com a conta que já existe).
-    body = (
-      <>
-        {children}
-        {conn && broken && (
-          <Alert
-            tone="error"
-            title={conn.status === 'expired' ? 'A conexão venceu' : 'A conexão foi desfeita'}
-            description={[
-              conn.last_error ? (ERROR_TEXT[conn.last_error] ?? conn.last_error) : null,
-              scheduledCount > 0 ? `${scheduledCount} agendado(s) vão falhar se você não conectar de novo.` : null,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          />
-        )}
-        {available && connectButton}
-      </>
+  } else if (!available) {
+    main = limitedForm
+  } else if (platform === 'instagram') {
+    main = (
+      <p className="flex items-center gap-2 text-caption text-text-secondary">
+        <PlatformIcon platform={platform} className="size-3.5 shrink-0 text-text-tertiary" />
+        Conecte sua conta profissional para ler posts e métricas direto do Instagram e publicar no horário.
+      </p>
     )
+    action = connectButton
   } else {
-    const mismatch =
-      platform === 'linkedin' && !ignored && !sameName(conn.display_name, account.display_name) && account.display_name && conn.display_name
-    body = (
-      <>
-        {children}
-        <div className="flex flex-col gap-0.5">
-          <span className="text-caption text-text-secondary">
-            Conectado{conn.connected_by_name ? ` por ${conn.connected_by_name}` : ''} em {ddmm(conn.connected_at)}
-            {conn.expires_at ? ` · Vale até ${ddmm(conn.expires_at)}` : ''}
-          </span>
-        </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-text-secondary">
-          <Perm ok={conn.can_publish}>Publicar</Perm>
-          {platform === 'instagram' && <Perm ok={conn.can_read_insights}>Métricas</Perm>}
-          {platform === 'instagram' && <Perm ok={conn.can_manage_comments}>Comentários</Perm>}
-        </ul>
-        {mismatch && (
-          <Alert
-            tone="warning"
-            title={`O perfil in/${account.handle} é de ${account.display_name}, mas você entrou no LinkedIn como ${conn.display_name}. Confira o link.`}
-            action={
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  try {
-                    localStorage.setItem(IGNORE_KEY(conn.id), '1')
-                  } catch {
-                    /* sem storage: some só nesta visita */
-                  }
-                  setIgnored(true)
-                }}
-              >
-                Ignorar
-              </Button>
-            }
-          />
-        )}
-        {!conn.can_publish && (
-          <Alert
-            tone="warning"
-            title="Você desmarcou a permissão de publicar"
-            description="Desconecte e conecte de novo aceitando a permissão para agendar posts."
-          />
-        )}
-        {conn.expiring_soon && conn.expires_at && (
-          <Alert
-            tone="warning"
-            title={`A conexão vence em ${ddmm(conn.expires_at)}`}
-            description="Depois disso, conecte de novo para não perder os agendamentos."
-          />
-        )}
-        <div>
-          <Button variant="outline" onClick={() => setConfirm(true)}>
-            <Link2Off className="size-4" />
-            Desconectar
+    main = (
+      <form onSubmit={submitLink} noValidate className="flex flex-col gap-2 sm:flex-row sm:items-start">
+        <Input
+          aria-label="Link do seu perfil"
+          icon={LinkedinIcon}
+          value={link}
+          onChange={(e) => {
+            setLink(e.target.value)
+            setLinkError(null)
+          }}
+          placeholder="linkedin.com/in/seu-nome"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          wrapperClassName="sm:flex-1"
+          error={linkError}
+        />
+        <Button type="submit" loading={busy}>
+          {connectLabel}
+        </Button>
+      </form>
+    )
+  }
+
+  const mismatch =
+    live &&
+    platform === 'linkedin' &&
+    account &&
+    !ignored &&
+    account.display_name &&
+    live.display_name &&
+    !sameName(live.display_name, account.display_name)
+
+  const alerts: ReactNode[] = []
+  if (notice) alerts.push(notice)
+  if (account && conn && broken) {
+    alerts.push(
+      <Alert
+        key="broken"
+        tone="error"
+        title={conn.status === 'expired' ? 'A conexão venceu' : 'A conexão foi desfeita'}
+        description={[
+          conn.last_error ? (ERROR_TEXT[conn.last_error] ?? conn.last_error) : null,
+          scheduledCount > 0 ? `${scheduledCount} agendado(s) vão falhar se você não conectar de novo.` : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      />,
+    )
+  }
+  if (mismatch && live && account) {
+    alerts.push(
+      <Alert
+        key="mismatch"
+        tone="warning"
+        title={`O perfil in/${account.handle} é de ${account.display_name}, mas você entrou no LinkedIn como ${live.display_name}. Confira o link.`}
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              try {
+                localStorage.setItem(IGNORE_KEY(live.id), '1')
+              } catch {
+                /* sem storage: some só nesta visita */
+              }
+              setIgnored(true)
+            }}
+          >
+            Ignorar
           </Button>
-        </div>
-      </>
+        }
+      />,
+    )
+  }
+  if (live && account && !live.can_publish) {
+    alerts.push(
+      <Alert
+        key="publish"
+        tone="warning"
+        title="Você desmarcou a permissão de publicar"
+        description="Desconecte e conecte de novo aceitando a permissão para agendar posts."
+      />,
+    )
+  }
+  if (live && account && live.expiring_soon && live.expires_at) {
+    alerts.push(
+      <Alert
+        key="expiring"
+        tone="warning"
+        title={`A conexão vence em ${ddmm(live.expires_at)}`}
+        description="Depois disso, conecte de novo para não perder os agendamentos."
+      />,
     )
   }
 
   return (
-    <section
-      aria-label={name}
-      className={compact ? 'flex flex-col gap-4' : 'flex flex-col gap-4 rounded-lg border border-border bg-surface p-5'}
-    >
-      <header className="flex items-center gap-2">
-        <PlatformIcon platform={platform} className="size-5" />
-        <h2 className="text-body font-semibold text-text-primary">{name}</h2>
-        {badge}
-      </header>
-      {body}
+    <section aria-label={name} className="flex flex-col gap-3 px-4 py-3.5">
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">{main}</div>
+        {account && !active && (
+          <Badge tone={broken ? 'error' : 'neutral'} size="sm">
+            Desconectado
+          </Badge>
+        )}
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {alerts}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

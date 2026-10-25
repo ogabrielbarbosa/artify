@@ -3,11 +3,10 @@
 import { CircleAlert } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-import { Alert, Avatar, Button, Input, PLATFORM_ICON, Skeleton, useToast } from '@/components/ui'
+import { Alert, Button, Input, Metric, PLATFORM_ICON, PlatformIcon, Skeleton, useToast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { avatarUrl } from '@/lib/avatar'
 import { accountLabel, PLATFORM_LABEL, PLATFORMS, type Platform } from '@/lib/platform'
-import { connectionErrorMessage, useAccounts, useAddAccount, useCreators, type AccountListItem } from '@/lib/queries/connections'
+import { connectionErrorMessage, useAccounts, useAddAccount, type AccountListItem } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
 import {
   CONNECTION_ERRORS,
@@ -19,7 +18,7 @@ import {
   type ReturnTo,
 } from '@/lib/queries/networks'
 import { useWorkspace } from '@/lib/workspace'
-import { AccountRow, postsText } from './AccountRow'
+import { postsText, rowJob, StatusCell } from './AccountRow'
 import { ProfileName, ProfileTrigger } from './ProfileTrigger'
 import { CrossNetworkNameCheck } from './CrossNetworkNameCheck'
 import { NetworkAccountCard } from './NetworkAccountCard'
@@ -46,8 +45,8 @@ function ownDetail(a: AccountListItem): string {
 }
 
 /**
- * Conexões → Minhas redes (F): a pessoa e um cartão por rede (conta e conexão oficial). A conta
- * entra só pela conexão oficial; o cartão tem Conectar ou Desconectar e nada mais: posts e perfil
+ * Conexões → Minhas redes (F): uma linha por rede (conta e conexão oficial). A conta
+ * entra só pela conexão oficial; a linha tem Conectar ou o menu ⋮ com Desconectar e nada mais: posts e perfil
  * se atualizam sozinhos nas rotinas das 4h (`daily_sync`, `daily_profiles`). Conectar com outro @
  * troca a conta própria (o OAuth prova o acesso). O @/link sem conexão (modo limitado) só aparece
  * quando o servidor não tem as chaves da rede (ambiente local e testes).
@@ -58,7 +57,7 @@ export function OwnAccountSection({
   returnTo: fixedReturnTo,
 }: {
   activeJobs: JobRow[]
-  /** `onboarding`: sem o cabeçalho da seção e com os cartões compactos (passo 1). */
+  /** `onboarding`: sem o cabeçalho da seção e sem a coluna de seguidores (passo 1). */
   variant?: 'page' | 'onboarding'
   /** Volta do OAuth fixa (o onboarding volta ao próprio passo); senão o `?returnTo=` ou `/conexoes`. */
   returnTo?: ReturnTo
@@ -67,7 +66,6 @@ export function OwnAccountSection({
   const availability = useAvailability()
   const networks = useNetworks(companyId)
   const disconnect = useDisconnect(companyId)
-  const ownCreator = useCreators(companyId, 'own')
   const params = useSearchParams()
   const { toast } = useToast()
   useConnectionResult()
@@ -95,47 +93,53 @@ export function OwnAccountSection({
   const byPlatform = (p: Platform) => list.find((a) => a.platform === p)
   const ownCreatorId = list.find((a) => a.creator_id)?.creator_id ?? undefined
 
-  const person = ownCreator.data?.[0]?.creator.display_name ?? null
   const ig = byPlatform('instagram')
   const li = byPlatform('linkedin')
 
-  const accountBlock = (own: AccountListItem) => {
-    const p = own.platform
-    // Onboarding: coluna estreita; a AccountRow (linha de largura cheia) espremeria o @.
-    if (variant === 'onboarding') {
-      return (
-        <ProfileTrigger account={own} avatarSize={32}>
-          <div className="flex min-w-0 flex-col">
+  // Resumo da conta na linha da rede: perfil, seguidores e status (sem a coleta em andamento).
+  const accountBlock = (own: AccountListItem) => (
+    <div
+      role="group"
+      aria-label={`Minha conta no ${PLATFORM_LABEL[own.platform]}`}
+      className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2"
+    >
+      <ProfileTrigger account={own} avatarSize={32} className="min-w-0 flex-1 basis-56">
+        <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <PlatformIcon platform={own.platform} className="size-3.5 shrink-0 text-text-tertiary" />
             <ProfileName account={own} />
-            <span className="truncate text-caption text-text-secondary">{own.display_name ?? 'Coleta inicial na fila'}</span>
           </div>
-        </ProfileTrigger>
-      )
-    }
-    return (
-      <div className="flex flex-col gap-3">
-        {own.status === 'not_found' && (
-          <Alert
-            tone="error"
-            icon={CircleAlert}
-            title={
-              p === 'linkedin'
-                ? `Não encontramos o perfil ${accountLabel(own)} no LinkedIn`
-                : `Não encontramos @${own.handle} ou a conta é privada`
-            }
-            description={
-              p === 'linkedin'
-                ? 'Deixe o perfil público para continuarmos.'
-                : 'Deixe a conta pública para continuarmos.'
-            }
+          <span className="truncate text-caption text-text-secondary">{ownDetail(own)}</span>
+        </div>
+      </ProfileTrigger>
+      {variant === 'page' && (
+        <div className="flex w-24 shrink-0 flex-col gap-0.5">
+          <Metric
+            value={own.followers}
+            metric="views"
+            nullHint="Aguardando a primeira coleta"
+            className="text-body font-medium text-text-primary"
           />
-        )}
-        <ul aria-label={`Minha conta no ${PLATFORM_LABEL[p]}`} className="flex flex-col">
-          <AccountRow account={own} activeJob={activeJobs.find((j) => j.account_id === own.id)} detail={ownDetail(own)} />
-        </ul>
-      </div>
-    )
-  }
+          <span className="text-caption text-text-tertiary">seguidores</span>
+        </div>
+      )}
+      <StatusCell account={own} job={rowJob(own, activeJobs.find((j) => j.account_id === own.id))} />
+    </div>
+  )
+
+  const notFound = (own: AccountListItem) =>
+    own.status === 'not_found' ? (
+      <Alert
+        tone="error"
+        icon={CircleAlert}
+        title={
+          own.platform === 'linkedin'
+            ? `Não encontramos o perfil ${accountLabel(own)} no LinkedIn`
+            : `Não encontramos @${own.handle} ou a conta é privada`
+        }
+        description={own.platform === 'linkedin' ? 'Deixe o perfil público para continuarmos.' : 'Deixe a conta pública para continuarmos.'}
+      />
+    ) : null
 
   return (
     <section aria-labelledby="conexoes-minha-conta" className="flex flex-col gap-4">
@@ -157,26 +161,15 @@ export function OwnAccountSection({
           description="A conexão fica neste workspace e usa a conta em que você entrar na rede."
         />
       )}
-      {list.length > 0 && person && (
-        <div className="flex items-center gap-3">
-          <Avatar name={person} src={avatarUrl(ig?.avatar_path ?? li?.avatar_path ?? null)} size={40} />
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-body font-medium text-text-primary">{person}</span>
-            <span className="truncate text-caption text-text-secondary">
-              {[ig ? `Instagram @${ig.handle}` : null, li ? `LinkedIn in/${li.handle}` : null].filter(Boolean).join(' · ')}
-            </span>
-          </div>
-        </div>
-      )}
       <CrossNetworkNameCheck instagram={ig} linkedin={li} />
       {accounts.isPending || availability.isPending || networks.isPending ? (
-        <Skeleton className="h-48 w-full rounded-md" />
+        <Skeleton className="h-36 w-full rounded-lg" />
       ) : accounts.isError ? (
         <p role="alert" className="text-caption text-error">
           Não conseguimos carregar sua conta. Recarregue a página.
         </p>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
           {PLATFORMS.map((p) => {
             const own = byPlatform(p)
             return (
@@ -194,7 +187,7 @@ export function OwnAccountSection({
                   toast({ tone: 'success', title: `${PLATFORM_LABEL[p]} desconectado` })
                 }}
                 limitedForm={<ConnectNetwork platform={p} creatorId={ownCreatorId} />}
-                compact={variant === 'onboarding'}
+                notice={own ? notFound(own) : null}
               >
                 {own ? accountBlock(own) : null}
               </NetworkAccountCard>
