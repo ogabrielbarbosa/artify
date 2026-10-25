@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql as dsql } from 'drizzle-orm'
 import { schema, withUser, type Sql } from '@repo/db'
 import { Hono } from 'hono'
 import type { AppEnv } from '../app.js'
@@ -38,7 +38,19 @@ export function meRoutes(sql: Sql) {
         .orderBy(asc(schema.account.createdAt), asc(schema.account.id))
         .limit(1)
 
-      return { user, company, actingAsAdmin: ctx.actingAsAdmin, companies, ownAccount: ownAccount ?? null }
+      // LinkedIn conectado antes de achar o perfil: ainda sem conta própria, mas já passou do onboarding.
+      const conns = (await tx.execute(dsql`
+        select 1 from public.platform_connection_public
+        where company_id = ${ctx.companyId} and status = 'active' limit 1`)) as unknown as unknown[]
+
+      return {
+        user,
+        company,
+        actingAsAdmin: ctx.actingAsAdmin,
+        companies,
+        ownAccount: ownAccount ?? null,
+        hasConnection: conns.length > 0,
+      }
     })
     // resolveRequestContext acabou de ver as duas linhas; sumir aqui é corrida, não regra.
     if (!body.user || !body.company) throw new Error('me: profile ou company sumiu')

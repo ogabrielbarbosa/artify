@@ -1,8 +1,10 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
+import { attachLinkedInProfile, resolveRequestContext } from '@repo/core'
 import { createSql } from '@repo/db'
 import {
   createGemini,
+  createLinkedInProfileSearch,
   createInstagramOAuth,
   createInstagramOfficial,
   createLinkedInOAuth,
@@ -92,6 +94,8 @@ const enqueue = bossEnqueue(boss)
 const gemini = geminiOptions(env)
 const ai = gemini ? createGemini(gemini) : undefined
 
+const jobsPort = createJobsPort({ sql, enqueue })
+
 if (env.ENABLE_WORKERS) {
   // O superRefine do env garante as chaves quando ENABLE_WORKERS é true.
   const deps: JobDeps = {
@@ -108,6 +112,18 @@ if (env.ENABLE_WORKERS) {
     ...(connections ? { connections } : {}),
     ...(cardMedia ? { cardMedia } : {}),
     ...(carouselPhotos ? { carouselPhotos } : {}),
+    // LinkedIn só com o botão: o worker acha o perfil e liga pelo caso de uso do core, como quem conectou.
+    linkedinSearch: createLinkedInProfileSearch(env.APIFY_TOKEN!),
+    attachLinkedInProfile: async ({ companyId, userId, handle }) => {
+      const ctx = await resolveRequestContext(sql, {
+        userId,
+        requestedCompanyId: companyId,
+        action: 'linkedin_match',
+        origin: 'automation',
+        originDetail: 'linkedin_match',
+      })
+      await attachLinkedInProfile({ sql, jobs: jobsPort, webUrl: env.WEB_PUBLIC_URL }, ctx, { handle })
+    },
   }
   await registerWorkers(boss, deps)
   await scheduleCrons(boss, deps)
@@ -116,7 +132,7 @@ if (env.ENABLE_WORKERS) {
 const app = createApp({
   sql,
   supabase,
-  jobs: createJobsPort({ sql, enqueue }),
+  jobs: jobsPort,
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
   webUrl: env.WEB_PUBLIC_URL,

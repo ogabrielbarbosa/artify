@@ -158,6 +158,17 @@ describe('apps/api', () => {
     expect(body.actingAsAdmin).toBe(false)
     expect(body.companies).toEqual([{ id: a.companyId, name: 'Estúdio Teste', role: 'owner' }])
     expect(body.ownAccount).toBeNull()
+    expect(body.hasConnection).toBe(false)
+  })
+
+  it('GET /v1/me: LinkedIn conectado antes de achar o perfil → hasConnection sem ownAccount', async () => {
+    const u = await signUp('Só conexão')
+    await adminSql`
+      insert into platform_connection (company_id, platform, account_id, external_user_id, profile_status,
+        token_ciphertext, token_key_id, origin)
+      values (${u.companyId}, 'linkedin', null, 'sub-me', 'searching', 'v1.k.iv.ct.tag', 'k', 'web')`
+    const body = await (await get('/v1/me', bearer(u))).json()
+    expect(body).toMatchObject({ ownAccount: null, hasConnection: true })
   })
 
   it('GET /v1/me inclui ownAccount', async () => {

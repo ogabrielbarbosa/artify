@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { InstagramOAuth, InstagramOfficial, LinkedInOAuth, LinkedInOfficial } from '@repo/integrations'
 import type { ConnectionDeps } from '@repo/jobs'
 import type { Sql } from '@repo/db'
@@ -44,7 +45,11 @@ export function fakeOAuthDeps(sql: Sql) {
     refresh: async () => ({ accessToken: LI_TOKEN, expiresIn: 1, refreshToken: null, refreshTokenExpiresIn: null }),
   }
   const li = {
-    me: async () => ({ sub: 'li-sub', personUrn: 'urn:li:person:li-sub', name: 'Gabriel', email: null, pictureUrl: null }),
+    // Cada OAuth é uma conta diferente do LinkedIn (a mesma em duas companies vira `account_in_use`).
+    me: async () => {
+      const sub = `li-sub-${randomUUID()}`
+      return { sub, personUrn: `urn:li:person:${sub}`, name: 'Gabriel', email: null, pictureUrl: null }
+    },
   } as unknown as LinkedInOfficial
   const connections: ConnectionDeps = {
     sql,

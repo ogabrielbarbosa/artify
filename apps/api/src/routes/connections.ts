@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   ActionError,
+  attachLinkedInProfile,
   ContextError,
   disconnectPlatform,
   linkOwnAccountForConnection,
@@ -60,6 +61,7 @@ const StartBody = z.object({
   /** F — link do perfil do LinkedIn (sem conta própria, o handle vai no state). */
   profileUrl: z.string().max(300).optional(),
 })
+const ProfileBody = z.object({ handle: z.string().max(100).optional(), profileUrl: z.string().max(300).optional() })
 const CompleteBody = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(4000), nonce: z.string().max(64).optional() })
 
 /** Erro do `complete` → status HTTP. */
@@ -189,6 +191,8 @@ export function connectionRoutes(a: {
         code: body.code,
         resolveAccount: (identity) => linkOwnAccountForConnection(a.actions, ctx, identity, { linkedinHandle: state.h ?? null }),
       })
+      // LinkedIn sem conta: o worker acha o perfil pela foto do OAuth.
+      if (!done.accountId) await a.actions.jobs.enqueueMatchLinkedIn({ companyId: ctx.companyId, connectionId: done.connectionId })
       return c.json({ platform, returnTo: state.t, username: done.username, displayName: done.displayName })
     } catch (err) {
       if (err instanceof ContextError) return fail('forbidden')
@@ -199,6 +203,17 @@ export function connectionRoutes(a: {
       console.error('complete da conexão:', redactSecrets(err instanceof Error ? `${err.name}: ${err.message}` : String(err)))
       return fail('internal')
     }
+  })
+
+  /** "É um destes?": liga o perfil escolhido (handle) ou colado (link) à conexão do LinkedIn sem conta. */
+  app.post('/connections/linkedin/profile', async (c) => {
+    const body = await readBody(c, ProfileBody)
+    if (!body) return c.json({ error: 'invalid_body' }, 400)
+    const r = await attachLinkedInProfile(a.actions, c.get('ctx'), {
+      ...(body.handle ? { handle: body.handle } : {}),
+      ...(body.profileUrl ? { profileUrl: body.profileUrl } : {}),
+    })
+    return c.json({ accountId: r.accountId }, 201)
   })
 
   app.delete('/connections/:platform', async (c) => {

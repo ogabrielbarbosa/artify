@@ -122,15 +122,12 @@ describe('availability e start', () => {
     })
   })
 
-  it('start: sem JWT 401, sem config 503, LinkedIn sem conta 409, returnTo inválido 400', async () => {
+  it('start: sem JWT 401, sem config 503, returnTo inválido 400', async () => {
     const u = await signUp()
     expect((await call(app, null, 'POST', '/v1/connections/instagram/start', {})).status).toBe(401)
     const nc = await call(bare, u, 'POST', '/v1/connections/instagram/start', {})
     expect(nc.status).toBe(503)
     expect(await nc.json()).toEqual({ error: 'not_configured' })
-    const li = await call(app, u, 'POST', '/v1/connections/linkedin/start', {})
-    expect(li.status).toBe(409)
-    expect((await li.json()).error).toBe('own_account_required')
     expect((await call(app, u, 'POST', '/v1/connections/instagram/start', { returnTo: '/qualquer' })).status).toBe(400)
     expect((await call(app, u, 'POST', '/v1/connections/tiktok/start', {})).status).toBe(404)
   })
@@ -162,6 +159,32 @@ describe('availability e start', () => {
     expect(acc).toMatchObject({ kind: 'own', handle: 'gabriel-b' })
     const [conn] = await adminSql`select account_id, status from platform_connection where company_id = ${u.companyId} and platform = 'linkedin'`
     expect(conn).toMatchObject({ account_id: acc!.id, status: 'active' })
+  })
+
+  it('LinkedIn só com o botão: sem link conecta sem conta e enfileira a busca do perfil', async () => {
+    const u = await signUp()
+    enqueued.length = 0
+    const res = await connect(u, 'linkedin')
+    expect(await res.json()).toMatchObject({ platform: 'linkedin' })
+    const [conn] = await adminSql`
+      select account_id, profile_status, picture_url from platform_connection where company_id = ${u.companyId} and platform = 'linkedin'`
+    expect(conn).toMatchObject({ account_id: null, profile_status: 'searching' })
+    expect(enqueued).toContain('match_linkedin_profile')
+    expect(await adminSql`select 1 from account where company_id = ${u.companyId} and platform = 'linkedin'`).toHaveLength(0)
+  })
+
+  it('POST /linkedin/profile liga o perfil escolhido; erros viram 400/404/409', async () => {
+    const u = await signUp()
+    expect((await call(app, u, 'POST', '/v1/connections/linkedin/profile', { handle: 'fulano-x' })).status).toBe(404)
+    await connect(u, 'linkedin')
+    expect((await call(app, u, 'POST', '/v1/connections/linkedin/profile', { profileUrl: 'instagram.com/x' })).status).toBe(400)
+    const ok = await call(app, u, 'POST', '/v1/connections/linkedin/profile', { handle: 'Gabriel-Dev' })
+    expect(ok.status).toBe(201)
+    const { accountId } = await ok.json()
+    const [conn] = await adminSql`select account_id, profile_status from platform_connection where company_id = ${u.companyId} and platform = 'linkedin'`
+    expect(conn).toEqual({ account_id: accountId, profile_status: 'matched' })
+    expect((await call(app, u, 'POST', '/v1/connections/linkedin/profile', { handle: 'outro' })).status).toBe(409)
+    expect((await call(app, u, 'POST', '/v1/connections/instagram/profile', { handle: 'outro' })).status).toBe(404)
   })
 
   it('LinkedIn com o link de um perfil de Inspiração → 409 account_exists no start', async () => {
