@@ -309,14 +309,14 @@ isOneToOne: false
                   ]
                 },"carousel_photo": {
                   Row: {
-                    "bytes": number,"company_id": string,"created_at": string,"created_by": string | null,"height": number,"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"path": string,"width": number
+                    "bytes": number,"company_id": string,"created_at": string,"created_by": string | null,"height": number,"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"path": string,"ready": boolean,"width": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bytes": number,"company_id": string,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path": string,"width": number
+                    "bytes": number,"company_id": string,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path": string,"ready"?: boolean,"width": number
                   }
                   Update: {
-                    "bytes"?: number,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path"?: string,"width"?: number
+                    "bytes"?: number,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"path"?: string,"ready"?: boolean,"width"?: number
                   }
                   Relationships: [
                     {

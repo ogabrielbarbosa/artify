@@ -79,7 +79,7 @@ async function checkPhoto(tx: Tx, ctx: RequestContext, photoId: string) {
   const [p] = await tx
     .select({ id: schema.carouselPhoto.id })
     .from(schema.carouselPhoto)
-    .where(and(eq(schema.carouselPhoto.id, photoId), eq(schema.carouselPhoto.companyId, ctx.companyId)))
+    .where(and(eq(schema.carouselPhoto.id, photoId), eq(schema.carouselPhoto.companyId, ctx.companyId), eq(schema.carouselPhoto.ready, true)))
   if (!p) throw new ActionError('not_found', 'photo_id')
 }
 

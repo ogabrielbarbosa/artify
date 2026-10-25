@@ -31,7 +31,7 @@ export async function listCarouselPhotosTx(
       path: schema.carouselPhoto.path,
     })
     .from(schema.carouselPhoto)
-    .where(eq(schema.carouselPhoto.companyId, companyId))
+    .where(and(eq(schema.carouselPhoto.companyId, companyId), eq(schema.carouselPhoto.ready, true)))
     .orderBy(asc(schema.carouselPhoto.createdAt))
 }
 
@@ -60,7 +60,13 @@ export async function createCarouselPhoto(
       ...originOf(ctx),
     }),
   )
-  const up = await port.createUploadUrl(path)
+  let up: Awaited<ReturnType<CardMediaPort['createUploadUrl']>>
+  try {
+    up = await port.createUploadUrl(path)
+  } catch (err) {
+    await withUser(deps.sql, ctx.userId, (tx) => tx.delete(schema.carouselPhoto).where(eq(schema.carouselPhoto.id, id)))
+    throw err
+  }
   return { photoId: id, uploadUrl: up.url, path }
 }
 
@@ -74,7 +80,7 @@ async function findPhoto(tx: Tx, ctx: RequestContext, photoId: string) {
   return row
 }
 
-/** Confere o objeto no Storage: ausente → `not_found`; não é JPEG ou passa de 5 MB → apaga tudo e `invalid_content`. */
+/** Confere o objeto no Storage e marca a foto como pronta: ausente → `not_found`; não é JPEG ou passa de 5 MB → apaga tudo e `invalid_content`. */
 export async function completeCarouselPhoto(
   deps: ActionDeps,
   ctx: RequestContext,
@@ -89,6 +95,9 @@ export async function completeCarouselPhoto(
     await port.remove([row.path])
     throw new ActionError('invalid_content', 'a foto precisa ser JPEG de até 5 MB')
   }
+  await withUser(deps.sql, ctx.userId, (tx) =>
+    tx.update(schema.carouselPhoto).set({ ready: true, bytes: stat.bytes }).where(eq(schema.carouselPhoto.id, row.id)),
+  )
   return { id: row.id }
 }
 

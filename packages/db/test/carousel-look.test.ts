@@ -106,6 +106,11 @@ describe('carousel_photo', () => {
         asAuthenticated(adminSql, a.userId, (tx) => tx`delete from carousel_photo where id = ${id}`),
       ),
     ).toMatch(/permission denied/)
+    // outra company não marca `ready` (a RLS filtra a linha); authenticated não escreve
+    await withUser(sql, b.userId, (tx) => tx.execute(dsql`update carousel_photo set ready = true where id = ${id}`))
+    expect(await adminSql`select 1 from carousel_photo where id = ${id} and ready = false`).toHaveLength(1)
+    await withUser(sql, a.userId, (tx) => tx.execute(dsql`update carousel_photo set ready = true, bytes = 900 where id = ${id}`))
+    expect(await adminSql`select 1 from carousel_photo where id = ${id} and ready and bytes = 900`).toHaveLength(1)
     await withUser(sql, b.userId, (tx) => tx.execute(dsql`delete from carousel_photo where id = ${id}`))
     expect(await adminSql`select 1 from carousel_photo where id = ${id}`).toHaveLength(1)
     await withUser(sql, a.userId, (tx) => tx.execute(dsql`delete from carousel_photo where id = ${id}`))

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createSql, type Sql } from '@repo/db'
+import { createSql, withUser, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import {
   ActionError,
   completeCarouselPhoto,
   createCarouselPhoto,
   deleteCarouselPhoto,
+  listCarouselPhotosTx,
+  setCarouselSlide,
   type ActionDeps,
   type CardMediaPort,
   type JobsPort,
@@ -84,5 +86,30 @@ describe('fotos do carrossel', () => {
     await deleteCarouselPhoto(deps(), ctxOf(u), { photoId: a.photoId })
     expect((await rows(u)).length).toBe(0)
     expect(objects.has(a.path)).toBe(false)
+  })
+
+  it('foto não concluída não aparece e não vale num slide; concluir lista com os bytes reais', async () => {
+    const u = await user()
+    const [c] = await adminSql<{ id: string }[]>`
+      insert into pipeline_card (company_id, title, platform, format, content, status, origin)
+      values (${u.companyId}, 'C', 'instagram', 'carousel', ${adminSql.json({ slides: [{ id: 's_aaaaaaaa', title: 'Um', body: '' }], cta: null, caption: null } as never)}, 'script', 'web')
+      returning id`
+    const a = await createCarouselPhoto(deps(), ctxOf(u), { bytes: 1000, width: 10, height: 10 })
+    const listed = () => withUser(sql, u.userId, (tx) => listCarouselPhotosTx(tx, u.companyId))
+    expect(await listed()).toEqual([])
+    const set = () => setCarouselSlide(deps(), ctxOf(u), { cardId: c!.id, slideId: 's_aaaaaaaa', photoId: a.photoId })
+    expect(await codeOf(set())).toBe('not_found')
+    objects.set(a.path, { bytes: 777, mime: 'image/jpeg' })
+    await completeCarouselPhoto(deps(), ctxOf(u), { photoId: a.photoId })
+    expect((await listed()).map((p) => p.id)).toEqual([a.photoId])
+    expect((await adminSql<{ bytes: number }[]>`select bytes from carousel_photo where id = ${a.photoId}`)[0]!.bytes).toBe(777)
+    await set()
+  })
+
+  it('createUploadUrl que falha não deixa linha', async () => {
+    const u = await user()
+    const bad: ActionDeps = { sql, jobs, photos: { ...photos, createUploadUrl: async () => { throw new Error('storage fora') } } }
+    await expect(createCarouselPhoto(bad, ctxOf(u), { bytes: 10, width: 10, height: 10 })).rejects.toThrow('storage fora')
+    expect(await rows(u)).toHaveLength(0)
   })
 })

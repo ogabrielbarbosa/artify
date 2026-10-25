@@ -35,8 +35,8 @@ async function card(u: U, format = 'carousel', publish?: string) {
 }
 async function photo(u: U) {
   const id = randomUUID()
-  await adminSql`insert into carousel_photo (id, company_id, path, width, height, bytes, origin)
-    values (${id}, ${u.companyId}, ${`${u.companyId}/${id}.jpg`}, 1080, 1350, 1000, 'web')`
+  await adminSql`insert into carousel_photo (id, company_id, path, width, height, bytes, origin, ready)
+    values (${id}, ${u.companyId}, ${`${u.companyId}/${id}.jpg`}, 1080, 1350, 1000, 'web', true)`
   return id
 }
 

@@ -128,6 +128,7 @@ export const deckApi: DeckApi = {
       .from('carousel_photo')
       .select('id, path, width, height')
       .eq('company_id', companyId)
+      .eq('ready', true)
       .order('created_at', { ascending: false })
     if (error) throw error
     const rows = data ?? []

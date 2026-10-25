@@ -58,6 +58,7 @@ create table public.carousel_photo (
   width integer not null,
   height integer not null,
   bytes integer not null,
+  ready boolean not null default false,
   origin public.origin not null,
   origin_detail text,
   created_by uuid references public.profile (id) on delete set null,
@@ -73,6 +74,7 @@ create index carousel_photo_company_idx on public.carousel_photo (company_id, cr
 revoke all on public.carousel_photo from anon, authenticated, app_user;
 grant select on public.carousel_photo to authenticated, app_user;
 grant insert, delete on public.carousel_photo to app_user;
+grant update (ready, bytes) on public.carousel_photo to app_user;
 
 alter table public.carousel_photo enable row level security;
 
@@ -86,6 +88,11 @@ create policy carousel_photo_insert on public.carousel_photo
     company_id in (select public.current_company_ids())
     and (created_by is null or created_by = (select public.current_profile_id()))
   );
+
+create policy carousel_photo_update on public.carousel_photo
+  for update to app_user
+  using (company_id in (select public.current_company_ids()))
+  with check (company_id in (select public.current_company_ids()));
 
 create policy carousel_photo_delete on public.carousel_photo
   for delete to app_user

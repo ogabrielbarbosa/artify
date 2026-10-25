@@ -54,8 +54,8 @@ async function card(u: U, slides: unknown[] = []) {
 }
 async function photo(u: U) {
   const [r] = await adminSql<{ id: string }[]>`
-    insert into carousel_photo (company_id, path, width, height, bytes, origin)
-    values (${u.companyId}, ${`${u.companyId}/${randomUUID()}.jpg`}, 1080, 1350, 1000, 'web') returning id`
+    insert into carousel_photo (company_id, path, width, height, bytes, origin, ready)
+    values (${u.companyId}, ${`${u.companyId}/${randomUUID()}.jpg`}, 1080, 1350, 1000, 'web', true) returning id`
   return r!.id
 }
 const contentOf = async (id: string) =>

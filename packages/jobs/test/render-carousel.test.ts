@@ -202,8 +202,8 @@ describe('renderCarousel com o design (formato único)', () => {
     const s = await setup()
     const path = `${s.u.companyId}/p1.jpg`
     const [ph] = await adminSql<{ id: string }[]>`
-      insert into carousel_photo (company_id, path, width, height, bytes, origin)
-      values (${s.u.companyId}, ${path}, 40, 40, ${jpg.length}, 'web') returning id`
+      insert into carousel_photo (company_id, path, width, height, bytes, origin, ready)
+      values (${s.u.companyId}, ${path}, 40, 40, ${jpg.length}, 'web', true) returning id`
     const photos = fakeCardMediaStore()
     photos.objects.set(path, { bytes: jpg, mime: 'image/jpeg' })
     const missing = '22222222-2222-4222-8222-222222222222'

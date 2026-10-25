@@ -81,6 +81,7 @@ describe('deckApi', () => {
     m.rows.carousel_photo = [{ id: 'p-1', path: 'c-1/p-1.jpg', width: 1080, height: 1350 }]
     const photos = await deckApi.loadPhotos('c-1')
     expect(m.calls).toContainEqual({ table: 'carousel_photo', op: 'eq', args: ['company_id', 'c-1'] })
+    expect(m.calls).toContainEqual({ table: 'carousel_photo', op: 'eq', args: ['ready', true] })
     expect(m.signed).toHaveBeenCalledWith(['c-1/p-1.jpg'], 3600)
     expect(photos).toEqual([{ id: 'p-1', url: 'https://s/c-1/p-1.jpg', width: 1080, height: 1350 }])
   })

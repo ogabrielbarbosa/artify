@@ -935,6 +935,7 @@ export const carouselPhoto = pgTable(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
     bytes: integer('bytes').notNull(),
+    ready: boolean('ready').notNull().default(false),
     ...originColumns(),
     createdAt: timestamp('created_at', tz).notNull().defaultNow(),
   },
