@@ -36,7 +36,8 @@ export const postFormat = pgEnum('post_format', ['reel', 'carousel', 'image', 't
 export const cardStatus = pgEnum('card_status', ['idea', 'script', 'ready', 'published'])
 export const cardFormat = pgEnum('card_format', ['reel', 'carousel', 'text', 'image', 'document', 'video'])
 export const cardSource = pgEnum('card_source', ['own', 'rival', 'reference', 'reddit', 'free', 'research'])
-export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded', 'failed'])
+// I — coletas: `canceled` (20261026000700_job_canceled.sql)
+export const jobStatus = pgEnum('job_status', ['queued', 'running', 'succeeded', 'failed', 'canceled'])
 export const analysisStatus = pgEnum('analysis_status', ['pending', 'done', 'failed'])
 export const origin = pgEnum('origin', ['web', 'mcp', 'automation', 'api'])
 // D — publicação (20261024000402_publicacao.sql)
@@ -190,6 +191,9 @@ export const job = pgTable(
     cardId: uuid('card_id'),
     startedAt: timestamp('started_at', tz),
     finishedAt: timestamp('finished_at', tz),
+    // I — coletas: quem cancelou e quando (`cancel_job`).
+    canceledAt: timestamp('canceled_at', tz),
+    canceledBy: uuid('canceled_by').references(() => profile.id, { onDelete: 'set null' }),
     ...originColumns(),
   },
   (t) => [
@@ -901,5 +905,34 @@ export const cardActivity = pgTable(
   (t) => [
     foreignKey({ columns: [t.companyId, t.cardId], foreignColumns: [pipelineCard.companyId, pipelineCard.id] }).onDelete('cascade'),
     index('card_activity_card_created_idx').on(t.cardId, t.createdAt),
+  ],
+)
+
+// I — coletas (20261026000701_coletas.sql): itens brutos de cada coleta de posts, 30 dias; só workers gravam.
+export const JOB_ITEM_FATES = ['new', 'existing', 'skipped_old', 'skipped_pinned'] as const
+export const JOB_ITEM_SOURCES = ['apify', 'official'] as const
+
+export const jobItem = pgTable(
+  'job_item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    jobId: uuid('job_id').notNull(),
+    position: integer('position').notNull(),
+    externalId: text('external_id'),
+    postId: uuid('post_id'),
+    fate: text('fate', { enum: JOB_ITEM_FATES }).notNull(),
+    raw: jsonb('raw').notNull(),
+    source: text('source', { enum: JOB_ITEM_SOURCES }).notNull(),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.companyId, t.jobId], foreignColumns: [job.companyId, job.id] }).onDelete('cascade'),
+    foreignKey({ columns: [t.companyId, t.postId], foreignColumns: [post.companyId, post.id] }).onDelete('set null'),
+    index('job_item_job_idx').on(t.jobId, t.position),
+    index('job_item_created_idx').on(t.createdAt),
+    index('job_item_post_id_idx').on(t.postId),
   ],
 )
