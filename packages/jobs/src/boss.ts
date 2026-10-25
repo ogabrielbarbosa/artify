@@ -7,6 +7,7 @@ import {
   APIFY_QUEUE_EXPIRE_SECONDS,
   BRIEF_EXPIRE_SECONDS,
   CARD_MEDIA_CLEANUP_CRON,
+  CAROUSEL_PHOTO_CLEANUP_CRON,
   CRON_TZ,
   DAILY_COMMENTS_CRON,
   DAILY_PROFILES_CRON,
@@ -26,6 +27,7 @@ import {
   JOB_ITEM_CLEANUP_CRON,
 } from './config.js'
 import { cleanupJobItems } from './handlers/job-item-cleanup.js'
+import { cleanupCarouselPhotos } from './handlers/carousel-photo-cleanup.js'
 // C2 — métricas oficiais do Instagram
 import {
   OFFICIAL_INSIGHTS_CONCURRENCY,
@@ -153,6 +155,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['render_carousel', { ...retries, expireInSeconds: RENDER_EXPIRE_SECONDS, deadLetter: 'job_failed' }],
   // I — coletas: limpeza diária dos itens brutos.
   ['job_item_cleanup', { ...retries, policy: 'singleton' }],
+  // I — carrossel: fotos de envio não concluído.
+  ['carousel_photo_cleanup', { ...retries, policy: 'singleton' }],
 ]
 
 /**
@@ -280,6 +284,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work<RenderCarouselData>('render_carousel', { localConcurrency: 1 }, each((j) => renderCarousel(deps, j.data)))
   // I — coletas
   await boss.work('job_item_cleanup', each(async () => void (await cleanupJobItems(deps))))
+  await boss.work('carousel_photo_cleanup', each(async () => void (await cleanupCarouselPhotos(deps))))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -336,7 +341,10 @@ const E_CRONS = ['daily_comments'] as const
  * Rotinas diárias no fuso de São Paulo. As de D (publicação, renovação de
  * tokens, limpeza da mídia) só com `deps.connections` e `deps.cardMedia`.
  */
-export async function scheduleCrons(boss: PgBoss, deps?: Pick<JobDeps, 'connections' | 'cardMedia'>): Promise<void> {
+export async function scheduleCrons(
+  boss: PgBoss,
+  deps?: Pick<JobDeps, 'connections' | 'cardMedia' | 'carouselPhotos'>,
+): Promise<void> {
   if (deps?.connections && deps.cardMedia) {
     await boss.schedule('publish_due', PUBLISH_DUE_CRON, null, { tz: CRON_TZ })
     await boss.schedule('refresh_connections', REFRESH_CONNECTIONS_CRON, null, { tz: CRON_TZ })
@@ -379,6 +387,16 @@ export async function scheduleCrons(boss: PgBoss, deps?: Pick<JobDeps, 'connecti
   await boss.schedule('weekly_brief', WEEKLY_BRIEF_CRON, null, { tz: CRON_TZ })
   // I — coletas: itens brutos saem depois de 30 dias.
   await boss.schedule('job_item_cleanup', JOB_ITEM_CLEANUP_CRON, null, { tz: CRON_TZ })
+  // I — carrossel: só com o bucket das fotos configurado.
+  if (deps?.carouselPhotos) {
+    await boss.schedule('carousel_photo_cleanup', CAROUSEL_PHOTO_CLEANUP_CRON, null, { tz: CRON_TZ })
+  } else {
+    try {
+      await boss.unschedule('carousel_photo_cleanup')
+    } catch (err) {
+      if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
+    }
+  }
   // O sync de subreddits saiu: quem já tinha o cron antigo o perde; sem ele, nada a remover.
   try {
     await boss.unschedule('daily_reddit')

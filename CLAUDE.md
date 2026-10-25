@@ -215,7 +215,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   que diferem). `parseDesign`/`mergeDesign`/`diffDesign` em `@repo/render/hash`; destaque com
   `**trecho**`. "Desatualizadas" = `deckStale` (igual no core e no web): hash diferente ou render sem
   `design` (de antes do formato único). **Fotos:** biblioteca `carousel_photo` por company (só as com
-  `ready`), bucket privado `carousel-photos` (5 MB, JPEG), upload só no app por URL assinada
+  `ready`; o cron `carousel_photo_cleanup` das 3h50 apaga objeto e linha das não concluídas há mais de 24 h), bucket privado `carousel-photos` (5 MB, JPEG), upload só no app por URL assinada
   (`POST /v1/carousel-photos` → PUT → `…/:id/complete`; `DELETE /v1/carousel-photos/:id`); o slide
   guarda `photo_id`. Os templates (`carousel_template`, `carousel_style`, `carousel_template_id`)
   ficam no banco sem leitura nem escrita (a tabela cai num ciclo seguinte); `/carrosseis/templates`

@@ -32,6 +32,7 @@ export const QUEUES = {
   render_carousel: 'render_carousel',
   // I — coletas
   job_item_cleanup: 'job_item_cleanup',
+  carousel_photo_cleanup: 'carousel_photo_cleanup',
 } as const
 
 export type QueueName = keyof typeof QUEUES

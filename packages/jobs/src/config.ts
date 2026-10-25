@@ -140,3 +140,9 @@ export const JOB_ITEM_CLEANUP_CRON = '45 3 * * *'
 export const JOB_ITEM_RETENTION_DAYS = 30
 /** Bruto acima disto (JSON serializado) vira `{ truncated: true, bytes }`. */
 export const JOB_ITEM_RAW_MAX_BYTES = 256 * 1024
+
+// I — carrossel: fotos cujo envio não foi concluído (`carousel_photo.ready = false`).
+/** Limpeza às 3h50 (depois da `job_item_cleanup` das 3h45). */
+export const CAROUSEL_PHOTO_CLEANUP_CRON = '50 3 * * *'
+/** A URL de upload vence em 2 h; com 24 h nenhum reenvio tardio sobra no bucket. */
+export const CAROUSEL_PHOTO_PENDING_HOURS = 24

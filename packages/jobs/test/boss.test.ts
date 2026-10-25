@@ -221,6 +221,11 @@ describe('pg-boss', () => {
     expect(schedules.get('weekly_brief')).toMatchObject({ cron: '0 5 * * 1', timezone: 'America/Sao_Paulo' })
     // I — coletas: limpeza dos itens brutos.
     expect(schedules.get('job_item_cleanup')).toMatchObject({ cron: '45 3 * * *', timezone: 'America/Sao_Paulo' })
+    // I — carrossel: limpeza das fotos só com o bucket configurado.
+    expect(schedules.has('carousel_photo_cleanup')).toBe(false)
+    await scheduleCrons(boss, { carouselPhotos: {} as never })
+    const withPhotos = new Map((await boss.getSchedules()).map((s) => [s.name, s]))
+    expect(withPhotos.get('carousel_photo_cleanup')).toMatchObject({ cron: '50 3 * * *', timezone: 'America/Sao_Paulo' })
     expect(WEEKLY_BRIEF_CRON).toBe('0 5 * * 1')
   })
 
