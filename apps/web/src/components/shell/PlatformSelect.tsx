@@ -9,7 +9,7 @@ type Choice = 'all' | NonNullable<PlatformFilter>
 
 /**
  * Seletor de rede: "Todas · Instagram · LinkedIn", guardado em `?rede=` (vale entre telas). Fica nas
- * ações do cabeçalho da Pipeline e dos Carrosséis; no Dashboard e na Biblioteca a rede é um dos filtros do popover.
+ * ações do cabeçalho da Pipeline; no Dashboard e na Biblioteca a rede é um dos filtros do popover.
  * Com uma rede só (ou antes de as contas carregarem) não aparece. Trocar mantém os outros parâmetros.
  */
 export function PlatformSelect({ className }: { className?: string }) {

@@ -2,9 +2,10 @@
 
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Clock, Eye, Heart, LoaderCircle } from 'lucide-react'
+import { Clock, Eye, Heart, LoaderCircle, PencilLine } from 'lucide-react'
+import Link from 'next/link'
 import { useId, type KeyboardEvent } from 'react'
-import { Badge, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
+import { Badge, Button, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatRelative, toSaoPauloLocal } from '@/lib/format'
 import { LABELS } from '@/lib/labels'
@@ -163,6 +164,24 @@ export function PipelineCardBody({
   )
 }
 
+/** Editor do conteúdo por formato: carrossel e documento abrem o editor de slides; o de reel vem depois. */
+export function cardEditorHref(card: Pick<PipelineCardItem, 'id' | 'format'>): string | null {
+  return card.format === 'carousel' || card.format === 'document' ? `/carrosseis/${card.id}` : null
+}
+
+/** "Abrir editor" de ponta a ponta no rodapé do card: não abre o painel nem pega o card para arrastar. */
+function EditorButton({ href }: { href: string }) {
+  const stop = (e: { stopPropagation(): void }) => e.stopPropagation()
+  return (
+    <Button variant="secondary" size="sm" className="w-full" asChild>
+      <Link href={href} onClick={stop} onKeyDown={stop} onPointerDown={stop}>
+        <PencilLine aria-hidden />
+        Abrir editor
+      </Link>
+    </Button>
+  )
+}
+
 export const cardBoxClass =
   'flex w-full flex-col gap-3 rounded-md border border-border bg-surface p-3.5 text-left outline-none'
 
@@ -177,6 +196,7 @@ export function PipelineCard({
   showPlatform?: boolean
 }) {
   const titleId = useId()
+  const editorHref = cardEditorHref(card)
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: card.id })
   // O papel "button" do dnd-kit esconderia o título (heading) dos leitores de tela: fica o <li>.
   const a11y = { ...attributes, role: undefined, 'aria-pressed': undefined }
@@ -202,6 +222,7 @@ export function PipelineCard({
       )}
     >
       <PipelineCardBody card={card} titleId={titleId} showPlatform={showPlatform} onOpenSibling={onOpen} />
+      {editorHref && <EditorButton href={editorHref} />}
     </li>
   )
 }

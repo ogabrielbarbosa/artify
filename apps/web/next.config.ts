@@ -19,8 +19,9 @@ const nextConfig: NextConfig = {
     return [
       { source: '/conectar', destination: '/conexoes/assistente', permanent: false },
       { source: '/conectar/redes', destination: '/conexoes', permanent: false },
-      // I — os templates de carrossel saíram (formato único): favoritos antigos caem na lista.
-      { source: '/carrosseis/templates/:path*', destination: '/carrosseis', permanent: false },
+      // A lista de Carrosséis saiu: o editor (`/carrosseis/<id>`) abre pelo card da pipeline.
+      { source: '/carrosseis', destination: '/pipeline', permanent: false },
+      { source: '/carrosseis/templates/:path*', destination: '/pipeline', permanent: false },
     ]
   },
   // Consentimento OAuth não pode ir num iframe (clickjacking no "Permitir").

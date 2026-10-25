@@ -34,8 +34,9 @@ test('Perguntas do público: aparecem e "Descartar" tira das Abertas', async ({ 
 })
 
 async function openDeck(page: Page) {
-  await page.goto('/carrosseis')
-  await page.getByRole('link', { name: new RegExp(f.cards.rendered) }).click()
+  await page.goto('/pipeline')
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: f.cards.rendered, exact: true }) })
+  await card.getByRole('link', { name: 'Abrir editor' }).click()
   await expect(page.getByRole('heading', { name: f.cards.rendered })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Slide atual' })).toBeVisible()
 }
