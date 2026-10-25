@@ -622,7 +622,7 @@ function EditorBody({
               value={plannedFor}
               disabled={!savedId || Boolean(conflict)}
               onChange={(e) => changePlannedFor(e.target.value)}
-              className="h-9 rounded-md border border-input-border bg-input px-2 text-body text-text-primary outline-none focus-visible:border-ring disabled:opacity-50"
+              className="h-9 rounded-md border border-input-border bg-input px-2 text-body text-text-primary outline-none focus-visible:border-ring disabled:opacity-50 max-md:h-10 max-md:text-body-lg"
             />
             {plannedFor && savedId && (
               <button

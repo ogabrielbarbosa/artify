@@ -8,7 +8,7 @@ import { SortableItem, SortableList, useItemKeys } from './SortableList'
 
 export const contentHeadingClass = 'text-overline font-medium tracking-[0.8px] text-text-secondary uppercase'
 export const listRowButtonClass =
-  'grid size-6 shrink-0 cursor-pointer place-items-center rounded-xs text-text-tertiary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring'
+  'grid size-6 coarse:size-10 shrink-0 cursor-pointer place-items-center rounded-xs text-text-tertiary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -69,7 +69,7 @@ export function ReelFields({
                     placeholder="O que acontece neste trecho"
                     value={beats[i] ?? ''}
                     onChange={(e) => onChange({ beats: beats.map((b, j) => (j === i ? e.target.value : b)) })}
-                    className="min-w-0 flex-1 bg-transparent text-body text-text-primary outline-none placeholder:text-text-tertiary"
+                    className="min-w-0 flex-1 bg-transparent text-body text-text-primary outline-none placeholder:text-text-tertiary max-md:text-body-lg"
                   />
                   <button
                     type="button"

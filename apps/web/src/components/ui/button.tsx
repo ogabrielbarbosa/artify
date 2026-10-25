@@ -25,11 +25,12 @@ const variants: Record<ButtonVariant, string> = {
   destructive: 'bg-error text-white hover:bg-error/85',
 }
 
+// Em tela de toque (`coarse:`) os pequenos sobem a 40 px; com mouse ficam como no desenho.
 const sizes: Record<ButtonSize, string> = {
   md: 'h-10 px-4.5 gap-2 [&_svg]:size-4',
-  sm: 'h-8 px-3.5 gap-1.5 [&_svg]:size-4',
+  sm: 'h-8 px-3.5 gap-1.5 [&_svg]:size-4 coarse:h-10',
   icon: 'size-10 [&_svg]:size-4.5',
-  'icon-sm': 'size-8 [&_svg]:size-4',
+  'icon-sm': 'size-8 [&_svg]:size-4 coarse:size-10',
 }
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

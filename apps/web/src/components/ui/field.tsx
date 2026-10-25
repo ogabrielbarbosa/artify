@@ -3,7 +3,8 @@ import { cn } from '@/lib/cn'
 
 /** Caixa do campo (H40, f input, r 12); foco: borda ring + glow; erro: borda error. */
 export const fieldBox = cn(
-  'flex w-full items-center gap-2 rounded-md border border-input-border bg-input px-3 text-body text-text-primary',
+  // Abaixo de 768 px, 16 px: com menos o Safari do iPhone dá zoom no foco.
+  'flex w-full items-center gap-2 rounded-md border border-input-border bg-input px-3 text-body text-text-primary max-md:text-body-lg',
   'transition-[border-color,box-shadow]',
   'focus-within:border-ring focus-within:shadow-focus',
   'has-[[aria-invalid=true]]:border-error has-[[aria-invalid=true]]:focus-within:shadow-none',

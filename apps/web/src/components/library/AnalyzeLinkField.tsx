@@ -111,13 +111,13 @@ export function AnalyzeLinkField({
               spellCheck={false}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
-              className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-body text-text-primary outline-none placeholder:text-text-tertiary"
+              className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-body text-text-primary outline-none placeholder:text-text-tertiary max-md:text-body-lg"
             />
             <button
               type="button"
               aria-label="Fechar"
               onClick={() => close()}
-              className="mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-pill text-text-tertiary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
+              className="mr-1 grid size-7 coarse:size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-tertiary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X aria-hidden className="size-4" />
             </button>

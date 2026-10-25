@@ -244,7 +244,7 @@ export function PublishBlock({
                 aria-label="Data da publicação"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="h-9 rounded-md border border-input-border bg-input px-2 text-body"
+                className="h-9 rounded-md border border-input-border bg-input px-2 text-body max-md:h-10 max-md:text-body-lg"
               />
               <Button size="sm" disabled={!date} onClick={() => (setAskDate(false), scheduleAt(date))}>
                 Continuar

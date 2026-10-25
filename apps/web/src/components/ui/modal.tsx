@@ -12,7 +12,8 @@ export const modalPanelClass = cn(
 )
 export const modalTitleClass = 'font-display text-h3 font-medium text-text-primary'
 export const modalDescriptionClass = 'text-body leading-normal text-text-secondary'
-export const modalFooterClass = 'flex items-center justify-end gap-2 border-t border-border bg-surface px-6 py-4'
+// Quebra linha quando os botões não cabem (celular).
+export const modalFooterClass = 'flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface px-6 py-4'
 
 export type ModalProps = {
   open?: boolean
@@ -42,7 +43,7 @@ export function Modal({ open, onOpenChange, trigger, title, description, childre
             </div>
             <Dialog.Close
               aria-label="Fechar"
-              className="cursor-pointer rounded-xs text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
+              className="-m-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring coarse:size-10"
             >
               <X aria-hidden className="size-4" />
             </Dialog.Close>

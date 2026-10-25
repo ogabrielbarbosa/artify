@@ -90,7 +90,7 @@ export function SortableItem({
       {...attributes}
       {...listeners}
       aria-label={handleLabel}
-      className="grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded-xs text-text-tertiary outline-none hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-ring"
+      className="grid size-6 coarse:size-10 shrink-0 cursor-grab touch-none place-items-center rounded-xs text-text-tertiary outline-none hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-ring"
     >
       <GripVertical aria-hidden className="size-3.5" />
     </button>

@@ -130,7 +130,7 @@ export function ChipGroup({
                 cancelled.current = false
                 setAdding(false)
               }}
-              className={cn(fieldControl, 'h-8 min-w-40 flex-none rounded-pill border border-input-border bg-input px-3 text-sm focus:border-ring')}
+              className={cn(fieldControl, 'h-8 min-w-40 flex-none rounded-pill border border-input-border bg-input px-3 text-sm focus:border-ring max-md:text-body-lg')}
             />
           ) : (
             <button

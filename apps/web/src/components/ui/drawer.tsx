@@ -34,7 +34,7 @@ export function Drawer({ open, onOpenChange, title, children, className, onClose
             <Dialog.Title className={cn(modalTitleClass, 'min-w-0 flex-1 truncate')}>{title}</Dialog.Title>
             <Dialog.Close
               aria-label="Fechar"
-              className="cursor-pointer rounded-xs text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
+              className="-m-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring coarse:size-10"
             >
               <X aria-hidden className="size-4" />
             </Dialog.Close>

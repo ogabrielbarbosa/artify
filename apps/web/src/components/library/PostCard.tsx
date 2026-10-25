@@ -168,7 +168,7 @@ export function PostCard({
                   <DropdownMenuTrigger
                     aria-label="Mais ações"
                     className={cn(
-                      'absolute top-1/2 right-full mr-1 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-xs bg-scrim text-text-primary outline-none',
+                      'absolute top-1/2 right-full mr-1 grid size-6 coarse:size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-xs bg-scrim text-text-primary outline-none',
                       'pointer-events-none translate-x-1.5 scale-75 opacity-0 transition-[opacity,translate,scale] duration-200 ease-out motion-reduce:transition-none',
                       'group-focus-within:pointer-events-auto group-focus-within:translate-x-0 group-focus-within:scale-100 group-focus-within:opacity-100',
                       'group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:scale-100 group-hover:opacity-100',

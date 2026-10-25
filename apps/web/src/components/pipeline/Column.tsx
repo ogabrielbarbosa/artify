@@ -55,7 +55,7 @@ export function Column({
           type="button"
           onClick={() => onNew(status)}
           aria-label={`Novo card em ${label}`}
-          className="ml-auto grid size-6 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none hover:bg-accent-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          className="ml-auto grid size-6 coarse:size-10 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none hover:bg-accent-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Plus aria-hidden className="size-4" />
         </button>

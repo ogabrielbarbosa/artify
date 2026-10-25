@@ -26,7 +26,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', 
 }
 
 const itemClass = cn(
-  'flex h-8.5 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-body text-text-primary outline-none select-none',
+  'flex h-8.5 coarse:h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-body text-text-primary outline-none select-none',
   'data-[highlighted]:bg-accent-surface data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
   '[&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-text-secondary',
 )
