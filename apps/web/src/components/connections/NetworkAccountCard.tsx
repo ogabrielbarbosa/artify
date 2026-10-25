@@ -1,9 +1,10 @@
 'use client'
 
 import { EllipsisVertical, Link2Off } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Alert,
+  Avatar,
   Badge,
   Button,
   ConfirmDialog,
@@ -11,13 +12,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Input,
-  LinkedinIcon,
   PlatformIcon,
 } from '@/components/ui'
 import { sameName } from '@/lib/name-check'
 import type { Platform } from '@/lib/platform'
 import type { NetworkConnection } from '@/lib/queries/networks'
+import { LinkedInMatch } from './LinkedInMatch'
 
 const NAME: Record<Platform, string> = { instagram: 'Instagram', linkedin: 'LinkedIn' }
 const ddmm = (iso: string) =>
@@ -46,8 +46,10 @@ export type NetworkAccountCardProps = {
   account: { handle: string; display_name: string | null } | null
   scheduledCount: number
   busy?: boolean
-  /** OAuth; no LinkedIn sem conta, com o link do perfil. */
-  onConnect: (profileUrl?: string) => void
+  /** OAuth (o mesmo botão nas duas redes). */
+  onConnect: () => void
+  /** LinkedIn conectado sem perfil: liga o escolhido no "É um destes?" (handle) ou o link colado. */
+  onConfirmProfile?: (a: { handle?: string; profileUrl?: string }) => Promise<void>
   onDisconnect: () => Promise<void> | void
   /** Resumo da conta (perfil, seguidores, status), montado por quem tem os dados. */
   children?: ReactNode
@@ -63,11 +65,9 @@ export type NetworkAccountCardProps = {
  * → Conectar. Nada de Reconectar: para renovar, desconecta e conecta de novo.
  */
 export function NetworkAccountCard(p: NetworkAccountCardProps) {
-  const { platform, available, connection, account, scheduledCount, busy, onConnect, onDisconnect, children, notice, limitedForm } = p
+  const { platform, available, connection, account, scheduledCount, busy, onConnect, onConfirmProfile, onDisconnect, children, notice, limitedForm } = p
   const name = NAME[platform]
   const [confirm, setConfirm] = useState(false)
-  const [link, setLink] = useState('')
-  const [linkError, setLinkError] = useState<string | null>(null)
   const [ignored, setIgnored] = useState(() => readIgnored(connection?.id))
 
   // Desconectado pelo usuário (revogado sem erro) conta como sem conexão.
@@ -77,28 +77,13 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
   const active = live !== null
   const connectLabel = platform === 'instagram' ? 'Conectar com Instagram' : 'Conectar LinkedIn'
 
-  function submitLink(e: FormEvent) {
-    e.preventDefault()
-    if (!link.trim()) {
-      setLinkError('Cole o link do seu perfil (linkedin.com/in/seu-nome)')
-      return
-    }
-    onConnect(link.trim())
-  }
-
   const connectButton = (
     <Button onClick={() => onConnect()} loading={busy}>
       {connectLabel}
     </Button>
   )
 
-  // O meio da linha (a conta ou o convite) e a ação à direita.
-  let main: ReactNode
-  let action: ReactNode = null
-  if (account) {
-    main = children
-    if (live) {
-      action = (
+  const menu = live && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" icon={EllipsisVertical} aria-label={`Ações do ${name}`} />
@@ -114,42 +99,42 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
           </DropdownMenuContent>
         </DropdownMenu>
       )
-    } else if (available) {
-      action = connectButton
-    }
+
+  // O meio da linha (a conta ou o convite) e a ação à direita.
+  let main: ReactNode
+  let action: ReactNode = null
+  if (account) {
+    main = children
+    action = live ? menu : available ? connectButton : null
+  } else if (live) {
+    // LinkedIn conectado antes de achar o perfil: o que o OAuth devolveu (foto e nome).
+    main = (
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={live.display_name ?? name} src={live.picture_url} size={32} />
+        <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <PlatformIcon platform={platform} className="size-3.5 shrink-0 text-text-tertiary" />
+            <span className="truncate text-body font-medium text-text-primary">{live.display_name ?? name}</span>
+          </div>
+          {live.profile_status === 'searching' && (
+            <span className="text-caption text-text-secondary">Lendo seus posts em instantes</span>
+          )}
+        </div>
+      </div>
+    )
+    action = menu
   } else if (!available) {
     main = limitedForm
-  } else if (platform === 'instagram') {
+  } else {
     main = (
       <p className="flex items-center gap-2 text-caption text-text-secondary">
         <PlatformIcon platform={platform} className="size-3.5 shrink-0 text-text-tertiary" />
-        Conecte sua conta profissional para ler posts e métricas direto do Instagram e publicar no horário.
+        {platform === 'instagram'
+          ? 'Conecte sua conta profissional para ler posts e métricas direto do Instagram e publicar no horário.'
+          : 'Conecte seu LinkedIn para ler posts e métricas e publicar no horário.'}
       </p>
     )
     action = connectButton
-  } else {
-    main = (
-      <form onSubmit={submitLink} noValidate className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <Input
-          aria-label="Link do seu perfil"
-          icon={LinkedinIcon}
-          value={link}
-          onChange={(e) => {
-            setLink(e.target.value)
-            setLinkError(null)
-          }}
-          placeholder="linkedin.com/in/seu-nome"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          wrapperClassName="sm:flex-1"
-          error={linkError}
-        />
-        <Button type="submit" loading={busy}>
-          {connectLabel}
-        </Button>
-      </form>
-    )
   }
 
   const mismatch =
@@ -163,6 +148,15 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
 
   const alerts: ReactNode[] = []
   if (notice) alerts.push(notice)
+  if (!account && live?.profile_status === 'needs_confirmation') {
+    alerts.push(
+      <LinkedInMatch
+        key="match"
+        candidates={live.profile_candidates ?? []}
+        onConfirm={onConfirmProfile ?? (async () => {})}
+      />,
+    )
+  }
   if (account && conn && broken) {
     alerts.push(
       <Alert

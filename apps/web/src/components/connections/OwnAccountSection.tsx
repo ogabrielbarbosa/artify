@@ -13,6 +13,7 @@ import {
   isReturnTo,
   startConnection,
   useAvailability,
+  useConfirmLinkedInProfile,
   useDisconnect,
   useNetworks,
   type ReturnTo,
@@ -66,6 +67,7 @@ export function OwnAccountSection({
   const availability = useAvailability()
   const networks = useNetworks(companyId)
   const disconnect = useDisconnect(companyId)
+  const confirmProfile = useConfirmLinkedInProfile(companyId)
   const params = useSearchParams()
   const { toast } = useToast()
   useConnectionResult()
@@ -74,10 +76,10 @@ export function OwnAccountSection({
   const back = params.get('returnTo')
   const returnTo = fixedReturnTo ?? (isReturnTo(back) ? back : '/conexoes')
 
-  async function connect(platform: Platform, profileUrl?: string) {
+  async function connect(platform: Platform) {
     setBusy(platform)
     try {
-      await startConnection(platform, returnTo, profileUrl ? { profileUrl } : {})
+      await startConnection(platform, returnTo)
     } catch (err) {
       setBusy(null)
       toast({
@@ -181,7 +183,16 @@ export function OwnAccountSection({
                 account={own ? { handle: own.handle, display_name: own.display_name } : null}
                 scheduledCount={networks.data?.scheduled[p] ?? 0}
                 busy={busy === p}
-                onConnect={(profileUrl) => void connect(p, profileUrl)}
+                onConnect={() => void connect(p)}
+                onConfirmProfile={async (body) => {
+                  try {
+                    await confirmProfile.mutateAsync(body)
+                  } catch (err) {
+                    // A api manda o texto para a pessoa (ex.: "Esse perfil já está em Inspiração…").
+                    throw new Error(err instanceof ApiError && err.message !== err.code ? err.message : connectionErrorMessage(err))
+                  }
+                  toast({ tone: 'success', title: 'Perfil do LinkedIn confirmado' })
+                }}
                 onDisconnect={async () => {
                   await disconnect.mutateAsync(p)
                   toast({ tone: 'success', title: `${PLATFORM_LABEL[p]} desconectado` })

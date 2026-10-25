@@ -17,6 +17,8 @@ export type Workspace = {
   niche: string | null
   actingAsAdmin: boolean
   ownAccount: { id: string; handle: string; status: AccountStatus } | null
+  /** Alguma conexão oficial ativa (o LinkedIn conectado antes de achar o perfil ainda não tem conta própria). */
+  hasConnection: boolean
 }
 
 /** Corpo de `GET /v1/me`. */
@@ -25,6 +27,7 @@ type Me = {
   company: { id: string; name: string; niche: string | null }
   actingAsAdmin: boolean
   ownAccount: Workspace['ownAccount']
+  hasConnection?: boolean
 }
 
 // enterCompany/leaveCompany são chamadas fora de hooks (ex.: botão "Entrar como"):
@@ -89,6 +92,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       niche: d.company.niche,
       actingAsAdmin: d.actingAsAdmin,
       ownAccount: d.ownAccount,
+      hasConnection: d.hasConnection ?? false,
     }
   }, [me.data])
 

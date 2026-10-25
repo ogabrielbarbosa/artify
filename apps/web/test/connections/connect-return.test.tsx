@@ -100,6 +100,9 @@ describe('trava do onboarding no AppShell', () => {
     expect(needsOnboarding(sem, '/pipeline')).toBe(true)
     expect(needsOnboarding(sem, '/conexoes')).toBe(true)
   })
+  it('LinkedIn conectado antes de achar o perfil já passou do onboarding', () => {
+    expect(needsOnboarding({ ...sem, hasConnection: true }, '/pipeline')).toBe(false)
+  })
   it('a volta do OAuth passa: é ela que cria a primeira conta própria', () => {
     expect(needsOnboarding(sem, '/conexoes/retorno')).toBe(false)
     expect(needsOnboarding(sem, '/conectar/redes/retorno')).toBe(false)

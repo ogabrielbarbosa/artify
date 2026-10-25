@@ -42,11 +42,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 const OAUTH_RETURN = ['/conexoes/retorno', '/conectar/redes/retorno']
 
 /**
- * Sem conta própria a company ainda não passou pelo onboarding. O superadmin dentro de uma
- * company alheia fica no app (o Dashboard mostra o estado "Adicione seu Instagram").
+ * Sem conta própria nem conexão a company ainda não passou pelo onboarding (o LinkedIn conectado
+ * conta antes de o worker achar o perfil). O superadmin dentro de uma company alheia fica no app
+ * (o Dashboard mostra o estado "Adicione seu Instagram").
  */
-export function needsOnboarding(ws: Pick<ReturnType<typeof useWorkspace>, 'ownAccount' | 'actingAsAdmin'>, pathname: string) {
-  return !ws.ownAccount && !ws.actingAsAdmin && !OAUTH_RETURN.includes(pathname)
+export function needsOnboarding(
+  ws: Pick<ReturnType<typeof useWorkspace>, 'ownAccount' | 'actingAsAdmin'> & { hasConnection?: boolean },
+  pathname: string,
+) {
+  return !ws.ownAccount && !ws.hasConnection && !ws.actingAsAdmin && !OAUTH_RETURN.includes(pathname)
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {

@@ -9,7 +9,7 @@ import { getSupabaseBrowser } from '../supabase-browser'
 export type NetworkConnection = {
   id: string
   platform: Platform
-  account_id: string
+  account_id: string | null
   username: string | null
   display_name: string | null
   status: 'active' | 'expired' | 'revoked' | 'error'
@@ -21,7 +21,14 @@ export type NetworkConnection = {
   can_manage_comments: boolean
   connected_by_name: string | null
   connected_at: string
+  /** LinkedIn só com o botão: foto do OAuth e a busca do perfil (conexão sem conta). */
+  picture_url: string | null
+  profile_status: 'searching' | 'matched' | 'needs_confirmation' | null
+  profile_candidates: LinkedInCandidate[] | null
 }
+
+/** Perfil que a busca por nome achou (o "É um destes?"). */
+export type LinkedInCandidate = { handle: string; name: string; headline: string | null; location: string | null; photo: string | null }
 
 export type Availability = { instagram: boolean; linkedin: boolean; media: boolean }
 export type OwnAccountLite = { id: string; platform: Platform; handle: string; display_name: string | null }
@@ -48,7 +55,7 @@ export function useNetworks(companyId: string) {
         sb
           .from('platform_connection_public')
           .select(
-            'id, platform, account_id, username, display_name, status, expires_at, last_error, expiring_soon, can_publish, can_read_insights, can_manage_comments, connected_by_name, connected_at',
+            'id, platform, account_id, username, display_name, status, expires_at, last_error, expiring_soon, can_publish, can_read_insights, can_manage_comments, connected_by_name, connected_at, picture_url, profile_status, profile_candidates',
           )
           .eq('company_id', companyId),
         sb.from('account').select('id, platform, handle, display_name').eq('company_id', companyId).eq('kind', 'own'),
@@ -65,6 +72,23 @@ export function useNetworks(companyId: string) {
       }
     },
     enabled: Boolean(companyId),
+    // Enquanto o worker procura o perfil do LinkedIn, o cartão se atualiza sozinho.
+    refetchInterval: (q) => (q.state.data?.connections.some((c) => c.profile_status === 'searching') ? 5000 : false),
+  })
+}
+
+/** "É um destes?": liga o perfil do LinkedIn escolhido (handle) ou colado (link). */
+export function useConfirmLinkedInProfile(companyId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { handle?: string; profileUrl?: string }) =>
+      apiFetch<{ accountId: string }>('/v1/connections/linkedin/profile', { method: 'POST', json: body }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: networksKey(companyId) }),
+        qc.invalidateQueries({ queryKey: ['accounts'] }),
+        qc.invalidateQueries({ queryKey: ['me'] }),
+      ]),
   })
 }
 
@@ -80,16 +104,10 @@ export const isReturnTo = (v: string | null): v is ReturnTo => v !== null && /^(
  * Começa o OAuth: a api devolve a URL de autorização da rede e o nonce, que fica
  * no `sessionStorage` desta aba até a página de retorno concluir.
  */
-export async function startConnection(
-  platform: Platform,
-  returnTo: ReturnTo = '/conexoes',
-  opts: { profileUrl?: string } = {},
-): Promise<void> {
-  // F — LinkedIn sem conta própria: o link do perfil vai junto (a conta nasce depois do OAuth).
-  const json = opts.profileUrl ? { returnTo, profileUrl: opts.profileUrl } : { returnTo }
+export async function startConnection(platform: Platform, returnTo: ReturnTo = '/conexoes'): Promise<void> {
   const { authorizeUrl, nonce } = await apiFetch<{ authorizeUrl: string; nonce: string }>(`/v1/connections/${platform}/start`, {
     method: 'POST',
-    json,
+    json: { returnTo },
   })
   try {
     sessionStorage.setItem(NONCE_KEY, nonce)

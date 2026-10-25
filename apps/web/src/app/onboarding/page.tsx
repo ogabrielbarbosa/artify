@@ -10,6 +10,7 @@ import { StepRivals } from '@/components/onboarding/StepRivals'
 import { AppProviders } from '@/components/shell/AppShell'
 import { Button } from '@/components/ui'
 import { useAccounts } from '@/lib/queries/connections'
+import { useNetworks } from '@/lib/queries/networks'
 import { useWorkspace } from '@/lib/workspace'
 
 /**
@@ -43,8 +44,11 @@ function OnboardingFlow() {
   const step = stepFrom(params.get('passo'))
   // Decide na entrada: com `passo` na URL (recarregou no meio) fica; a conta própria criada no
   // passo 1 também não tira a pessoa do onboarding.
-  const [alreadyOnboarded] = useState(() => ws.ownAccount !== null && !params.has('passo'))
+  const [alreadyOnboarded] = useState(() => (ws.ownAccount !== null || ws.hasConnection) && !params.has('passo'))
   const own = useAccounts(ws.companyId, 'own')
+  const networks = useNetworks(ws.companyId)
+  // O LinkedIn conectado conta antes de o worker achar o perfil (a conta própria nasce depois).
+  const hasNetwork = Boolean(own.data?.length) || Boolean(networks.data?.connections.some((c) => c.status === 'active'))
   const [noNetwork, setNoNetwork] = useState(false)
   const setStep = (n: number) => router.replace(`/onboarding?passo=${n}`)
 
@@ -81,7 +85,7 @@ function OnboardingFlow() {
 
   if (step === ONBOARDING_STEP.redes) {
     const next = () => {
-      if (!own.data?.length) return setNoNetwork(true)
+      if (!hasNetwork) return setNoNetwork(true)
       setStep(ONBOARDING_STEP.inspiracao)
     }
     return (
@@ -97,7 +101,7 @@ function OnboardingFlow() {
       >
         <div className="flex flex-col gap-4">
           <StepNetworks />
-          {noNetwork && !own.data?.length && (
+          {noNetwork && !hasNetwork && (
             <p role="alert" className="text-caption text-error">
               Conecte ou informe ao menos uma rede: Instagram ou LinkedIn
             </p>

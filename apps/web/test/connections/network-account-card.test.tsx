@@ -19,6 +19,9 @@ const conn = (o: Partial<NetworkConnection> = {}): NetworkConnection => ({
   can_manage_comments: false,
   connected_by_name: 'Fulano',
   connected_at: '2026-10-23T15:00:00Z',
+  picture_url: null,
+  profile_status: 'matched',
+  profile_candidates: null,
   ...o,
 })
 const ig: NetworkAccountCardProps = {
@@ -122,29 +125,67 @@ describe('NetworkAccountCard — Instagram', () => {
 })
 
 describe('NetworkAccountCard — LinkedIn', () => {
-  it('nada: o link do perfil vai junto no Conectar LinkedIn', async () => {
+  const pending = (o: Partial<NetworkConnection> = {}) =>
+    conn({
+      platform: 'linkedin',
+      account_id: null,
+      username: null,
+      display_name: 'Gabriel Barbosa',
+      picture_url: 'https://media.licdn.com/dms/image/v2/X/p/0/1',
+      profile_status: 'searching',
+      ...o,
+    })
+  const candidates = [
+    { handle: 'gabriel-dev', name: 'Gabriel Barbosa', headline: 'Criador de IA', location: 'SP', photo: null },
+    { handle: 'gabriel-42', name: 'Gabriel Barbosa', headline: 'Engenheiro', location: 'Recife', photo: null },
+  ]
+
+  it('nada: só o botão Conectar LinkedIn, sem campo de link', async () => {
     const onConnect = vi.fn()
     render(<NetworkAccountCard {...li} onConnect={onConnect} />)
-    await userEvent.type(screen.getByLabelText('Link do seu perfil'), 'linkedin.com/in/gabriel-b')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Conectar LinkedIn' }))
-    expect(onConnect).toHaveBeenCalledWith('linkedin.com/in/gabriel-b')
-  })
-
-  it('link vazio: erro no campo, sem ir ao OAuth', async () => {
-    const onConnect = vi.fn()
-    render(<NetworkAccountCard {...li} onConnect={onConnect} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Conectar LinkedIn' }))
-    expect(onConnect).not.toHaveBeenCalled()
-    expect(screen.getByText('Cole o link do seu perfil (linkedin.com/in/seu-nome)')).toBeInTheDocument()
-  })
-
-  it('sem o "só acompanhar pelo link"', () => {
-    render(<NetworkAccountCard {...li} />)
-    expect(screen.queryByRole('button', { name: /Só acompanhar/ })).not.toBeInTheDocument()
+    expect(onConnect).toHaveBeenCalledWith()
     expect(screen.queryByRole('form', { name: 'modo limitado' })).not.toBeInTheDocument()
   })
 
-  it('pelo link: Conectar LinkedIn sem pedir o link de novo', async () => {
+  it('conectado procurando o perfil: nome do OAuth, "lendo seus posts" e o menu', () => {
+    render(<NetworkAccountCard {...li} connection={pending()} />)
+    expect(screen.getByText('Gabriel Barbosa')).toBeInTheDocument()
+    expect(screen.getByText('Lendo seus posts em instantes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ações do LinkedIn' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Conectar LinkedIn' })).not.toBeInTheDocument()
+  })
+
+  it('"É um destes?": Sou eu manda o handle; colar link manda o link e mostra o erro', async () => {
+    const onConfirmProfile = vi.fn(async (a: { handle?: string; profileUrl?: string }) => {
+      if (a.profileUrl) throw new Error('cole o link do seu perfil (linkedin.com/in/seu-nome)')
+    })
+    render(
+      <NetworkAccountCard
+        {...li}
+        connection={pending({ profile_status: 'needs_confirmation', profile_candidates: candidates })}
+        onConfirmProfile={onConfirmProfile}
+      />,
+    )
+    expect(screen.getByText('Não achamos seu perfil para ler os posts. É um destes?')).toBeInTheDocument()
+    expect(screen.getByText('Engenheiro · Recife')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sou eu' })[0]!)
+    expect(onConfirmProfile).toHaveBeenCalledWith({ handle: 'gabriel-dev' })
+    await userEvent.type(screen.getByLabelText('Link do seu perfil'), 'instagram.com/x')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(onConfirmProfile).toHaveBeenLastCalledWith({ profileUrl: 'instagram.com/x' })
+    expect(await screen.findByText('cole o link do seu perfil (linkedin.com/in/seu-nome)')).toBeInTheDocument()
+  })
+
+  it('sem candidatos: só o colar link', () => {
+    render(<NetworkAccountCard {...li} connection={pending({ profile_status: 'needs_confirmation', profile_candidates: [] })} />)
+    expect(screen.getByText('Não achamos seu perfil para ler os posts. Cole o link dele.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sou eu' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Link do seu perfil')).toBeInTheDocument()
+  })
+
+  it('com conta (ligada pelo link antigo): Conectar LinkedIn sem pedir link', async () => {
     const onConnect = vi.fn()
     render(<NetworkAccountCard {...li} account={{ handle: 'gabriel-b', display_name: 'Gabriel' }} onConnect={onConnect} />)
     expect(screen.queryByLabelText('Link do seu perfil')).not.toBeInTheDocument()

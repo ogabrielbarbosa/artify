@@ -27,6 +27,7 @@ const base: Workspace = {
   niche: null,
   actingAsAdmin: false,
   ownAccount: { id: 'a-1', handle: 'clinicasorriso', status: 'active' },
+  hasConnection: false,
 }
 
 beforeEach(() => {
