@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronDown } from 'lucide-react'
+import Link from 'next/link'
 import { Collapsible } from 'radix-ui'
 import { useState } from 'react'
 import { Badge, OriginBadge, Skeleton, TBody, TCell, TH, THead, TRow, type BadgeTone } from '@/components/ui'
@@ -16,6 +17,7 @@ const statusTone: Record<JobStatus, BadgeTone> = {
   running: 'info',
   succeeded: 'success',
   failed: 'error',
+  canceled: 'neutral',
 }
 
 /** "@conta"; Reddit sem conta → "4 subreddits". */
@@ -84,8 +86,16 @@ export function JobHistory({ activeJobs }: { activeJobs: JobRow[] }) {
                 {rows.map((j) => {
                   const error = jobErrorLabel(j.kind, j.error)
                   return (
-                    <TRow key={j.id}>
-                      <TCell className="pl-5 whitespace-nowrap">{LABELS.jobKind[j.kind]}</TCell>
+                    // I — a linha inteira abre o detalhe (o link do Tipo cobre a linha; foco pelo teclado nele).
+                    <TRow key={j.id} className="relative hover:bg-accent-surface/50">
+                      <TCell className="pl-5 whitespace-nowrap">
+                        <Link
+                          href={`/conexoes/coletas/${encodeURIComponent(j.id)}`}
+                          className="rounded-xs outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          {LABELS.jobKind[j.kind]}
+                        </Link>
+                      </TCell>
                       <TCell className="whitespace-nowrap">{target(j)}</TCell>
                       <TCell>
                         <Badge tone={statusTone[j.status]}>{LABELS.jobStatus[j.status]}</Badge>

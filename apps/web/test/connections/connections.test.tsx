@@ -516,6 +516,16 @@ describe('Conexões', () => {
     expect(screen.queryByRole('list', { name: 'Subreddits' })).not.toBeInTheDocument()
   })
 
+  it('I — cada linha do histórico abre o detalhe da coleta; cancelada aparece como "Cancelada"', async () => {
+    db.account.push(account('clinicasorriso', 'own'))
+    db.job.push(job({ status: 'canceled', account: { handle: 'clinicasorriso' } }))
+    await renderPage()
+    const region = await screen.findByRole('region', { name: /Histórico de coletas/ })
+    const link = await within(region).findByRole('link', { name: 'Atualização' })
+    expect(link).toHaveAttribute('href', `/conexoes/coletas/${db.job[0]!.id}`)
+    expect(within(region).getByText('Cancelada')).toBeInTheDocument()
+  })
+
   it('histórico mostra origem "Automático" para automation', async () => {
     db.account.push(account('clinicasorriso', 'own'))
     db.job.push(job({ origin: 'automation', account: { handle: 'clinicasorriso' } }))
