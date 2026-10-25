@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TopBar } from '@/components/carousel/deck/TopBar'
 
@@ -15,14 +16,19 @@ const props = {
 }
 
 describe('TopBar', () => {
-  it('só o título, o ícone da rede e a bolinha do status, que leva à pipeline', () => {
+  it('título sozinho; rede e bolinha do status à direita, levando à pipeline', () => {
     render(<TopBar {...props} />)
     expect(screen.getByRole('heading', { name: 'Meu carrossel' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Instagram' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Roteiro · abrir na pipeline' })).toHaveAttribute('href', '/pipeline?card=k-1')
+    expect(screen.getByRole('link', { name: 'Instagram · Roteiro · abrir na pipeline' })).toHaveAttribute('href', '/pipeline?card=k-1')
     expect(screen.queryByText('Imagens desatualizadas')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver como vai sair' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Baixar imagens' })).toBeInTheDocument()
+  })
+
+  it('hover na rede mostra o status da pipeline', async () => {
+    render(<TopBar {...props} />)
+    await userEvent.setup().hover(screen.getByRole('link', { name: /abrir na pipeline/ }))
+    expect((await screen.findAllByText('Instagram · Roteiro')).length).toBeGreaterThan(0)
   })
 
   it('"Claude editando" só com o Claude ao vivo', () => {

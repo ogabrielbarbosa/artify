@@ -3,7 +3,7 @@
 import { ArrowLeft, Cloud, CloudAlert, Download, History, LoaderCircle, MessageSquareText } from 'lucide-react'
 import Link from 'next/link'
 import { STATUS_DOT } from '@/components/pipeline/Column'
-import { PlatformIcon } from '@/components/ui'
+import { PlatformIcon, Tooltip } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { LABELS, type CardStatus, type PlatformName } from '@/lib/labels'
 
@@ -16,8 +16,8 @@ const iconBtn =
   'grid size-8.5 shrink-0 cursor-pointer place-items-center rounded-pill text-text-secondary hover:bg-accent-surface hover:text-text-primary outline-none focus-visible:outline-2 focus-visible:outline-ring'
 
 /**
- * Barra do editor: voltar, título com o ícone da rede e a bolinha do status (leva à pipeline),
- * "Salvo", "Claude editando" (só com o Claude ao vivo), Atividade, Legenda e "Baixar imagens".
+ * Barra do editor: voltar e título; à direita, ícone da rede e bolinha do status (dica com o status,
+ * leva à pipeline) | "Salvo", "Claude editando" (só com o Claude ao vivo), Atividade, Legenda e "Baixar imagens".
  */
 export function TopBar({
   cardId,
@@ -51,20 +51,20 @@ export function TopBar({
           <ArrowLeft aria-hidden className="size-4.5" />
         </Link>
         <h1 className="truncate text-body font-medium text-text-primary">{title}</h1>
-        <span role="img" aria-label={LABELS.platform[platform]} title={LABELS.platform[platform]} className="shrink-0 text-text-secondary">
-          <PlatformIcon platform={platform} className="size-3.5" />
-        </span>
-        <Link
-          href={`/pipeline?card=${cardId}`}
-          aria-label={`${LABELS.cardStatus[status]} · abrir na pipeline`}
-          title={`${LABELS.cardStatus[status]} · abrir na pipeline`}
-          className="grid size-5 shrink-0 place-items-center rounded-full hover:bg-accent-surface"
-        >
-          <span aria-hidden className={cn('size-2 rounded-full', STATUS_DOT[status])} />
-        </Link>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 md:gap-2">
+        <Tooltip side="bottom" content={`${LABELS.platform[platform]} · ${LABELS.cardStatus[status]}`}>
+          <Link
+            href={`/pipeline?card=${cardId}`}
+            aria-label={`${LABELS.platform[platform]} · ${LABELS.cardStatus[status]} · abrir na pipeline`}
+            className="hidden h-7 shrink-0 items-center gap-2 rounded-pill px-2 text-text-secondary hover:bg-accent-surface hover:text-text-primary md:inline-flex"
+          >
+            <PlatformIcon platform={platform} className="size-3.5" />
+            <span aria-hidden className={cn('size-2 rounded-full', STATUS_DOT[status])} />
+          </Link>
+        </Tooltip>
+        <span aria-hidden className="mx-1 hidden h-5 w-px bg-border md:block" />
         <span role="status" className={cn('hidden items-center gap-1.5 px-2 text-caption md:inline-flex', save === 'error' ? 'text-error' : 'text-text-tertiary')}>
           <SaveIcon aria-hidden className={cn('size-3.5', save === 'saving' && 'animate-spin')} />
           {SAVE_TEXT[save]}
