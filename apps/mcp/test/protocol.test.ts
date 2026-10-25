@@ -530,6 +530,8 @@ const WRITE_TOOLS = [
   'set_carousel_slide',
   'remove_carousel_slide',
   'apply_carousel_template',
+  // I — coletas
+  'cancel_job',
 ]
 
 describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com dados)', () => {
@@ -553,7 +555,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 46 tools (47 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 47 tools (48 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -564,7 +566,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(46)
+    expect(tools).toHaveLength(47)
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
       expect(t.description, t.name).toMatch(/\b(para|quando)\b/)
@@ -577,7 +579,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(47)
+    expect(adminTools).toHaveLength(48)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

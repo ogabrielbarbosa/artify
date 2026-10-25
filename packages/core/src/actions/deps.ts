@@ -40,6 +40,10 @@ export type JobsPort = {
   enqueueCollectComments(a: { companyId: string; accountId: string } & JobOrigin): Promise<{ jobId: string }>
   /** `render_carousel` do card (um ativo por card: já na fila → o mesmo `jobId`). */
   enqueueRenderCarousel(a: { companyId: string; cardId: string; template: 'classico' | 'tweet'; templateId: string; replace: boolean } & JobOrigin): Promise<{ jobId: string }>
+
+  // I — coletas
+  /** Cancela o job (`queued|running` → `canceled`) e o que dele ainda está na fila; já fechado → `canceled: false`. */
+  cancelJob(a: { jobId: string; canceledBy: string | null }): Promise<{ canceled: boolean }>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
@@ -78,10 +82,12 @@ export type ActionErrorCode =
   | 'not_publishable'
   | 'account_mismatch'
   | 'own_account_required'
+  // I — coletas
+  | 'not_cancelable'
 
 /**
  * Erro de regra que o transporte traduz (HTTP: `invalid_*` e `company_required`
- * 400, `forbidden` 403, `*_exists` e `conflict` 409, `not_found` 404,
+ * 400, `forbidden` 403, `*_exists`, `conflict` e `not_cancelable` 409, `not_found` 404,
  * `not_configured` 503, `rate_limited` 429). `detail` é opcional e diz o que corrigir (ex.: o
  * caminho do erro Zod em `invalid_content`); `data` leva dados estruturados
  * para quem corrige (ex.: `options` de `company_required` no MCP).

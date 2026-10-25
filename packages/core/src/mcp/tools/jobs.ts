@@ -2,10 +2,11 @@ import { sql as dsql } from 'drizzle-orm'
 import { z } from 'zod'
 import { withUser, type Sql } from '@repo/db'
 import { ActionError, isUuid } from '../../actions/deps.js'
+import { cancelJob } from '../../actions/jobs.js'
 import type { ToolDef } from '../define.js'
 import { toSaoPauloIso } from '../format.js'
 
-const JobStatus = z.enum(['queued', 'running', 'succeeded', 'failed'])
+const JobStatus = z.enum(['queued', 'running', 'succeeded', 'failed', 'canceled'])
 
 const GetJobInput = z.object({
   job_id: z.string().min(1).describe('Id do job (devolvido por `add_account`, `sync_account` etc.).'),
@@ -76,7 +77,7 @@ async function readJob(sql: Sql, userId: string, companyId: string, jobId: strin
   })
 }
 
-const done = (s: JobOutput['status']) => s === 'succeeded' || s === 'failed'
+const done = (s: JobOutput['status']) => s === 'succeeded' || s === 'failed' || s === 'canceled'
 
 /** Relógio e teto injetáveis (testes); o padrão é o relógio real e `MAX_JOB_WAIT_MS`. */
 export type GetJobOptions = { maxWaitMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> }
@@ -91,7 +92,7 @@ export function createGetJobTool(opts: GetJobOptions = {}): ToolDef<typeof GetJo
     description:
       'Use para acompanhar uma coleta ou análise em andamento (o `job_id` vem de `add_account`, `sync_account`, ' +
       '`analyze_post_url` ou `reanalyze_post`): status, progresso, total, erro e conta. Com ' +
-      '`wait_seconds` (0–60) a resposta só volta quando o job termina ou o tempo acaba (o servidor espera no ' +
+      '`wait_seconds` (0–60) a resposta só volta quando o job termina (concluído, com falha ou cancelado) ou o tempo acaba (o servidor espera no ' +
       'máximo 45 s), então prefira `wait_seconds: 60` a chamar em loop; se ainda estiver em andamento, chame de novo.',
     input: GetJobInput,
     output: GetJobOutput,
@@ -113,6 +114,7 @@ export function createGetJobTool(opts: GetJobOptions = {}): ToolDef<typeof GetJo
       let line: string
       if (job.status === 'succeeded') line = `Job ${job.kind}${of} concluído (${progress}).`
       else if (job.status === 'failed') line = `Job ${job.kind}${of} falhou: ${job.error ?? 'sem detalhe'}.`
+      else if (job.status === 'canceled') line = `Job ${job.kind}${of} cancelado (${progress}).`
       else {
         line = `Job ${job.kind}${of} ainda ${job.status === 'queued' ? 'na fila' : 'em andamento'} (${progress})`
         line += wait > 0 ? '; chame `get_job` de novo.' : '. Use `wait_seconds: 60` para esperar o fim.'
@@ -123,3 +125,25 @@ export function createGetJobTool(opts: GetJobOptions = {}): ToolDef<typeof GetJo
 }
 
 export const getJobTool = createGetJobTool()
+
+// I — coletas: cancelar
+const CancelJobInput = z.object({
+  job_id: z.string().min(1).describe('Id do job (de `get_job`, `add_account`, `sync_account`, `run_daily_research` etc.).'),
+})
+const CancelJobOutput = z.object({ id: z.string(), status: z.literal('canceled') })
+
+export const cancelJobTool: ToolDef<typeof CancelJobInput, typeof CancelJobOutput> = {
+  name: 'cancel_job',
+  title: 'Cancelar uma coleta',
+  description:
+    'Use para parar uma coleta na fila ou em andamento (coleta de conta, sync, perfil, post por link, comentários ou a ' +
+    'pesquisa do dia). Confirme com a pessoa antes. O que já foi trazido fica; os posts sem análise ficam pendentes ' +
+    '(reanalise com `reanalyze_post`). Não cancela publicação: para isso, `cancel_publication`.',
+  input: CancelJobInput,
+  output: CancelJobOutput,
+  annotations: { destructiveHint: false, idempotentHint: false },
+  async handler(ctx, args, tc) {
+    const data = await cancelJob(tc.deps, ctx, args.job_id)
+    return { summary: 'Coleta cancelada. O que já veio fica; posts sem análise ficam pendentes.', data }
+  },
+}

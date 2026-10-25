@@ -63,6 +63,8 @@ export type ToolErrorCode =
   | 'not_publishable'
   | 'account_mismatch'
   | 'own_account_required'
+  // I — coletas
+  | 'not_cancelable'
 
 /** O que a mensagem diz ao modelo para fazer (orientações do spec §3). */
 const GUIDANCE: Record<ToolErrorCode, string> = {
@@ -90,6 +92,7 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
     'O card ainda não pode ser publicado. Mostre à pessoa o que falta (detalhe) e peça para ajustar o card ou subir a mídia no app.',
   account_mismatch: 'A conta em que a pessoa entrou na rede não é a conta própria cadastrada. Siga o detalhe.',
   own_account_required: 'Peça à pessoa para informar o link do perfil e conectar em Conexões → Minhas redes no app.',
+  not_cancelable: 'Esse job não pode ser cancelado (já terminou, ou o tipo não é uma coleta). Confira com `get_job`.',
 }
 
 export function toolErrorMessage(code: ToolErrorCode, detail?: string): string {

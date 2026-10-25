@@ -39,6 +39,8 @@ export {
   type PipelineCardRow,
 } from './actions/pipeline.js'
 export { getDailyResearch, runDailyResearch, type DailyResearch, type DailyResearchSource } from './actions/research.js'
+// I — coletas
+export { cancelJob, CANCELABLE_JOB_KINDS } from './actions/jobs.js'
 export { ARCHETYPE_NAMES } from './research.js'
 export { deletePosts, reanalyzePosts, searchPosts, type PostSearchHit } from './actions/posts.js'
 export { HOOK_STRUCTURES, searchHooks, type HookRow } from './actions/hooks.js'
