@@ -23,7 +23,7 @@ export function JobIndicator({ jobs }: { jobs: JobRow[] }) {
   return (
     <Link
       href="/conexoes/coletas"
-      className="fixed right-4 bottom-4 left-4 z-20 flex flex-col gap-2.5 rounded-md border border-border-strong bg-popover p-3.5 shadow-job outline-none hover:border-text-tertiary focus-visible:outline-2 focus-visible:outline-ring sm:left-auto sm:w-80 md:right-6 md:bottom-6"
+      className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 z-20 flex flex-col gap-2.5 rounded-md border border-border-strong bg-popover p-3.5 shadow-job outline-none hover:border-text-tertiary focus-visible:outline-2 focus-visible:outline-ring sm:left-auto sm:w-80 md:right-6 md:bottom-6"
     >
       <ul className="flex flex-col gap-3">
         {shown.map((job) => {

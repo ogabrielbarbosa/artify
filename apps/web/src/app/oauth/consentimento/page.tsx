@@ -17,7 +17,7 @@ export default async function ConsentPage({
 }) {
   const { authorization_id: id } = await searchParams
   return (
-    <div className="relative flex min-h-dvh flex-col items-center overflow-x-hidden bg-bg px-4 py-10 sm:py-20">
+    <div className="relative flex min-h-dvh flex-col items-center overflow-x-hidden bg-bg px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:py-20">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_45%,var(--color-brand-muted),transparent_70%)] opacity-25"

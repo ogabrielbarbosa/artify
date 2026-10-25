@@ -5,7 +5,7 @@ import { Logo } from '@/components/shell/Logo'
 /** Telas de autenticação: sem sidebar; fundo com o radial da marca, topo (logo · Ajuda) e rodapé. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-hidden bg-bg">
+    <div className="relative flex min-h-dvh flex-col overflow-x-hidden bg-bg pt-safe pb-safe">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_45%,var(--color-brand-muted),transparent_70%)] opacity-40"

@@ -1,6 +1,9 @@
 /* Tokens do design: bloco @theme de docs/design/tokens.md (tema único, escuro). */
 @import "tailwindcss";
 
+/* Tela de toque (celular, tablet): alvos maiores sem mudar o desktop com mouse. */
+@custom-variant coarse (@media (pointer: coarse));
+
 @theme {
   /* surfaces */
   --color-bg-deep: #000000;
@@ -101,3 +104,7 @@
 
 :root { color-scheme: dark; }
 body { background: var(--color-bg); color: var(--color-text-primary); font-family: var(--font-sans); }
+
+/* Áreas seguras do iPhone (viewport-fit=cover): barra de gestos embaixo, notch em cima. */
+@utility pt-safe { padding-top: env(safe-area-inset-top); }
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom); }

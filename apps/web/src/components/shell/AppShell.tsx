@@ -5,11 +5,13 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ToastProvider, TooltipProvider } from '@/components/ui'
 import { useActiveJobs } from '@/lib/queries/jobs'
+import { cn } from '@/lib/cn'
 import { makeQueryClient } from '@/lib/query-client'
 import { useWorkspace, WorkspaceProvider } from '@/lib/workspace'
 import { AppSidebar } from './AppSidebar'
 import { JobIndicator } from './JobIndicator'
-import { MobileTopMenu } from './MobileTopMenu'
+import { BottomNav, hidesBottomNav } from './BottomNav'
+import { MobileHeader } from './MobileHeader'
 import { SuperadminBanner } from './SuperadminBanner'
 
 /** Provedores do app logado: React Query, dicas, toasts e o workspace (GET /v1/me). Também usados pelo onboarding. */
@@ -26,7 +28,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   )
 }
 
-/** Shell logado: provedores + moldura (faixa de superadmin, navegação, indicador de jobs). */
+/** Shell logado: provedores + moldura (faixa de superadmin, navegação, indicador de jobs). No celular: topo + barra inferior. */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AppProviders>
@@ -67,15 +69,22 @@ function ShellFrame({ children }: { children: ReactNode }) {
   if (redirect) return null
   return (
     // Altura da janela: só o conteúdo rola; faixa, menu do topo e barra lateral ficam no lugar.
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg-deep pt-safe">
       <SuperadminBanner />
-      <MobileTopMenu />
+      <MobileHeader />
       <div className="flex min-h-0 flex-1">
         <AppSidebar />
-        <main className="min-w-0 flex-1 overflow-y-auto pb-28">
+        {/* No celular sobra espaço embaixo para a barra de navegação (56) e a área segura do iPhone. */}
+        <main
+          className={cn(
+            'min-w-0 flex-1 overflow-y-auto pb-28',
+            !hidesBottomNav(pathname) && 'max-md:pb-[calc(10.5rem+env(safe-area-inset-bottom))]',
+          )}
+        >
           {children}
         </main>
       </div>
+      <BottomNav />
       <JobIndicator jobs={jobs} />
     </div>
   )

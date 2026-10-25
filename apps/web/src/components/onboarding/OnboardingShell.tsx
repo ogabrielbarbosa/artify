@@ -33,7 +33,7 @@ export type OnboardingShellProps = {
 export function OnboardingShell({ step, title, subtitle, onBack, onSkip, primary, children }: OnboardingShellProps) {
   const total = ONBOARDING_STEPS.length
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg pt-safe pb-safe">
       <header className="relative flex h-18 shrink-0 items-center justify-between px-4 sm:px-10">
         <Logo />
         {/* Os passos com rótulo só cabem no topo a partir de xl; abaixo ficam o "PASSO N DE M" e a barra. */}

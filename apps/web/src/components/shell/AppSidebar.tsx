@@ -74,11 +74,28 @@ export function FooterNav({ ws, pathname, onNavigate }: { ws: Workspace; pathnam
 export const displayName = (ws: Workspace) => ws.name?.trim() || ws.email
 export const projectLabel = (ws: Workspace) => (ws.actingAsAdmin ? `${ws.companyName} (admin)` : ws.companyName)
 
-/** Menu do avatar: Perfil → /configuracoes, Sair → encerra a sessão e vai para /login. */
-export function UserMenuItems() {
+/**
+ * Menu do avatar: Perfil → /configuracoes, Sair → encerra a sessão e vai para /login. No celular
+ * (`withNav`) também leva a Configurações e Admin, que no desktop ficam no rodapé da barra lateral.
+ */
+export function UserMenuItems({ withNav = false }: { withNav?: boolean }) {
   const router = useRouter()
+  const ws = useWorkspace()
   return (
     <>
+      {withNav && (
+        <>
+          <DropdownMenuItem icon={Settings} onSelect={() => router.push('/configuracoes')}>
+            Configurações
+          </DropdownMenuItem>
+          {ws.isPlatformAdmin && (
+            <DropdownMenuItem icon={Shield} onSelect={() => router.push('/admin')}>
+              Admin
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuItem icon={UserRound} onSelect={() => router.push('/configuracoes')}>
         Perfil
       </DropdownMenuItem>
@@ -90,7 +107,7 @@ export function UserMenuItems() {
   )
 }
 
-/** App Sidebar: 240, f background-deep, borda direita. Some abaixo de 768 px (vira o menu do topo). */
+/** App Sidebar: 240, f background-deep, borda direita. Some abaixo de 768 px (vira o topo e a barra inferior). */
 export function AppSidebar() {
   const ws = useWorkspace()
   const pathname = usePathname()
