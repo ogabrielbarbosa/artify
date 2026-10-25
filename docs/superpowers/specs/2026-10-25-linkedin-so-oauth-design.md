@@ -12,7 +12,7 @@ exige `r_basicprofile`, escopo de parceiro aprovado. A coleta de posts e perfil 
 ## O que muda para a pessoa
 
 1. Cartão do LinkedIn em Minhas redes (e no passo 1 do onboarding): só o botão **Conectar LinkedIn**.
-2. OAuth → volta → "LinkedIn conectado". O cartão mostra a foto e o nome do OAuth e já publica.
+2. OAuth → volta → "LinkedIn conectado". O cartão mostra a foto e o nome do OAuth.
 3. Em segundo plano, sem tela de busca, o servidor acha o perfil e começa a coletar os posts; o cartão
    passa a mostrar a conta (seguidores, posts) como no Instagram.
 4. Só se não achar com certeza: aviso discreto no cartão, **"É um destes?"**, com até 3 candidatos
@@ -81,8 +81,9 @@ conexão do LinkedIn da company sem conta (`not_found` se não há; `own_exists`
 
 ### Quem lê a conexão
 
-- `publish_card`: acha a conexão por `(company_id, platform)` (única), não pela conta. Publica antes
-  de achar o perfil. `getConnectionToken` ganha a variante por company.
+- Publicação: segue exigindo a conta própria (o job de publicação leva o `accountId`). Enquanto o
+  perfil não está ligado (`searching`, cerca de 1 min, ou `needs_confirmation`), publicar no LinkedIn
+  dá `not_connected` com "confirme seu perfil do LinkedIn em Conexões → Minhas redes".
 - `/v1/me` ganha `hasConnection` (alguma conexão ativa); a trava do onboarding no `AppShell` e o
   "já passou do onboarding" contam conta própria **ou** conexão ativa.
 - `get_workspace.connections` traz `profile_status`.
@@ -113,9 +114,8 @@ conexão do LinkedIn da company sem conta (`not_found` se não há; `own_exists`
 
 - integrations: `searchProfiles` com fixture sintética (`fixtures/linkedin-search-by-name.json`, nomes
   de campo reais do actor); `linkedinImageId`.
-- jobs: `completeConnection` LinkedIn sem conta grava `account_id` nulo e enfileira; o job com foto que
-  bate (chama `attachLinkedInProfile`), que não bate (3 candidatos), Apify falhando; `publish_card`
-  sem conta própria usa a conexão da company.
+- jobs: `completeConnection` LinkedIn sem conta grava `account_id` nulo; o job com foto que bate (chama
+  `attachLinkedInProfile`), que não bate (3 candidatos), Apify falhando.
 - core: `attachLinkedInProfile` (cria conta, liga, erros); `prepareConnection` sem link.
 - api: `/start` sem `profileUrl`, `/profile`.
 - web: cartão sem link, conexão sem conta, "É um destes?", trava do onboarding com conexão.

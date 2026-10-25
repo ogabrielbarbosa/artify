@@ -175,7 +175,7 @@ export function fakeConnections(o: {
   const li =
     o.li ??
     fakeLinkedInOfficial({
-      me: async () => ({ sub: liSub, personUrn: `urn:li:person:${liSub}`, name: 'Gabriel Barbosa', email: null, pictureUrl: null }),
+      me: async () => ({ sub: liSub, personUrn: `urn:li:person:${liSub}`, name: 'Gabriel Barbosa', email: null, pictureUrl: 'https://media.licdn.com/dms/image/v2/FAKE/profile-displayphoto-shrink_100_100/0/1' }),
     })
   const tokens: string[] = []
   const deps: ConnectionDeps = {

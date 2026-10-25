@@ -72,7 +72,6 @@ export {
   disconnectConnection,
   attachConnectionAccount,
   getConnectionToken,
-  getConnectionTokenByCompany,
   getDataDeletion,
   recordDataDeletion,
   type DataDeletion,

@@ -56,15 +56,6 @@ export async function getConnectionToken(sql: Sql, accountId: string, platform: 
   return tokenOf(sql, row)
 }
 
-/** Igual a `getConnectionToken`, pela company (a conexão é única por company e rede; vale sem conta ligada). */
-export async function getConnectionTokenByCompany(sql: Sql, companyId: string, platform: Platform): Promise<ConnectionToken | null> {
-  const [row] = await sql<Row[]>`
-    select id, company_id, account_id, platform, external_user_id, username, scopes, token_ciphertext, expires_at, status
-    from public.platform_connection
-    where company_id = ${companyId} and platform = ${platform}`
-  return tokenOf(sql, row)
-}
-
 async function tokenOf(sql: Sql, row: Row | undefined): Promise<ConnectionToken | null> {
   if (!row || row.status !== 'active' || !row.token_ciphertext) return null
   const expiresAt = asDate(row.expires_at)

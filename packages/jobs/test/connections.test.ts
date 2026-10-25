@@ -64,6 +64,7 @@ describe('completeConnection (Instagram)', () => {
       username: 'ogabarbosa',
       displayName: 'Gabriel Barbosa',
       accountType: 'MEDIA_CREATOR',
+      pictureUrl: null,
     })
     expect(f.tokens).toEqual([IG_TOKEN])
     const row = await connRow(u.companyId)
@@ -213,6 +214,46 @@ describe('completeConnection (LinkedIn)', () => {
     expect(row!.refresh_token_ciphertext).not.toContain('rt-1')
     expect(row!.refresh_expires_at).not.toBeNull()
     expect((await getConnectionToken(f.deps.sql, accountId, 'linkedin'))!.accessToken).toBe(LI_TOKEN)
+  })
+})
+
+describe('completeConnection (LinkedIn sem conta: só o botão)', () => {
+  it('grava sem conta, com a foto do OAuth e searching', async () => {
+    const u = await newCompany()
+    const f = fakeConnections()
+    const seen: ConnectionIdentity[] = []
+    const r = await completeConnection(f.deps, {
+      platform: 'linkedin',
+      companyId: u.companyId,
+      userId: u.userId,
+      code: 'c',
+      resolveAccount: async (id) => {
+        seen.push(id)
+        return { accountId: null }
+      },
+    })
+    expect(seen[0]!.pictureUrl).toMatch(/^https:/)
+    expect(r).toMatchObject({ accountId: null, connectionId: expect.any(String) })
+    const row = await connRow(u.companyId, 'linkedin')
+    expect(row).toMatchObject({ account_id: null, profile_status: 'searching', status: 'active', display_name: 'Gabriel Barbosa' })
+    expect(row!.picture_url).toBe(seen[0]!.pictureUrl)
+  })
+
+  it('com conta (reconectar) → matched; Instagram nunca fica sem conta', async () => {
+    const { u, resolveAccount } = await setup('linkedin')
+    const f = fakeConnections()
+    await completeConnection(f.deps, { platform: 'linkedin', companyId: u.companyId, userId: u.userId, code: 'c', resolveAccount })
+    expect((await connRow(u.companyId, 'linkedin'))!.profile_status).toBe('matched')
+    const ig = await newCompany()
+    await expect(
+      completeConnection(fakeConnections().deps, {
+        platform: 'instagram',
+        companyId: ig.companyId,
+        userId: ig.userId,
+        code: 'c',
+        resolveAccount: async () => ({ accountId: null }),
+      }),
+    ).rejects.toThrow(/account_required/)
   })
 })
 

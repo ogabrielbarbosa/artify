@@ -16,6 +16,8 @@ export type ConnectionIdentity = {
   username: string | null
   displayName: string | null
   accountType: string | null
+  /** Foto do OAuth (LinkedIn): o worker acha o perfil por ela; nulo no Instagram. */
+  pictureUrl: string | null
 }
 
 /** O que os jobs e a api precisam para falar com as redes oficiais (só redes configuradas). */
@@ -71,6 +73,7 @@ async function exchangeInstagram(deps: ConnectionDeps, code: string): Promise<Ex
       username: me.username || null,
       displayName: me.name,
       accountType: me.accountType,
+      pictureUrl: null,
     },
     accessToken: long.accessToken,
     expiresIn: long.expiresIn,
@@ -93,6 +96,7 @@ async function exchangeLinkedIn(deps: ConnectionDeps, code: string): Promise<Exc
       username: null,
       displayName: me.name,
       accountType: null,
+      pictureUrl: me.pictureUrl,
     },
     accessToken: tok.accessToken,
     expiresIn: tok.expiresIn,
@@ -126,7 +130,8 @@ export const canPublishWith = (platform: Platform, scopes: string[]) =>
 /**
  * Troca o code, busca a identidade, chama `resolveAccount` (regra do core, como
  * o usuário), cifra e faz upsert em `(company_id, platform)`. O token nunca
- * sai desta função.
+ * sai desta função. LinkedIn sem conta própria (`accountId: null`): a conexão
+ * fica `searching` e quem chama enfileira `match_linkedin_profile`.
  */
 export async function completeConnection(
   deps: ConnectionDeps,
@@ -135,12 +140,14 @@ export async function completeConnection(
     companyId: string
     userId: string
     code: string
-    resolveAccount: (identity: ConnectionIdentity) => Promise<{ accountId: string }>
+    resolveAccount: (identity: ConnectionIdentity) => Promise<{ accountId: string | null }>
   },
-): Promise<{ connectionId: string; accountId: string; username: string | null; displayName: string | null }> {
+): Promise<{ connectionId: string; accountId: string | null; username: string | null; displayName: string | null }> {
   const ex = a.platform === 'instagram' ? await exchangeInstagram(deps, a.code) : await exchangeLinkedIn(deps, a.code)
   await assertAccountFree(deps, a.platform, ex.identity.externalUserId, a.companyId, a.userId)
   const { accountId } = await a.resolveAccount(ex.identity)
+  if (!accountId && a.platform !== 'linkedin') throw new Error('account_required: só o LinkedIn conecta sem conta')
+  const profileStatus = accountId ? 'matched' : 'searching'
   const now = deps.now()
   const access = encryptToken(ex.accessToken, { companyId: a.companyId, platform: a.platform, slot: 'access' })
   const refresh = ex.refreshToken
@@ -155,13 +162,13 @@ export async function completeConnection(
       company_id, platform, account_id, external_user_id, app_scoped_user_id, username, display_name, scopes,
       token_ciphertext, token_key_id, refresh_token_ciphertext, expires_at, refresh_expires_at, last_refreshed_at,
       status, revoked_reason, revoked_at, last_error, last_error_at, connected_by, connected_at,
-      origin, origin_detail, created_by)
+      origin, origin_detail, created_by, picture_url, profile_status, profile_candidates)
     values (
       ${a.companyId}, ${a.platform}, ${accountId}, ${ex.identity.externalUserId}, ${ex.identity.appScopedUserId},
       ${ex.identity.username}, ${ex.identity.displayName}, ${ex.scopes},
       ${access.ciphertext}, ${access.keyId}, ${refresh}, ${iso(expiresAt)}, ${iso(refreshExpiresAt)}, ${now.toISOString()},
       'active', null, null, null, null, ${a.userId}, ${now.toISOString()},
-      'web', ${detail}, ${a.userId})
+      'web', ${detail}, ${a.userId}, ${ex.identity.pictureUrl}, ${profileStatus}, null)
     on conflict (company_id, platform) do update set
       account_id = excluded.account_id, external_user_id = excluded.external_user_id,
       app_scoped_user_id = excluded.app_scoped_user_id, username = excluded.username,
@@ -171,7 +178,8 @@ export async function completeConnection(
       refresh_expires_at = excluded.refresh_expires_at, last_refreshed_at = excluded.last_refreshed_at,
       status = 'active', revoked_reason = null, revoked_at = null, last_error = null, last_error_at = null,
       connected_by = excluded.connected_by, connected_at = excluded.connected_at,
-      origin_detail = excluded.origin_detail
+      origin_detail = excluded.origin_detail, picture_url = excluded.picture_url,
+      profile_status = excluded.profile_status, profile_candidates = null
     returning id`
   return {
     connectionId: row!.id,
