@@ -62,33 +62,64 @@ function run(id: number, input: DeckInput, only?: number[]): Promise<Result> {
   }).catch((err: unknown) => (workerBroken ? runHere(input, only) : Promise.reject(err)))
 }
 
+export type DeckLayoutState = { els: El[] | null; warnings: SlideWarning[]; ready: boolean; error: Error | null }
+
+/** O que muda todos os slides de uma vez: com qualquer um diferente do último aplicado, a medida é completa. */
+type Scope = Pick<DeckInput, 'design' | 'brand' | 'photos' | 'cta'> & { total: number }
+const scopeOf = (i: DeckInput): Scope => ({ design: i.design, brand: i.brand, photos: i.photos, cta: i.cta, total: i.slides.length })
+const sameScope = (a: Scope, b: Scope) =>
+  a.design === b.design && a.brand === b.brand && a.photos === b.photos && a.cta === b.cta && a.total === b.total
+
 /**
  * Árvores e avisos do carrossel, medidos no Worker. Mostra só a última resposta (pedido
- * mais novo); com `only`, refaz só aqueles slides e mantém as árvores anteriores dos outros.
+ * mais novo). Com `only`, refaz só aqueles slides e mantém as árvores dos outros, mas só
+ * quando é seguro: sem árvores aplicadas, com pedido completo ainda sem resposta ou com
+ * visual/marca/fotos/CTA/total diferentes do último aplicado, o pedido sai completo; senão
+ * leva a união dos slides ainda pendentes (a resposta mais nova cobre as descartadas).
  * `input` deve ser estável (memo) para não remedir a cada render.
  */
-export function useDeckLayout(input: DeckInput | null, only?: number[]): { els: El[] | null; warnings: SlideWarning[]; ready: boolean } {
-  const [state, setState] = useState<{ els: El[] | null; warnings: SlideWarning[]; ready: boolean }>({ els: null, warnings: [], ready: false })
+export function useDeckLayout(input: DeckInput | null, only?: number[]): DeckLayoutState {
+  const [state, setState] = useState<DeckLayoutState>({ els: null, warnings: [], ready: false, error: null })
   const latest = useRef(0)
+  /** Últimas árvores aplicadas e o escopo delas. */
+  const applied = useRef<{ els: El[]; scope: Scope } | null>(null)
+  /** Pedidos sem resposta aplicada: algum completo? e a união dos parciais. */
+  const pendingFull = useRef(false)
+  const pendingOnly = useRef(new Set<number>())
   const onlyKey = only ? only.join(',') : ''
 
   useEffect(() => {
     if (!input) return
     const id = ++seq
     latest.current = id
+    const scope = scopeOf(input)
     const subset = onlyKey ? onlyKey.split(',').map(Number) : undefined
-    run(id, input, subset).then(
+    const prev = applied.current
+    let req: number[] | undefined
+    if (subset && prev && !pendingFull.current && sameScope(prev.scope, scope)) {
+      for (const i of subset) pendingOnly.current.add(i)
+      req = [...pendingOnly.current].filter((i) => i >= 0 && i < scope.total).sort((a, b) => a - b)
+    } else {
+      pendingFull.current = true
+    }
+
+    run(id, input, req).then(
       (r) => {
         if (latest.current !== id) return
-        setState((prev) => {
-          const els =
-            subset && prev.els && prev.els.length === input.slides.length
-              ? input.slides.map((_, i) => (subset.includes(i) ? r.els[i] : prev.els![i]) ?? r.els[i]!)
-              : r.els
-          return { els, warnings: r.warnings, ready: true }
-        })
+        const els = req && prev ? prev.els.map((old, i) => (req.includes(i) ? r.els[i] ?? old : old)) : r.els
+        applied.current = { els, scope }
+        pendingFull.current = false
+        pendingOnly.current.clear()
+        setState({ els, warnings: r.warnings, ready: true, error: null })
       },
-      () => {},
+      (err: unknown) => {
+        if (latest.current !== id) return
+        const error = err instanceof Error ? err : new Error(String(err))
+        console.error('carrossel: medida falhou', error)
+        // O próximo pedido sai completo: não se sabe o que a resposta perdida cobria.
+        pendingFull.current = true
+        setState((s) => ({ ...s, error }))
+      },
     )
   }, [input, onlyKey])
 
