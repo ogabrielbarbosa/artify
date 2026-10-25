@@ -27,6 +27,9 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueRenderCarousel: 'render_carousel',
   // I: não enfileira
   cancelJob: '',
+  // LinkedIn só com o botão: nunca chamado por estas tools
+  enqueueMatchLinkedIn: '',
+  attachConnectionAccount: '',
 }
 
 let sql: Sql

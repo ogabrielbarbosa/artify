@@ -5,6 +5,7 @@ import { adminSql, createTestUser, creatorFor, databaseUrl, deleteTestUsers, mak
 import {
   ActionError,
   disconnectPlatform,
+  attachLinkedInProfile,
   linkOwnAccountForConnection,
   prepareConnection,
   type ActionDeps,
@@ -56,9 +57,9 @@ async function own(u: U, platform: 'instagram' | 'linkedin', handle: string) {
 const codeOf = async (p: Promise<unknown>) => ((await p.catch((e) => e)) as ActionError).code
 
 describe('prepareConnection', () => {
-  it('LinkedIn sem conta própria → own_account_required; com conta devolve o handle', async () => {
+  it('LinkedIn sem conta própria e sem link → segue só com o botão; com conta devolve o handle', async () => {
     const u = await user()
-    expect(await codeOf(prepareConnection(deps(), ctxOf(u), 'linkedin'))).toBe('own_account_required')
+    expect(await prepareConnection(deps(), ctxOf(u), 'linkedin')).toEqual({ ownAccount: null, handle: null })
     expect(await prepareConnection(deps(), ctxOf(u), 'instagram')).toEqual({ ownAccount: null, handle: null })
     const id = await own(u, 'linkedin', 'gabriel-li')
     expect(await prepareConnection(deps(), ctxOf(u), 'linkedin')).toEqual({ ownAccount: { id, handle: 'gabriel-li' }, handle: null })
@@ -141,7 +142,7 @@ describe('linkOwnAccountForConnection', () => {
     expect(calls.filter((c) => c.method === 'enqueueIngest')).toHaveLength(1)
   })
 
-  it('LinkedIn → a conta própria; sem ela → own_account_required', async () => {
+  it('LinkedIn → a conta própria; sem ela e sem handle → sem conta (o worker acha o perfil)', async () => {
     const u = await user()
     const id = await own(u, 'linkedin', 'gabriel-li')
     expect(
@@ -149,8 +150,8 @@ describe('linkOwnAccountForConnection', () => {
     ).toEqual({ accountId: id })
     const v = await user()
     expect(
-      await codeOf(linkOwnAccountForConnection(deps(), ctxOf(v), { platform: 'linkedin', username: null, displayName: 'G' })),
-    ).toBe('own_account_required')
+      await linkOwnAccountForConnection(deps(), ctxOf(v), { platform: 'linkedin', username: null, displayName: 'G' }),
+    ).toEqual({ accountId: null })
   })
 
   it('LinkedIn sem conta com o handle do state → cria a conta própria com o nome do OIDC', async () => {
@@ -179,6 +180,49 @@ describe('linkOwnAccountForConnection', () => {
       displayName: null,
     })
     expect(r).toEqual({ accountId: id })
+  })
+})
+
+describe('attachLinkedInProfile', () => {
+  async function pending(u: U) {
+    await adminSql`
+      insert into platform_connection (company_id, platform, account_id, external_user_id, display_name,
+        profile_status, token_ciphertext, token_key_id, connected_by, origin, origin_detail)
+      values (${u.companyId}, 'linkedin', null, 'sub-x', 'Gabriel Barbosa', 'needs_confirmation', 'v1.k.iv.ct.tag', 'k',
+        ${u.userId}, 'web', 'linkedin_oauth')`
+  }
+
+  it('cria a conta própria pelo handle, com o nome da conexão, e liga a conexão', async () => {
+    const u = await user()
+    await pending(u)
+    calls.length = 0
+    const r = await attachLinkedInProfile(deps(), ctxOf(u), { handle: 'Gabriel-Dev' })
+    const [acc] = await adminSql`select kind, platform, handle from account where id = ${r.accountId}`
+    expect(acc).toMatchObject({ kind: 'own', platform: 'linkedin', handle: 'gabriel-dev' })
+    expect(calls.map((c) => c.method)).toEqual(['enqueueIngest', 'attachConnectionAccount'])
+    expect(calls[1]!.args).toEqual({ companyId: u.companyId, platform: 'linkedin', accountId: r.accountId })
+  })
+
+  it('aceita o link do perfil', async () => {
+    const u = await user()
+    await pending(u)
+    const r = await attachLinkedInProfile(deps(), ctxOf(u), { profileUrl: 'https://www.linkedin.com/in/gabriel-link/' })
+    const [acc] = await adminSql`select handle from account where id = ${r.accountId}`
+    expect(acc!.handle).toBe('gabriel-link')
+  })
+
+  it('erros: sem conexão → not_found; já tem conta → own_exists; link inválido → invalid_handle; em Inspiração → account_exists', async () => {
+    const u = await user()
+    expect(await codeOf(attachLinkedInProfile(deps(), ctxOf(u), { handle: 'fulano-x' }))).toBe('not_found')
+    await pending(u)
+    expect(await codeOf(attachLinkedInProfile(deps(), ctxOf(u), { profileUrl: 'instagram.com/fulano' }))).toBe('invalid_handle')
+    expect(await codeOf(attachLinkedInProfile(deps(), ctxOf(u), {}))).toBe('invalid_handle')
+    await adminSql`
+      insert into account (company_id, creator_id, kind, platform, handle, origin)
+      values (${u.companyId}, ${await creatorFor(u.companyId, 'rival')}, 'rival', 'linkedin', 'rival-li', 'web')`
+    expect(await codeOf(attachLinkedInProfile(deps(), ctxOf(u), { handle: 'rival-li' }))).toBe('account_exists')
+    await own(u, 'linkedin', 'ja-tenho')
+    expect(await codeOf(attachLinkedInProfile(deps(), ctxOf(u), { handle: 'outro' }))).toBe('own_exists')
   })
 })
 

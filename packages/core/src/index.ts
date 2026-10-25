@@ -70,6 +70,7 @@ export {
 // D — conexão oficial e publicação
 export {
   disconnectPlatform,
+  attachLinkedInProfile,
   linkOwnAccountForConnection,
   prepareConnection,
   type ConnectionIdentityInput,

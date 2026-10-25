@@ -1,4 +1,4 @@
-import { and, count, eq, ne } from 'drizzle-orm'
+import { and, count, eq, ne, sql as dsql } from 'drizzle-orm'
 import { schema, withUser, type Platform } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { detectProfile } from '../normalize.js'
@@ -45,13 +45,11 @@ async function inspirationHas(deps: ActionDeps, ctx: RequestContext, platform: P
   })
 }
 
-const LINKEDIN_LINK_REQUIRED = 'informe o link do seu perfil do LinkedIn para conectar'
-
 /**
- * Antes de mandar para a rede. O OIDC do LinkedIn não devolve o @ público, então
- * (F) sem conta própria o link do perfil vem junto (`profileUrl`) e o handle vai
- * no `state`; a conta só nasce depois do OAuth. Com conta própria, o link, se
- * vier, tem de ser o dela.
+ * Antes de mandar para a rede. O OIDC do LinkedIn não devolve o @ público: sem
+ * conta própria e sem link, a conexão nasce sem conta e o worker
+ * `match_linkedin_profile` acha o perfil pela foto. O link (`profileUrl`), se vier
+ * (web antigo), vai no `state` como antes; com conta própria tem de ser o dela.
  */
 export async function prepareConnection(
   deps: ActionDeps,
@@ -63,10 +61,7 @@ export async function prepareConnection(
   const ownAccount = found ? { id: found.id, handle: found.handle } : null
   if (platform !== 'linkedin') return { ownAccount, handle: null }
   const raw = opts.profileUrl?.trim()
-  if (!raw) {
-    if (!ownAccount) throw new ActionError('own_account_required', LINKEDIN_LINK_REQUIRED)
-    return { ownAccount, handle: null }
-  }
+  if (!raw) return { ownAccount, handle: null }
   const detected = detectProfile(raw)
   if (!detected || detected.platform !== 'linkedin') {
     throw new ActionError('invalid_handle', 'cole o link do seu perfil (linkedin.com/in/seu-nome)')
@@ -86,20 +81,20 @@ export async function prepareConnection(
  * rede. Instagram: mesmo @ (sem caixa) → ela; outro @ → troca a conta própria
  * (o OAuth prova que a pessoa tem acesso ao novo @: a antiga sai com os posts e
  * a nova nasce na mesma pessoa); sem conta própria → cadastra a conta pelo @
- * (ingestão de sempre). LinkedIn: a
- * conta própria, ou (F) cria pelo handle que veio no state.
+ * (ingestão de sempre). LinkedIn: a conta própria, ou cria pelo handle que veio
+ * no state, ou nenhuma (`null`: o worker acha o perfil depois).
  */
 export async function linkOwnAccountForConnection(
   deps: ActionDeps,
   ctx: RequestContext,
   identity: ConnectionIdentityInput,
   opts: { linkedinHandle?: string | null } = {},
-): Promise<{ accountId: string }> {
+): Promise<{ accountId: string | null }> {
   const own = await ownAccountOf(deps, ctx, identity.platform)
   if (identity.platform === 'linkedin') {
     if (own) return { accountId: own.id }
-    // F — o link veio no `start` (handle no state): a conta própria nasce agora, na mesma pessoa.
-    if (!opts.linkedinHandle) throw new ActionError('own_account_required', LINKEDIN_LINK_REQUIRED)
+    if (!opts.linkedinHandle) return { accountId: null }
+    // O link veio no `start` (handle no state): a conta própria nasce agora, na mesma pessoa.
     const { account } = await addAccount(deps, ctx, {
       input: `linkedin.com/in/${opts.linkedinHandle}`,
       kind: 'own',
@@ -122,6 +117,43 @@ export async function linkOwnAccountForConnection(
     ...(identity.displayName ? { displayName: identity.displayName } : {}),
   })
   return { accountId: account.id }
+}
+
+/**
+ * LinkedIn conectado sem conta: liga o perfil (achado pelo worker ou escolhido no "É um destes?").
+ * Cria a conta própria pelo handle ou link (na mesma pessoa, com o nome da conexão; enfileira a
+ * coleta) e liga a conexão pelo `JobsPort` (só `packages/jobs` escreve em `platform_connection`).
+ */
+export async function attachLinkedInProfile(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  a: { handle?: string; profileUrl?: string },
+): Promise<{ accountId: string; jobId: string }> {
+  const raw = (a.profileUrl ?? (a.handle ? `linkedin.com/in/${a.handle.trim()}` : '')).trim()
+  const detected = raw ? detectProfile(raw) : null
+  if (!detected || detected.platform !== 'linkedin') {
+    throw new ActionError('invalid_handle', 'cole o link do seu perfil (linkedin.com/in/seu-nome)')
+  }
+  const conn = await withUser(deps.sql, ctx.userId, async (tx) => {
+    const rows = (await tx.execute(dsql`
+      select display_name from public.platform_connection_public
+      where company_id = ${ctx.companyId} and platform = 'linkedin' and status = 'active'`)) as unknown as {
+      display_name: string | null
+    }[]
+    return rows[0] ?? null
+  })
+  if (!conn) throw new ActionError('not_found', 'o LinkedIn não está conectado; conecte em Conexões → Minhas redes')
+  if (await ownAccountOf(deps, ctx, 'linkedin')) throw new ActionError('own_exists', 'o seu perfil do LinkedIn já está ligado')
+  if (await inspirationHas(deps, ctx, 'linkedin', detected.handle)) {
+    throw new ActionError('account_exists', 'Esse perfil já está em Inspiração; remova de lá antes de usar como seu')
+  }
+  const { account, jobId } = await addAccount(deps, ctx, {
+    input: `linkedin.com/in/${detected.handle}`,
+    kind: 'own',
+    ...(conn.display_name ? { displayName: conn.display_name } : {}),
+  })
+  await deps.jobs.attachConnectionAccount({ companyId: ctx.companyId, platform: 'linkedin', accountId: account.id })
+  return { accountId: account.id, jobId }
 }
 
 /** Conta quantos cards da rede estão agendados (o aviso do web). */

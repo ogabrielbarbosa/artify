@@ -45,6 +45,12 @@ export type JobsPort = {
   // I — coletas
   /** Cancela o job (`queued|running` → `canceled`) e o que dele ainda está na fila; já fechado → `canceled: false`. */
   cancelJob(a: { jobId: string; canceledBy: string | null }): Promise<{ canceled: boolean }>
+
+  // LinkedIn só com o botão
+  /** Enfileira `match_linkedin_profile` (acha o perfil da conexão sem conta). */
+  enqueueMatchLinkedIn(a: { companyId: string; connectionId: string }): Promise<void>
+  /** Liga a conexão da rede à conta própria (`profile_status = 'matched'`). */
+  attachConnectionAccount(a: { companyId: string; platform: Platform; accountId: string }): Promise<void>
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */

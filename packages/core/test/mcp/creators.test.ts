@@ -29,6 +29,8 @@ const jobs: JobsPort = {
   enqueueCollectComments: async () => ({ jobId: randomUUID() }),
   enqueueRenderCarousel: async () => ({ jobId: randomUUID() }),
   cancelJob: async () => ({ canceled: false }),
+  enqueueMatchLinkedIn: async () => {},
+  attachConnectionAccount: async () => {},
 }
 
 const NINETY = ['a', 'b', 'c', 'd', 'e', 'f']
