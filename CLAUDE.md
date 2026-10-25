@@ -496,9 +496,16 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
   Trocar @, Sincronizar perfil nem Coletar histórico: o `daily_sync` e o `daily_profiles` das 4h
   atualizam). Conectar o Instagram com outro @ troca a conta própria (o OAuth prova o acesso; a antiga
   sai com os posts). O @/link sem conexão ("modo limitado") só aparece com o servidor sem as chaves
-  da rede (local e testes). LinkedIn: link + OAuth no mesmo clique (`POST …/linkedin/start`
-  com `profileUrl`; o handle vai no `state`, campo `h`); a conta só nasce no `complete`. Avisos de
-  nome (OIDC × perfil coletado, Instagram × LinkedIn) por `sameName` no web.
+  da rede (local e testes). **LinkedIn só com o botão** (spec `2026-10-25-linkedin-so-oauth-design.md`):
+  o OIDC não devolve o endereço do perfil, então o `complete` grava a conexão com `account_id` nulo,
+  `picture_url` e `profile_status = 'searching'` e enfileira `match_linkedin_profile`; o worker busca por
+  nome no Apify (`harvestapi/linkedin-profile-search-by-name`, `createLinkedInProfileSearch`), compara o
+  id da foto (`linkedinImageId`) e, se um só bate, liga pelo caso de uso `attachLinkedInProfile` do core
+  (`JobDeps.attachLinkedInProfile`, ligado no `server.ts` da api). Senão `needs_confirmation` com até 3
+  `profile_candidates` e o cartão mostra "É um destes?" (`POST /v1/connections/linkedin/profile`
+  `{ handle | profileUrl }`). Até ligar o perfil, publicar no LinkedIn dá `not_connected`; `/v1/me.hasConnection`
+  conta para a trava do onboarding. O `profileUrl` no `start` (handle no `state`, campo `h`) segue
+  aceito por um ciclo. Avisos de nome (OIDC × perfil coletado, Instagram × LinkedIn) por `sameName` no web.
 - Instagram conectado e ativo com `instagram_business_basic`: `ownSourceFor` (`packages/jobs/src/connections/own-source.ts`)
   faz `collectAccount`, `refreshProfile` e `reanalyzePost` lerem o oficial (`listMedia`,
   `createInstagramOfficialSource`, views/shares dos posts novos pelos insights, snapshot `official`);
