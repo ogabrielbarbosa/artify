@@ -108,7 +108,7 @@ function Biblioteca() {
                 />
                 {/* A busca semântica não usa os filtros: enquanto ela vale, eles saem da barra. */}
                 {!state.q && <PostFilterControls state={state} kinds={kinds} platform={platform} onChange={update} />}
-                <ViewToggle value={state.view} onValueChange={(view) => update({ view })} className="ml-auto shrink-0" />
+                <ViewToggle value={state.view} onValueChange={(view) => update({ view })} className="ml-auto shrink-0 max-md:hidden" />
               </div>
             </div>
             <PostsView

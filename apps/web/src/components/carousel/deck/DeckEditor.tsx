@@ -658,7 +658,8 @@ export function DeckEditor({
 
   return (
     // O `main` do shell tem `pb-28` (indicador de jobs): o editor ocupa a altura toda por cima dele.
-    <div className="-mb-28 flex h-[calc(100%+7rem)] min-h-[560px] flex-col bg-bg-deep">
+    // Abaixo de `md` sem altura mínima: com o teclado aberto a janela encolhe e nada pode vazar.
+    <div className="-mb-28 flex h-[calc(100%+7rem)] flex-col bg-bg-deep md:min-h-[560px]">
       <TopBar
         cardId={data.id}
         title={data.title}
@@ -743,7 +744,7 @@ export function DeckEditor({
       )}
 
       {/* Celular: Visual · Legenda · Baixar imagens. */}
-      <div className="flex shrink-0 items-center gap-2 bg-bg px-4 pt-2.5 pb-7 md:hidden">
+      <div className="flex shrink-0 items-center gap-2 bg-bg px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
         <button
           type="button"
           aria-label="Visual"
@@ -828,7 +829,7 @@ function ConflictNotice({ text, onUse, onClose }: { text: string; onUse(): void;
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-1/2 z-[60] flex w-80 max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-popover px-3.5 py-3 shadow-overlay"
+      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-[60] flex w-80 max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-popover px-3.5 py-3 shadow-overlay"
     >
       <div className="flex items-start gap-3">
         <Sparkles aria-hidden className="mt-px size-4 shrink-0 text-brand-orange" />

@@ -145,7 +145,7 @@ export function VisualPanel({
     <aside
       aria-label="Visual do carrossel"
       className={cn(
-        'fixed inset-x-0 bottom-0 z-40 flex max-h-[75dvh] flex-col rounded-t-lg border-t border-border bg-popover shadow-overlay',
+        'fixed inset-x-0 bottom-0 z-40 flex max-h-[75dvh] flex-col rounded-t-lg border-t border-border bg-popover pb-safe shadow-overlay',
         'md:static md:z-auto md:max-h-none md:w-90 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none',
       )}
     >

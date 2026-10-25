@@ -10,6 +10,7 @@ import { formatDayTime, formatElapsed } from '@/lib/format'
 import { jobErrorLabel, LABELS, type JobStatus } from '@/lib/labels'
 import { JOB_HISTORY_LIMIT, useJobHistory, type JobHistoryItem } from '@/lib/queries/connections'
 import type { JobRow } from '@/lib/queries/jobs'
+import { useIsMobile } from '@/lib/use-is-mobile'
 import { useWorkspace } from '@/lib/workspace'
 
 const statusTone: Record<JobStatus, BadgeTone> = {
@@ -37,6 +38,7 @@ export function JobHistory({ activeJobs }: { activeJobs: JobRow[] }) {
   const { companyId } = useWorkspace()
   const history = useJobHistory(companyId)
   const [open, setOpen] = useState(true)
+  const mobile = useIsMobile()
   const live = new Map(activeJobs.map((j) => [j.id, j]))
   const rows = (history.data ?? []).map((j) => {
     const a = live.get(j.id)
@@ -67,6 +69,8 @@ export function JobHistory({ activeJobs }: { activeJobs: JobRow[] }) {
             </p>
           ) : rows.length === 0 ? (
             <p className="p-5 text-sm text-text-secondary">Nenhuma coleta ainda.</p>
+          ) : mobile ? (
+            <JobCards rows={rows} />
           ) : (
             <div className="w-full overflow-x-auto">
               <table className="w-full min-w-240 border-collapse text-left">
@@ -123,5 +127,37 @@ export function JobHistory({ activeJobs }: { activeJobs: JobRow[] }) {
         </Collapsible.Content>
       </section>
     </Collapsible.Root>
+  )
+}
+
+/** No celular, um cartão por coleta (a tabela de 8 colunas não cabe); o cartão inteiro abre o detalhe. */
+function JobCards({ rows }: { rows: JobHistoryItem[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-border">
+      {rows.map((j) => {
+        const error = jobErrorLabel(j.kind, j.error)
+        return (
+          <li key={j.id} className="relative flex flex-col gap-2 px-4 py-3.5 active:bg-accent-surface/50">
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/conexoes/coletas/${encodeURIComponent(j.id)}`}
+                className="min-w-0 flex-1 truncate rounded-xs text-body font-medium text-text-primary outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {LABELS.jobKind[j.kind]}
+              </Link>
+              <Badge tone={statusTone[j.status]}>{LABELS.jobStatus[j.status]}</Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-secondary">
+              <span>{target(j)}</span>
+              {j.total !== null && <span className="font-mono">{`${j.progress} de ${j.total}`}</span>}
+              <span>{formatDayTime(j.started_at ?? j.created_at)}</span>
+              <span>{duration(j)}</span>
+              <OriginBadge origin={j.origin} originDetail={j.origin_detail} />
+            </div>
+            {error && <p className="text-caption text-error">{error}</p>}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Too
 import { OutlierBadge, Skeleton } from '@/components/ui'
 import { formatCompact, formatDay } from '@/lib/format'
 import { LABELS, type OutlierTier } from '@/lib/labels'
+import { useIsMobile } from '@/lib/use-is-mobile'
 import type { PerformancePost } from '@/lib/queries/dashboard'
 import { postHref } from '@/components/library/PostCard'
 import { Panel } from './Panel'
@@ -40,6 +41,7 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 /** Desempenho dos posts: views (ou engajamento, no LinkedIn) por post publicado no período, cada barra na cor da faixa de outlier. */
 export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePost[] | undefined; loading: boolean }) {
   const router = useRouter()
+  const mobile = useIsMobile()
   const data: Bar[] = (posts ?? []).map((p) => ({ ...p, label: formatDay(p.posted_at) }))
   // O recharts passa ao tickFormatter o índice do tick visível (não o da barra): rótulo pelo id.
   const labelById = new Map(data.map((p) => [p.id, p.label]))
@@ -82,7 +84,7 @@ export function PostsPerformanceChart({ posts, loading }: { posts: PerformancePo
             <BarChart data={data} margin={{ top: 24, right: 0, bottom: 0, left: 0 }} barCategoryGap="20%">
               <CartesianGrid vertical={false} stroke="var(--color-border)" />
               <XAxis dataKey="id" tickFormatter={(id: string) => labelById.get(id) ?? ''} tick={axisTick} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={axisTick} tickLine={false} axisLine={false} width={64} />
+              <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={axisTick} tickLine={false} axisLine={false} width={mobile ? 44 : 64} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-surface-subtle)' }} />
               <Bar
                 dataKey="value"

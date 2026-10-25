@@ -9,6 +9,7 @@ import type { LibraryState, PostKind } from '@/lib/library-url'
 import { usePlatformFilter, usePlatforms, type PlatformFilter } from '@/lib/platform'
 import type { JobRow } from '@/lib/queries/jobs'
 import { isSearchUnavailable, usePosts, usePostSearch, useReanalyzePosts, type PostListItem } from '@/lib/queries/posts'
+import { useIsMobile } from '@/lib/use-is-mobile'
 import { useWorkspace } from '@/lib/workspace'
 import { BulkActions } from './BulkActions'
 import { DeletePostsDialog } from './DeletePostsDialog'
@@ -82,6 +83,8 @@ export function PostsView({
 }) {
   const { companyId } = useWorkspace()
   const { toast } = useToast()
+  // No celular a tabela (≈1100 px) não cabe: fica a grade, mesmo com `?visao=tabela`.
+  const mobile = useIsMobile()
   const platform = usePlatformFilter()
   const companyPlatforms = usePlatforms().data
   const showPlatform = platform === null && (companyPlatforms?.length ?? 0) > 1
@@ -199,7 +202,7 @@ export function PostsView({
         />
       )
     } else body = <EmptyTab kinds={kinds} />
-  } else if (state.view === 'table') {
+  } else if (state.view === 'table' && !mobile) {
     body = (
       <div className="flex flex-col gap-4">
         {provisional && <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">{provisional}</div>}
