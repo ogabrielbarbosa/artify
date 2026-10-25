@@ -2,7 +2,7 @@
 
 import type { El } from '@repo/render/layout'
 import { Scissors } from 'lucide-react'
-import { memo, useEffect, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { cn } from '@/lib/cn'
 import { SLIDE_W, SlideView } from './SlideView'
 
@@ -30,13 +30,10 @@ export function SlideRail({
   items,
   index,
   onIndex,
-  right,
 }: {
   items: RailItem[]
   index: number
   onIndex(i: number): void
-  /** Lado direito no computador (atalhos do Visual). */
-  right?: ReactNode
 }) {
   const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
@@ -87,7 +84,6 @@ export function SlideRail({
           )
         })}
       </ol>
-      {right && <div className="hidden shrink-0 items-center gap-3 md:flex">{right}</div>}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Cloud, CloudAlert, Download, History, LoaderCircle, MessageSquareText } from 'lucide-react'
+import { ArrowLeft, Cloud, CloudAlert, Download, History, LoaderCircle, MessageSquareText, Palette } from 'lucide-react'
 import Link from 'next/link'
 import { STATUS_DOT } from '@/components/pipeline/Column'
 import { PlatformIcon, Tooltip } from '@/components/ui'
@@ -17,7 +17,7 @@ const iconBtn =
 
 /**
  * Barra do editor: voltar e título; à direita, ícone da rede e bolinha do status (dica com o status,
- * leva à pipeline) | "Salvo", "Claude editando" (só com o Claude ao vivo), Atividade, Legenda e "Baixar imagens".
+ * leva à pipeline) | "Salvo", "Claude editando" (só com o Claude ao vivo), Atividade, Legenda, Visual e "Baixar imagens".
  */
 export function TopBar({
   cardId,
@@ -27,8 +27,10 @@ export function TopBar({
   save,
   claudeEditing = false,
   images,
+  visualOpen = false,
   onActivity,
   onCaption,
+  onVisual,
   onImages,
 }: {
   cardId: string
@@ -39,8 +41,11 @@ export function TopBar({
   /** O Claude está escrevendo agora: "Editando" ao lado do "Salvo". */
   claudeEditing?: boolean
   images: ImagesState
+  /** Painel Visual aberto. */
+  visualOpen?: boolean
   onActivity(): void
   onCaption(): void
+  onVisual(): void
   onImages(): void
 }) {
   const SaveIcon = save === 'saving' ? LoaderCircle : save === 'error' ? CloudAlert : Cloud
@@ -77,6 +82,18 @@ export function TopBar({
           <MessageSquareText aria-hidden className="size-4.5" />
         </button>
         <span aria-hidden className="mx-1 hidden h-5 w-px bg-border md:block" />
+        <button
+          type="button"
+          onClick={onVisual}
+          aria-expanded={visualOpen}
+          className={cn(
+            'hidden h-8.5 cursor-pointer items-center gap-2 rounded-pill border px-4 text-body font-medium md:inline-flex',
+            visualOpen ? 'border-brand bg-accent-surface text-text-primary' : 'border-border-strong text-text-primary hover:bg-accent-surface',
+          )}
+        >
+          <Palette aria-hidden className="size-4" />
+          Visual
+        </button>
         <button
           type="button"
           onClick={onImages}

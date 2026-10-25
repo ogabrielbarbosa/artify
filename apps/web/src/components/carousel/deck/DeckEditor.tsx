@@ -1,6 +1,6 @@
 'use client'
 
-import { deckStale, DESIGN_PRESETS, diffDesign, mergeDesign, RENDER_LIMITS, type CarouselDesign, type DeckInput } from '@repo/render/hash'
+import { deckStale, diffDesign, mergeDesign, RENDER_LIMITS, type CarouselDesign, type DeckInput } from '@repo/render/hash'
 import type { El } from '@repo/render/layout'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Eye, MessageSquareText, Palette, Sparkles, X } from 'lucide-react'
@@ -10,7 +10,6 @@ import { RenderSection } from '@/components/pipeline/RenderSection'
 import { Button, Drawer, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { activitySentence } from '@/lib/carousel-activity'
-import { cn } from '@/lib/cn'
 import { renderApi as defaultRenderApi, type RenderApi } from '@/lib/queries/carousel'
 import { deckApi, type DeckApi, type DeckCard, type DeckSlide } from '@/lib/queries/carousel-deck'
 import { type ActivityRow } from '@/lib/queries/carousel-deck'
@@ -27,7 +26,7 @@ import { SlideRail } from './SlideRail'
 import { Stage } from './Stage'
 import { TopBar, type ImagesState, type SaveState } from './TopBar'
 import { diffFields, useTypewriter, type FieldChange } from './useTypewriter'
-import { PRESET_KEYS, presetPatch, VisualPanel } from './VisualPanel'
+import { VisualPanel } from './VisualPanel'
 
 const SAVE_MS = 600
 const DESIGN_MS = 400
@@ -657,38 +656,6 @@ export function DeckEditor({
     )
   }
 
-  const quick = (
-    <>
-      <button
-        type="button"
-        onClick={() => setPanel((p) => (p ? null : 'visual'))}
-        aria-expanded={panel === 'visual'}
-        className="inline-flex cursor-pointer items-center gap-1.5 text-caption text-text-secondary hover:text-text-primary"
-      >
-        <Palette aria-hidden className="size-3.5" />
-        Visual
-      </button>
-      <div className="flex items-center gap-2">
-        {PRESET_KEYS.map((k) => {
-          const p = DESIGN_PRESETS[k]
-          const on = design.background === p.background && design.text === p.text
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-label={`Cores: ${p.label}`}
-              title={p.label}
-              disabled={locked}
-              onClick={() => changeDesign(presetPatch(k))}
-              className={cn('size-7 cursor-pointer rounded-full border disabled:cursor-not-allowed', on ? 'border-brand ring-2 ring-brand' : 'border-border-strong')}
-              style={{ background: p.background }}
-            />
-          )
-        })}
-      </div>
-    </>
-  )
-
   return (
     // O `main` do shell tem `pb-28` (indicador de jobs): o editor ocupa a altura toda por cima dele.
     <div className="-mb-28 flex h-[calc(100%+7rem)] min-h-[560px] flex-col bg-bg-deep">
@@ -702,6 +669,8 @@ export function DeckEditor({
         images={images}
         onActivity={() => setDrawer('activity')}
         onCaption={() => setDrawer('caption')}
+        visualOpen={panel === 'visual'}
+        onVisual={() => setPanel((p) => (p ? null : 'visual'))}
         onImages={() => setDrawer('images')}
       />
       {locked && (
@@ -770,7 +739,6 @@ export function DeckEditor({
           }))}
           index={index}
           onIndex={userGoTo}
-          right={quick}
         />
       )}
 

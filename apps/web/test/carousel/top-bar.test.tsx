@@ -12,6 +12,7 @@ const props = {
   images: 'stale' as const,
   onActivity: vi.fn(),
   onCaption: vi.fn(),
+  onVisual: vi.fn(),
   onImages: vi.fn(),
 }
 
@@ -23,6 +24,16 @@ describe('TopBar', () => {
     expect(screen.queryByText('Imagens desatualizadas')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver como vai sair' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Baixar imagens' })).toBeInTheDocument()
+  })
+
+  it('"Visual" fica à esquerda do "Baixar imagens" e abre o painel', () => {
+    const onVisual = vi.fn()
+    render(<TopBar {...props} onVisual={onVisual} visualOpen />)
+    const visual = screen.getByRole('button', { name: 'Visual' })
+    expect(visual).toHaveAttribute('aria-expanded', 'true')
+    expect(visual.compareDocumentPosition(screen.getByRole('button', { name: 'Baixar imagens' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    visual.click()
+    expect(onVisual).toHaveBeenCalledOnce()
   })
 
   it('hover na rede mostra o status da pipeline', async () => {
