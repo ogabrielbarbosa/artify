@@ -551,10 +551,8 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
 
 ### Pendente antes de produção (I)
 
-- Migrations `20261026000700_job_canceled.sql` (só o `add value`) e `20261026000701_coletas.sql`
-  (`supabase db push`) antes do merge em `main` e do redeploy de api (Fly: cron `job_item_cleanup`), mcp e
-  web: só somam (o código antigo nunca grava `canceled`; o `increment_job_progress` mantém a assinatura).
-  O prefixo `20261026000100` é do worktree `carrosel`.
+- Feito em 2026-10-24: `db push` da `20261026000700` e `0701` na nuvem, push na `main` (Vercel: web e mcp)
+  e `fly deploy` da api (cron `job_item_cleanup`). O prefixo `20261026000100` é do worktree `carrosel`.
 - Depois do deploy: cancelar uma coleta real no app e conferir no `fly logs` que os `analyze_post` pararam.
 
 ### Pendente antes de produção (C2)
