@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { eq, sql as dsql } from 'drizzle-orm'
 import { schema, withUser } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, type ActionDeps } from './deps.js'
@@ -30,6 +30,20 @@ export async function updateCompany(
   )
   if (!row) throw new ActionError('not_found')
   return row
+}
+
+/**
+ * Apaga a company do contexto com tudo dela (`public.delete_company`, cascata
+ * pelas FKs). Só o owner apaga; o superadmin numa company alheia também não.
+ * Quem fica sem projeto ganha um novo e vazio; devolve o que sobra para a pessoa.
+ */
+export async function deleteCompany(deps: ActionDeps, ctx: RequestContext): Promise<{ nextCompanyId: string }> {
+  const rows = await withUser(deps.sql, ctx.userId, (tx) =>
+    tx.execute<{ next: string | null }>(dsql`select public.delete_company(${ctx.companyId}::uuid) as next`),
+  )
+  const next = rows[0]?.next
+  if (!next) throw new ActionError('forbidden', 'só o owner apaga o projeto')
+  return { nextCompanyId: next }
 }
 
 /** Edita o nome do próprio perfil (vale em qualquer company). */

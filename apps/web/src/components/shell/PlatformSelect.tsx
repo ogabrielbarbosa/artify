@@ -9,23 +9,17 @@ type Choice = 'all' | NonNullable<PlatformFilter>
 
 /**
  * Seletor de rede: "Todas · Instagram · LinkedIn", guardado em `?rede=` (vale entre telas). Fica nas
- * ações do cabeçalho do Dashboard e da Pipeline; na Biblioteca a rede é um dos filtros do popover.
+ * ações do cabeçalho da Pipeline e dos Carrosséis; no Dashboard e na Biblioteca a rede é um dos filtros do popover.
  * Com uma rede só (ou antes de as contas carregarem) não aparece. Trocar mantém os outros parâmetros.
  */
 export function PlatformSelect({ className }: { className?: string }) {
   const { data: platforms } = usePlatforms()
   const params = useSearchParams()
-  const pathname = usePathname()
-  const router = useRouter()
+  const pickPlatform = usePickPlatform()
   if (!platforms || platforms.length < 2) return null
 
   const current = readPlatform(params)
-  const pick = (choice: Choice) => {
-    const next = choice === 'all' ? null : choice
-    const qs = new URLSearchParams(params.toString())
-    qs.delete(PLATFORM_PARAM)
-    router.push(withPlatform(`${pathname}${qs.size ? `?${qs}` : ''}`, next))
-  }
+  const pick = (choice: Choice) => pickPlatform(choice === 'all' ? null : choice)
 
   return (
     <Segmented<Choice>
@@ -36,4 +30,16 @@ export function PlatformSelect({ className }: { className?: string }) {
       className={cn('shrink-0', className)}
     />
   )
+}
+
+/** Troca a rede de `?rede=` na tela atual, mantendo os outros parâmetros (também no popover do Dashboard). */
+export function usePickPlatform(): (next: PlatformFilter) => void {
+  const params = useSearchParams()
+  const pathname = usePathname()
+  const router = useRouter()
+  return (next) => {
+    const qs = new URLSearchParams(params.toString())
+    qs.delete(PLATFORM_PARAM)
+    router.push(withPlatform(`${pathname}${qs.size ? `?${qs}` : ''}`, next))
+  }
 }

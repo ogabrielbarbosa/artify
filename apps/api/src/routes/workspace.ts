@@ -1,4 +1,4 @@
-import { regenerateVoiceGuide, updateBusinessProfile, updateCompany, updateProfile, type ActionDeps } from '@repo/core'
+import { deleteCompany, regenerateVoiceGuide, updateBusinessProfile, updateCompany, updateProfile, type ActionDeps } from '@repo/core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppEnv } from '../app.js'
@@ -17,6 +17,11 @@ export function workspaceRoutes(deps: ActionDeps) {
       const body = await readBody(c, CompanyBody)
       if (!body) return invalidBody(c)
       return c.json({ company: await updateCompany(deps, c.get('ctx'), body) })
+    })
+    // Zona de perigo: apaga o projeto inteiro (só o owner) e devolve o que sobra para a pessoa.
+    .delete('/company', async (c) => {
+      const { nextCompanyId } = await deleteCompany(deps, c.get('ctx'))
+      return c.json({ next_company_id: nextCompanyId })
     })
     .patch('/business-profile', async (c) => {
       const body = await readBody(c, BusinessProfileBody)

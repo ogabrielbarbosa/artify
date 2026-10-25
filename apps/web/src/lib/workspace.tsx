@@ -132,6 +132,11 @@ export function leaveCompany(): void {
   switchCompany(null, '/admin')
 }
 
+/** Depois de apagar o projeto: volta para a company que sobrou (a nova e vazia cai no onboarding). */
+export function leaveDeletedCompany(): void {
+  switchCompany(null, '/')
+}
+
 /**
  * Troca o workspace: cookie, estado do provider (que atualiza o header global) e cache.
  * `clear()` em vez de invalidar: nada da company anterior refaz fetch nem fica no cache.

@@ -317,6 +317,14 @@ export function useUpdateCompany(): UseMutationResult<
   )
 }
 
+/** Zona de perigo: `DELETE /v1/company` apaga o projeto inteiro (só o owner). */
+export function useDeleteCompany(): UseMutationResult<{ next_company_id: string }, ApiError, void> {
+  const { companyId } = useWorkspace()
+  return useMutation<{ next_company_id: string }, ApiError, void>({
+    mutationFn: () => apiFetch<{ next_company_id: string }>('/v1/company', { method: 'DELETE', companyId }),
+  })
+}
+
 /** Linha do histórico de coletas: o job com o @ da conta (quando há). */
 export type JobHistoryItem = {
   id: string

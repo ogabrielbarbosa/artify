@@ -3,7 +3,7 @@
 import { CircleAlert, Plus, Wrench } from 'lucide-react'
 import Link from 'next/link'
 import { Suspense, useMemo, useState } from 'react'
-import { AccountSelect, type AccountOption } from '@/components/dashboard/AccountSelect'
+import { DashboardFilters, type AccountOption } from '@/components/dashboard/DashboardFilters'
 import { FollowersChart } from '@/components/dashboard/FollowersChart'
 import { InitialCollection } from '@/components/dashboard/InitialCollection'
 import { MetricsRow } from '@/components/dashboard/MetricsRow'
@@ -18,7 +18,6 @@ import { TopPosts } from '@/components/dashboard/TopPosts'
 import { SetupChecklist } from '@/components/home/SetupChecklist'
 import { PageHeader } from '@/components/shell/PageHeader'
 import { PeriodSelect } from '@/components/shell/PeriodSelect'
-import { PlatformSelect } from '@/components/shell/PlatformSelect'
 import { Alert, Button, EmptyState, PLATFORM_ICON } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { formatRelative } from '@/lib/format'
@@ -84,7 +83,7 @@ function DashboardRoute() {
         title="Dashboard"
         actions={
           <>
-            <PlatformSelect />
+            <DashboardFilters />
             <PeriodSelect value={period} onChange={setPeriod} />
           </>
         }
@@ -196,8 +195,7 @@ function Dashboard({
         title="Dashboard"
         actions={
           <>
-            <PlatformSelect />
-            <AccountSelect options={options} value={accountId} onChange={setSelected} showPlatform={showPlatform} />
+            <DashboardFilters options={options} value={accountId} onChange={setSelected} />
             <PeriodSelect value={period} onChange={onPeriodChange} />
           </>
         }

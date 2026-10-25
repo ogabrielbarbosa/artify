@@ -60,6 +60,7 @@ export {
   type ResultRow,
 } from './actions/pipeline-results.js'
 export {
+  deleteCompany,
   updateCompany,
   updateProfile,
   type CompanyRow,

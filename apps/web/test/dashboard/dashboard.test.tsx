@@ -281,8 +281,8 @@ describe('Dashboard', () => {
       },
     ]
     const user = await renderPage()
-    const trigger = screen.getByRole('button', { name: /Conta do dashboard/ })
-    expect(trigger).toHaveTextContent('Minha conta')
+    const trigger = screen.getByRole('button', { name: /Filtros do dashboard/ })
+    expect(trigger).toHaveAccessibleName(/Minha conta/)
 
     const table = await screen.findByRole('table', { name: 'Perfis de inspiração em resumo' })
     await user.click(await within(table).findByRole('button', { name: '@dra.marina' }))

@@ -30,7 +30,9 @@ vi.mock('../../src/lib/supabase-browser', () => ({
     removeChannel: async () => {},
   }),
 }))
+const leaveDeletedCompany = vi.hoisted(() => vi.fn())
 vi.mock('../../src/lib/workspace', () => ({
+  leaveDeletedCompany,
   useWorkspace: () => ({
     userId: 'u-1',
     email: 'gabriel@clinicasorriso.com.br',
@@ -71,6 +73,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   fetchMock.mockImplementation(async (input, init) => {
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+    if (String(input).endsWith('/v1/company') && init?.method === 'DELETE') return ok({ next_company_id: 'c-2' })
     if (String(input).endsWith('/v1/company')) return ok({ company: { id: 'c-1', name: body.name, niche: body.niche ?? null } })
     if (String(input).endsWith('/v1/profile')) return ok({ profile: { id: 'u-1', name: body.name } })
     return new Response(null, { status: 404 })
@@ -184,9 +187,16 @@ describe('Configurações', () => {
     expect(screen.queryByText('Visual do carrossel')).not.toBeInTheDocument()
   })
 
-  it('zona de perigo: apagar projeto desabilitado', () => {
+  it('zona de perigo: apagar projeto pede o nome, chama DELETE /v1/company e sai do projeto', async () => {
+    const user = userEvent.setup()
     renderPage()
-    expect(screen.getByRole('button', { name: 'Apagar projeto' })).toBeDisabled()
-    expect(screen.getByText('em breve')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Apagar projeto' }))
+    const dialog = await screen.findByRole('alertdialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Apagar projeto' })
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Digite Clínica Sorriso para confirmar'), 'Clínica Sorriso')
+    await user.click(confirm)
+    await waitFor(() => expect(leaveDeletedCompany).toHaveBeenCalled())
+    expect(calls()).toContainEqual(expect.objectContaining({ url: 'http://api.test/v1/company', init: expect.objectContaining({ method: 'DELETE' }) }))
   })
 })

@@ -4,6 +4,7 @@ import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
 import {
   ActionError,
+  deleteCompany,
   updateCompany,
   updateProfile,
   type ActionDeps,
@@ -88,6 +89,47 @@ describe('updateCompany', () => {
     )
     const [db] = await adminSql`select name from public.company where id = ${owner.companyId}`
     expect(db!.name).toBe('Da Dona')
+  })
+})
+
+describe('deleteCompany', () => {
+  it('owner apaga a company com os dados dela e ganha um projeto novo e vazio; os membros também', async () => {
+    const owner = await user({ companyName: 'Some' })
+    const member = await user()
+    await adminSql`
+      insert into public.company_user (company_id, profile_id, role)
+      values (${owner.companyId}, ${member.userId}, 'member')
+    `
+    // O membro tem a própria company: não ganha outra.
+    const [{ count: before }] = await adminSql`select count(*)::int from public.company_user where profile_id = ${member.userId}`
+    await adminSql`insert into public.business_profile (company_id) values (${owner.companyId}) on conflict do nothing`
+
+    const { nextCompanyId } = await deleteCompany(deps, ctxOf(owner))
+    expect(nextCompanyId).not.toBe(owner.companyId)
+
+    const [gone] = await adminSql`select count(*)::int from public.company where id = ${owner.companyId}`
+    expect(gone!.count).toBe(0)
+    const [bp] = await adminSql`select count(*)::int from public.business_profile where company_id = ${owner.companyId}`
+    expect(bp!.count).toBe(0)
+    const [mine] = await adminSql`
+      select c.name, cu.role from public.company_user cu join public.company c on c.id = cu.company_id
+      where cu.profile_id = ${owner.userId}
+    `
+    expect(mine).toMatchObject({ role: 'owner' })
+    const [{ count: after }] = await adminSql`select count(*)::int from public.company_user where profile_id = ${member.userId}`
+    expect(after).toBe(before - 1)
+  })
+
+  it('membro que não é owner não apaga → forbidden', async () => {
+    const owner = await user({ companyName: 'Fica' })
+    const member = await user()
+    await adminSql`
+      insert into public.company_user (company_id, profile_id, role)
+      values (${owner.companyId}, ${member.userId}, 'admin')
+    `
+    await expectActionError(deleteCompany(deps, { ...ctxOf(member), companyId: owner.companyId }), 'forbidden')
+    const [db] = await adminSql`select count(*)::int from public.company where id = ${owner.companyId}`
+    expect(db!.count).toBe(1)
   })
 })
 
