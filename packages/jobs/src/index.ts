@@ -35,6 +35,7 @@ export {
   enqueueVoiceGuide,
   enqueueCollectComments,
   enqueueRenderCarousel,
+  enqueueMatchLinkedIn,
   type EnqueueDeps,
 } from './enqueue.js'
 // B — configurar uma vez: guia de voz
@@ -69,7 +70,9 @@ export {
 export {
   disconnectByAppScopedUser,
   disconnectConnection,
+  attachConnectionAccount,
   getConnectionToken,
+  getConnectionTokenByCompany,
   getDataDeletion,
   recordDataDeletion,
   type DataDeletion,
@@ -77,6 +80,7 @@ export {
   safeErrorText,
   type ConnectionToken,
 } from './connections/store.js'
+export { matchLinkedInProfile, type MatchLinkedInData } from './connections/match-linkedin.js'
 export { refreshConnections, type RefreshResult } from './connections/refresh.js'
 export {
   CARD_MEDIA_BUCKET,

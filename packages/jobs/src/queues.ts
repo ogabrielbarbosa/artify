@@ -33,6 +33,8 @@ export const QUEUES = {
   // I — coletas
   job_item_cleanup: 'job_item_cleanup',
   carousel_photo_cleanup: 'carousel_photo_cleanup',
+  // LinkedIn só com o botão
+  match_linkedin_profile: 'match_linkedin_profile',
 } as const
 
 export type QueueName = keyof typeof QUEUES

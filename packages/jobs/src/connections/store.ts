@@ -7,7 +7,8 @@ import { ConnectionKeyError, decryptToken } from './crypto.js'
 export type ConnectionToken = {
   connectionId: string
   companyId: string
-  accountId: string
+  /** Nulo só no LinkedIn conectado antes de achar o perfil. */
+  accountId: string | null
   platform: Platform
   externalUserId: string
   username: string | null
@@ -19,7 +20,7 @@ export type ConnectionToken = {
 type Row = {
   id: string
   company_id: string
-  account_id: string
+  account_id: string | null
   platform: Platform
   external_user_id: string
   username: string | null
@@ -52,6 +53,19 @@ export async function getConnectionToken(sql: Sql, accountId: string, platform: 
     select id, company_id, account_id, platform, external_user_id, username, scopes, token_ciphertext, expires_at, status
     from public.platform_connection
     where account_id = ${accountId} and platform = ${platform}`
+  return tokenOf(sql, row)
+}
+
+/** Igual a `getConnectionToken`, pela company (a conexão é única por company e rede; vale sem conta ligada). */
+export async function getConnectionTokenByCompany(sql: Sql, companyId: string, platform: Platform): Promise<ConnectionToken | null> {
+  const [row] = await sql<Row[]>`
+    select id, company_id, account_id, platform, external_user_id, username, scopes, token_ciphertext, expires_at, status
+    from public.platform_connection
+    where company_id = ${companyId} and platform = ${platform}`
+  return tokenOf(sql, row)
+}
+
+async function tokenOf(sql: Sql, row: Row | undefined): Promise<ConnectionToken | null> {
   if (!row || row.status !== 'active' || !row.token_ciphertext) return null
   const expiresAt = asDate(row.expires_at)
   if (expiresAt && expiresAt.getTime() <= Date.now()) {
@@ -82,6 +96,28 @@ export async function getConnectionToken(sql: Sql, accountId: string, platform: 
     accessToken,
     expiresAt,
   }
+}
+
+/** Liga a conexão à conta própria achada (ou escolhida no app): `matched`, sem candidatos. */
+export async function attachConnectionAccount(
+  sql: Sql,
+  a: { companyId: string; platform: Platform; accountId: string },
+): Promise<void> {
+  await sql`
+    update public.platform_connection
+    set account_id = ${a.accountId}, profile_status = 'matched', profile_candidates = null
+    where company_id = ${a.companyId} and platform = ${a.platform}`
+}
+
+/** A busca não teve certeza: a pessoa escolhe entre estes (até 3) ou cola o link. */
+export async function markProfileCandidates(
+  sql: Sql,
+  a: { connectionId: string; candidates: { handle: string; name: string; headline: string | null; location: string | null; photo: string | null }[] },
+): Promise<void> {
+  await sql`
+    update public.platform_connection
+    set profile_status = 'needs_confirmation', profile_candidates = ${JSON.stringify(a.candidates)}::jsonb
+    where id = ${a.connectionId} and account_id is null`
 }
 
 const REVOKED_SUBCODES = new Set(['458', '460'])

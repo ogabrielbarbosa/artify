@@ -1,5 +1,5 @@
 import type { Origin, Sql, TxSql } from '@repo/db'
-import type { AI, Platforms, Post, RedditSource, TrendsSource } from '@repo/integrations'
+import type { AI, LinkedInProfileSearch, Platforms, Post, RedditSource, TrendsSource } from '@repo/integrations'
 import type { AvatarStore } from './avatars.js'
 import type { CardMediaStore } from './card-media.js'
 import type { ConnectionDeps } from './connections/complete.js'
@@ -48,6 +48,13 @@ export type JobDeps = {
   cardMedia?: CardMediaStore
   /** Fotos dos slides (bucket `carousel-photos`); sem ele o render sai sem as fotos (`photo_missing`). */
   carouselPhotos?: CardMediaStore
+  /** LinkedIn só com o botão: busca do perfil por nome (Apify); sem ela, o job cai em "É um destes?". */
+  linkedinSearch?: LinkedInProfileSearch
+  /**
+   * Liga o perfil achado como conta própria: o caso de uso `attachLinkedInProfile` do core, como quem
+   * conectou (a api liga; o jobs não importa o core). Lança se o core recusar (ex.: `account_exists`).
+   */
+  attachLinkedInProfile?: (a: { companyId: string; userId: string; handle: string }) => Promise<void>
   /** Espera entre consultas de status da publicação; nos testes, instantâneo. */
   sleep?: (ms: number) => Promise<void>
 }

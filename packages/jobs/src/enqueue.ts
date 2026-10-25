@@ -10,7 +10,7 @@ import type { CarouselDesign } from '@repo/render/hash'
 import type { RenderCarouselData } from './handlers/render-carousel.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
-import { disconnectConnection } from './connections/store.js'
+import { attachConnectionAccount, disconnectConnection } from './connections/store.js'
 import { cancelPublish, requestPublish, schedulePublish } from './publishing/transitions.js'
 import { cancelJob } from './cancel.js'
 
@@ -228,6 +228,11 @@ export function enqueueRenderCarousel(
  * (`apps/api`, `apps/mcp`) passa o resultado onde o core pede `JobsPort`, e o
  * TypeScript confere a forma ali.
  */
+/** LinkedIn conectado sem conta: acha o perfil em segundo plano (sem linha em `job`; um por conexão). */
+export async function enqueueMatchLinkedIn(deps: EnqueueDeps, a: { companyId: string; connectionId: string }): Promise<void> {
+  await deps.enqueue('match_linkedin_profile', { companyId: a.companyId, connectionId: a.connectionId })
+}
+
 export function createJobsPort(deps: EnqueueDeps) {
   return {
     enqueueIngest: (a: Parameters<typeof enqueueIngest>[1]) => enqueueIngest(deps, a),
@@ -248,5 +253,9 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueRenderCarousel: (a: Parameters<typeof enqueueRenderCarousel>[1]) => enqueueRenderCarousel(deps, a),
     // I — coletas
     cancelJob: (a: { jobId: string; canceledBy: string | null }) => cancelJob(deps.sql, a),
+    // LinkedIn só com o botão
+    enqueueMatchLinkedIn: (a: { companyId: string; connectionId: string }) => enqueueMatchLinkedIn(deps, a),
+    attachConnectionAccount: (a: { companyId: string; platform: Platform; accountId: string }) =>
+      attachConnectionAccount(deps.sql, a),
   }
 }

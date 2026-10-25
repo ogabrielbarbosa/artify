@@ -37,6 +37,7 @@ import {
 import { dailyOfficialInsights } from './handlers/daily.js'
 import { officialInsights, type OfficialInsightsData } from './handlers/official-insights.js'
 import { refreshConnections } from './connections/refresh.js'
+import { matchLinkedInProfile, type MatchLinkedInData } from './connections/match-linkedin.js'
 import { cleanupCardActivity, cleanupCardMedia } from './handlers/card-media-cleanup.js'
 import { publishCard } from './publishing/publish-card.js'
 import { publishDue } from './publishing/publish-due.js'
@@ -157,6 +158,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['job_item_cleanup', { ...retries, policy: 'singleton' }],
   // I — carrossel: fotos de envio não concluído.
   ['carousel_photo_cleanup', { ...retries, policy: 'singleton' }],
+  // LinkedIn só com o botão: sem linha em `job`; uma busca por conexão na fila ou rodando (`singletonKey`).
+  ['match_linkedin_profile', { ...apify, policy: 'exclusive' }],
 ]
 
 /**
@@ -221,6 +224,7 @@ export function bossEnqueue(boss: PgBoss): Enqueue {
     if (queue === 'publish_card') options.singletonKey = (data as { cardId: string }).cardId
     // C2: um por conta na fila ou rodando (o "mesmo dia" o handler confere).
     if (queue === 'official_insights') options.singletonKey = (data as OfficialInsightsData).accountId
+    if (queue === 'match_linkedin_profile') options.singletonKey = (data as MatchLinkedInData).connectionId
     await boss.send(queue, data, options)
   }
 }
@@ -285,6 +289,8 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   // I — coletas
   await boss.work('job_item_cleanup', each(async () => void (await cleanupJobItems(deps))))
   await boss.work('carousel_photo_cleanup', each(async () => void (await cleanupCarouselPhotos(deps))))
+  // LinkedIn só com o botão
+  await boss.work<MatchLinkedInData>('match_linkedin_profile', each((j) => matchLinkedInProfile(deps, j.data)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
