@@ -13,14 +13,15 @@ const LINKS = [
 /** Nav (.pen: H72, p 0/128, borda de baixo): logo, âncoras e Entrar + Começar grátis (ou Abrir o app). */
 export function LandingNav({ signedIn }: { signedIn: boolean }) {
   return (
-    <header className="flex h-[72px] items-center justify-between border-b border-border-strong px-4 pt-safe md:px-8 lg:px-32">
+    <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between border-b border-border-strong bg-bg/70 px-4 pt-safe backdrop-blur-xl backdrop-saturate-150 md:px-8 lg:px-32">
       <Link href="/" aria-label="autor.ai" className="rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
         <Logo />
       </Link>
       <nav aria-label="Seções" className="hidden items-center gap-8 md:flex">
         {LINKS.map((l) => (
-          <a key={l.label} href={l.href} className="text-[14px] text-text-secondary transition-colors hover:text-text-primary">
+          <a key={l.label} href={l.href} className="group relative text-[14px] text-text-secondary transition-colors hover:text-text-primary">
             {l.label}
+            <span aria-hidden className="absolute inset-x-0 -bottom-1 h-px origin-left scale-x-0 bg-brand transition-transform duration-300 ease-(--ease-out-expo) group-hover:scale-x-100" />
           </a>
         ))}
       </nav>

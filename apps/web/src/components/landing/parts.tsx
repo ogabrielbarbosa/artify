@@ -21,14 +21,14 @@ export function PillLink({
     <Link
       href={href}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-2 rounded-full px-[18px] text-[14px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'group/pill press inline-flex shrink-0 items-center justify-center gap-2 rounded-full px-[18px] text-[14px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         size === 'lg' ? 'h-11' : 'h-9 coarse:h-10',
-        variant === 'primary' && 'bg-primary text-primary-foreground hover:bg-primary/90',
+        variant === 'primary' && 'landing-sweep bg-primary text-primary-foreground hover:shadow-[0_0_32px_-4px_#e4ff5766]',
         variant === 'outline' && 'border border-border-strong text-text-primary hover:bg-white/5',
         variant === 'ghost' && 'h-10 text-text-primary hover:bg-white/5',
       )}
     >
-      {Icon && <Icon aria-hidden className="size-4" />}
+      {Icon && <Icon aria-hidden className="size-4 transition-transform duration-300 group-hover/pill:scale-110" />}
       {children}
     </Link>
   )
@@ -39,10 +39,10 @@ export function ArrowLink({ href, icon: Icon, children }: { href: string; icon: 
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-1.5 rounded-xs text-[13px] font-medium text-text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="group/arrow inline-flex items-center gap-1.5 rounded-xs text-[13px] font-medium text-text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
     >
       {children}
-      <Icon aria-hidden className="size-3.5" />
+      <Icon aria-hidden className="size-3.5 transition-transform duration-300 group-hover/arrow:translate-x-0.5 group-hover/arrow:-translate-y-px" />
     </Link>
   )
 }

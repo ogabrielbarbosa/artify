@@ -4,9 +4,11 @@ import { Hero } from '@/components/landing/Hero'
 import { HowItWorks } from '@/components/landing/HowItWorks'
 import { LandingFooter } from '@/components/landing/LandingFooter'
 import { LandingNav } from '@/components/landing/LandingNav'
+import { ScrollReveal } from '@/components/landing/motion'
 import { Divider } from '@/components/landing/parts'
 import { Results } from '@/components/landing/Results'
 import { getSupabaseServer } from '@/lib/supabase-server'
+import '@/components/landing/landing.css'
 
 export const metadata: Metadata = {
   title: 'autor.ai — descubra o que viraliza no seu nicho',
@@ -22,9 +24,11 @@ export default async function LandingPage() {
 
   return (
     <div className="relative mx-auto w-full max-w-[1440px] overflow-x-clip">
-      {/* Guias de coluna do .pen (x 80 e 1360), só no desktop. */}
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-20 hidden w-px bg-border-strong lg:block" />
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-20 hidden w-px bg-border-strong lg:block" />
+      <ScrollReveal />
+      <div aria-hidden className="landing-progress fixed inset-x-0 top-0 z-50 h-0.5 bg-brand" />
+      {/* Guias de coluna do .pen (x 80 e 1360), só no desktop; acima dos cartões e do nav fixo, de ponta a ponta. */}
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-20 z-[45] hidden w-px bg-border-strong lg:block" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-20 z-[45] hidden w-px bg-border-strong lg:block" />
       <LandingNav signedIn={signedIn} />
       <main>
         <Hero signedIn={signedIn} />

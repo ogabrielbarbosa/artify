@@ -1,7 +1,6 @@
 'use client'
 
-import type { LucideIcon } from 'lucide-react'
-import { ArrowRight, Bot, Check, Copy, Link2, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Check, Copy, Link2, X } from 'lucide-react'
 import Link from 'next/link'
 import { Dialog } from 'radix-ui'
 import type { ReactNode } from 'react'
@@ -10,57 +9,99 @@ import { Button, modalDescriptionClass, modalFooterClass, modalPanelClass, overl
 import { cn } from '@/lib/cn'
 import { mcpUrl, useCopy } from './McpUrl'
 
-/** Um assistente no desenho do topo: caixa com ícone e o nome embaixo (decorativo). */
-function AssistantNode({ icon: Icon, label, delay }: { icon: LucideIcon; label: string; delay: string }) {
-  return (
-    <div className="flex animate-rise flex-col items-center gap-2" style={{ animationDelay: delay }}>
-      <span className="grid size-12 place-items-center rounded-md border border-border-strong bg-surface shadow-raised">
-        <Icon className="size-5 text-text-primary" />
-      </span>
-      <span className="text-caption font-medium text-text-secondary">{label}</span>
-    </div>
-  )
+/**
+ * IAs que aceitam conector MCP; o ícone é o oficial de cada uma (em `public/ai/`). `x`/`y` é onde fica no
+ * desenho do topo (coordenadas do `HERO`), espalhadas em volta do autor.ai.
+ */
+const ASSISTANTS = [
+  { id: 'chatgpt', label: 'ChatGPT', x: 78, y: 42 },
+  { id: 'claude', label: 'Claude', x: 138, y: 164 },
+  { id: 'gemini', label: 'Gemini', x: 36, y: 128 },
+  { id: 'copilot', label: 'Copilot', x: 352, y: 30 },
+  { id: 'perplexity', label: 'Perplexity', x: 408, y: 106 },
+  { id: 'mistral', label: 'Le Chat', x: 306, y: 166 },
+] as const
+
+/** Lista legível dos nomes ("ChatGPT, Claude, … e Le Chat"). */
+export const ASSISTANT_NAMES = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(ASSISTANTS.map((a) => a.label))
+
+/** Tela do desenho do topo (o SVG e as posições usam estas unidades; tudo escala junto). */
+const HERO = { w: 444, h: 196, cx: 222, cy: 98 }
+
+/** Fio do autor.ai até a IA: sai na horizontal do centro e chega na horizontal na IA (curva em S). */
+function wirePath(x: number, y: number) {
+  const dir = x < HERO.cx ? -1 : 1
+  const bend = Math.abs(x - HERO.cx) * 0.55
+  return `M ${HERO.cx} ${HERO.cy} C ${HERO.cx + dir * bend} ${HERO.cy}, ${x - dir * bend} ${y}, ${x} ${y}`
 }
 
-/**
- * Fio entre o autor.ai e um assistente: a linha e um ponto de luz que corre por ela (3 vezes, depois
- * para). `toLeft` faz o ponto sair do autor.ai para a esquerda.
- */
-function Wire({ toLeft = false }: { toLeft?: boolean }) {
+/** Um assistente no desenho: o ícone oficial num quadrado claro, como o ícone do app. */
+function AssistantNode({ id, label, x, y, delay }: { id: string; label: string; x: number; y: number; delay: string }) {
   return (
-    <span className="relative mb-6 h-px w-10 sm:w-16">
-      <span
-        className={cn(
-          'absolute inset-0 from-border-strong to-brand-border-strong',
-          toLeft ? 'bg-linear-to-r' : 'bg-linear-to-l',
-        )}
-      />
-      <span
-        className={cn(
-          'absolute -top-0.5 size-1.25 animate-flow rounded-full bg-brand shadow-[0_0_10px_2px_color-mix(in_srgb,var(--color-brand)_70%,transparent)] [animation-delay:500ms]',
-          toLeft ? 'right-0 [--flow-distance:-40px] sm:[--flow-distance:-64px]' : 'left-0 [--flow-distance:40px] sm:[--flow-distance:64px]',
-        )}
-      />
+    <span
+      title={label}
+      className="absolute grid size-10 -translate-1/2 animate-pop-in place-items-center rounded-sm bg-white shadow-raised ring-1 ring-black/5"
+      style={{ left: `${(x / HERO.w) * 100}%`, top: `${(y / HERO.h) * 100}%`, animationDelay: delay }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático pequeno, sem otimização */}
+      <img src={`/ai/${id}.svg`} alt="" className="size-5.5" />
     </span>
   )
 }
 
-/** Topo do diálogo: grade sumindo nas bordas, brilho da marca e o autor.ai ligado aos dois assistentes. */
+/**
+ * Os fios: cada um se desenha do centro até a IA e depois um ponto de luz corre por ele (3 vezes, em
+ * momentos diferentes, e para). Sem os pontos com movimento reduzido.
+ */
+function Wires() {
+  return (
+    <svg viewBox={`0 0 ${HERO.w} ${HERO.h}`} className="absolute inset-0 size-full overflow-visible" fill="none">
+      <defs>
+        <radialGradient id="assistant-wire" cx={HERO.cx} cy={HERO.cy} r={HERO.w / 2} gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="var(--color-brand)" stopOpacity="0.9" />
+          <stop offset="1" stopColor="var(--color-border-strong)" />
+        </radialGradient>
+      </defs>
+      {ASSISTANTS.map((a, i) => (
+        <path
+          key={a.id}
+          d={wirePath(a.x, a.y)}
+          pathLength={1}
+          stroke="url(#assistant-wire)"
+          strokeWidth={1}
+          strokeDasharray={1}
+          className="animate-draw"
+          style={{ animationDelay: `${80 + i * 60}ms` }}
+        />
+      ))}
+      <g className="motion-reduce:hidden">
+        {ASSISTANTS.map((a, i) => (
+          <circle key={a.id} r={2.5} fill="var(--color-brand)" opacity={0} className="drop-shadow-[0_0_4px_var(--color-brand)]">
+            <animateMotion path={wirePath(a.x, a.y)} dur="1.8s" begin={`${0.9 + i * 0.35}s`} repeatCount="3" calcMode="spline" keyTimes="0;1" keySplines="0.16 1 0.3 1" />
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.75;1" dur="1.8s" begin={`${0.9 + i * 0.35}s`} repeatCount="3" />
+          </circle>
+        ))}
+      </g>
+    </svg>
+  )
+}
+
+/** Topo do diálogo: grade sumindo nas bordas, brilho da marca e o autor.ai ligado às IAs espalhadas. */
 function Hero() {
   return (
-    <div aria-hidden className="relative isolate flex h-44 items-center justify-center overflow-hidden border-b border-border bg-bg-deep">
+    <div aria-hidden className="relative isolate flex items-center justify-center overflow-hidden border-b border-border bg-bg-deep px-4 py-3">
       <div className="absolute inset-0 -z-10 animate-glow-in bg-[radial-gradient(55%_75%_at_50%_100%,color-mix(in_srgb,var(--color-brand)_30%,transparent),transparent_70%)]" />
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(var(--color-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] mask-[radial-gradient(70%_70%_at_50%_45%,black,transparent)] opacity-70" />
-      <div className="flex items-center gap-3">
-        <AssistantNode icon={Sparkles} label="Claude" delay="120ms" />
-        <Wire toLeft />
-        <div className="mb-6 animate-dialog-in [animation-delay:60ms]">
-          <span className="grid size-16 place-items-center rounded-md bg-brand shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-brand)_12%,transparent),0_14px_44px_-8px_color-mix(in_srgb,var(--color-brand)_65%,transparent)]">
+      <div className="relative aspect-444/196 w-full max-w-111">
+        <Wires />
+        {ASSISTANTS.map((a, i) => (
+          <AssistantNode key={a.id} id={a.id} label={a.label} x={a.x} y={a.y} delay={`${260 + i * 60}ms`} />
+        ))}
+        <span className="absolute top-1/2 left-1/2 -translate-1/2">
+          <span className="grid size-16 animate-dialog-in place-items-center rounded-md bg-brand shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-brand)_12%,transparent),0_14px_44px_-8px_color-mix(in_srgb,var(--color-brand)_65%,transparent)] [animation-delay:60ms]">
             <LogoGlyph className="h-8 w-7 text-brand-foreground" />
           </span>
-        </div>
-        <Wire />
-        <AssistantNode icon={Bot} label="ChatGPT" delay="180ms" />
+        </span>
       </div>
     </div>
   )
@@ -124,8 +165,8 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
             <div className="flex flex-col gap-1.5">
               <Dialog.Title className="font-display text-h3 font-medium text-text-primary">Conecte sua IA ao autor.ai</Dialog.Title>
               <Dialog.Description className={modalDescriptionClass}>
-                Seu ChatGPT ou Claude passa a ler sua biblioteca, a pesquisa do dia e a pipeline, e escreve ideias,
-                roteiros e carrosséis direto nos seus cards.
+                Sua IA passa a ler sua biblioteca, a pesquisa do dia e a pipeline, e escreve ideias, roteiros e
+                carrosséis direto nos seus cards. Funciona com {ASSISTANT_NAMES}, ou qualquer IA que aceite conector MCP.
               </Dialog.Description>
             </div>
             <ol className="stagger flex flex-col gap-4">
@@ -135,6 +176,7 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
               <Step n={2} title="Adicione como conector">
                 <p className="text-sm text-text-secondary">
                   No Claude, em Configurações → Conectores. No ChatGPT, em Apps e conectores (com o Developer Mode ligado).
+                  Nas outras, procure por conector ou servidor MCP personalizado.
                 </p>
               </Step>
               <Step n={3} title="Autorize e peça">

@@ -112,8 +112,8 @@
   --animate-fade-in: overlay-in 200ms var(--ease-out-expo) backwards;
   --animate-check-pop: check-pop 260ms var(--ease-spring) backwards;
   --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-flow: flow 1.8s var(--ease-out-expo) 3 backwards;
   --animate-glow-in: glow-in 900ms var(--ease-out-expo) backwards;
+  --animate-draw: draw 900ms var(--ease-out-expo) backwards;
   --animate-indicator-in: indicator-in 360ms var(--ease-spring) backwards;
 
   @keyframes overlay-in { from { opacity: 0; } }
@@ -137,12 +137,8 @@
     from { background-position: 150% 0; }
     to { background-position: -50% 0; }
   }
-  @keyframes flow {
-    from { opacity: 0; transform: translateX(0); }
-    15% { opacity: 1; }
-    85% { opacity: 1; }
-    to { opacity: 0; transform: translateX(var(--flow-distance, 64px)); }
-  }
+  /* Traço que se desenha: o path com `pathLength={1}` e `stroke-dasharray: 1`. */
+  @keyframes draw { from { stroke-dashoffset: 1; } }
   @keyframes glow-in { from { opacity: 0; transform: scale(0.6); } }
   @keyframes indicator-in { from { opacity: 0; transform: scaleY(0.2); } }
 

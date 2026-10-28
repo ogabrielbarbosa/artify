@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight, Clapperboard, Eye, Flame, Heart, MessageCircle, Play, Sparkles, TrendingUp } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
+import type { CSSProperties } from 'react'
 import { APP_HOME } from '@/lib/safe-next'
 import { cn } from '@/lib/cn'
 import { PillLink } from './parts'
@@ -36,47 +37,61 @@ const POSTS: {
 export function Hero({ signedIn }: { signedIn: boolean }) {
   return (
     <section className="lg:px-20">
-      <div
-        className="flex flex-col items-center gap-6 overflow-hidden bg-[#0b0b0d] px-4 pt-16 md:px-16 lg:h-[800px] lg:pt-[88px]"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 60% 55% at 8% 90%, #e0eaff1f 0%, #e0eaff00 55%), radial-gradient(ellipse 55% 60% at 88% 5%, #e4ff5733 0%, #e4ff5700 55%)',
-        }}
-      >
-        <a
-          href="#comecar"
-          className="flex items-center gap-2 rounded-full bg-white/5 py-1 pr-3 pl-1 outline outline-1 -outline-offset-[0.5px] outline-border"
-        >
-          <span className="flex h-6 items-center rounded-full bg-brand px-2.5 text-[12px] font-medium text-brand-foreground">Novo</span>
-          <span className="text-[13px] text-text-secondary">Conecte o autor.ai ao ChatGPT e ao Claude</span>
-          <ArrowRight aria-hidden className="size-3.5 shrink-0 text-text-secondary" />
-        </a>
-        <h1 className="max-w-[900px] text-center font-display text-[40px] leading-[1.05] font-semibold tracking-[-1.2px] text-text-primary md:text-[56px] lg:text-[68px] lg:leading-[69px] lg:tracking-[-2px]">
-          Descubra o que viraliza no seu nicho antes dos seus rivais.
-        </h1>
-        <p className="max-w-[640px] text-center text-[16px] leading-[1.5] text-text-secondary md:text-[18px] md:leading-[27px]">
-          O autor.ai acompanha os perfis que competem com você, detecta os posts fora da curva e transforma o que funcionou em
-          roteiros prontos para gravar.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          {signedIn ? (
-            <PillLink href={APP_HOME} icon={Sparkles}>
-              Abrir o app
-            </PillLink>
-          ) : (
-            <PillLink href="/cadastro" icon={Sparkles}>
-              Começar grátis
-            </PillLink>
-          )}
-          <PillLink href="#como-funciona" icon={Play} variant="outline">
-            Ver como funciona
-          </PillLink>
+      <div className="relative isolate flex flex-col items-center overflow-hidden bg-[#0b0b0d] px-4 pt-16 md:px-16 lg:h-[800px] lg:pt-[88px]">
+        {/* Brilhos (azul embaixo à esquerda, verde em cima à direita) respirando devagar, e a grade de pontos. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <div className="landing-glow absolute -bottom-1/4 -left-1/4 h-[80%] w-[70%] rounded-full bg-[radial-gradient(closest-side,#e0eaff24,transparent)]" />
+          <div className="landing-glow absolute -top-1/3 -right-1/4 h-[90%] w-[70%] rounded-full bg-[radial-gradient(closest-side,#e4ff5740,transparent)] [animation-delay:-4.5s]" />
+          <div className="landing-dots absolute inset-0" />
         </div>
-        {!signedIn && <p className="text-[12px] text-text-tertiary">7 dias grátis · sem cartão de crédito</p>}
-        <div aria-hidden className="flex w-full justify-center gap-4 pt-10 max-lg:pb-16">
+        <div className="landing-intro flex flex-col items-center gap-6">
+          <a
+            href="#comecar"
+            className="group flex items-center gap-2 rounded-full bg-white/5 py-1 pr-3 pl-1 outline outline-1 -outline-offset-[0.5px] outline-border transition-colors hover:bg-white/10 hover:outline-brand-border"
+          >
+            <span className="relative flex h-6 items-center gap-1.5 rounded-full bg-brand px-2.5 text-[12px] font-medium text-brand-foreground">
+              <span className="relative flex size-1.5">
+                <span className="landing-ping absolute inset-0 rounded-full bg-brand-foreground/60" />
+                <span className="relative size-1.5 rounded-full bg-brand-foreground" />
+              </span>
+              Novo
+            </span>
+            <span className="text-[13px] text-text-secondary">Conecte o autor.ai ao ChatGPT e ao Claude</span>
+            <ArrowRight aria-hidden className="size-3.5 shrink-0 text-text-secondary transition-transform duration-300 group-hover:translate-x-0.5" />
+          </a>
+          <h1 className="max-w-[900px] text-center font-display text-[40px] leading-[1.05] font-semibold tracking-[-1.2px] text-text-primary md:text-[56px] lg:text-[68px] lg:leading-[69px] lg:tracking-[-2px]">
+            Descubra o que <span className="landing-shine">viraliza</span> no seu nicho antes dos seus rivais.
+          </h1>
+          <p className="max-w-[640px] text-center text-[16px] leading-[1.5] text-text-secondary md:text-[18px] md:leading-[27px]">
+            O autor.ai acompanha os perfis que competem com você, detecta os posts fora da curva e transforma o que funcionou em
+            roteiros prontos para gravar.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {signedIn ? (
+              <PillLink href={APP_HOME} icon={Sparkles}>
+                Abrir o app
+              </PillLink>
+            ) : (
+              <PillLink href="/cadastro" icon={Sparkles}>
+                Começar grátis
+              </PillLink>
+            )}
+            <PillLink href="#como-funciona" icon={Play} variant="outline">
+              Ver como funciona
+            </PillLink>
+          </div>
+          {!signedIn && <p className="text-[12px] text-text-tertiary">7 dias grátis · sem cartão de crédito</p>}
+        </div>
+        <div aria-hidden className="flex w-full justify-center gap-4 pt-16 max-lg:pb-16">
           {POSTS.map((post, i) => (
-            <div key={post.handle} className={cn('shrink-0', post.offset, i > 1 && 'max-md:hidden')}>
-              <PostPreview post={post} />
+            <div
+              key={post.handle}
+              className={cn('landing-card-in shrink-0', post.offset, i > 1 && 'max-md:hidden')}
+              style={{ '--i': i, '--tilt': `${(i - 1.5) * 3}deg` } as CSSProperties}
+            >
+              <div className="landing-float" style={{ '--i': i } as CSSProperties}>
+                <PostPreview post={post} />
+              </div>
             </div>
           ))}
         </div>
@@ -88,7 +103,7 @@ export function Hero({ signedIn }: { signedIn: boolean }) {
 function PostPreview({ post }: { post: (typeof POSTS)[number] }) {
   const outlier = OUTLIER[post.outlier]
   return (
-    <div className="w-[240px] overflow-hidden rounded-[12px] bg-surface outline outline-1 -outline-offset-[0.5px] outline-border max-md:w-[160px]">
+    <div className="w-[240px] overflow-hidden rounded-[12px] bg-surface shadow-[0_24px_60px_-20px_#000] outline outline-1 -outline-offset-[0.5px] outline-border max-md:w-[160px]">
       <div className="relative flex h-[280px] flex-col justify-between p-2.5 max-md:h-[200px]">
         <Image src={post.photo} alt="" fill sizes="240px" className="object-cover" />
         <div className="relative flex items-center justify-between gap-1">

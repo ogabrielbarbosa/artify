@@ -1,10 +1,10 @@
 'use client'
 
-import type { LucideIcon } from 'lucide-react'
-import { ArrowRight, Plug, Puzzle, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Plug, Puzzle, X } from 'lucide-react'
 import Link from 'next/link'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { AssistantDialog } from '@/components/connect/AssistantDialog'
+import { LogoGlyph } from '@/components/shell/Logo'
 import { cn } from '@/lib/cn'
 import { usePlatformConnections } from '@/lib/queries/connections'
 import { useAssistantStatus } from '@/lib/queries/oauth'
@@ -14,8 +14,9 @@ type PromoId = 'assistant' | 'networks' | 'extension'
 
 type Promo = {
   id: PromoId
-  icon: LucideIcon
-  tag: string
+  icon: ComponentType<{ className?: string }>
+  /** Selo ao lado do ícone; sem ele, só o ícone. */
+  tag?: string
   title: string
   body: string
   cta: string
@@ -26,10 +27,9 @@ type Promo = {
 export const PROMOS: Record<PromoId, Promo> = {
   assistant: {
     id: 'assistant',
-    icon: Sparkles,
-    tag: 'Recomendado',
+    icon: LogoGlyph,
     title: 'Conecte sua IA',
-    body: 'Use o autor.ai dentro do ChatGPT ou do Claude, com os seus dados.',
+    body: 'Use o autor.ai dentro do ChatGPT, do Claude ou da IA que você usa, com os seus dados.',
     cta: 'Conectar',
     action: { kind: 'dialog' },
   },
@@ -195,9 +195,11 @@ export function SpotlightCard({
           <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-linear-to-br from-brand-lime to-brand text-brand-foreground shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--color-brand)_80%,transparent)]">
             <Icon aria-hidden className="size-4" />
           </span>
-          <span className="mt-0.5 inline-flex h-5 items-center rounded-pill border border-brand-border bg-brand-muted px-2 text-micro font-medium text-brand-lime">
-            {promo.tag}
-          </span>
+          {promo.tag && (
+            <span className="mt-0.5 inline-flex h-5 items-center rounded-pill border border-brand-border bg-brand-muted px-2 text-micro font-medium text-brand-lime">
+              {promo.tag}
+            </span>
+          )}
           <button
             type="button"
             aria-label={`Fechar: ${promo.title}`}

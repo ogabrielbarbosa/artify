@@ -1,11 +1,13 @@
 import { ArrowUpRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { CountUp } from './motion'
 import { ArrowLink } from './parts'
 
-const STATS = [
-  { value: '5,2×', desc: 'alcance médio dos posts virais que o radar detecta nos perfis rivais.', link: 'Como medimos', brand: true },
-  { value: '12 mil+', desc: 'posts analisados por semana em nichos de saúde, beleza e serviços.', link: 'Ver nichos' },
-  { value: '3 min', desc: 'do outlier encontrado ao roteiro pronto no seu pipeline.', link: 'Ver um exemplo' },
+/** `count`: o número que o CountUp anima; `value` fica no .pen como referência do texto final. */
+const STATS: { value: string; count: { to: number; decimals?: number; suffix: string }; desc: string; link: string; brand?: boolean }[] = [
+  { value: '5,2×', count: { to: 5.2, decimals: 1, suffix: '×' }, desc: 'alcance médio dos posts virais que o radar detecta nos perfis rivais.', link: 'Como medimos', brand: true },
+  { value: '12 mil+', count: { to: 12, suffix: ' mil+' }, desc: 'posts analisados por semana em nichos de saúde, beleza e serviços.', link: 'Ver nichos' },
+  { value: '3 min', count: { to: 3, suffix: ' min' }, desc: 'do outlier encontrado ao roteiro pronto no seu pipeline.', link: 'Ver um exemplo' },
 ]
 
 const QUOTES = [
@@ -29,7 +31,7 @@ const QUOTES = [
 export function Results() {
   return (
     <section id="resultados" className="flex scroll-mt-4 flex-col items-center gap-10 px-4 py-20 md:px-8 lg:gap-14 lg:px-32 lg:py-28">
-      <div className="flex flex-col items-center gap-4 text-center">
+      <div data-reveal-stagger className="flex flex-col items-center gap-4 text-center">
         <h2 className="font-display text-[34px] leading-[1.1] font-semibold tracking-[-1px] text-text-primary md:text-[48px] md:tracking-[-1.4px]">
           Dados do seu nicho, não do algoritmo.
         </h2>
@@ -37,17 +39,17 @@ export function Results() {
           Criadores e clínicas usam o autor.ai para decidir a pauta da semana em minutos.
         </p>
       </div>
-      <div className="flex w-full flex-col overflow-hidden rounded-[12px] bg-bg-deep outline outline-1 -outline-offset-[0.5px] outline-border md:flex-row">
+      <div data-reveal-stagger className="flex w-full flex-col overflow-hidden rounded-[12px] bg-bg-deep outline outline-1 -outline-offset-[0.5px] outline-border md:flex-row">
         {STATS.map((s, i) => (
           <div
             key={s.value}
             className={cn(
-              'flex flex-1 flex-col gap-3 px-8 py-10',
+              'flex flex-1 flex-col gap-3 px-8 py-10 transition-colors duration-500 hover:bg-white/2',
               i > 0 && 'border-border max-md:border-t md:border-l',
             )}
           >
             <p className={cn('font-display text-[56px] leading-none font-medium tracking-[-2px] md:text-[64px]', s.brand ? 'text-brand' : 'text-text-primary')}>
-              {s.value}
+              <CountUp {...s.count} />
             </p>
             <p className="text-[14px] leading-[21px] text-text-secondary">{s.desc}</p>
             <div className="pt-4">
@@ -58,9 +60,9 @@ export function Results() {
           </div>
         ))}
       </div>
-      <div className="flex w-full flex-col gap-4 md:flex-row">
+      <div data-reveal-stagger className="flex w-full flex-col gap-4 md:flex-row">
         {QUOTES.map((q) => (
-          <figure key={q.name} className="flex flex-1 flex-col gap-6 rounded-[12px] bg-surface p-8 outline outline-1 -outline-offset-[0.5px] outline-border">
+          <figure key={q.name} className="landing-lift flex flex-1 flex-col gap-6 rounded-[12px] bg-surface p-8 outline outline-1 -outline-offset-[0.5px] outline-border">
             <blockquote className="font-display text-[20px] leading-[28px] tracking-[-0.3px] text-text-primary md:text-[22px] md:leading-[30px]">
               {q.quote}
             </blockquote>

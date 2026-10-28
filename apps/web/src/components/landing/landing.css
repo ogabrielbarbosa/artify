@@ -1,0 +1,157 @@
+/*
+ * Movimento da landing. Fica fora do globals.css: só a `/` carrega.
+ *
+ * Aparecer ao rolar: `[data-reveal]` (o próprio elemento) e `[data-reveal-stagger]` (os filhos, em
+ * cascata). Só esconde depois que o `ScrollReveal` marca o <html> com `.reveal-ready`: sem JS, tudo
+ * aparece. O observador põe `data-shown` quando o elemento entra na tela (uma vez só).
+ */
+
+.reveal-ready [data-reveal],
+.reveal-ready [data-reveal-stagger] > * {
+  opacity: 0;
+  transform: translateY(28px);
+  filter: blur(6px);
+  transition:
+    opacity 900ms var(--ease-out-expo),
+    transform 900ms var(--ease-out-expo),
+    filter 900ms var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-ready [data-reveal='scale'] { transform: translateY(20px) scale(0.96); }
+.reveal-ready [data-reveal='left'] { transform: translateX(-32px); }
+.reveal-ready [data-reveal='right'] { transform: translateX(32px); }
+/* Só aparece, sem deslocar: o rodapé descendo esticaria a página além do fim das guias de coluna. */
+.reveal-ready [data-reveal='fade'] { transform: none; }
+
+.reveal-ready [data-reveal][data-shown],
+.reveal-ready [data-reveal-stagger][data-shown] > * {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+[data-reveal-stagger] > :nth-child(2) { --reveal-delay: 90ms; }
+[data-reveal-stagger] > :nth-child(3) { --reveal-delay: 180ms; }
+[data-reveal-stagger] > :nth-child(4) { --reveal-delay: 270ms; }
+[data-reveal-stagger] > :nth-child(5) { --reveal-delay: 360ms; }
+[data-reveal-stagger] > :nth-child(n + 6) { --reveal-delay: 450ms; }
+
+/* Barras do radar: crescem de baixo, uma depois da outra, quando o gráfico entra na tela. */
+.reveal-ready [data-bars] > * {
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 1100ms var(--ease-out-expo);
+  transition-delay: calc(var(--i, 0) * 55ms + 150ms);
+}
+.reveal-ready [data-bars][data-shown] > * { transform: none; }
+
+/* Hero: entra em sequência na primeira pintura (não espera a rolagem). */
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(24px); filter: blur(8px); }
+}
+@keyframes landing-card-in {
+  from { opacity: 0; transform: translateY(80px) rotate(var(--tilt, 0deg)) scale(0.94); }
+}
+@keyframes landing-float {
+  50% { transform: translateY(-10px); }
+}
+@keyframes landing-glow {
+  50% { opacity: 0.55; transform: scale(1.08); }
+}
+@keyframes landing-shine {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes landing-sweep {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(220%) skewX(-20deg); }
+}
+@keyframes landing-ping {
+  75%, 100% { transform: scale(2.4); opacity: 0; }
+}
+
+.landing-intro > * { animation: landing-rise 1000ms var(--ease-out-expo) backwards; }
+.landing-intro > :nth-child(2) { animation-delay: 80ms; }
+.landing-intro > :nth-child(3) { animation-delay: 180ms; }
+.landing-intro > :nth-child(4) { animation-delay: 280ms; }
+.landing-intro > :nth-child(5) { animation-delay: 360ms; }
+
+.landing-card-in {
+  animation: landing-card-in 1300ms var(--ease-out-expo) backwards;
+  animation-delay: calc(450ms + var(--i, 0) * 110ms);
+}
+.landing-float { animation: landing-float 7s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -1.6s); }
+
+.landing-glow { animation: landing-glow 9s ease-in-out infinite; }
+
+/* Destaque do título: verde-limão com um brilho que passa devagar. */
+.landing-shine {
+  background: linear-gradient(110deg, #e4ff57 35%, #f9ffbd 50%, #e4ff57 65%) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: landing-shine 6s linear infinite;
+}
+
+/* Brilho que atravessa o botão principal no hover. */
+.landing-sweep { position: relative; overflow: hidden; isolation: isolate; }
+.landing-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #ffffff99, transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  pointer-events: none;
+}
+.landing-sweep:hover::after { animation: landing-sweep 800ms var(--ease-out-expo); }
+
+.landing-ping { animation: landing-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* Grade de pontos que some nas bordas (fundo do hero). */
+.landing-dots {
+  background-image: radial-gradient(#ffffff1f 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%);
+}
+
+/* Barra de progresso da leitura, presa no topo (só onde há scroll-driven animations). */
+.landing-progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  @keyframes landing-progress { from { transform: scaleX(0); } }
+  .landing-progress {
+    display: block;
+    transform-origin: left;
+    animation: landing-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Cartão que sobe e acende a borda no hover. */
+.landing-lift {
+  transition:
+    transform 400ms var(--ease-out-expo),
+    outline-color 400ms var(--ease-out-expo),
+    box-shadow 400ms var(--ease-out-expo);
+}
+.landing-lift:hover {
+  transform: translateY(-4px);
+  outline-color: var(--color-brand-border-strong);
+  box-shadow: 0 20px 48px -16px #e4ff5726;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-ready [data-reveal],
+  .reveal-ready [data-reveal-stagger] > *,
+  .reveal-ready [data-bars] > * {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  .landing-float,
+  .landing-glow,
+  .landing-shine,
+  .landing-ping,
+  .landing-progress { animation: none; }
+  .landing-lift:hover { transform: none; }
+}
