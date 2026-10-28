@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Workspace } from '../../src/lib/workspace'
 
-const nav = vi.hoisted(() => ({ pathname: '/', search: '', push: vi.fn(), replace: vi.fn() }))
+const nav = vi.hoisted(() => ({ pathname: '/dashboard', search: '', push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
@@ -31,7 +31,7 @@ const base: Workspace = {
 }
 
 beforeEach(() => {
-  nav.pathname = '/'
+  nav.pathname = '/dashboard'
   nav.search = ''
   ws.current = base
 })
@@ -40,7 +40,7 @@ describe('AppSidebar', () => {
   it('os links principais carregam ?rede= e os do rodapé não', () => {
     nav.search = 'rede=linkedin'
     render(<AppSidebar />)
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/?rede=linkedin')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Biblioteca' })).toHaveAttribute('href', '/biblioteca?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/pipeline?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/configuracoes')

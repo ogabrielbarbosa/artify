@@ -117,14 +117,14 @@ describe('apiFetch', () => {
 
   it('renovação que falha não repete e vai para o login', async () => {
     const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, pathname: '/', search: '', assign })
+    vi.stubGlobal('location', { ...window.location, pathname: '/dashboard', search: '', assign })
     auth.refreshSession.mockResolvedValue({ data: { session: null }, error: new Error('expired') })
     fetchMock.mockResolvedValue(json(401, { error: 'unauthorized' }))
 
     await expect(apiFetch('/v1/me')).rejects.toBeInstanceOf(ApiError)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent('/')}`)
+    expect(assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent('/dashboard')}`)
   })
 
   it('401 numa rota de auth não leva next (nada de /login?next=/login)', async () => {

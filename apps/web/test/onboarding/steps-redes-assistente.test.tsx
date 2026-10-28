@@ -147,7 +147,7 @@ describe('Passo 5 — Seu assistente', () => {
     const user = await renderStep(5, 'Seu assistente')
     expect(await screen.findByText('Conectado: primeira chamada recebida às 14:32.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Concluir' }))
-    expect(nav.push).toHaveBeenCalledWith('/')
+    expect(nav.push).toHaveBeenCalledWith('/dashboard')
   })
 
   it('?passo=9 cai no 5', async () => {

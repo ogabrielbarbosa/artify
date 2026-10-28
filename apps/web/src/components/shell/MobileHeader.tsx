@@ -21,7 +21,7 @@ export function MobileHeader() {
   return (
     <header className="z-30 shrink-0 border-b border-border bg-bg-deep md:hidden">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <Link href="/" aria-label="autor.ai — Dashboard" className="rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
+        <Link href="/dashboard" aria-label="autor.ai — Dashboard" className="rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
           <Logo />
         </Link>
         <DropdownMenu>

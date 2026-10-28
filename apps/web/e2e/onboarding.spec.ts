@@ -93,7 +93,7 @@ test('cadastro → onboarding em 5 passos (pulando o Assistente) → dashboard, 
   await page.getByRole('button', { name: 'Pular esta etapa' }).click()
 
   // Dashboard: sem workers a coleta fica na fila, então o banner e o indicador mostram o job ativo.
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/dashboard')
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   const banner = page.getByRole('region', { name: 'Coleta inicial' })
   await expect(banner).toBeVisible()

@@ -24,7 +24,7 @@ async function expectNoHorizontalScroll(page: Page) {
 }
 
 const ROUTES = [
-  { path: '/', title: 'Dashboard' },
+  { path: '/dashboard', title: 'Dashboard' },
   { path: '/biblioteca', title: 'Biblioteca' },
   { path: '/biblioteca?aba=meus', title: 'Biblioteca' },
   { path: '/biblioteca?aba=inspiracao&vista=tabela', title: 'Biblioteca' },
@@ -38,7 +38,7 @@ const ROUTES = [
 ]
 
 test('celular: barra inferior navega e nenhuma página tem rolagem horizontal', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/dashboard')
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
 
   const nav = page.getByRole('navigation', { name: 'Principal' })
@@ -108,13 +108,13 @@ test('celular: editor de carrossel em tela cheia, sem a barra inferior e sem zoo
 })
 
 test('PWA: manifest, cor do tema e ícones', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/dashboard')
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#09090b')
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/)
 
   const manifest = await (await request.get('/manifest.webmanifest')).json()
-  expect(manifest).toMatchObject({ display: 'standalone', start_url: '/' })
+  expect(manifest).toMatchObject({ display: 'standalone', start_url: '/dashboard' })
   for (const icon of manifest.icons as { src: string }[]) {
     const res = await request.get(icon.src)
     expect(res.status()).toBe(200)

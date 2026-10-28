@@ -14,7 +14,7 @@ test('superadmin entra como outra company, vê só os dados dela e sai pelo bann
   await page.getByRole('button', { name: `Entrar como ${f.creator.company}`, exact: true }).click()
 
   // Dentro da company do criador: faixa no topo e o dashboard da conta própria dele.
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/dashboard')
   const banner = page.getByRole('region', { name: 'Modo superadmin' })
   await expect(banner).toContainText(`Você está vendo ${f.creator.company} como admin`)
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()

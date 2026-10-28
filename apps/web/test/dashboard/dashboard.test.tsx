@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ search: '' }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => '/dashboard',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
@@ -68,7 +68,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
-import DashboardPage from '../../src/app/(app)/page'
+import DashboardPage from '../../src/app/(app)/dashboard/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
 import { variation } from '../../src/lib/queries/dashboard'

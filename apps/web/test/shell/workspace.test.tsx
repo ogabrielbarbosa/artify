@@ -135,7 +135,7 @@ describe('WorkspaceProvider', () => {
     expect(fetchMock.mock.calls[enterCall]![1]!.method).toBe('POST')
     expect(companyHeaderOf(enterCall)).toBe('c-cafe')
     expect(document.cookie).toContain('acting_company_id=c-cafe')
-    expect(nav.push).toHaveBeenCalledWith('/')
+    expect(nav.push).toHaveBeenCalledWith('/dashboard')
     expect(await screen.findByText('company: Café Moinho')).toBeInTheDocument()
   })
 })

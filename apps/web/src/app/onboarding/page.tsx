@@ -11,6 +11,7 @@ import { AppProviders } from '@/components/shell/AppShell'
 import { Button } from '@/components/ui'
 import { useAccounts } from '@/lib/queries/connections'
 import { useNetworks } from '@/lib/queries/networks'
+import { APP_HOME } from '@/lib/safe-next'
 import { useWorkspace } from '@/lib/workspace'
 
 /**
@@ -53,7 +54,7 @@ function OnboardingFlow() {
   const setStep = (n: number) => router.replace(`/onboarding?passo=${n}`)
 
   useEffect(() => {
-    if (alreadyOnboarded) router.replace('/')
+    if (alreadyOnboarded) router.replace(APP_HOME)
     // F — o passo 1 cria a conta própria (OAuth ou @) sem sair dele: com `passo` na URL, o /v1/me
     // recarregado não manda a pessoa para a home no meio do onboarding.
     else if (!params.has('passo')) router.replace(`/onboarding?passo=${ONBOARDING_STEP.redes}`)
@@ -61,7 +62,7 @@ function OnboardingFlow() {
 
   if (alreadyOnboarded) return null
 
-  const finish = () => router.push('/')
+  const finish = () => router.push(APP_HOME)
 
   if (step === LAST_STEP) {
     return (

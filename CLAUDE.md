@@ -298,6 +298,10 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
   `127.0.0.1`/`localhost`); sobe a própria api (8787, ou `E2E_API_PORT`; com porta diferente de 8787, a
   `NEXT_PUBLIC_API_URL` do ambiente também tem de apontar para ela) e o web
   (3000), que precisam estar livres, e não lê o `.env` da raiz.
+- **Landing em `/`** (spec `2026-10-28-landing-e-verde-design.md`): `app/page.tsx` + `components/landing/`, igual ao
+  frame "autor.ai · Landing" do `untitled.pen` (conteúdo incluso); pública (o `proxy.ts` libera só o `/` exato).
+  Deslogado: Entrar + Começar grátis; logado: só "Abrir o app". O **dashboard é `/dashboard`** (`APP_HOME` em
+  `lib/safe-next.ts`: destino padrão do login, do onboarding e do PWA `start_url`). Marca verde-limão `#e4ff57`.
 - **Seletor de rede:** global, via `?rede=` (`apps/web/src/lib/platform.ts`);
   sem o parâmetro = todas.
 - **Celular e PWA** (spec `2026-10-25-mobile-e-pwa-design.md`): abaixo de `md` (768 px) o shell é

@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'autor.ai',
     description: 'Organize a criação de conteúdo com os seus posts, os dos perfis que te inspiram e a pesquisa do dia.',
     lang: 'pt-BR',
-    start_url: '/',
+    start_url: '/dashboard',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

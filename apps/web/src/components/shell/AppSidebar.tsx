@@ -27,15 +27,14 @@ import { Logo } from './Logo'
 type NavItem = { href: string; label: string; icon: LucideIcon; scoped?: boolean }
 
 export const MAIN_NAV: NavItem[] = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard, scoped: true },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, scoped: true },
   { href: '/biblioteca', label: 'Biblioteca', icon: LibraryBig, scoped: true },
   { href: '/pipeline', label: 'Pipeline', icon: SquareKanban, scoped: true },
   { href: '/conexoes', label: 'Conexões', icon: Plug, scoped: true },
 ]
 
-/** Item ativo pela rota: `/` só na raiz; os demais incluem as subrotas. */
+/** Item ativo pela rota, subrotas incluídas. */
 export function isActivePath(pathname: string, href: string): boolean {
-  if (href === '/') return pathname === '/'
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
@@ -124,7 +123,7 @@ export function AppSidebar() {
   return (
     <aside className="hidden h-full w-60 shrink-0 flex-col border-r border-border bg-bg-deep md:flex">
       <div className="px-5 pt-5.5 pb-4.5">
-        <Link href="/" aria-label="autor.ai — Dashboard" className="inline-flex rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
+        <Link href="/dashboard" aria-label="autor.ai — Dashboard" className="inline-flex rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
           <Logo />
         </Link>
       </div>

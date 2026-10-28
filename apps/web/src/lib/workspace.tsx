@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { readActingCookie, writeActingCookie } from './acting-cookie'
 import { ApiError, apiFetch, setActingCompany } from './api'
 import type { AccountStatus } from './labels'
+import { APP_HOME } from './safe-next'
 
 export type Workspace = {
   userId: string
@@ -128,7 +129,7 @@ export function useWorkspace(): Workspace {
 /** Superadmin "entra" numa company: `POST /v1/admin/enter` com `x-company-id` (grava o log de acesso). */
 export async function enterCompany(companyId: string): Promise<void> {
   await apiFetch('/v1/admin/enter', { method: 'POST', companyId })
-  switchCompany(companyId, '/')
+  switchCompany(companyId, APP_HOME)
 }
 
 /** Sai da company alheia e volta para o Admin, de onde o superadmin entrou. */
@@ -138,7 +139,7 @@ export function leaveCompany(): void {
 
 /** Depois de apagar o projeto: volta para a company que sobrou (a nova e vazia cai no onboarding). */
 export function leaveDeletedCompany(): void {
-  switchCompany(null, '/')
+  switchCompany(null, APP_HOME)
 }
 
 /**

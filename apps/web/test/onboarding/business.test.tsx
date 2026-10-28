@@ -177,7 +177,7 @@ describe('Onboarding: perfil de negócio', () => {
     await user.click(await screen.findByRole('button', { name: 'Direto' }))
     await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=5'))
-    expect(nav.push).not.toHaveBeenCalledWith('/')
+    expect(nav.push).not.toHaveBeenCalledWith('/dashboard')
     expect(patches()).toHaveLength(0)
   })
 

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const nav = vi.hoisted(() => ({ pathname: '/', search: '', push: vi.fn(), replace: vi.fn() }))
+const nav = vi.hoisted(() => ({ pathname: '/dashboard', search: '', push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
@@ -18,7 +18,7 @@ import { PlatformSelect } from '../../src/components/shell/PlatformSelect'
 const acc = (platform: string, kind = 'own') => ({ id: `${platform}-${kind}`, platform, kind })
 
 beforeEach(() => {
-  nav.pathname = '/'
+  nav.pathname = '/dashboard'
   nav.search = ''
   nav.push.mockReset()
   nav.replace.mockReset()
@@ -57,6 +57,6 @@ describe('PlatformSelect', () => {
     render(<PlatformSelect />)
     expect(screen.getByRole('radio', { name: 'LinkedIn' })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: 'Todas' }))
-    expect(nav.push).toHaveBeenCalledWith('/?periodo=30d')
+    expect(nav.push).toHaveBeenCalledWith('/dashboard?periodo=30d')
   })
 })

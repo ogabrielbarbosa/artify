@@ -9,7 +9,7 @@ describe('manifest', () => {
       name: 'autor.ai',
       short_name: 'autor.ai',
       lang: 'pt-BR',
-      start_url: '/',
+      start_url: '/dashboard',
       scope: '/',
       display: 'standalone',
       theme_color: '#09090b',

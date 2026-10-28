@@ -62,6 +62,20 @@ describe('proxy', () => {
     expect(to.searchParams.get('next')).toBe('/pipeline?card=1')
   })
 
+  it('sem sessão no / (landing) passa; o resto do app segue fechado', async () => {
+    const res = await proxy(req('/'))
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.status).toBe(200)
+    const dash = await proxy(req('/dashboard'))
+    expect(new URL(dash.headers.get('location')!).pathname).toBe('/login')
+  })
+
+  it('com sessão no / também passa (a landing mostra "Abrir o app")', async () => {
+    ssr.signedIn = true
+    const res = await proxy(req('/'))
+    expect(res.headers.get('location')).toBeNull()
+  })
+
   it('sem sessão em /oauth/consentimento passa (a página manda ao login preservando a query)', async () => {
     const res = await proxy(req('/oauth/consentimento?authorization_id=abc'))
     expect(res.headers.get('location')).toBeNull()
@@ -76,14 +90,14 @@ describe('proxy', () => {
     )
   })
 
-  it('com sessão em /cadastro com ?next= de fora (ou de auth) vai para /', async () => {
+  it('com sessão em /cadastro com ?next= de fora (ou de auth) vai para /dashboard', async () => {
     ssr.signedIn = true
     for (const next of ['https://evil.example', '//evil.example', '/login']) {
       const res = await proxy(req(`/cadastro?next=${encodeURIComponent(next)}`))
-      expect(res.headers.get('location')).toBe('http://localhost:3000/')
+      expect(res.headers.get('location')).toBe('http://localhost:3000/dashboard')
     }
     const plain = await proxy(req('/login'))
-    expect(plain.headers.get('location')).toBe('http://localhost:3000/')
+    expect(plain.headers.get('location')).toBe('http://localhost:3000/dashboard')
   })
 
   it('sessão renovada: cookies e cache-control vão na resposta e no redirect', async () => {

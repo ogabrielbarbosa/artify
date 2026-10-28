@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Workspace } from '../../src/lib/workspace'
 
-const nav = vi.hoisted(() => ({ pathname: '/', search: '' }))
+const nav = vi.hoisted(() => ({ pathname: '/dashboard', search: '' }))
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -17,7 +17,7 @@ vi.mock('../../src/lib/workspace', () => ({ useWorkspace: () => ws.current }))
 import { BottomNav, hidesBottomNav } from '../../src/components/shell/BottomNav'
 
 beforeEach(() => {
-  nav.pathname = '/'
+  nav.pathname = '/dashboard'
   nav.search = ''
 })
 

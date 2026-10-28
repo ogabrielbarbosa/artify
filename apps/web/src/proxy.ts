@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from './lib/database.types'
 import { safeNext } from './lib/safe-next'
 
-/** Rotas abertas sem sessão. */
+/** Rotas abertas sem sessão (e o `/` exato: a landing). */
 const PUBLIC_PATHS = [
   '/login',
   '/cadastro',
@@ -14,7 +14,7 @@ const PUBLIC_PATHS = [
   // Vitrine do design system; em produção a página responde 404.
   ...(process.env.NODE_ENV === 'production' ? [] : ['/ui']),
 ]
-/** Com sessão, estas mandam para o `?next=` (ou o Dashboard). */
+/** Com sessão, estas mandam para o `?next=` (ou o `/dashboard`). */
 const GUEST_ONLY_PATHS = ['/login', '/cadastro']
 
 /**
@@ -64,7 +64,7 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
-  if (!signedIn && !matches(pathname, PUBLIC_PATHS)) {
+  if (!signedIn && pathname !== '/' && !matches(pathname, PUBLIC_PATHS)) {
     const to = new URL('/login', request.url)
     // Sessão vencida no retorno do OAuth: o code não vai para o `?next=`; a pessoa recomeça a conexão.
     to.searchParams.set('next', oauthReturn ? '/conexoes' : `${pathname}${search}`)

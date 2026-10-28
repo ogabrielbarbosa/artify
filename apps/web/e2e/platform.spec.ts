@@ -4,7 +4,7 @@ import { storageStateFor } from './env'
 test.use({ storageState: storageStateFor('creator') })
 
 test('seletor de rede: Todas mostra um cartão de audiência por rede; LinkedIn mostra um; a URL leva rede ao navegar', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/dashboard')
   // No Dashboard a rede fica no popover de Filtros, junto da conta.
   await page.getByRole('button', { name: /Filtros do dashboard/ }).click()
   const rede = page.getByRole('radiogroup', { name: 'Rede' })

@@ -14,7 +14,7 @@ function ownLikesLast30Days(): number {
 test.use({ storageState: storageStateFor('creator') })
 
 test('dashboard com seed mostra indicadores, gráficos e o "—" de curtidas ocultas', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/dashboard')
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
 
   // Indicadores: último snapshot de seguidores (12.000 + 9 × 48) e somas do período.

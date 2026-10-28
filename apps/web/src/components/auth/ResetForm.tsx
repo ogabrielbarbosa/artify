@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Alert, Button, Input, Skeleton } from '@/components/ui'
+import { APP_HOME } from '@/lib/safe-next'
 import { getSupabaseBrowser } from '@/lib/supabase-browser'
 import { AuthCard, AuthCardHeader } from './AuthCard'
 import { BackToLogin } from './BackToLogin'
@@ -16,7 +17,7 @@ type Phase = { name: 'checking' } | { name: 'invalid' } | { name: 'form'; email:
 
 /**
  * Redefinir senha: o link do e-mail abre esta rota com a sessão de recuperação (o cliente troca o
- * `code` da URL ao iniciar); `updateUser({ password })` e, depois, para `/`.
+ * `code` da URL ao iniciar); `updateUser({ password })` e, depois, para o `/dashboard`.
  */
 export function ResetForm() {
   const router = useRouter()
@@ -45,7 +46,7 @@ export function ResetForm() {
   useEffect(() => {
     if (phase.name !== 'done') return
     if (wait <= 0) {
-      router.replace('/')
+      router.replace(APP_HOME)
       return
     }
     const t = setTimeout(() => setWait((w) => w - 1), 1000)
@@ -108,7 +109,7 @@ export function ResetForm() {
           <span className="font-mono text-text-tertiary">em 0:{String(Math.max(wait, 0)).padStart(2, '0')}</span>
         </div>
         {/* Depois da recuperação a sessão continua aberta: o destino é o app, não o login. */}
-        <Button icon={House} className="h-11 w-full" onClick={() => router.replace('/')}>
+        <Button icon={House} className="h-11 w-full" onClick={() => router.replace(APP_HOME)}>
           Ir para o início
         </Button>
       </AuthCard>

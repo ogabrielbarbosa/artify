@@ -291,7 +291,7 @@ describe('Onboarding', () => {
     expect(screen.getByText('PASSO 2 DE 5')).toBeInTheDocument()
     // Segue sem esperar a coleta e sem sair do onboarding (agora já há conta própria).
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=2')
-    expect(nav.replace).not.toHaveBeenCalledWith('/')
+    expect(nav.replace).not.toHaveBeenCalledWith('/dashboard')
   })
 
   it('passo 2 adiciona e remove rival; Pular vai ao passo 3', async () => {
@@ -328,7 +328,7 @@ describe('Onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Pular esta etapa' }))
     await screen.findByRole('heading', { name: 'Seu negócio' })
     expect(nav.replace).toHaveBeenCalledWith('/onboarding?passo=3')
-    expect(nav.push).not.toHaveBeenCalledWith('/')
+    expect(nav.push).not.toHaveBeenCalledWith('/dashboard')
   })
 
   it('Continuar no passo 2 leva ao passo 3 (Seu negócio)', async () => {
@@ -348,13 +348,13 @@ describe('Onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seu negócio' })
     expect(screen.getByText('PASSO 3 DE 5')).toBeInTheDocument()
-    expect(nav.push).not.toHaveBeenCalledWith('/')
+    expect(nav.push).not.toHaveBeenCalledWith('/dashboard')
   })
 
   it('quem já tem conta própria vai para o Dashboard', async () => {
     ownAccount = { id: 'a-0', handle: 'clinicasorriso', status: 'active' }
     render(<OnboardingPage />)
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/dashboard'))
     expect(screen.queryByRole('heading', { name: 'Conecte suas redes' })).not.toBeInTheDocument()
   })
 
@@ -372,7 +372,7 @@ describe('Onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await screen.findByRole('heading', { name: 'Seus perfis de inspiração' })
     expect(callsTo('POST', '/v1/accounts')).toHaveLength(0)
-    expect(nav.replace).not.toHaveBeenCalledWith('/')
+    expect(nav.replace).not.toHaveBeenCalledWith('/dashboard')
   })
 
   it('passo fora de 1–5 é limitado ao último', async () => {
