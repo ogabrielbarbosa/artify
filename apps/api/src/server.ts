@@ -12,6 +12,7 @@ import {
   createPlatforms,
   createRedditSource,
   createTrendsSource,
+  setUsageListener,
 } from '@repo/integrations'
 import {
   bossEnqueue,
@@ -22,6 +23,7 @@ import {
   createBoss,
   createJobsPort,
   createQueues,
+  createUsageRecorder,
   registerWorkers,
   scheduleCrons,
   type JobDeps,
@@ -93,6 +95,8 @@ const enqueue = bossEnqueue(boss)
 // Com chave e modelo de embedding, o Gemini sobe mesmo sem workers: a busca semântica usa.
 const gemini = geminiOptions(env)
 const ai = gemini ? createGemini(gemini) : undefined
+// Custos: cada run do Apify e chamada do Gemini deste processo vira `usage_event` (o worker diz de quem é).
+setUsageListener(createUsageRecorder(sql))
 
 const jobsPort = createJobsPort({ sql, enqueue })
 

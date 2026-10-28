@@ -38,6 +38,7 @@ import { dailyOfficialInsights } from './handlers/daily.js'
 import { officialInsights, type OfficialInsightsData } from './handlers/official-insights.js'
 import { refreshConnections } from './connections/refresh.js'
 import { matchLinkedInProfile, type MatchLinkedInData } from './connections/match-linkedin.js'
+import { runWithUsageContext } from './usage/context.js'
 import { cleanupCardActivity, cleanupCardMedia } from './handlers/card-media-cleanup.js'
 import { publishCard } from './publishing/publish-card.js'
 import { publishDue } from './publishing/publish-due.js'
@@ -235,9 +236,10 @@ function sourceError(job: JobWithMetadata<unknown>): string {
   return typeof out?.message === 'string' ? out.message : 'unknown'
 }
 
+/** Um por vez, cada um no contexto de custo do próprio job (o que o Gemini e o Apify cobrarem é dele). */
 function each<T>(fn: (job: Job<T>) => Promise<void>) {
   return async (jobs: Job<T>[]) => {
-    for (const job of jobs) await fn(job)
+    for (const job of jobs) await runWithUsageContext(job, () => fn(job))
   }
 }
 

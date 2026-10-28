@@ -983,3 +983,45 @@ export const jobItem = pgTable(
     index('job_item_post_id_idx').on(t.postId),
   ],
 )
+
+// Custos (20261028000100_custos.sql): um evento por chamada paga ao Gemini ou ao Apify. Só os workers
+// gravam; o superadmin lê pelas funções admin_usage_*. Sem FK para job/post/conta (o custo fica).
+export const usageEvent = pgTable(
+  'usage_event',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+    companyId: uuid('company_id').references(() => company.id, { onDelete: 'set null' }),
+    provider: text('provider', { enum: ['gemini', 'apify'] }).notNull(),
+    operation: text('operation', { enum: ['structured', 'search', 'embed', 'actor'] }).notNull(),
+    sku: text('sku').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    cachedTokens: integer('cached_tokens').notNull().default(0),
+    searchQueries: integer('search_queries').notNull().default(0),
+    costUsd: numeric('cost_usd', { precision: 12, scale: 6 }),
+    externalId: text('external_id'),
+    queue: text('queue'),
+    bossJobId: uuid('boss_job_id'),
+    jobId: uuid('job_id'),
+    postId: uuid('post_id'),
+    accountId: uuid('account_id'),
+    contentKind: text('content_kind'),
+  },
+  (t) => [
+    index('usage_event_created_idx').on(t.createdAt),
+    index('usage_event_company_created_idx').on(t.companyId, t.createdAt),
+  ],
+)
+
+export const usagePrice = pgTable(
+  'usage_price',
+  {
+    provider: text('provider', { enum: ['gemini', 'apify'] }).notNull(),
+    sku: text('sku').notNull(),
+    kind: text('kind', { enum: ['input', 'output', 'cached', 'search'] }).notNull(),
+    usdPerUnit: numeric('usd_per_unit', { precision: 18, scale: 12 }).notNull(),
+    validFrom: timestamp('valid_from', tz).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.sku, t.kind, t.validFrom] })],
+)

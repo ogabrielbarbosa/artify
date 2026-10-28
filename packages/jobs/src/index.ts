@@ -1,5 +1,7 @@
 export * from './config.js'
 export { QUEUES } from './queues.js'
+export { createUsageRecorder, type UsageRecorder } from './usage/record.js'
+export { runWithUsageContext } from './usage/context.js'
 export type { AnalyzePostData, Enqueue, JobDeps, JobOrigin, QueueName } from './deps.js'
 export { createJob, failJob, incrementProgress, startJob, type JobKind } from './store/jobs.js'
 export { insertAccountSnapshot, upsertPosts } from './store/posts.js'
