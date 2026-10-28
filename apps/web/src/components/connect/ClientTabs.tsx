@@ -1,8 +1,9 @@
 'use client'
 
-import { Check, Copy } from 'lucide-react'
+import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Alert, Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui'
+import { AssistantLogo } from './AssistantLogo'
 import { useCopy } from './McpUrl'
 
 type Step = { title: string; body: ReactNode; code?: { label: string; text: string } }
@@ -50,67 +51,101 @@ function Steps({ steps }: { steps: Step[] }) {
   )
 }
 
-const ASK = '“Gere 5 ideias de Reels a partir dos meus outliers”'
+const ASK = '“Gere 5 ideias de Reels a partir dos meus outliers no autor.ai”'
+
+/** Link para a página de conectores do cliente (abre em outra aba). */
+function SettingsLink({ href, client }: { href: string; client: string }) {
+  return (
+    <Button asChild variant="outline" size="sm" className="self-start">
+      <a href={href} target="_blank" rel="noreferrer">
+        Abrir os conectores do {client}
+        <ArrowUpRight aria-hidden />
+      </a>
+    </Button>
+  )
+}
 
 const CHATGPT_STEPS: Step[] = [
-  { title: 'Ative o Developer Mode', body: 'Em Configurações → Apps e conectores → Avançado, ligue o Developer Mode.' },
   {
-    title: 'Crie o conector',
-    body: 'Em Apps e conectores, clique em Criar. Nome: autor.ai. Cole a URL do MCP e escolha OAuth.',
+    title: 'Ligue o Developer Mode e crie o conector',
+    body: (
+      <div className="flex flex-col gap-3">
+        <p>
+          Em Configurações → Apps e conectores → Avançado, ligue o Developer Mode. Volte em Apps e conectores, clique em
+          Criar, dê o nome autor.ai, cole a URL do MCP e escolha OAuth.
+        </p>
+        <SettingsLink href="https://chatgpt.com/#settings/Connectors" client="ChatGPT" />
+      </div>
+    ),
   },
-  { title: 'Autorize o acesso', body: 'O ChatGPT abre o autor.ai. Entre com sua conta e clique em Permitir.' },
-  { title: 'Use em qualquer conversa', body: `No chat, toque em + → autor.ai e peça: ${ASK}.` },
+  { title: 'Autorize', body: 'O ChatGPT abre o autor.ai: entre com sua conta e clique em Permitir.' },
+  { title: 'Peça', body: `Numa conversa, toque em + → autor.ai e peça: ${ASK}.` },
 ]
 
 const CLAUDE_STEPS: Step[] = [
   {
     title: 'Adicione o conector',
-    body: 'Em Configurações → Conectores, clique em Adicionar conector personalizado. Nome: autor.ai. Cole a URL do MCP.',
+    body: (
+      <div className="flex flex-col gap-3">
+        <p>Em Configurações → Conectores, clique em Adicionar conector personalizado, dê o nome autor.ai e cole a URL do MCP.</p>
+        <SettingsLink href="https://claude.ai/settings/connectors" client="Claude" />
+      </div>
+    ),
   },
-  { title: 'Autorize o acesso', body: 'Clique em Conectar: o Claude abre o autor.ai. Entre com sua conta e clique em Permitir.' },
-  {
-    title: 'Use em qualquer conversa',
-    body: `No chat, ligue o autor.ai no menu de ferramentas e peça: ${ASK}. Os prompts prontos aparecem no botão +.`,
-  },
+  { title: 'Autorize', body: 'Clique em Conectar: o Claude abre o autor.ai. Entre com sua conta e clique em Permitir.' },
+  { title: 'Peça', body: `Numa conversa, ligue o autor.ai no menu de ferramentas e peça: ${ASK}.` },
 ]
 
-function devSteps(url: string): Step[] {
-  const target = url || '<URL do MCP>'
+function cursorSteps(target: string): Step[] {
   return [
     {
-      title: 'Claude Code',
-      body: 'No terminal, adicione o servidor. Depois, dentro do Claude Code, rode /mcp e entre com sua conta.',
-      code: { label: 'Copiar o comando do Claude Code', text: `claude mcp add --transport http autor-ai ${target}` },
-    },
-    {
-      title: 'Cursor',
-      body: 'Em Cursor Settings → MCP, adicione um servidor (ou edite ~/.cursor/mcp.json). O Cursor abre o autor.ai para você entrar e clicar em Permitir.',
+      title: 'Adicione o servidor',
+      body: 'Em Cursor Settings → MCP, adicione um servidor, ou cole no ~/.cursor/mcp.json:',
       code: {
         label: 'Copiar a configuração do Cursor',
         text: JSON.stringify({ mcpServers: { 'autor-ai': { url: target } } }, null, 2),
       },
     },
-    { title: 'Use em qualquer conversa', body: `Peça ${ASK}. Os prompts prontos aparecem como comandos de barra (/).` },
+    { title: 'Autorize', body: 'O Cursor abre o autor.ai: entre com sua conta e clique em Permitir.' },
+    { title: 'Peça', body: `No chat do Cursor, peça: ${ASK}.` },
   ]
 }
 
-/** Passo a passo por cliente: ChatGPT · Claude · Cursor / Claude Code. */
+function claudeCodeSteps(target: string): Step[] {
+  return [
+    {
+      title: 'Adicione o servidor',
+      body: 'No terminal:',
+      code: { label: 'Copiar o comando do Claude Code', text: `claude mcp add --transport http autor-ai ${target}` },
+    },
+    { title: 'Autorize', body: 'Dentro do Claude Code, rode /mcp, escolha autor-ai e entre com sua conta.' },
+    { title: 'Peça', body: `Peça: ${ASK}.` },
+  ]
+}
+
+const CLIENTS = ['ChatGPT', 'Claude', 'Cursor', 'Claude Code'] as const
+
+/** Como conectar, por cliente: ChatGPT · Claude · Cursor · Claude Code, e a dica para as outras IAs. */
 export function ClientTabs({ url }: { url: string }) {
+  const target = url || '<URL do MCP>'
   return (
-    <section aria-labelledby="passo-a-passo" className="flex min-w-0 flex-col gap-5">
+    <section aria-labelledby="como-conectar" className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h2 id="passo-a-passo" className="font-display text-section font-medium text-text-primary">
-          Passo a passo
+        <h2 id="como-conectar" className="font-display text-section font-medium text-text-primary">
+          Como conectar
         </h2>
         <p className="text-sm text-text-secondary">Escolha onde você usa IA. Leva uns 2 minutos.</p>
       </div>
-      <Tabs defaultValue="chatgpt" className="flex flex-col gap-6">
+      <Tabs defaultValue="ChatGPT" className="flex flex-col gap-6">
         <TabsList aria-label="Assistente">
-          <TabsTrigger value="chatgpt">ChatGPT</TabsTrigger>
-          <TabsTrigger value="claude">Claude</TabsTrigger>
-          <TabsTrigger value="dev">Cursor / Claude Code</TabsTrigger>
+          {CLIENTS.map((c) => (
+            <TabsTrigger key={c} value={c} className="flex items-center gap-2">
+              <AssistantLogo name={c} size="sm" decorative />
+              {c}
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <TabsContent value="chatgpt" className="flex flex-col gap-6">
+        <TabsContent value="ChatGPT" className="flex flex-col gap-6">
           <Alert
             tone="warning"
             title="No ChatGPT, exige Developer Mode"
@@ -118,13 +153,20 @@ export function ClientTabs({ url }: { url: string }) {
           />
           <Steps steps={CHATGPT_STEPS} />
         </TabsContent>
-        <TabsContent value="claude">
+        <TabsContent value="Claude">
           <Steps steps={CLAUDE_STEPS} />
         </TabsContent>
-        <TabsContent value="dev">
-          <Steps steps={devSteps(url)} />
+        <TabsContent value="Cursor">
+          <Steps steps={cursorSteps(target)} />
+        </TabsContent>
+        <TabsContent value="Claude Code">
+          <Steps steps={claudeCodeSteps(target)} />
         </TabsContent>
       </Tabs>
+      <p className="border-t border-border pt-4 text-sm text-text-secondary">
+        Outra IA? Procure por <span className="text-text-primary">conector MCP personalizado</span> (ou servidor MCP
+        remoto), cole a URL do MCP e entre com sua conta quando ela pedir.
+      </p>
     </section>
   )
 }

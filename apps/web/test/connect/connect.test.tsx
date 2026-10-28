@@ -83,6 +83,7 @@ vi.mock('../../src/lib/workspace', () => ({
 }))
 
 import ConectarPage from '../../src/app/(app)/conexoes/assistente/page'
+import { PROMPT_ASKS } from '../../src/components/connect/asks'
 import { ToastProvider } from '../../src/components/ui'
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
@@ -113,7 +114,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('Conectar seu assistente', () => {
+describe('Conexões → Assistente', () => {
   it('copia a URL do MCP', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -123,24 +124,34 @@ describe('Conectar seu assistente', () => {
     expect(await screen.findByRole('button', { name: 'Copiar a URL do MCP' })).toHaveTextContent('Copiado')
   })
 
-  it('lista os 10 prompts e copia o texto de um', async () => {
+  it('"O que pedir" mostra os 10 métodos, cada um com uma frase de exemplo para copiar', async () => {
     const user = userEvent.setup()
     renderPage()
-    const list = screen.getByRole('list', { name: 'Prompts prontos' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(10)
-    for (const p of PROMPTS) expect(within(list).getByText(p.name)).toBeInTheDocument()
-    await user.click(within(list).getByRole('button', { name: 'Copiar o prompt escrever_roteiro_reel' }))
-    const text = await navigator.clipboard.readText()
-    expect(text).toBe(PROMPTS.find((p) => p.name === 'escrever_roteiro_reel')!.render())
-    expect(text).toContain('`<card_id>`')
+    const list = screen.getByRole('list', { name: 'O que pedir' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(PROMPTS.length)
+    for (const p of PROMPTS) {
+      expect(within(list).getByText(p.title)).toBeInTheDocument()
+      expect(PROMPT_ASKS[p.name], `frase de exemplo de ${p.name}`).toBeTruthy()
+    }
+    // Não promete menu de prompts (o ChatGPT não tem) nem mostra o /nome.
+    expect(screen.queryByText(/aparecem no menu do seu assistente/i)).not.toBeInTheDocument()
+    expect(within(list).queryByText('gerar_ideias')).not.toBeInTheDocument()
+    await user.click(within(list).getByRole('button', { name: 'Copiar o pedido: Escrever carrossel' }))
+    expect(await navigator.clipboard.readText()).toBe(PROMPT_ASKS.escrever_carrossel)
   })
 
-  it('mostra o passo a passo por cliente, com o aviso do Developer Mode no ChatGPT', async () => {
+  it('mostra como conectar em cada cliente, com o aviso do Developer Mode no ChatGPT', async () => {
     const user = userEvent.setup()
     renderPage()
     expect(screen.getByText('No ChatGPT, exige Developer Mode')).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Cursor / Claude Code' }))
+    expect(screen.getByRole('link', { name: /Abrir os conectores do ChatGPT/ })).toHaveAttribute('href', expect.stringContaining('chatgpt.com'))
+    await user.click(screen.getByRole('tab', { name: 'Claude' }))
+    expect(screen.getByRole('link', { name: /Abrir os conectores do Claude/ })).toHaveAttribute('href', 'https://claude.ai/settings/connectors')
+    await user.click(screen.getByRole('tab', { name: 'Claude Code' }))
     expect(screen.getByText(/claude mcp add --transport http autor-ai https:\/\/mcp\.exemplo\.dev\/mcp/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Cursor' }))
+    expect(screen.getByText(/"url": "https:\/\/mcp\.exemplo\.dev\/mcp"/)).toBeInTheDocument()
+    expect(screen.getByText(/Outra IA\?/)).toBeInTheDocument()
   })
 
   it('apps conectados mostra último uso do audit log e Revogar pede confirmação', async () => {
@@ -156,19 +167,20 @@ describe('Conectar seu assistente', () => {
       { profile_id: 'u-2', client_id: 'cl-x', created_at: hoursAgo(1) },
     ]
     renderPage()
-    const table = await screen.findByRole('table', { name: 'Apps conectados' })
-    const gpt = within(table).getByRole('row', { name: /ChatGPT/ })
-    expect(within(gpt).getByText('12 out')).toBeInTheDocument()
-    expect(within(gpt).getByText('há 2 h')).toBeInTheDocument()
-    const other = within(table).getByRole('row', { name: /Meu Agente/ })
-    expect(within(other).getByText('Nunca usado')).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'Apps conectados' })
+    const gpt = within(list).getByRole('listitem', { name: 'ChatGPT' })
+    expect(within(gpt).getByText(/12 out/)).toBeInTheDocument()
+    expect(within(gpt).getByText(/há 2 h/)).toBeInTheDocument()
+    expect(within(gpt).getByRole('img', { name: 'ChatGPT' })).toHaveAttribute('src', '/ai/chatgpt.svg')
+    const other = within(list).getByRole('listitem', { name: 'Meu Agente' })
+    expect(within(other).getByText(/Nunca usado/)).toBeInTheDocument()
     expect(db.filters).toContainEqual(['mcp_audit_log', 'profile_id', 'u-1'])
     // Último uso de todos os apps numa consulta só (sem N+1).
     expect(db.queries.filter((t) => t === 'mcp_audit_log')).toHaveLength(1)
     expect(db.filters).toContainEqual(['mcp_audit_log', 'client_id', ['cl-gpt', 'cl-x']])
     expect(screen.getByText('2 ativos')).toBeInTheDocument()
 
-    await user.click(within(gpt).getByRole('button', { name: 'Revogar' }))
+    await user.click(within(gpt).getByRole('button', { name: 'Revogar o acesso do ChatGPT' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Revogar o acesso do ChatGPT?' })
     expect(db.revoke).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Revogar acesso' }))

@@ -52,7 +52,8 @@ export function McpUrl({ url }: { url: string }) {
             )}
           </div>
           <p className="text-body leading-[1.55] text-text-secondary">
-            Cole no seu assistente para ele ler sua biblioteca, gerar ideias e escrever direto na pipeline.
+            Uma URL só, para qualquer IA que aceite conector MCP: ChatGPT, Claude, Cursor, Claude Code e outras. Ela
+            passa a ler sua biblioteca, gerar ideias e escrever direto na pipeline.
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-2.5 @md:flex-row @md:items-center @3xl:max-w-140 @3xl:flex-1">
