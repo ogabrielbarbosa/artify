@@ -25,6 +25,8 @@ export function company(sql: Sql) {
         requestedCompanyId: c.req.header('x-company-id'),
         action: `${c.req.method} ${c.req.path}`,
         origin: 'web',
+        // A extensão do navegador fala o mesmo `/v1` do web; só o rastro muda.
+        originDetail: c.req.header('x-client') === 'extension' ? 'extension' : null,
         logAccess: !READ_METHODS.has(c.req.method),
       })
       c.set('ctx', ctx)

@@ -268,6 +268,34 @@ describe('apps/api', () => {
     expect(evil.headers.get('access-control-allow-origin')).toBeNull()
   })
 
+  it('extensionOrigins: libera a origem da extensão e o header x-client; outra extensão não', async () => {
+    const ext = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'
+    const custom = createApp({
+      sql,
+      supabase,
+      jobs: createJobsPort({ sql, enqueue: async () => {} }),
+      extensionOrigins: [ext],
+    })
+    const pre = await custom.request('/v1/accounts', {
+      method: 'OPTIONS',
+      headers: {
+        origin: ext,
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization, content-type, x-company-id, x-client',
+      },
+    })
+    expect(pre.headers.get('access-control-allow-origin')).toBe(ext)
+    const allowed = pre.headers.get('access-control-allow-headers')!.toLowerCase().split(/,\s*/)
+    expect(allowed).toContain('x-client')
+    // O web segue liberado (padrão) e outra extensão não.
+    const web = await custom.request('/v1/me', { headers: { ...bearer(a), origin: 'http://localhost:3000' } })
+    expect(web.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
+    const other = await custom.request('/v1/me', {
+      headers: { ...bearer(a), origin: 'chrome-extension://pppppppppppppppppppppppppppppppp' },
+    })
+    expect(other.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
   it('401 sem token para o Origin do web leva o header de CORS (o navegador precisa ler o 401)', async () => {
     const res = await get('/v1/me', { origin: 'http://localhost:3000' })
     expect(res.status).toBe(401)

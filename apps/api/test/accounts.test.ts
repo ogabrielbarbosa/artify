@@ -95,6 +95,24 @@ describe('contas', () => {
     })
   })
 
+  it('x-client: extension grava origin_detail extension; outro valor é ignorado', async () => {
+    const app = appWith()
+    const post = (handle: string, client: string) =>
+      app.request('/v1/accounts', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${a.token}`, 'content-type': 'application/json', 'x-client': client },
+        body: JSON.stringify({ input: handle, kind: 'rival' }),
+      })
+    const ext = await post('@pela_extensao', 'extension')
+    expect(ext.status).toBe(201)
+    const [row] = await adminSql`select origin, origin_detail from public.account where id = ${(await ext.json()).account.id}`
+    expect(row).toEqual({ origin: 'web', origin_detail: 'extension' })
+
+    const other = await post('@outro_cliente', 'qualquer')
+    const [row2] = await adminSql`select origin_detail from public.account where id = ${(await other.json()).account.id}`
+    expect(row2!.origin_detail).toBeNull()
+  })
+
   it('handle inválido → 400 { error: invalid_handle }', async () => {
     const res = await call(a, 'POST', '/v1/accounts', { handle: 'ful ano', kind: 'rival' })
     expect(res.status).toBe(400)

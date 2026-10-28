@@ -34,6 +34,8 @@ export type AppDeps = {
   jobs: JobsPort
   ai?: AiPort
   webOrigins?: string[]
+  /** Origens da extensão do navegador (`EXTENSION_ORIGINS`), liberadas no CORS junto com as do web. */
+  extensionOrigins?: string[]
   /** H — URL pública do app web (`WEB_PUBLIC_URL`): link do editor de carrossel. */
   webUrl?: string
   // D — conexão oficial e publicação
@@ -51,14 +53,15 @@ export type AppEnv = { Variables: { userId: string; ctx: RequestContext } }
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>()
   const allowed = new Set(deps.webOrigins?.length ? deps.webOrigins : [DEFAULT_WEB_ORIGIN])
+  const corsAllowed = new Set([...allowed, ...(deps.extensionOrigins ?? [])])
 
   // Antes da auth: o preflight (OPTIONS) não leva token e é respondido aqui.
   app.use(
     '/v1/*',
     cors({
       // Origem fora da lista: sem header, o navegador barra.
-      origin: (origin) => (allowed.has(origin) ? origin : null),
-      allowHeaders: ['authorization', 'content-type', 'x-company-id'],
+      origin: (origin) => (corsAllowed.has(origin) ? origin : null),
+      allowHeaders: ['authorization', 'content-type', 'x-company-id', 'x-client'],
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   )

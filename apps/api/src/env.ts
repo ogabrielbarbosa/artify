@@ -49,6 +49,16 @@ export const envSchema = z
           .filter(Boolean),
       )
       .pipe(z.array(z.string()).min(1)),
+    /** Origens da extensão do navegador (`chrome-extension://<id>`) liberadas no CORS de `/v1/*`; padrão nenhuma. */
+    EXTENSION_ORIGINS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      ),
     /** H — URL pública do app web (sem barra no fim): monta o link do editor de carrossel. */
     WEB_PUBLIC_URL: z
       .url()

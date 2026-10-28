@@ -89,4 +89,15 @@ describe('env', () => {
     expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).WEB_PUBLIC_URL).toBe('http://localhost:3100')
     expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false', WEB_PUBLIC_URL: 'https://app.exemplo.dev/' }).WEB_PUBLIC_URL).toBe('https://app.exemplo.dev')
   })
+
+  it('EXTENSION_ORIGINS: lista separada por vírgula; ausente é vazia', () => {
+    expect(envSchema.parse({ ...base, ENABLE_WORKERS: 'false' }).EXTENSION_ORIGINS).toEqual([])
+    expect(
+      envSchema.parse({
+        ...base,
+        ENABLE_WORKERS: 'false',
+        EXTENSION_ORIGINS: 'chrome-extension://abc, chrome-extension://def ,',
+      }).EXTENSION_ORIGINS,
+    ).toEqual(['chrome-extension://abc', 'chrome-extension://def'])
+  })
 })

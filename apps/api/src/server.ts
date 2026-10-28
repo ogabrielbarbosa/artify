@@ -139,6 +139,7 @@ const app = createApp({
   jobs: jobsPort,
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
+  extensionOrigins: env.EXTENSION_ORIGINS,
   webUrl: env.WEB_PUBLIC_URL,
   ...(cardMedia ? { media: cardMedia } : {}),
   ...(carouselPhotos ? { photos: carouselPhotos } : {}),
