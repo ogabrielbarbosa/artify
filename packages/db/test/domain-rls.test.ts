@@ -327,7 +327,16 @@ describe('integridade', () => {
   // (só o trigger e os workers, que ignoram a RLS, leem e escrevem).
   // D: `card_media_trash` (lixeira do Storage) só a rotina `card_media_cleanup` lê, pela conexão privilegiada.
   // E: comentário cru e estado da leitura são só dos workers.
-  const semPolicy = ['social_profile', 'card_media_trash', 'data_deletion_request', 'audience_comment', 'comment_media_state']
+  // Custos: os workers gravam e o superadmin lê pelas funções admin_usage_* (security definer).
+  const semPolicy = [
+    'social_profile',
+    'card_media_trash',
+    'data_deletion_request',
+    'audience_comment',
+    'comment_media_state',
+    'usage_event',
+    'usage_price',
+  ]
 
   it('toda tabela de public tem RLS ligada e ao menos uma policy', async () => {
     const rows = await adminSql`
