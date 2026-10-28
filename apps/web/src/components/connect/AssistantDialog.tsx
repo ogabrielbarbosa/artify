@@ -37,7 +37,7 @@ function Wire({ toLeft = false }: { toLeft?: boolean }) {
       />
       <span
         className={cn(
-          'absolute -top-0.5 size-1.25 animate-flow rounded-full bg-brand shadow-[0_0_10px_2px_rgb(234_100_60/0.7)] [animation-delay:500ms]',
+          'absolute -top-0.5 size-1.25 animate-flow rounded-full bg-brand shadow-[0_0_10px_2px_color-mix(in_srgb,var(--color-brand)_70%,transparent)] [animation-delay:500ms]',
           toLeft ? 'right-0 [--flow-distance:-40px] sm:[--flow-distance:-64px]' : 'left-0 [--flow-distance:40px] sm:[--flow-distance:64px]',
         )}
       />
@@ -49,13 +49,13 @@ function Wire({ toLeft = false }: { toLeft?: boolean }) {
 function Hero() {
   return (
     <div aria-hidden className="relative isolate flex h-44 items-center justify-center overflow-hidden border-b border-border bg-bg-deep">
-      <div className="absolute inset-0 -z-10 animate-glow-in bg-[radial-gradient(55%_75%_at_50%_100%,rgb(234_100_60/0.30),transparent_70%)]" />
+      <div className="absolute inset-0 -z-10 animate-glow-in bg-[radial-gradient(55%_75%_at_50%_100%,color-mix(in_srgb,var(--color-brand)_30%,transparent),transparent_70%)]" />
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(var(--color-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] mask-[radial-gradient(70%_70%_at_50%_45%,black,transparent)] opacity-70" />
       <div className="flex items-center gap-3">
         <AssistantNode icon={Sparkles} label="Claude" delay="120ms" />
         <Wire toLeft />
         <div className="mb-6 animate-dialog-in [animation-delay:60ms]">
-          <span className="grid size-16 place-items-center rounded-md bg-brand shadow-[0_0_0_6px_rgb(234_100_60/0.12),0_14px_44px_-8px_rgb(234_100_60/0.65)]">
+          <span className="grid size-16 place-items-center rounded-md bg-brand shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-brand)_12%,transparent),0_14px_44px_-8px_color-mix(in_srgb,var(--color-brand)_65%,transparent)]">
             <LogoGlyph className="h-8 w-7 text-brand-foreground" />
           </span>
         </div>

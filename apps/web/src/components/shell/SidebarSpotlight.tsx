@@ -175,7 +175,7 @@ export function SpotlightCard({
         className={cn(
           'group/banner relative isolate flex flex-col gap-3 overflow-hidden rounded-md border border-brand-border bg-surface p-3.5',
           'transition-[border-color,box-shadow] duration-300 hover:border-brand-border-strong',
-          'hover:shadow-[0_10px_36px_-12px_rgb(234_100_60/0.45)]',
+          'hover:shadow-[0_10px_36px_-12px_color-mix(in_srgb,var(--color-brand)_45%,transparent)]',
         )}
       >
         <div
@@ -192,7 +192,7 @@ export function SpotlightCard({
         />
 
         <div className="flex items-start gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-linear-to-br from-brand to-brand-orange text-brand-foreground shadow-[0_6px_18px_-6px_rgb(234_100_60/0.8)]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-linear-to-br from-brand-lime to-brand text-brand-foreground shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--color-brand)_80%,transparent)]">
             <Icon aria-hidden className="size-4" />
           </span>
           <span className="mt-0.5 inline-flex h-5 items-center rounded-pill border border-brand-border bg-brand-muted px-2 text-micro font-medium text-brand-lime">
