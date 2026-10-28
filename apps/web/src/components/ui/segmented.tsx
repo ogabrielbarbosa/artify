@@ -33,7 +33,7 @@ export function Segmented<T extends string>({ options, value, onValueChange, lab
           key={v}
           value={v}
           className={cn(
-            'inline-flex cursor-pointer items-center gap-1.5 rounded-pill py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+            'inline-flex cursor-pointer items-center gap-1.5 rounded-pill py-1.5 text-sm font-medium whitespace-nowrap press duration-200',
             Icon ? 'px-3' : 'px-3.5',
             'text-text-secondary hover:text-text-primary',
             'data-[state=on]:bg-accent-surface data-[state=on]:text-text-primary',

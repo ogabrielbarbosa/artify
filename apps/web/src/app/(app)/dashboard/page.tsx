@@ -200,7 +200,7 @@ function Dashboard({
           </>
         }
       />
-      <div className="flex flex-col gap-6 px-4 pt-3 pb-10 md:gap-8 md:px-8 md:pt-7">
+      <div className="stagger flex flex-col gap-6 px-4 pt-3 pb-10 md:gap-8 md:px-8 md:pt-7">
         <SetupChecklist />
         {ownStatus === 'not_found' && (
           <Alert

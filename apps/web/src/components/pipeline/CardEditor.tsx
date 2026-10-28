@@ -166,11 +166,12 @@ export function CardEditor({
   return (
     <Dialog.Root open onOpenChange={(open) => !open && requestClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-bg-deep/70" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-bg-deep/70 backdrop-blur-[2px] data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out" />
         <Dialog.Content
           aria-describedby={undefined}
           className={cn(
             'fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-popover shadow-overlay outline-none',
+            'data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out',
             'md:w-190 md:max-w-[calc(100vw-48px)] md:border-l md:border-border-strong',
           )}
         >

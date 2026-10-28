@@ -136,17 +136,22 @@ export function PostCard({
     <article
       aria-label={[handle, LABELS.postFormat[post.format], date].filter(Boolean).join(' · ')}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-md border bg-surface transition-colors',
+        'group relative flex flex-col overflow-hidden rounded-md border bg-surface',
+        // Hover: o card sobe 2 px com sombra e a capa aproxima um pouco (só transform; nada de layout).
+        'transition-[border-color,translate,box-shadow] duration-300 ease-out-expo hover:-translate-y-0.5 hover:shadow-raised',
         // Sempre 1px: o hover e a seleção só trocam a cor (nada de ring, que mexe no tamanho).
         selected ? 'border-brand-lime' : 'border-border hover:border-brand-lime/50',
         className,
       )}
     >
-      <div className="relative h-70 shrink-0">
+      <div className="relative h-70 shrink-0 overflow-hidden">
         {kind === 'text' && !post.thumbnail_url ? (
           <TextCover text={post.caption} className="absolute inset-0 size-full" />
         ) : (
-          <PostThumb src={post.thumbnail_url} className="absolute inset-0 size-full" />
+          <PostThumb
+            src={post.thumbnail_url}
+            className="absolute inset-0 size-full transition-transform duration-500 ease-out-expo group-hover:scale-[1.04]"
+          />
         )}
         <div className="absolute inset-0 flex flex-col justify-between p-2.5">
           <div className="flex items-center justify-between gap-2">

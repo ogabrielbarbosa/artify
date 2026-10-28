@@ -5,10 +5,14 @@ import { Dialog } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-export const overlayClass = 'fixed inset-0 z-50 bg-bg-deep/70'
+export const overlayClass = cn(
+  'fixed inset-0 z-50 bg-bg-deep/70 backdrop-blur-[2px]',
+  'data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out',
+)
 export const modalPanelClass = cn(
   'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-110 -translate-x-1/2 -translate-y-1/2 flex-col',
   'overflow-hidden rounded-lg border border-border bg-popover shadow-overlay outline-none',
+  'data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out',
 )
 export const modalTitleClass = 'font-display text-h3 font-medium text-text-primary'
 export const modalDescriptionClass = 'text-body leading-normal text-text-secondary'
@@ -43,7 +47,7 @@ export function Modal({ open, onOpenChange, trigger, title, description, childre
             </div>
             <Dialog.Close
               aria-label="Fechar"
-              className="-m-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring coarse:size-10"
+              className="-m-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none transition-[color,rotate] duration-200 hover:rotate-90 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring coarse:size-10"
             >
               <X aria-hidden className="size-4" />
             </Dialog.Close>

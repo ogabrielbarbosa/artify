@@ -22,6 +22,7 @@ import { usePlatformFilter, withPlatform } from '@/lib/platform'
 import { useWorkspace, type Workspace } from '@/lib/workspace'
 import { useInstallApp } from './InstallApp'
 import { Logo } from './Logo'
+import { SidebarSpotlight } from './SidebarSpotlight'
 
 /** `scoped`: o link carrega o filtro global de rede (`?rede=`). */
 type NavItem = { href: string; label: string; icon: LucideIcon; scoped?: boolean }
@@ -49,12 +50,22 @@ export function SidebarLink({ item, pathname, onNavigate }: { item: NavItem; pat
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-body transition-colors',
+        'group/link press relative flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-body',
         'outline-none focus-visible:outline-2 focus-visible:outline-ring',
         active ? 'bg-muted font-medium text-text-primary' : 'text-text-secondary hover:bg-muted/60 hover:text-text-primary',
       )}
     >
-      <Icon aria-hidden className="size-4 shrink-0" />
+      {/* Marca do item ativo na borda da barra: entra crescendo quando a rota muda. */}
+      {active && (
+        <span aria-hidden className="absolute inset-y-2 -left-2.5 w-0.75 animate-indicator-in rounded-r-full bg-brand" />
+      )}
+      <Icon
+        aria-hidden
+        className={cn(
+          'size-4 shrink-0 transition-[color,scale] duration-200 ease-spring group-hover/link:scale-110',
+          active && 'text-brand',
+        )}
+      />
       <span className="flex-1 truncate">{item.label}</span>
     </Link>
   )
@@ -132,6 +143,7 @@ export function AppSidebar() {
           <SidebarLink key={item.href} item={item} pathname={pathname} />
         ))}
       </nav>
+      <SidebarSpotlight />
       <nav aria-label="Conta" className="flex flex-col gap-0.5 px-2.5 py-2">
         <FooterNav ws={ws} pathname={pathname} />
       </nav>

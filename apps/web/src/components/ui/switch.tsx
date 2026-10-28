@@ -14,7 +14,7 @@ export function Switch({ id, label, className, ...props }: SwitchProps) {
     <SwitchPrimitive.Root
       id={switchId}
       className={cn(
-        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-[10px] border transition-colors',
+        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-[10px] border transition-colors duration-200',
         'data-[state=checked]:border-primary data-[state=checked]:bg-primary',
         'data-[state=unchecked]:border-border-strong data-[state=unchecked]:bg-accent-surface',
         'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -25,7 +25,7 @@ export function Switch({ id, label, className, ...props }: SwitchProps) {
     >
       <SwitchPrimitive.Thumb
         className={cn(
-          'block size-4 rounded-full transition-transform',
+          'block size-4 rounded-full shadow-sm transition-[translate,background-color] duration-300 ease-spring',
           'data-[state=checked]:translate-x-[17px] data-[state=checked]:bg-primary-foreground',
           'data-[state=unchecked]:translate-x-px data-[state=unchecked]:bg-text-secondary',
         )}

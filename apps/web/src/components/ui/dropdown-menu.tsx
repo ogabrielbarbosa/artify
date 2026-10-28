@@ -10,7 +10,11 @@ export const DropdownMenu = Menu.Root
 export const DropdownMenuTrigger = Menu.Trigger
 export const DropdownMenuRadioGroup = Menu.RadioGroup
 
-export const popoverPanelClass = 'z-50 rounded-md border border-border bg-popover shadow-raised outline-none'
+/** Painel flutuante; abre crescendo a partir do gatilho (o Radix diz a origem em `--radix-*-transform-origin`). */
+export const popoverPanelClass = cn(
+  'z-50 rounded-md border border-border bg-popover shadow-raised outline-none',
+  'data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
+)
 
 export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', ...props }: ComponentProps<typeof Menu.Content>) {
   return (
@@ -18,7 +22,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', 
       <Menu.Content
         sideOffset={sideOffset}
         align={align}
-        className={cn(popoverPanelClass, 'flex w-60 flex-col gap-0.5 p-1.5', className)}
+        className={cn(popoverPanelClass, 'flex w-60 origin-(--radix-dropdown-menu-content-transform-origin) flex-col gap-0.5 p-1.5', className)}
         {...props}
       />
     </Menu.Portal>
@@ -26,9 +30,9 @@ export function DropdownMenuContent({ className, sideOffset = 6, align = 'end', 
 }
 
 const itemClass = cn(
-  'flex h-8.5 coarse:h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-body text-text-primary outline-none select-none',
+  'flex h-8.5 coarse:h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-body text-text-primary outline-none select-none transition-colors duration-100',
   'data-[highlighted]:bg-accent-surface data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-  '[&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-text-secondary',
+  '[&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-text-secondary [&>svg]:transition-colors data-[highlighted]:[&>svg]:text-text-primary',
 )
 
 export type DropdownMenuItemProps = ComponentProps<typeof Menu.Item> & {

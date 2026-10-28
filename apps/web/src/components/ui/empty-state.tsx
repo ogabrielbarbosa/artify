@@ -17,7 +17,7 @@ export function EmptyState({ title, description, action, icon: Icon = Inbox, cla
   return (
     <div
       className={cn(
-        'flex w-full flex-col items-center gap-4 rounded-lg border border-border-strong px-8 py-12 text-center',
+        'stagger flex w-full flex-col items-center gap-4 rounded-lg border border-border-strong px-8 py-12 text-center',
         'bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--color-brand)_8%,transparent),transparent_70%)]',
         className,
       )}

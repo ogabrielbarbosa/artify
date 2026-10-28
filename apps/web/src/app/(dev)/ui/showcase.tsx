@@ -1,5 +1,8 @@
 'use client'
 
+import { AssistantDialog } from '@/components/connect/AssistantDialog'
+import { PROMOS, SpotlightCard } from '@/components/shell/SidebarSpotlight'
+
 import {
   ArrowDownUp,
   Calendar,
@@ -118,6 +121,7 @@ export function Showcase() {
   const [active, setActive] = useState(true)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [sort, setSort] = useState('recent')
+  const [assistantOpen, setAssistantOpen] = useState(false)
 
   return (
     <ToastProvider>
@@ -458,6 +462,17 @@ export function Showcase() {
               </>
             }
           />
+        </Section>
+
+        <Section title="Convites">
+          <Group label="Barra lateral (240) · acima de Configurações">
+            {Object.values(PROMOS).map((promo, i) => (
+              <div key={promo.id} className="w-60 border-r border-border bg-bg-deep py-3">
+                <SpotlightCard promo={promo} remaining={2 - i} onAction={() => setAssistantOpen(true)} onDismiss={() => {}} />
+              </div>
+            ))}
+          </Group>
+          <AssistantDialog open={assistantOpen} onOpenChange={setAssistantOpen} />
         </Section>
       </main>
     </ToastProvider>
