@@ -9,3 +9,5 @@ supabase/.temp
 
 # Sessões salvas pelo global-setup do E2E
 apps/web/e2e/.auth
+
+.DS_Store
