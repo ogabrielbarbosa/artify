@@ -21,6 +21,7 @@ import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from '.
 import { audienceRoutes } from './routes/audience.js'
 import { carouselRoutes } from './routes/carousel.js'
 import { carouselEditorRoutes } from './routes/carousel-editor.js'
+import { extensionRoutes } from './routes/extension.js'
 import { jobRoutes } from './routes/jobs.js'
 
 /**
@@ -34,6 +35,8 @@ export type AppDeps = {
   jobs: JobsPort
   ai?: AiPort
   webOrigins?: string[]
+  /** Magic link de uso único do usuário (service role); sem ele `POST /v1/extension/link` responde `503 not_configured`. */
+  magicLink?: MagicLinkPort
   /** Origens da extensão do navegador (`EXTENSION_ORIGINS`), liberadas no CORS junto com as do web. */
   extensionOrigins?: string[]
   /** H — URL pública do app web (`WEB_PUBLIC_URL`): link do editor de carrossel. */
@@ -46,6 +49,9 @@ export type AppDeps = {
   /** Storage das fotos do carrossel (bucket `carousel-photos`); sem ele as rotas de foto respondem `503 not_configured`. */
   photos?: CardMediaPort
 }
+
+/** Gera o magic link do e-mail sem enviá-lo e devolve só o hash do token (`verifyOtp({ token_hash, type: 'magiclink' })`). */
+export type MagicLinkPort = (email: string) => Promise<{ tokenHash: string }>
 
 export const DEFAULT_WEB_ORIGIN = 'http://localhost:3000'
 export type AppEnv = { Variables: { userId: string; ctx: RequestContext } }
@@ -107,6 +113,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/v1', carouselRoutes(actions))
   // I — coletas
   app.route('/v1', jobRoutes(actions))
+  // Extensão do navegador
+  app.route('/v1', extensionRoutes(deps.sql, deps.magicLink))
 
   app.onError((err, c) => {
     const mapped = actionErrorResponse(c, err)

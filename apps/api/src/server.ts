@@ -29,7 +29,7 @@ import {
   type JobDeps,
 } from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
-import { createApp } from './app.js'
+import { createApp, type MagicLinkPort } from './app.js'
 import { connectionsConfigured, envSchema, geminiOptions } from './env.js'
 
 const env = envSchema.parse(process.env)
@@ -133,6 +133,20 @@ if (env.ENABLE_WORKERS) {
   await scheduleCrons(boss, deps)
 }
 
+// Extensão do navegador: magic link de uso único do próprio usuário (nenhum e-mail é enviado).
+const magicLink: MagicLinkPort | undefined = env.SUPABASE_SERVICE_ROLE_KEY
+  ? (() => {
+      const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY!, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+      return async (email: string) => {
+        const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
+        if (error) throw error
+        return { tokenHash: data.properties.hashed_token }
+      }
+    })()
+  : undefined
+
 const app = createApp({
   sql,
   supabase,
@@ -140,6 +154,7 @@ const app = createApp({
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
   extensionOrigins: env.EXTENSION_ORIGINS,
+  ...(magicLink ? { magicLink } : {}),
   webUrl: env.WEB_PUBLIC_URL,
   ...(cardMedia ? { media: cardMedia } : {}),
   ...(carouselPhotos ? { photos: carouselPhotos } : {}),
