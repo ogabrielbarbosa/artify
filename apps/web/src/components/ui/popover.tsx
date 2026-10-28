@@ -16,7 +16,7 @@ export function PopoverContent({ className, sideOffset = 6, align = 'start', ...
       <PopoverPrimitive.Content
         sideOffset={sideOffset}
         align={align}
-        className={cn(popoverPanelClass, 'p-3', className)}
+        className={cn(popoverPanelClass, 'origin-(--radix-popover-content-transform-origin) p-3', className)}
         {...props}
       />
     </PopoverPrimitive.Portal>

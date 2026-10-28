@@ -19,8 +19,11 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        'shrink-0 cursor-pointer border-b-2 border-transparent px-0.5 py-2.5 text-body text-text-secondary transition-colors',
-        'hover:text-text-primary data-[state=active]:border-text-primary data-[state=active]:font-medium data-[state=active]:text-text-primary',
+        'relative shrink-0 cursor-pointer px-0.5 py-2.5 text-body text-text-secondary transition-colors duration-200',
+        'hover:text-text-primary data-[state=active]:font-medium data-[state=active]:text-text-primary',
+        // Sublinhado da aba ativa: cresce do centro (scale-x) em vez de aparecer de uma vez.
+        'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-center after:scale-x-0 after:rounded-full after:bg-text-primary',
+        'after:transition-transform after:duration-300 after:ease-out-expo data-[state=active]:after:scale-x-100',
         'rounded-t-xs outline-none focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
@@ -30,5 +33,5 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
 }
 
 export function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content className={cn('outline-none', className)} {...props} />
+  return <TabsPrimitive.Content className={cn('outline-none data-[state=active]:animate-page-in', className)} {...props} />
 }

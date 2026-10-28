@@ -13,12 +13,12 @@ export const focusRing =
 
 const base = cn(
   'inline-flex shrink-0 items-center justify-center rounded-pill text-body font-medium whitespace-nowrap',
-  'transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+  'press disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
   focusRing,
 )
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-primary-foreground hover:bg-primary/85',
+  primary: 'bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-[0_0_0_4px_rgb(250_250_250/0.08)]',
   secondary: 'bg-secondary text-text-secondary-fg border border-input-border hover:bg-accent-surface',
   outline: 'border border-border-strong text-text-primary hover:bg-accent-surface',
   ghost: 'text-text-secondary hover:bg-accent-surface hover:text-text-primary',

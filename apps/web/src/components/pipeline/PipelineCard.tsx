@@ -224,7 +224,7 @@ export function PipelineCard({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         cardBoxClass,
-        'cursor-pointer touch-manipulation transition-colors hover:border-border-strong',
+        'cursor-pointer touch-manipulation transition-[border-color,box-shadow,background-color] duration-200 hover:border-border-strong hover:bg-muted/40 hover:shadow-raised',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         isDragging && 'opacity-40',
       )}

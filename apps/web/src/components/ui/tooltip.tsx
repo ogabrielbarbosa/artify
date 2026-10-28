@@ -44,7 +44,8 @@ function TooltipInner({ content, children, side = 'top', className }: TooltipPro
           side={side}
           sideOffset={6}
           className={cn(
-            'z-50 max-w-72 rounded-sm bg-primary px-2.5 py-1.5 text-caption font-medium text-primary-foreground',
+            'z-50 max-w-72 origin-(--radix-tooltip-content-transform-origin) rounded-sm bg-primary px-2.5 py-1.5 text-caption font-medium text-primary-foreground shadow-raised',
+            'data-[state=delayed-open]:animate-pop-in data-[state=instant-open]:animate-fade-in data-[state=closed]:animate-pop-out',
             className,
           )}
         >

@@ -27,6 +27,7 @@ export function Drawer({ open, onOpenChange, title, children, className, onClose
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed inset-y-0 right-0 z-50 flex w-full max-w-120 flex-col border-l border-border bg-popover shadow-overlay outline-none',
+            'data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out',
             className,
           )}
         >
@@ -34,7 +35,7 @@ export function Drawer({ open, onOpenChange, title, children, className, onClose
             <Dialog.Title className={cn(modalTitleClass, 'min-w-0 flex-1 truncate')}>{title}</Dialog.Title>
             <Dialog.Close
               aria-label="Fechar"
-              className="-m-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring coarse:size-10"
+              className="-m-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xs text-text-secondary outline-none transition-[color,rotate] duration-200 hover:rotate-90 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring coarse:size-10"
             >
               <X aria-hidden className="size-4" />
             </Dialog.Close>

@@ -14,6 +14,8 @@ vi.mock('../../src/lib/supabase-browser', () => ({
 
 const ws = vi.hoisted(() => ({ current: null as unknown as Workspace }))
 vi.mock('../../src/lib/workspace', () => ({ useWorkspace: () => ws.current }))
+// O convite da barra lateral tem teste próprio (spotlight.test.tsx); aqui só a navegação.
+vi.mock('../../src/components/shell/SidebarSpotlight', () => ({ SidebarSpotlight: () => null }))
 
 import { AppSidebar } from '../../src/components/shell/AppSidebar'
 

@@ -78,9 +78,14 @@ function ShellFrame({ children }: { children: ReactNode }) {
       <div className="flex min-h-0 flex-1">
         <AppSidebar />
         {/* No celular sobra espaço embaixo para a barra de navegação (56) e a área segura do iPhone. */}
+        {/*
+          A chave é a seção (`/biblioteca`, `/pipeline`…): ao trocar de seção a página entra com um fade curto
+          e a rolagem volta ao topo; as abas de dentro de uma seção (`/conexoes/*`) não remontam.
+        */}
         <main
+          key={pathname.split('/')[1] ?? ''}
           className={cn(
-            'min-w-0 flex-1 overflow-y-auto pb-28',
+            'min-w-0 flex-1 animate-page-in overflow-y-auto pb-28',
             !hidesBottomNav(pathname) && 'max-md:pb-[calc(10.5rem+env(safe-area-inset-bottom))]',
           )}
         >

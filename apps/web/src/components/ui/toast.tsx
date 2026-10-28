@@ -42,9 +42,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <ToastPrimitive.Root
               key={id}
               onOpenChange={(open) => !open && remove(id)}
-              className="flex w-70 items-start gap-3 rounded-md border border-border bg-popover px-3.5 py-3 shadow-overlay"
+              className={cn(
+                'flex w-70 items-start gap-3 rounded-md border border-border bg-popover px-3.5 py-3 shadow-overlay',
+                'data-[state=open]:animate-toast-in data-[state=closed]:animate-toast-out',
+                // Arrastar para a direita fecha; soltar antes do limite volta ao lugar.
+                'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)',
+                'data-[swipe=cancel]:translate-x-0 data-[swipe=cancel]:transition-[translate] data-[swipe=cancel]:duration-200',
+                'data-[swipe=end]:animate-toast-swipe-out',
+              )}
             >
-              <Icon aria-hidden className={cn('mt-px size-4 shrink-0', color)} />
+              <Icon aria-hidden className={cn('mt-px size-4 shrink-0 animate-check-pop [animation-delay:120ms]', color)} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <ToastPrimitive.Title className="text-sm font-medium text-text-primary">{title}</ToastPrimitive.Title>
                 {description && (
