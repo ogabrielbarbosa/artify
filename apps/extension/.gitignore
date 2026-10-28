@@ -1,0 +1,5 @@
+.output
+.wxt
+.env
+.env.*
+!.env.example

@@ -1,0 +1,24 @@
+{
+  "name": "extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "postinstall": "wxt prepare",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@repo/core": "workspace:*",
+    "@supabase/supabase-js": "2.117.3"
+  },
+  "devDependencies": {
+    "jsdom": "30.1.2",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11",
+    "wxt": "0.21.5"
+  }
+}

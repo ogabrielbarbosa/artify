@@ -19,6 +19,10 @@
     "./mcp-prompts": {
       "types": "./dist/mcp/prompts.d.ts",
       "default": "./dist/mcp/prompts.js"
+    },
+    "./normalize": {
+      "types": "./dist/normalize.d.ts",
+      "default": "./dist/normalize.js"
     }
   },
   "files": [
