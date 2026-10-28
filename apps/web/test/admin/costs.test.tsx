@@ -121,6 +121,15 @@ describe('Admin · Custos', () => {
     expect(within(table).queryByText('Sem company (apagada ou fora de job)')).not.toBeInTheDocument()
   })
 
+  it('trocar de company volta o mês para "Desde o início"', async () => {
+    const user = await openCosts()
+    await screen.findByRole('table', { name: 'Custo por tipo de conteúdo' })
+    await user.selectOptions(screen.getByLabelText('Mês'), '2026-09-01')
+    await user.selectOptions(screen.getByLabelText('Company'), 'c-1')
+    expect(screen.getByLabelText('Mês')).toHaveValue('')
+    expect(h.calls).toContainEqual({ fn: 'admin_usage_breakdown', args: { p_company: 'c-1' } })
+  })
+
   it('sem nenhum gasto, explica que o registro começa no deploy', async () => {
     h.months = []
     h.breakdown = []

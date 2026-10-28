@@ -124,7 +124,11 @@ export function CostsView() {
         <Select
           label="Company"
           value={companyId ?? ''}
-          onChange={(e) => setCompanyId(e.target.value || null)}
+          onChange={(e) => {
+            // O mês escolhido pode não existir na outra company: volta para "Desde o início".
+            setCompanyId(e.target.value || null)
+            setMonth(null)
+          }}
           wrapperClassName="md:w-72"
         >
           <option value="">Todas</option>
@@ -205,7 +209,10 @@ export function CostsView() {
                     <button
                       type="button"
                       className="text-left underline-offset-2 hover:underline"
-                      onClick={() => setCompanyId(r.company_id)}
+                      onClick={() => {
+                        setCompanyId(r.company_id)
+                        setMonth(null)
+                      }}
                     >
                       {r.name ?? 'Company apagada'}
                     </button>

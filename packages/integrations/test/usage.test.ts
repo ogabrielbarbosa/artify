@@ -89,14 +89,14 @@ describe('Gemini', () => {
     expect(events).toHaveLength(1)
   })
 
-  it('searchWeb conta as buscas do grounding', async () => {
+  it('searchWeb conta as buscas do grounding e o prompt da ferramenta como entrada', async () => {
     m.generateContent.mockResolvedValue({
       text: 'resumo',
-      usageMetadata,
+      usageMetadata: { ...usageMetadata, toolUsePromptTokenCount: 50 },
       candidates: [{ groundingMetadata: { webSearchQueries: ['a', 'b'], groundingChunks: [] } }],
     })
     await ai().searchWeb('q')
-    expect(events[0]).toMatchObject({ operation: 'search', sku: 'gemini-x', searchQueries: 2, inputTokens: 100 })
+    expect(events[0]).toMatchObject({ operation: 'search', sku: 'gemini-x', searchQueries: 2, inputTokens: 150 })
   })
 
   it('embed emite com o modelo de embedding e estima os tokens (~4 caracteres por token)', async () => {

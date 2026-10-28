@@ -64,6 +64,8 @@ type UsageMetadata = {
   candidatesTokenCount?: number
   thoughtsTokenCount?: number
   cachedContentTokenCount?: number
+  /** Prompt das ferramentas (o resultado do Google Search): cobrado como entrada, fora do promptTokenCount. */
+  toolUsePromptTokenCount?: number
 }
 
 function emitTokens(
@@ -76,7 +78,7 @@ function emitTokens(
     provider: 'gemini',
     operation,
     sku,
-    inputTokens: u?.promptTokenCount ?? 0,
+    inputTokens: (u?.promptTokenCount ?? 0) + (u?.toolUsePromptTokenCount ?? 0),
     outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0),
     cachedTokens: u?.cachedContentTokenCount ?? 0,
     searchQueries,
