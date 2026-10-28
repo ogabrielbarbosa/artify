@@ -63,6 +63,7 @@ Superpowers, abaixo.
 | `apps/web/` | Next.js (App Router) + Supabase Auth + Realtime |
 | `apps/api/` | Hono, servidor contínuo (Fly.io): `/v1` para o web, workers pg-boss |
 | `apps/mcp/` | Servidor MCP (Streamable HTTP), OAuth 2.1 via Supabase Auth |
+| `apps/extension/` | Extensão do Chrome (WXT, MV3): adiciona perfis de inspiração do Instagram e do LinkedIn |
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
 | `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
@@ -159,6 +160,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `DATABASE_URL` | Postgres. Na nuvem, **session pooler (porta 5432) ou conexão direta**; o transaction pooler (6543) quebra o pg-boss (LISTEN/NOTIFY, advisory locks) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PORT` | Auth do web e porta da api (padrão 8787) |
 | `WEB_ORIGIN` | Origens do app web liberadas no CORS de `/v1/*`, separadas por vírgula (padrão `http://localhost:3000`) |
+| `EXTENSION_ORIGINS` | Origens da extensão (`chrome-extension://<id>`) liberadas no CORS de `/v1/*`, separadas por vírgula (padrão nenhuma) |
 | `WEB_PUBLIC_URL` | URL pública do app web (padrão `http://localhost:3100`): o link do editor de carrossel (`editor_url`). Também no MCP, onde é obrigatória com `NODE_ENV=production` |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as cinco abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
 | `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
@@ -546,6 +548,39 @@ Spec `docs/superpowers/specs/2026-10-24-i-coletas-detalhe-e-cancelar-design.md`.
 - **Web:** cada linha do Histórico de coletas abre `/conexoes/coletas/[id]` (`JobDetail`): status ao vivo,
   progresso, "Cancelar coleta" com confirmação inline, itens com filtro por destino e "Ver bruto" (JSON,
   copiar, abrir na rede).
+
+### Extensão do navegador
+
+Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
+
+- **`apps/extension`** (WXT, MV3, sem React): no perfil do Instagram ou do LinkedIn, botão "Adicionar à
+  inspiração" (`detect.ts` reconhece a URL com o `detectProfile` de `@repo/core/normalize`); no modal
+  **Seguindo** do Instagram, caixa em cada linha e a barra "N selecionados · Adicionar" (lê o DOM que a
+  pessoa abriu, `following.ts`; um `POST` por vez). LinkedIn só o perfil. Grava pelo mesmo `POST /v1/accounts`
+  (`kind: 'rival'`) com `x-client: extension` → `origin_detail = 'extension'`.
+- **Login com sessão própria:** o popup abre `/extensao/conectar?ext=<id>` no web; a página chama
+  `POST /v1/extension/link` (service role: `generateLink` magic link, nenhum e-mail sai) e entrega só o
+  `tokenHash` à extensão (`externally_connectable`); o service worker faz `verifyOtp` e guarda a sessão em
+  `chrome.storage.local`. Nunca reaproveita a sessão do web (a rotação de refresh token derrubaria um dos dois).
+  Sem `SUPABASE_SERVICE_ROLE_KEY` → `503 not_configured`.
+- Content scripts e popup não têm token: falam com o service worker (`src/background/handlers.ts`). Os handles
+  já adicionados vêm do Supabase com o JWT (`account` da company, `kind = 'rival'`), cache de 60 s.
+- **Id:** a `key` do `wxt.config.ts` fixa o id `eldibeblgoimijjibdljehhdgoabfgmm` (dev). Build: `WXT_API_URL`,
+  `WXT_WEB_URL`, `WXT_SUPABASE_URL`, `WXT_SUPABASE_ANON_KEY` (`apps/extension/.env`, gitignored; modelo em
+  `.env.example`). `pnpm --filter extension build` → carregar `apps/extension/.output/chrome-mv3` em
+  `chrome://extensions` (modo do desenvolvedor → "Carregar sem compactação"); `pnpm --filter extension zip` para a loja.
+- Testes: `pnpm --filter extension test` (vitest + jsdom; o modal Seguindo é fixture sintética em `test/fixtures/`).
+
+### Pendente antes de produção (extensão)
+
+- Api: `EXTENSION_ORIGINS` no `[env]` do `fly.toml` e `fly deploy --remote-only` (a service role já está lá).
+- Web (Vercel): `NEXT_PUBLIC_EXTENSION_ID` e `NEXT_PUBLIC_EXTENSION_STORE_URL`; merge em `main`.
+- Chrome Web Store (conta de desenvolvedor): `pnpm --filter extension zip` com os `WXT_*` de produção; no primeiro
+  envio a loja dá a chave pública do item: trocar a `key` do `wxt.config.ts` por ela e atualizar o id em
+  `EXTENSION_ORIGINS` e `NEXT_PUBLIC_EXTENSION_ID`. Textos da loja, justificativa das permissões e política de
+  privacidade (só lê a página que a pessoa abre; só envia o @ e o nome escolhidos).
+- Teste manual com a conta do Gabriel: conectar, adicionar um perfil do Instagram, um do LinkedIn e 3 pelo
+  Seguindo; conferir em `/conexoes/inspiracao`. Conferir o parser no HTML real do modal Seguindo (a fixture é sintética).
 
 ### Custos (IA e Apify)
 
