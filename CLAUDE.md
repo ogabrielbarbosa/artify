@@ -553,11 +553,15 @@ Spec `docs/superpowers/specs/2026-10-24-i-coletas-detalhe-e-cancelar-design.md`.
 
 Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
 
-- **`apps/extension`** (WXT, MV3, sem React): no perfil do Instagram ou do LinkedIn, botão "Adicionar à
-  inspiração" (`detect.ts` reconhece a URL com o `detectProfile` de `@repo/core/normalize`); no modal
-  **Seguindo** do Instagram, caixa em cada linha e a barra "N selecionados · Adicionar" (lê o DOM que a
-  pessoa abriu, `following.ts`; um `POST` por vez). LinkedIn só o perfil. Grava pelo mesmo `POST /v1/accounts`
-  (`kind: 'rival'`) com `x-client: extension` → `origin_detail = 'extension'`.
+- **`apps/extension`** (WXT, MV3, sem React): tudo no **popup** (nada desenhado na página). Numa aba de perfil,
+  mostra "Perfil da página" com Adicionar e, no Instagram, "Perfis que ele segue" com caixas, "Selecionar todos",
+  "Carregar mais" (50 por vez) e "Importar N perfis" (um `POST` por vez). LinkedIn só o perfil. O content script
+  (`entrypoints/page.content.ts`, `src/content/page-handlers.ts`) responde ao popup (`page:info`,
+  `page:following`) usando a **API web do Instagram** na própria aba, com o login da pessoa
+  (`src/lib/instagram.ts`: `web_profile_info`, que o Instagram limita com 429, e na falta o HTML do perfil
+  com `profilePage_<id>`; a lista é `/api/v1/friendships/<id>/following/`). Não é API oficial: mudou, a lista
+  para e o Adicionar (só URL) segue. Grava pelo mesmo `POST /v1/accounts` (`kind: 'rival'`) com
+  `x-client: extension` → `origin_detail = 'extension'`. Permissões: `storage` e `activeTab`.
 - **Login com sessão própria:** o popup abre `/extensao/conectar?ext=<id>` no web; a página chama
   `POST /v1/extension/link` (service role: `generateLink` magic link, nenhum e-mail sai) e entrega só o
   `tokenHash` à extensão (`externally_connectable`; só ids da lista `NEXT_PUBLIC_EXTENSION_ID`, nunca um `?ext=` qualquer); o service worker faz `verifyOtp` e guarda a sessão em
@@ -569,7 +573,7 @@ Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
   `WXT_WEB_URL`, `WXT_SUPABASE_URL`, `WXT_SUPABASE_ANON_KEY` (`apps/extension/.env`, gitignored; modelo em
   `.env.example`). `pnpm --filter extension build` → carregar `apps/extension/.output/chrome-mv3` em
   `chrome://extensions` (modo do desenvolvedor → "Carregar sem compactação"); `pnpm --filter extension zip` para a loja.
-- Testes: `pnpm --filter extension test` (vitest + jsdom; o modal Seguindo é fixture sintética em `test/fixtures/`).
+- Testes: `pnpm --filter extension test` (vitest + jsdom; respostas do Instagram sintéticas, com os nomes de campo reais).
 
 ### Pendente antes de produção (extensão)
 
@@ -579,8 +583,9 @@ Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
   envio a loja dá a chave pública do item: trocar a `key` do `wxt.config.ts` por ela e atualizar o id em
   `EXTENSION_ORIGINS` e `NEXT_PUBLIC_EXTENSION_ID`. Textos da loja, justificativa das permissões e política de
   privacidade (só lê a página que a pessoa abre; só envia o @ e o nome escolhidos).
-- Teste manual com a conta do Gabriel: conectar, adicionar um perfil do Instagram, um do LinkedIn e 3 pelo
-  Seguindo; conferir em `/conexoes/inspiracao`. Conferir o parser no HTML real do modal Seguindo (a fixture é sintética).
+- Teste manual com a conta do Gabriel: conectar, adicionar um perfil do Instagram, um do LinkedIn e importar 3 da
+  lista de seguidos; conferir em `/conexoes/inspiracao`. As rotas do Instagram foram conferidas na conta dele em
+  2026-10-28 (a lista respondeu; `web_profile_info` deu 429, daí o HTML como reserva).
 
 ### Custos (IA e Apify)
 

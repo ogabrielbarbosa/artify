@@ -18,3 +18,18 @@ export type AddResult = { ok: true; already: boolean } | { ok: false; error: str
 
 /** Mensagem do app web (`/extensao/conectar`) pelo `externally_connectable`. */
 export type ConnectMessage = { type: 'autor:connect'; tokenHash: string; companyId: string }
+
+/** Mensagens do popup para o content script da aba ativa (só ele enxerga a página e o login da rede). */
+export type PageMsg = { type: 'page:info' } | { type: 'page:following'; maxId: string | null }
+
+export type FollowUser = { handle: string; name: string | null; avatar: string | null; verified: boolean }
+export type PageInfo = {
+  platform: Platform
+  handle: string
+  name: string | null
+  avatar: string | null
+  following:
+    | { available: true; count: number | null }
+    | { available: false; reason: 'private' | 'unsupported' | 'failed' }
+}
+export type FollowingResult = { users: FollowUser[]; nextMaxId: string | null } | { error: 'failed' | 'private' }
