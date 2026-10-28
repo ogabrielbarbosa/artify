@@ -114,14 +114,14 @@ const SPIRAL = Array.from({ length: 61 }, (_, i) => {
   return `${i ? 'L' : 'M'}${(12 + r * Math.cos(t)).toFixed(2)} ${(12 + r * Math.sin(t)).toFixed(2)}`
 }).join(' ')
 
-/** "Claude editando": espiral girando e texto no degradê do laranja da marca para o violeta. */
+/** "Claude editando": espiral girando e texto no degradê do verde da marca para o violeta. */
 export function ClaudeEditing() {
   return (
     <span role="status" className="inline-flex items-center gap-1.5 px-1 text-caption font-medium">
       <svg aria-hidden viewBox="0 0 24 24" className="size-4 animate-[spin_2.4s_linear_infinite]">
         <defs>
           <linearGradient id="claude-editing" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#ea643c" />
+            <stop offset="0" stopColor="#e4ff57" />
             <stop offset="1" stopColor="#a78bfa" />
           </linearGradient>
         </defs>

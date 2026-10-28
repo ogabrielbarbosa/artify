@@ -2,8 +2,8 @@ import { ImageResponse } from 'next/og'
 import { GLYPH } from '@/components/shell/Logo'
 
 /** Cores do logo: quadrado `--color-brand` e o glifo `--color-brand-foreground`. */
-const BRAND = '#ea643c'
-const GLYPH_COLOR = '#1a0904'
+const BRAND = '#e4ff57'
+const GLYPH_COLOR = '#0b0d02'
 const RATIO = 537.93 / 476.924
 
 /**
