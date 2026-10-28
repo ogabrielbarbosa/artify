@@ -34,5 +34,9 @@ export default defineConfig({
     // Só o app web fala com a extensão (entrega o link de uso único em /extensao/conectar).
     externally_connectable: { matches: [match(WEB_URL)] },
     action: { default_title: 'autor.ai' },
+    // As fontes do app (Outfit e Roboto) usadas no botão e na barra dentro das redes.
+    web_accessible_resources: [
+      { resources: ['fonts/*.woff2'], matches: ['https://www.instagram.com/*', 'https://www.linkedin.com/*'] },
+    ],
   },
 })

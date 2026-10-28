@@ -36,6 +36,9 @@ describe('botão do perfil', () => {
     expect(button().textContent).toBe('Adicionando…')
     await flush()
     expect(button().textContent).toBe('Adicionado')
+    const link = host.querySelector<HTMLAnchorElement>('a')!
+    expect(link.textContent).toBe('Ver no app')
+    expect(link.href).toMatch(/\/conexoes\/inspiracao$/)
     expect(sent.at(-1)).toEqual({ type: 'add', input: 'https://www.instagram.com/maria/', displayName: 'Maria' })
   })
 

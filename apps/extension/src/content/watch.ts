@@ -4,12 +4,26 @@ import { pageProfile, type PageProfile } from '../lib/detect'
 import type { Msg } from '../lib/messages'
 import { profileDisplayName } from '../lib/profile-name'
 import { mountProfileButton } from '../ui/profile-button'
-import { PROFILE_BUTTON_CSS } from '../ui/styles'
+import { fontFaces, PAGE_CSS, PROFILE_BUTTON_CSS } from '../ui/styles'
 
 export const send = (m: Msg) => browser.runtime.sendMessage(m)
 
+/**
+ * Fontes do app e o CSS da barra/caixas do modal, uma vez por página. O `@font-face` fica no documento (dentro
+ * do shadow DOM ele não vale), com nomes `autor-*` que não colidem com os da rede.
+ */
+function ensurePageStyles(ctx: ContentScriptContext) {
+  if (document.getElementById('autor-ai-styles')) return
+  const style = document.createElement('style')
+  style.id = 'autor-ai-styles'
+  style.textContent = `${fontFaces((file) => (browser.runtime.getURL as (path: string) => string)(`/fonts/${file}`))}\n${PAGE_CSS}`
+  document.head.append(style)
+  ctx.onInvalidated(() => style.remove())
+}
+
 /** Instagram e LinkedIn são SPAs: reage à troca de URL e ao DOM (com debounce de 300 ms). */
 export function watchPage(ctx: ContentScriptContext, sync: () => void) {
+  ensurePageStyles(ctx)
   let timer: ReturnType<typeof setTimeout> | undefined
   const later = () => {
     clearTimeout(timer)

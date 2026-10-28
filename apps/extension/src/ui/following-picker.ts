@@ -1,7 +1,8 @@
 import { readFollowing, scrollContainer, type FollowingRow } from '../lib/following'
 import type { AddResult, Existing, Status } from '../lib/messages'
 import type { Send } from './profile-button'
-import { BAR_BUTTON_STYLE, BAR_STYLE, CHECKBOX_STYLE } from './styles'
+import { WEB_URL } from '../config'
+import { logoSvg } from './logo'
 import { errorText, plural, profileUrl } from './text'
 
 /**
@@ -21,25 +22,50 @@ export async function mountFollowingPicker(dialog: Element, owner: string, send:
   const selected = new Set<string>()
   let busy = false
 
+  // Faixa do autor.ai no rodapé do modal (estilos em PAGE_CSS, pelos atributos `data-autor-*`).
   const bar = document.createElement('div')
   bar.dataset.autorBar = ''
-  bar.setAttribute('style', BAR_STYLE)
-  const label = document.createElement('span')
+  const progress = document.createElement('div')
+  progress.className = 'autor-progress'
+  const logo = document.createElement('span')
+  logo.className = 'autor-logo'
+  logo.innerHTML = logoSvg(28)
+  const text = document.createElement('div')
+  text.className = 'autor-text'
+  const title = document.createElement('span')
+  title.className = 'autor-title'
+  const sub = document.createElement('span')
+  sub.className = 'autor-sub'
+  text.append(title, sub)
   const button = document.createElement('button')
   button.type = 'button'
-  button.setAttribute('style', BAR_BUTTON_STYLE)
-  bar.append(label, button)
+  bar.append(progress, logo, text, button)
   // Logo abaixo da lista que rola: fica dentro da caixa visível do modal.
   ;(scrollContainer(dialog)?.parentElement ?? dialog).append(bar)
 
-  function render(note = '') {
-    label.textContent = note
+  const appLink = () => {
+    const a = document.createElement('a')
+    a.href = `${WEB_URL}/conexoes/inspiracao`
+    a.target = '_blank'
+    a.rel = 'noreferrer'
+    a.textContent = 'Ver no app'
+    return a
+  }
+
+  /** `note` substitui a contagem (progresso ou resultado do lote); `done` mostra o link para o app. */
+  function render(note?: { title: string; sub: string; done?: boolean; pct?: number }) {
+    progress.style.width = `${note?.pct ?? 0}%`
     if (!status.signedIn) {
+      title.textContent = 'Adicionar à inspiração'
+      sub.textContent = 'Entre para escolher perfis desta lista'
       button.textContent = 'Entrar no autor.ai'
       button.disabled = false
       return
     }
-    button.textContent = `${plural(selected.size, 'selecionado', 'selecionados')} · Adicionar`
+    title.textContent = note?.title ?? plural(selected.size, 'selecionado', 'selecionados')
+    sub.replaceChildren(note?.sub ?? 'Marque quem você quer acompanhar')
+    if (note?.done) sub.append(' · ', appLink())
+    button.textContent = 'Adicionar'
     button.disabled = busy || selected.size === 0
   }
 
@@ -56,7 +82,7 @@ export async function mountFollowingPicker(dialog: Element, owner: string, send:
     const box = document.createElement('input')
     box.type = 'checkbox'
     box.dataset.autorHandle = row.handle
-    box.setAttribute('style', CHECKBOX_STYLE)
+    box.className = 'autor-check'
     box.setAttribute('aria-label', `Adicionar ${row.handle} à inspiração`)
     markExisting(box, row.handle)
     // A linha inteira é link para o perfil: o clique na caixa não pode subir.
@@ -84,7 +110,7 @@ export async function mountFollowingPicker(dialog: Element, owner: string, send:
     let ok = 0
     let failed = 0
     for (const [i, handle] of queue.entries()) {
-      render(`${i + 1} de ${queue.length}`)
+      render({ title: `${i + 1} de ${queue.length}`, sub: 'Adicionando à inspiração…', pct: ((i + 0.5) / queue.length) * 100 })
       const row = rows.get(handle)
       const box = row?.el.querySelector<HTMLInputElement>('input[data-autor-handle]')
       const res = (await send({
@@ -107,7 +133,12 @@ export async function mountFollowingPicker(dialog: Element, owner: string, send:
     }
     busy = false
     const done = plural(ok, 'adicionado', 'adicionados')
-    render(failed ? `${done}, ${plural(failed, 'falhou', 'falharam')}` : done)
+    render({
+      title: failed ? `${done}, ${plural(failed, 'falhou', 'falharam')}` : done,
+      sub: failed ? 'Passe o mouse na caixa para ver o motivo' : 'Coleta e análise começam em instantes',
+      done: ok > 0,
+      pct: 0,
+    })
   }
 
   button.addEventListener('click', () => {

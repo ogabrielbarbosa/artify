@@ -34,6 +34,7 @@ describe('seleção no modal Seguindo', () => {
   it('uma caixa por perfil; quem já é inspiração vem marcado e desabilitado', async () => {
     await mountFollowingPicker(dialog(), 'dono', fakeSend(undefined, ['joao_ai']).send)
     expect(boxes().map((b) => b.dataset.autorHandle)).toEqual(['maria.dev', 'joao_ai', 'ana.codes'])
+    expect(boxes().every((b) => b.classList.contains('autor-check'))).toBe(true)
     expect(box('joao_ai').checked).toBe(true)
     expect(box('joao_ai').disabled).toBe(true)
     expect(action().disabled).toBe(true)
@@ -51,7 +52,8 @@ describe('seleção no modal Seguindo', () => {
     await mountFollowingPicker(dialog(), 'dono', send)
     box('maria.dev').click()
     box('ana.codes').click()
-    expect(action().textContent).toBe('2 selecionados · Adicionar')
+    expect(bar().textContent).toContain('2 selecionados')
+    expect(action().textContent).toBe('Adicionar')
     action().click()
     await flush()
     expect(bar().textContent).toContain('1 de 2')
@@ -62,6 +64,9 @@ describe('seleção no modal Seguindo', () => {
     expect(order).toEqual(['https://www.instagram.com/maria.dev/', 'https://www.instagram.com/ana.codes/'])
     expect(bar().textContent).toContain('2 adicionados')
     expect(box('maria.dev').disabled).toBe(true)
+    const link = bar().querySelector<HTMLAnchorElement>('a')!
+    expect(link.textContent).toBe('Ver no app')
+    expect(link.href).toMatch(/\/conexoes\/inspiracao$/)
   })
 
   it('uma falha → "1 adicionado, 1 falhou" e o motivo no título da caixa', async () => {
@@ -122,7 +127,8 @@ describe('seleção no modal Seguindo', () => {
     expect(action().textContent).toBe('Entrar no autor.ai')
     status = signedIn
     await picker.recheck()
-    expect(action().textContent).toBe('0 selecionados · Adicionar')
+    expect(action().textContent).toBe('Adicionar')
+    expect(action().disabled).toBe(true)
     expect(box('joao_ai').disabled).toBe(true)
   })
 
