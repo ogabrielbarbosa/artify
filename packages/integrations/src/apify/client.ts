@@ -1,4 +1,5 @@
 import { ApifyClient } from 'apify-client'
+import { emitUsage } from '../usage.js'
 
 export class ApifyRunError extends Error {
   constructor(
@@ -27,7 +28,7 @@ export interface ApifyLike {
     call(
       input: object,
       options?: { timeout?: number; waitSecs?: number },
-    ): Promise<{ id: string; status: string; defaultDatasetId: string }>
+    ): Promise<{ id: string; status: string; defaultDatasetId: string; usageTotalUsd?: number }>
   }
   dataset(id: string): { listItems(): Promise<{ items: unknown[] }> }
 }
@@ -47,6 +48,8 @@ export async function runActor<T = unknown>(
   const run = await client
     .actor(actorId)
     .call(input, { timeout: APIFY_ACTOR_TIMEOUT_SECS, waitSecs: APIFY_ACTOR_TIMEOUT_SECS + WAIT_MARGIN_SECS })
+  // Antes de conferir o status: run que falhou ou estourou o tempo também é cobrado.
+  emitUsage({ provider: 'apify', operation: 'actor', sku: actorId, externalId: run.id, costUsd: run.usageTotalUsd ?? null })
   if (run.status !== 'SUCCEEDED') throw new ApifyRunError(actorId, run.id, run.status)
   const { items } = await client.dataset(run.defaultDatasetId).listItems()
   return items as T[]

@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createPartFromUri, FileState, GoogleGenAI, type Part } from '@google/genai'
 import { z } from 'zod'
+import { emitUsage } from '../usage.js'
 
 /**
  * Teto da requisição com mídia inline (base64 + texto + system + schema). A doc
@@ -56,6 +57,30 @@ export type GeminiOptions = {
   uploadTimeoutMs?: number
   /** Só para testes: resolve os redirects do grounding (padrão o `fetch` global). */
   fetch?: typeof fetch
+}
+
+type UsageMetadata = {
+  promptTokenCount?: number
+  candidatesTokenCount?: number
+  thoughtsTokenCount?: number
+  cachedContentTokenCount?: number
+}
+
+function emitTokens(
+  operation: 'structured' | 'search' | 'embed',
+  sku: string,
+  u: UsageMetadata | undefined,
+  searchQueries = 0,
+): void {
+  emitUsage({
+    provider: 'gemini',
+    operation,
+    sku,
+    inputTokens: u?.promptTokenCount ?? 0,
+    outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0),
+    cachedTokens: u?.cachedContentTokenCount ?? 0,
+    searchQueries,
+  })
 }
 
 export function createGemini(opts: GeminiOptions): AI {
@@ -146,6 +171,8 @@ export function createGemini(opts: GeminiOptions): AI {
         // Sem mídia guardada: o que subiu pela API de arquivos sai logo após a chamada.
         await deleteUploaded(uploaded)
       }
+      // Antes de validar: resposta vazia ou fora do schema também foi cobrada.
+      emitTokens('structured', opts.models.analysis, res.usageMetadata)
       if (!res.text) throw new Error('Gemini devolveu resposta vazia')
       let json: unknown
       try {
@@ -168,6 +195,7 @@ export function createGemini(opts: GeminiOptions): AI {
         config: { tools: [{ googleSearch: {} }] },
       })
       const meta = res.candidates?.[0]?.groundingMetadata
+      emitTokens('search', opts.models.analysis, res.usageMetadata, meta?.webSearchQueries?.length ?? 0)
       const chunks = meta?.groundingChunks ?? []
       const snippets = new Map<number, string[]>()
       for (const support of meta?.groundingSupports ?? []) {
@@ -198,6 +226,8 @@ export function createGemini(opts: GeminiOptions): AI {
         contents: text,
         config: { outputDimensionality: EMBEDDING_DIMENSIONS },
       })
+      // A API de embeddings do Gemini não devolve a contagem de tokens: estima ~4 caracteres por token.
+      emitTokens('embed', opts.models.embedding, { promptTokenCount: Math.ceil(text.length / 4) })
       const values = res.embeddings?.[0]?.values
       if (!values || values.length !== EMBEDDING_DIMENSIONS) {
         throw new Error(
