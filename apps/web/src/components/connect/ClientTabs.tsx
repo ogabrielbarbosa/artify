@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowUpRight, Check, Copy } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Alert, Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui'
 import { AssistantLogo } from './AssistantLogo'
@@ -53,30 +53,12 @@ function Steps({ steps }: { steps: Step[] }) {
 
 const ASK = '“Gere 5 ideias de Reels a partir dos meus outliers no autor.ai”'
 
-/** Link para a página de conectores do cliente (abre em outra aba). */
-function SettingsLink({ href, client }: { href: string; client: string }) {
-  return (
-    <Button asChild variant="outline" size="sm" className="self-start">
-      <a href={href} target="_blank" rel="noreferrer">
-        Abrir os conectores do {client}
-        <ArrowUpRight aria-hidden />
-      </a>
-    </Button>
-  )
-}
-
 const CHATGPT_STEPS: Step[] = [
   {
     title: 'Ligue o Developer Mode e crie o conector',
-    body: (
-      <div className="flex flex-col gap-3">
-        <p>
-          Em Configurações → Apps e conectores → Avançado, ligue o Developer Mode. Volte em Apps e conectores, clique em
-          Criar, dê o nome autor.ai, cole a URL do MCP e escolha OAuth.
-        </p>
-        <SettingsLink href="https://chatgpt.com/#settings/Connectors" client="ChatGPT" />
-      </div>
-    ),
+    body:
+      'Em Configurações → Apps e conectores → Avançado, ligue o Developer Mode. Volte em Apps e conectores, clique em ' +
+      'Criar, dê o nome autor.ai, cole a URL do MCP e escolha OAuth.',
   },
   { title: 'Autorize', body: 'O ChatGPT abre o autor.ai: entre com sua conta e clique em Permitir.' },
   { title: 'Peça', body: `Numa conversa, toque em + → autor.ai e peça: ${ASK}.` },
@@ -85,12 +67,7 @@ const CHATGPT_STEPS: Step[] = [
 const CLAUDE_STEPS: Step[] = [
   {
     title: 'Adicione o conector',
-    body: (
-      <div className="flex flex-col gap-3">
-        <p>Em Configurações → Conectores, clique em Adicionar conector personalizado, dê o nome autor.ai e cole a URL do MCP.</p>
-        <SettingsLink href="https://claude.ai/settings/connectors" client="Claude" />
-      </div>
-    ),
+    body: 'Em Configurações → Conectores, clique em Adicionar conector personalizado, dê o nome autor.ai e cole a URL do MCP.',
   },
   { title: 'Autorize', body: 'Clique em Conectar: o Claude abre o autor.ai. Entre com sua conta e clique em Permitir.' },
   { title: 'Peça', body: `Numa conversa, ligue o autor.ai no menu de ferramentas e peça: ${ASK}.` },

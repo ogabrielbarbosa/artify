@@ -3,10 +3,9 @@
 import { ClientTabs } from '@/components/connect/ClientTabs'
 import { ConnectedApps } from '@/components/connect/ConnectedApps'
 import { McpUrl, mcpUrl } from '@/components/connect/McpUrl'
-import { PromptList } from '@/components/connect/PromptList'
 import { useWorkspace } from '@/lib/workspace'
 
-/** Conexões → Assistente: URL do MCP, como conectar (com os apps já conectados ao lado) e o que pedir. */
+/** Conexões → Assistente: URL do MCP, como conectar e os apps já conectados ao lado. */
 export default function AssistentePage() {
   const { userId } = useWorkspace()
   const url = mcpUrl()
@@ -17,7 +16,6 @@ export default function AssistentePage() {
         <ClientTabs url={url} />
         <ConnectedApps userId={userId} />
       </div>
-      <PromptList />
     </div>
   )
 }

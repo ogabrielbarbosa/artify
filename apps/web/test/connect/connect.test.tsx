@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PROMPTS } from '@repo/core/mcp-prompts'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/conexoes/assistente',
@@ -83,7 +82,6 @@ vi.mock('../../src/lib/workspace', () => ({
 }))
 
 import ConectarPage from '../../src/app/(app)/conexoes/assistente/page'
-import { PROMPT_ASKS } from '../../src/components/connect/asks'
 import { ToastProvider } from '../../src/components/ui'
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
@@ -124,29 +122,13 @@ describe('Conexões → Assistente', () => {
     expect(await screen.findByRole('button', { name: 'Copiar a URL do MCP' })).toHaveTextContent('Copiado')
   })
 
-  it('"O que pedir" mostra os 10 métodos, cada um com uma frase de exemplo para copiar', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    const list = screen.getByRole('list', { name: 'O que pedir' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(PROMPTS.length)
-    for (const p of PROMPTS) {
-      expect(within(list).getByText(p.title)).toBeInTheDocument()
-      expect(PROMPT_ASKS[p.name], `frase de exemplo de ${p.name}`).toBeTruthy()
-    }
-    // Não promete menu de prompts (o ChatGPT não tem) nem mostra o /nome.
-    expect(screen.queryByText(/aparecem no menu do seu assistente/i)).not.toBeInTheDocument()
-    expect(within(list).queryByText('gerar_ideias')).not.toBeInTheDocument()
-    await user.click(within(list).getByRole('button', { name: 'Copiar o pedido: Escrever carrossel' }))
-    expect(await navigator.clipboard.readText()).toBe(PROMPT_ASKS.escrever_carrossel)
-  })
-
   it('mostra como conectar em cada cliente, com o aviso do Developer Mode no ChatGPT', async () => {
     const user = userEvent.setup()
     renderPage()
     expect(screen.getByText('No ChatGPT, exige Developer Mode')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Abrir os conectores do ChatGPT/ })).toHaveAttribute('href', expect.stringContaining('chatgpt.com'))
-    await user.click(screen.getByRole('tab', { name: 'Claude' }))
-    expect(screen.getByRole('link', { name: /Abrir os conectores do Claude/ })).toHaveAttribute('href', 'https://claude.ai/settings/connectors')
+    expect(screen.queryByRole('link', { name: /Abrir os conectores/ })).not.toBeInTheDocument()
+    // Os métodos vão no pacote de skills: a tela não lista prompts.
+    expect(screen.queryByText('O que pedir')).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Claude Code' }))
     expect(screen.getByText(/claude mcp add --transport http autor-ai https:\/\/mcp\.exemplo\.dev\/mcp/)).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Cursor' }))
