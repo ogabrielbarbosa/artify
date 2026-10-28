@@ -32,18 +32,10 @@ preços, termos e privacidade.
   - Deslogado: nav "Entrar" (`/login`) + "Criar conta" (`/cadastro`); CTAs do hero e do fim
     "Criar conta".
   - Logado: nav, hero e fim mostram só "Abrir o app" (`/dashboard`).
-- Conteúdo (ajustado ao que o produto faz hoje):
-  - Nav: logo + âncoras "Como funciona", "O que você vê", "Assistentes".
-  - Hero: anúncio "Conecte o autor.ai ao ChatGPT e ao Claude", título e texto do `.pen`, CTA principal e
-    "Ver como funciona" (âncora). Sem "7 dias grátis". Os 4 cards de reel de exemplo seguem, com as
-    fotos baixadas para `public/landing/`.
-  - Como funciona: os 4 passos e o painel "Radar de outliers" do `.pen`.
-  - O que você vê (no lugar de Resultados): três pontos verdadeiros — comparado com a média do próprio
-    perfil; vídeo inteiro analisado por IA (gancho, formato, estrutura); roteiro no seu ChatGPT/Claude.
-    Sem números inventados nem depoimentos.
-  - CTA final: título do `.pen`, CTA principal (sem "Agendar demo"); passos "Conecte seu Instagram ou
-    LinkedIn", "Adicione seus rivais", "Conecte seu assistente".
-  - Rodapé: logo e "© 2026 autor.ai".
+- Conteúdo: **igual ao `.pen`** (decisão do Gabriel em 2026-10-28), textos, números, depoimentos,
+  links e seções como estão no frame. Só os botões de entrar/criar conta mudam com a sessão. Âncoras
+  internas apontam para as seções; links sem página (Preços, Termos, Privacidade, Contato, Agendar demo,
+  Como medimos etc.) ficam como `#`. Fotos do hero baixadas para `public/landing/`.
 
 ## 3. Verde
 
