@@ -7,6 +7,13 @@ import { defineConfig } from 'wxt'
  */
 const KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq8y/JisN3BpkXwIfze/yX2oUPUs5iNXquieNBnhKkx/OwtrD7veSl3g3hDzjKjsQFypQRuN5WB8H7Qb5c+KWl6pznmR4vwsS7ta3dj8u+z/bR1FP0scm2md81t6Y/0007wDNpyifopQHZKNSBMQCwuE0clP3AdL8c62pwNwXZKNwlTq5T5206FGrHs47bPzsWcOeRIWZT1SjkL8D/mSgIFZyDRHADJDpQZ185hGnjlSdT0h/0mOJ64VTLhYHRIF8O9SDdH632Ema11992UG3i+vs068H61DVWoHmrPLZ9TudeM19gmxcPhxyrpsS55g5wJN0CJmmxz3marsgL03PaQIDAQAB'
 
+// O WXT só carrega o `.env` no bundle (`import.meta.env`); o manifest é montado aqui, antes disso.
+try {
+  process.loadEnvFile('.env')
+} catch {
+  // Sem `.env`: valores do ambiente ou os padrões de dev.
+}
+
 const env = (name: string, fallback: string) => (process.env[name] || fallback).replace(/\/+$/, '')
 const API_URL = env('WXT_API_URL', 'http://localhost:8787')
 const WEB_URL = env('WXT_WEB_URL', 'http://localhost:3100')
