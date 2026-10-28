@@ -1085,6 +1085,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"usage_event": {
+                  Row: {
+                    "account_id": string | null,"boss_job_id": string | null,"cached_tokens": number,"company_id": string | null,"content_kind": string | null,"cost_usd": number | null,"created_at": string,"external_id": string | null,"id": string,"input_tokens": number,"job_id": string | null,"operation": string,"output_tokens": number,"post_id": string | null,"provider": string,"queue": string | null,"search_queries": number,"sku": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"boss_job_id"?: string | null,"cached_tokens"?: number,"company_id"?: string | null,"content_kind"?: string | null,"cost_usd"?: number | null,"created_at"?: string,"external_id"?: string | null,"id"?: string,"input_tokens"?: number,"job_id"?: string | null,"operation": string,"output_tokens"?: number,"post_id"?: string | null,"provider": string,"queue"?: string | null,"search_queries"?: number,"sku": string
+                  }
+                  Update: {
+                    "account_id"?: string | null,"boss_job_id"?: string | null,"cached_tokens"?: number,"company_id"?: string | null,"content_kind"?: string | null,"cost_usd"?: number | null,"created_at"?: string,"external_id"?: string | null,"id"?: string,"input_tokens"?: number,"job_id"?: string | null,"operation"?: string,"output_tokens"?: number,"post_id"?: string | null,"provider"?: string,"queue"?: string | null,"search_queries"?: number,"sku"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "usage_event_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"usage_price": {
+                  Row: {
+                    "kind": string,"provider": string,"sku": string,"usd_per_unit": number,"valid_from": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "kind": string,"provider": string,"sku": string,"usd_per_unit": number,"valid_from": string
+                  }
+                  Update: {
+                    "kind"?: string,"provider"?: string,"sku"?: string,"usd_per_unit"?: number,"valid_from"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -1166,6 +1200,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"usage_cost": {
+                  Row: {
+                    "category": string | null,"company_id": string | null,"cost_usd": number | null,"created_at": string | null,"day": string | null,"id": string | null,"month": string | null,"provider": string | null,"unit_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "category"?: never,"company_id"?: string | null,"cost_usd"?: never,"created_at"?: string | null,"day"?: never,"id"?: string | null,"month"?: never,"provider"?: string | null,"unit_id"?: never
+                         }
+                        Update: {
+                           "category"?: never,"company_id"?: string | null,"cost_usd"?: never,"created_at"?: string | null,"day"?: never,"id"?: string | null,"month"?: never,"provider"?: string | null,"unit_id"?: never
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "usage_event_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
@@ -1175,6 +1229,21 @@ isOneToOne: false
 "admin_companies":
 { Args: Record<PropertyKey, never>; Returns: {
               "company_id": string,"created_at": string,"last_job_at": string,"name": string,"own_followers": number,"own_handle": string,"own_status": Database["public"]['Enums']["account_status"],"owner_email": string,"owner_last_sign_in_at": string,"posts": number,"rivals": number
+            }[]
+                           },
+"admin_usage_breakdown":
+{ Args: { "p_company"?: string,"p_month"?: string }; Returns: {
+              "ai_usd": number,"apify_usd": number,"avg_usd": number,"category": string,"total_usd": number,"units": number,"unpriced_events": number
+            }[]
+                           },
+"admin_usage_companies":
+{ Args: { "p_month"?: string }; Returns: {
+              "ai_usd": number,"apify_usd": number,"company_id": string,"name": string,"total_usd": number
+            }[]
+                           },
+"admin_usage_months":
+{ Args: { "p_company"?: string }; Returns: {
+              "ai_usd": number,"apify_usd": number,"month": string,"total_usd": number,"unpriced_events": number
             }[]
                            },
 "backfill_slide_ids":
@@ -1316,6 +1385,9 @@ isOneToOne: false
 { Args: { "p_company_id": string,"p_limit"?: number,"p_platform": Database["public"]['Enums']["platform"] }; Returns: {
               "company_count": number,"display_name": string,"handle": string,"platform": Database["public"]['Enums']["platform"],"score": number,"social_profile_id": string
             }[]
+                           },
+"usage_unit_price":
+{ Args: { "p_at": string,"p_kind": string,"p_provider": string,"p_sku": string }; Returns: number
                            },
 "week_quota":
 { Args: { "p_company": string }; Returns: {

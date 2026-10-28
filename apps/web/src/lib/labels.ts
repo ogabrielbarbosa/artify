@@ -240,3 +240,19 @@ export function adminActionLabel(action: string): string {
   const method = action.split(' ')[0]
   return method === 'GET' || method === 'HEAD' ? 'Consultou dados' : 'Alterou dados'
 }
+
+/** Custos (Admin): tipo de conteúdo de `admin_usage_breakdown`. Categoria nova sem rótulo cai em "Outros". */
+export const USAGE_CATEGORY_LABELS: Record<string, string> = {
+  post_video: 'Reel / vídeo analisado',
+  post_slides: 'Carrossel / imagem analisado',
+  post_text: 'Post de texto analisado',
+  account_collect: 'Coleta de conta',
+  research: 'Pesquisa do dia',
+  analyze_url: 'Post avulso (link)',
+  voice_guide: 'Guia de voz',
+  weekly_brief: 'Brief semanal',
+  comments: 'Leitura de comentários',
+  linkedin_match: 'Busca de perfil do LinkedIn',
+  hook_library: 'Biblioteca de hooks',
+  other: 'Outros',
+}

@@ -5,10 +5,11 @@ import { Alert, SearchInput, Segmented, Skeleton } from '@/components/ui'
 import { filterCompanies, useAdminCompanies } from '@/lib/queries/admin'
 import { AccessLog } from './AccessLog'
 import { CompaniesTable } from './CompaniesTable'
+import { CostsView } from './CostsView'
 
-type Tab = 'companies' | 'log'
+type Tab = 'companies' | 'costs' | 'log'
 
-/** Corpo do Admin: Companies (com busca) e Log de acessos. */
+/** Corpo do Admin: Companies (com busca), Custos e Log de acessos. */
 export function AdminView() {
   const companies = useAdminCompanies()
   const [tab, setTab] = useState<Tab>('companies')
@@ -24,6 +25,7 @@ export function AdminView() {
           onValueChange={setTab}
           options={[
             { value: 'companies', label: companies.data ? `Companies · ${companies.data.length}` : 'Companies' },
+            { value: 'costs', label: 'Custos' },
             { value: 'log', label: 'Log de acessos' },
           ]}
         />
@@ -51,6 +53,8 @@ export function AdminView() {
             <AccessLog limit={5} />
           </section>
         </>
+      ) : tab === 'costs' ? (
+        <CostsView />
       ) : (
         <AccessLog limit={100} />
       )}
