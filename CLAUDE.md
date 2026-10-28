@@ -547,6 +547,27 @@ Spec `docs/superpowers/specs/2026-10-24-i-coletas-detalhe-e-cancelar-design.md`.
   progresso, "Cancelar coleta" com confirmação inline, itens com filtro por destino e "Ver bruto" (JSON,
   copiar, abrir na rede).
 
+### Custos (IA e Apify)
+
+Spec `docs/superpowers/specs/2026-10-28-custos-design.md`.
+
+- **Medição real:** `runActor` emite o `usageTotalUsd` de cada run do Apify (inclui os eventos dos actors
+  pagos por evento, e run que falhou também) e o `createGemini` emite os tokens do `usageMetadata`
+  (saída = candidates + thoughts; `searchWeb` conta `webSearchQueries`; o `embed` estima ~4 caracteres por
+  token). Ouvinte global `setUsageListener` (`packages/integrations/src/usage.ts`); a api liga
+  `createUsageRecorder(sql)` ao subir. O `each()` do `registerWorkers` roda cada job em
+  `runWithUsageContext` (`AsyncLocalStorage`: fila, company, job, post, conta do payload), então nenhum
+  handler muda. Falha ao gravar custo só vai para o log. O MCP não registra (só a busca por significado).
+- **Banco:** `usage_event` (só workers gravam; RLS sem policies; `company_id on delete set null`, sem FK
+  para job/post/conta) e `usage_price` (preço por token ou busca com `valid_from`: preço novo = linha nova
+  numa migration, e o custo é recalculado na leitura). View `usage_cost` (custo final, `category`,
+  `unit_id`) e as funções `admin_usage_months`, `admin_usage_breakdown` e `admin_usage_companies`
+  (security definer, 42501 fora do superadmin). Mês em `America/Sao_Paulo`.
+- **Web:** aba **Custos** no Admin (`CostsView`): total, IA e Apify do período, por conteúdo (quantidade,
+  total e média por unidade; "sem preço" quando falta linha em `usage_price`), por mês e por company.
+- O preço do `gemini-3.8-flash` (0,75/3,75 por M, busca 14 por mil) veio de fonte secundária: conferir em
+  ai.google.dev/pricing e, se diferente, migration nova em `usage_price`.
+
 ### Métricas oficiais do Instagram (C2)
 
 Spec `docs/superpowers/specs/2026-10-23-c-metricas-de-evolucao-design.md` (seção C2, com a janela de 30 dias
@@ -583,6 +604,13 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
   `media_product_type`, `children`); as de `fixtures/official/ig-media-*.json` são sintéticas.
 - Deploy de web e api feito em 2026-10-23. Em 2026-10-30: tirar
   `/conectar/redes/retorno` do web e `/conectar/redes` do `RETURN_TO` da api; redirects `permanent: true`.
+
+### Pendente antes de produção (custos)
+
+- `supabase db push` da `20261028000100_custos.sql` (só soma), `fly deploy --remote-only` (api + workers:
+  é onde o custo é gravado) e merge em `main` (web).
+- No dia seguinte: `select provider, count(*), sum(cost_usd) from usage_event group by 1` e a aba Custos.
+- Conferir o preço do `gemini-3.8-flash` na página oficial do Google.
 
 ### Pendente antes de produção (I)
 
