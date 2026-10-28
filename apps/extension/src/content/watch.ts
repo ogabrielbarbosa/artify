@@ -27,12 +27,15 @@ export function watchPage(ctx: ContentScriptContext, sync: () => void) {
 
 /** Um botão por perfil aberto: troca quando a URL passa para outro perfil e some fora de perfil. */
 export function createProfileSlot() {
-  let current: { key: string; host: HTMLElement } | null = null
-  return (profile: PageProfile | null) => {
-    const key = profile ? `${profile.platform}:${profile.handle}` : null
-    if (current?.key === key) return
+  let current: { key: string; host: HTMLElement; ui: Promise<{ refresh: () => Promise<void> }> } | null = null
+  const clear = () => {
     current?.host.remove()
     current = null
+  }
+  const show = (profile: PageProfile | null) => {
+    const key = profile ? `${profile.platform}:${profile.handle}` : null
+    if (current?.key === key) return
+    clear()
     if (!profile || !key) return
     const host = document.createElement('autor-ai-button')
     const shadow = host.attachShadow({ mode: 'closed' })
@@ -40,12 +43,24 @@ export function createProfileSlot() {
     style.textContent = PROFILE_BUTTON_CSS
     shadow.append(style)
     document.body.append(host)
-    current = { key, host }
-    void mountProfileButton(shadow, send, {
+    const ui = mountProfileButton(shadow, send, {
       ...profile,
       displayName: () => profileDisplayName(document, profile.platform),
     })
+    current = { key, host, ui }
   }
+  /** Sessão mudou (entrou, saiu ou trocou de company em outra aba). */
+  const refresh = () => void current?.ui.then((b) => b.refresh())
+  return { show, clear, refresh }
+}
+
+/** A sessão e a company ficam no `storage.local` do service worker: qualquer mudança lá relê o estado. */
+export function onSessionChange(ctx: ContentScriptContext, cb: () => void) {
+  const listener = (_changes: unknown, area: string) => {
+    if (area === 'local') cb()
+  }
+  browser.storage.onChanged.addListener(listener)
+  ctx.onInvalidated(() => browser.storage.onChanged.removeListener(listener))
 }
 
 export const currentProfile = () => pageProfile(location.href)

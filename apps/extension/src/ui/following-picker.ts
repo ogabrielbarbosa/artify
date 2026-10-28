@@ -9,10 +9,14 @@ import { errorText, plural, profileUrl } from './text'
  * por vez (cada um é coletado e analisado, como pela tela de Inspiração).
  */
 export async function mountFollowingPicker(dialog: Element, owner: string, send: Send) {
-  const status = (await send({ type: 'status' })) as Status
-  const existing = new Set(
-    status.signedIn ? ((await send({ type: 'existing', platform: 'instagram' })) as Existing).handles : [],
-  )
+  let status = (await send({ type: 'status' })) as Status
+  const existing = new Set<string>()
+  const loadExisting = async () => {
+    existing.clear()
+    if (!status.signedIn) return
+    for (const h of ((await send({ type: 'existing', platform: 'instagram' })) as Existing).handles) existing.add(h)
+  }
+  await loadExisting()
   const rows = new Map<string, FollowingRow>()
   const selected = new Set<string>()
   let busy = false
@@ -39,18 +43,22 @@ export async function mountFollowingPicker(dialog: Element, owner: string, send:
     button.disabled = busy || selected.size === 0
   }
 
+  function markExisting(box: HTMLInputElement, handle: string) {
+    if (!existing.has(handle)) return
+    box.checked = true
+    box.disabled = true
+    box.title = 'Já é inspiração'
+  }
+
   function inject(row: FollowingRow) {
-    if (row.el.querySelector('input[data-autor-handle]')) return
+    const old = row.el.querySelector<HTMLInputElement>('input[data-autor-handle]')
+    if (old) return markExisting(old, row.handle)
     const box = document.createElement('input')
     box.type = 'checkbox'
     box.dataset.autorHandle = row.handle
     box.setAttribute('style', CHECKBOX_STYLE)
     box.setAttribute('aria-label', `Adicionar ${row.handle} à inspiração`)
-    if (existing.has(row.handle)) {
-      box.checked = true
-      box.disabled = true
-      box.title = 'Já é inspiração'
-    }
+    markExisting(box, row.handle)
     // A linha inteira é link para o perfil: o clique na caixa não pode subir.
     box.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -107,7 +115,20 @@ export async function mountFollowingPicker(dialog: Element, owner: string, send:
     if (!busy && selected.size) void addSelected()
   })
 
+  /** A pessoa entrou ou saiu em outra aba: relê a sessão e quem já é inspiração. */
+  async function recheck() {
+    status = (await send({ type: 'status' })) as Status
+    await loadExisting()
+    refresh()
+    render()
+  }
+
+  function destroy() {
+    bar.remove()
+    for (const box of dialog.querySelectorAll('input[data-autor-handle]')) box.remove()
+  }
+
   refresh()
   render()
-  return { refresh, destroy: () => bar.remove() }
+  return { refresh, recheck, destroy }
 }

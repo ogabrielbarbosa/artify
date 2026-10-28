@@ -1,11 +1,18 @@
 /** Id de extensão do Chrome: 32 letras de `a` a `p`. */
 const EXTENSION_ID = /^[a-p]{32}$/
 
-/** Id vindo de `?ext=` (a extensão abre a página com o próprio id); inválido ou ausente cai no `NEXT_PUBLIC_EXTENSION_ID`. */
+/**
+ * Para qual extensão a sessão vai. Só ids da lista `NEXT_PUBLIC_EXTENSION_ID` (separados por vírgula: a da loja e,
+ * em dev, a descompactada): um `?ext=` de outra extensão (link de phishing) cai no primeiro da lista, senão
+ * qualquer extensão que declarasse esta origem receberia a sessão da pessoa.
+ */
 export function extensionIdFrom(param: string | null): string | null {
-  if (param && EXTENSION_ID.test(param)) return param
-  const fallback = process.env.NEXT_PUBLIC_EXTENSION_ID
-  return fallback && EXTENSION_ID.test(fallback) ? fallback : null
+  const allowed = (process.env.NEXT_PUBLIC_EXTENSION_ID ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => EXTENSION_ID.test(id))
+  if (param && allowed.includes(param)) return param
+  return allowed[0] ?? null
 }
 
 /** Mensagem que entrega à extensão o magic link de uso único e a company da conexão. */

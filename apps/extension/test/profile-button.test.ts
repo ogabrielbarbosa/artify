@@ -80,4 +80,20 @@ describe('botão do perfil', () => {
     expect(button().textContent).toBe('Adicionar à inspiração')
     expect(button().disabled).toBe(false)
   })
+
+  it('refresh relê a sessão: depois de entrar em outra aba, o botão vira "Adicionar à inspiração"', async () => {
+    let status: unknown = { signedIn: false }
+    const { send } = fakeSend()
+    send.mockImplementation(async (m: Msg) => {
+      if (m.type === 'status') return status
+      if (m.type === 'existing') return { handles: [] }
+      return { ok: true }
+    })
+    const ui = await mountProfileButton(host, send, profile)
+    expect(button().textContent).toBe('Entrar no autor.ai')
+    status = signedIn
+    await ui.refresh()
+    expect(button().textContent).toBe('Adicionar à inspiração')
+    expect(host.querySelectorAll('button')).toHaveLength(1)
+  })
 })

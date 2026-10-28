@@ -560,7 +560,7 @@ Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
   (`kind: 'rival'`) com `x-client: extension` → `origin_detail = 'extension'`.
 - **Login com sessão própria:** o popup abre `/extensao/conectar?ext=<id>` no web; a página chama
   `POST /v1/extension/link` (service role: `generateLink` magic link, nenhum e-mail sai) e entrega só o
-  `tokenHash` à extensão (`externally_connectable`); o service worker faz `verifyOtp` e guarda a sessão em
+  `tokenHash` à extensão (`externally_connectable`; só ids da lista `NEXT_PUBLIC_EXTENSION_ID`, nunca um `?ext=` qualquer); o service worker faz `verifyOtp` e guarda a sessão em
   `chrome.storage.local`. Nunca reaproveita a sessão do web (a rotação de refresh token derrubaria um dos dois).
   Sem `SUPABASE_SERVICE_ROLE_KEY` → `503 not_configured`.
 - Content scripts e popup não têm token: falam com o service worker (`src/background/handlers.ts`). Os handles

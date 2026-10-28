@@ -110,4 +110,26 @@ describe('seleção no modal Seguindo', () => {
     box('maria.dev').click()
     expect(onRow).not.toHaveBeenCalled()
   })
+
+  it('recheck relê a sessão: sem sessão a barra pede login; depois de entrar, mostra a contagem', async () => {
+    let status: unknown = { signedIn: false }
+    const send = vi.fn(async (m: Msg) => {
+      if (m.type === 'status') return status
+      if (m.type === 'existing') return { handles: ['joao_ai'] }
+      return { ok: true }
+    })
+    const picker = await mountFollowingPicker(dialog(), 'dono', send)
+    expect(action().textContent).toBe('Entrar no autor.ai')
+    status = signedIn
+    await picker.recheck()
+    expect(action().textContent).toBe('0 selecionados · Adicionar')
+    expect(box('joao_ai').disabled).toBe(true)
+  })
+
+  it('destroy tira a barra e as caixas', async () => {
+    const picker = await mountFollowingPicker(dialog(), 'dono', fakeSend().send)
+    picker.destroy()
+    expect(document.querySelector('[data-autor-bar]')).toBeNull()
+    expect(boxes()).toHaveLength(0)
+  })
 })

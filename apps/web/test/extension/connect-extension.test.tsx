@@ -33,9 +33,17 @@ afterEach(() => {
 })
 
 describe('extensionIdFrom', () => {
-  it('aceita 32 letras a-p; inválido ou vazio cai no NEXT_PUBLIC_EXTENSION_ID; sem ele, null', () => {
+  it('só aceita ?ext= da lista NEXT_PUBLIC_EXTENSION_ID: id de outra extensão não recebe a sessão', () => {
+    vi.stubEnv('NEXT_PUBLIC_EXTENSION_ID', `${ID},pppppppppppppppppppppppppppppppp`)
+    expect(extensionIdFrom('pppppppppppppppppppppppppppppppp')).toBe('pppppppppppppppppppppppppppppppp')
+    expect(extensionIdFrom('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).toBe(ID)
     vi.stubEnv('NEXT_PUBLIC_EXTENSION_ID', '')
-    expect(extensionIdFrom(ID)).toBe(ID)
+    expect(extensionIdFrom('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).toBeNull()
+  })
+
+  it('inválido ou vazio cai no primeiro NEXT_PUBLIC_EXTENSION_ID; sem ele, null', () => {
+    vi.stubEnv('NEXT_PUBLIC_EXTENSION_ID', '')
+    expect(extensionIdFrom(ID)).toBeNull()
     expect(extensionIdFrom('xyz')).toBeNull()
     expect(extensionIdFrom(null)).toBeNull()
     vi.stubEnv('NEXT_PUBLIC_EXTENSION_ID', 'pppppppppppppppppppppppppppppppp')

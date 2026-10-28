@@ -1,4 +1,4 @@
-import { createProfileSlot, currentProfile, send, watchPage } from '../src/content/watch'
+import { createProfileSlot, currentProfile, onSessionChange, send, watchPage } from '../src/content/watch'
 import { isFollowingUrl } from '../src/lib/detect'
 import { findFollowingDialog } from '../src/lib/following'
 import { mountFollowingPicker } from '../src/ui/following-picker'
@@ -23,8 +23,18 @@ export default defineContentScript({
       picker = dialog && profile ? { dialog, ui: mountFollowingPicker(dialog, profile.handle, send) } : null
     }
 
+    // Extensão recarregada ou atualizada: botão e barra desta instância saem (a nova monta os dela).
+    ctx.onInvalidated(() => {
+      slot.clear()
+      if (picker) void picker.ui.then((p) => p.destroy())
+      picker = null
+    })
+    onSessionChange(ctx, () => {
+      slot.refresh()
+      if (picker) void picker.ui.then((p) => p.recheck())
+    })
     watchPage(ctx, () => {
-      slot(currentProfile())
+      slot.show(currentProfile())
       syncPicker()
     })
   },
