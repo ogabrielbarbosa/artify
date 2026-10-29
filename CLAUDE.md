@@ -66,7 +66,7 @@ Superpowers, abaixo.
 | `apps/extension/` | Extensão do Chrome (WXT, MV3): adiciona perfis de inspiração do Instagram e do LinkedIn |
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
-| `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); nomes de modelo vêm do env |
+| `packages/integrations/` | Apify (Instagram, Reddit, X) e Gemini; `createTrendsSource` (X e GitHub Trending) e `AI.searchWeb` (Google Search); `downloadDocument`/`extractPdfText`/`extractHtml` (base de conhecimento); nomes de modelo vêm do env |
 | `packages/render/` | Slides do carrossel no formato único (árvore de layout por slide → satori + sharp → JPEG 1080×1350; pdf-lib → PDF do documento), 10 fontes e Twemoji embutidos; puro, sem banco. Entradas `@repo/render/hash` (tipos, `CarouselDesign`, `deckHash`/`deckStale`, limites), `@repo/render/fit` (avisos de corte e do método, sem satori), `@repo/render/layout` (a medida no navegador, sem satori: o editor em DOM) e `@repo/render/browser` (o satori no navegador; hoje sem uso no web, desde que o "Ver como vai sair" saiu). O `core` importa só `hash` e `fit`; o web, `hash` e `layout` (no Web Worker) |
 | `packages/db/` | Schema Drizzle + client; dono único do schema |
 | `supabase/` | Migrations numeradas (fonte da verdade), seed, config |
@@ -590,6 +590,36 @@ Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
 - Teste manual com a conta do Gabriel: conectar, adicionar um perfil do Instagram, um do LinkedIn e importar 3 da
   lista de seguidos; conferir em `/conexoes/inspiracao`. As rotas do Instagram foram conferidas na conta dele em
   2026-10-28 (a lista respondeu; `web_profile_info` deu 429, daí o HTML como reserva).
+
+### Base de conhecimento
+
+Spec `docs/superpowers/specs/2026-10-29-base-de-conhecimento-design.md`.
+
+- Em **Conexões → Inspiração**, abaixo dos perfis, a `KnowledgeSection`: a pessoa cola o link de um artigo,
+  PDF ou página (Scholar, SciELO, CAPES, blog) ou usa "Enviar PDF". Cada item é lido **uma vez**: sem tema,
+  busca nem sincronização.
+- `knowledge_item` (company + RLS; o `app_user` só insere o pedido e apaga, o resto é do worker): arquivo no
+  bucket privado `knowledge-files` (50 MB, PDF e HTML), metadados do Gemini, texto inteiro (`content`, até
+  1 milhão de caracteres; `no_text` em PDF escaneado), `content_sha256` único entre os prontos (duplicata →
+  `failed`/`duplicate`) e embedding de título + resumo (`search_knowledge`, `security invoker`).
+- Job `collect_knowledge` (`packages/jobs/src/handlers/collect-knowledge.ts`): `downloadDocument` de
+  `@repo/integrations` (só host público em cada redirect, contra SSRF: `blocked_url`; 401/403 e página de
+  login → `login_required`; teto em stream), texto com `unpdf`/`extractHtml`, metadados com `ai.structured`
+  (prompt em `packages/jobs/src/knowledge/prompts/`). Falha do link ou do conteúdo é definitiva, sem retry.
+  Cancelar a leitura apaga o item. Apagar joga o arquivo em `knowledge_file_trash` (trigger), que a rotina
+  `card_media_cleanup` das 3h30 esvazia, junto dos envios abandonados há 24 h.
+- API: `POST /v1/knowledge` `{ url }`, `POST /v1/knowledge/upload` → PUT → `POST …/:id/complete`,
+  `GET …/:id/file` (URL assinada, 10 min), `DELETE …/:id`. MCP: `add_knowledge_link`, `list_knowledge`,
+  `search_knowledge`, `get_knowledge_item` (texto em fatias com `next_offset`), `delete_knowledge_item`;
+  `get_workspace.knowledge`. Os playbooks de ideia, roteiro, carrossel e LinkedIn consultam a base e citam
+  pelo título e ano.
+
+### Pendente antes de produção (base de conhecimento)
+
+- `supabase db push` da `20261029000100_base_de_conhecimento.sql` (só soma), `fly deploy --remote-only`
+  (worker novo e bucket no Storage) e merge em `main` (web e MCP).
+- Teste manual: colar um PDF do Google Scholar (URL assinada), um artigo do SciELO e um link da CAPES
+  (deve pedir login → "Enviar PDF"); pedir no Claude.ai "tem algum estudo na minha base sobre X?".
 
 ### Custos (IA e Apify)
 

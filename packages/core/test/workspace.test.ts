@@ -101,7 +101,8 @@ describe('deleteCompany', () => {
       values (${owner.companyId}, ${member.userId}, 'member')
     `
     // O membro tem a própria company: não ganha outra.
-    const [{ count: before }] = await adminSql`select count(*)::int from public.company_user where profile_id = ${member.userId}`
+    const [b] = await adminSql<{ count: number }[]>`select count(*)::int from public.company_user where profile_id = ${member.userId}`
+    const before = b!.count
     await adminSql`insert into public.business_profile (company_id) values (${owner.companyId}) on conflict do nothing`
 
     const { nextCompanyId } = await deleteCompany(deps, ctxOf(owner))
@@ -116,7 +117,8 @@ describe('deleteCompany', () => {
       where cu.profile_id = ${owner.userId}
     `
     expect(mine).toMatchObject({ role: 'owner' })
-    const [{ count: after }] = await adminSql`select count(*)::int from public.company_user where profile_id = ${member.userId}`
+    const [a] = await adminSql<{ count: number }[]>`select count(*)::int from public.company_user where profile_id = ${member.userId}`
+    const after = a!.count
     expect(after).toBe(before - 1)
   })
 

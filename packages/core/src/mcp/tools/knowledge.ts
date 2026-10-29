@@ -82,7 +82,7 @@ export const addKnowledgeLinkTool: ToolDef<typeof AddInput, typeof AddOutput> = 
   name: 'add_knowledge_link',
   title: 'Guardar link na base de conhecimento',
   description:
-    'Guarda um artigo, PDF ou página na base de conhecimento da pessoa, lendo uma vez (arquivo, metadados e texto). ' +
+    'Use quando a pessoa quer guardar um artigo, PDF ou página na base de conhecimento dela: o autor.ai lê uma vez e guarda o arquivo, os metadados e o texto. ' +
     'A leitura roda em segundo plano: acompanhe com `get_job` ou `list_knowledge`. Link que pede login (CAPES/CAFe, editora) ' +
     'falha com `login_required`: peça para a pessoa baixar o PDF e usar "Enviar PDF" no app.',
   input: AddInput,
@@ -110,7 +110,7 @@ const ListOutput = z.object({ items: z.array(Item), total: z.number().int() })
 export const listKnowledgeTool: ToolDef<typeof ListInput, typeof ListOutput> = {
   name: 'list_knowledge',
   title: 'Base de conhecimento',
-  description: 'Lista o que a pessoa guardou na base de conhecimento (artigos, PDFs e páginas), do mais novo ao mais antigo.',
+  description: 'Use para ver o que a pessoa guardou na base de conhecimento (artigos, PDFs e páginas), do mais novo ao mais antigo.',
   input: ListInput,
   output: ListOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -167,7 +167,7 @@ const GetOutput = Item.extend({
 export const getKnowledgeItemTool: ToolDef<typeof GetInput, typeof GetOutput> = {
   name: 'get_knowledge_item',
   title: 'Ler item da base de conhecimento',
-  description: 'Lê um item da base: metadados, resumo e o texto em pedaços (siga `next_offset` para continuar).',
+  description: 'Use para ler um item da base de conhecimento antes de citá-lo: metadados, resumo e o texto em pedaços (siga `next_offset` para continuar).',
   input: GetInput,
   output: GetOutput,
   annotations: { readOnlyHint: true, idempotentHint: true },
@@ -195,7 +195,7 @@ const DeleteOutput = z.object({ id: z.string(), deleted: z.literal(true) })
 export const deleteKnowledgeItemTool: ToolDef<typeof DeleteInput, typeof DeleteOutput> = {
   name: 'delete_knowledge_item',
   title: 'Apagar item da base de conhecimento',
-  description: 'Apaga um item da base de conhecimento, com o arquivo guardado. Não dá para desfazer: confirme com a pessoa antes.',
+  description: 'Use para apagar um item da base de conhecimento, com o arquivo guardado. Não dá para desfazer: confirme com a pessoa antes.',
   input: DeleteInput,
   output: DeleteOutput,
   annotations: { destructiveHint: true, idempotentHint: false },
