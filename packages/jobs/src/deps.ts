@@ -3,6 +3,7 @@ import type { AI, LinkedInProfileSearch, Platforms, Post, RedditSource, TrendsSo
 import type { AvatarStore } from './avatars.js'
 import type { CardMediaStore } from './card-media.js'
 import type { ConnectionDeps } from './connections/complete.js'
+import type { DocumentsPort } from './handlers/collect-knowledge.js'
 import type { QueueName } from './queues.js'
 
 export type { QueueName }
@@ -55,6 +56,10 @@ export type JobDeps = {
    * conectou (a api liga; o jobs não importa o core). Lança se o core recusar (ex.: `account_exists`).
    */
   attachLinkedInProfile?: (a: { companyId: string; userId: string; handle: string }) => Promise<void>
+  /** Base de conhecimento: arquivos no bucket `knowledge-files`; sem ele `collect_knowledge` falha `not_configured`. */
+  knowledgeFiles?: CardMediaStore
+  /** Download e extração dos documentos (padrão: os reais); os testes injetam. */
+  documents?: DocumentsPort
   /** Espera entre consultas de status da publicação; nos testes, instantâneo. */
   sleep?: (ms: number) => Promise<void>
 }

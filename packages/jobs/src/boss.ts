@@ -57,6 +57,8 @@ import { weeklyBrief, weeklyBriefCompany, type WeeklyBriefData } from './handler
 import { voiceGuide, type VoiceGuideJobData } from './handlers/voice-guide.js'
 import { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
 import { renderCarousel, type RenderCarouselData } from './handlers/render-carousel.js'
+import { collectKnowledge, type CollectKnowledgeData } from './handlers/collect-knowledge.js'
+import { cleanupKnowledgeFiles } from './handlers/knowledge-cleanup.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
 
@@ -101,6 +103,8 @@ const JOB_QUEUES = [
   'sync_profile',
   // E — comentários e carrossel
   'collect_comments',
+  // Base de conhecimento
+  'collect_knowledge',
 ] as const satisfies QueueName[]
 
 /**
@@ -275,6 +279,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     each(async () => {
       await cleanupCardMedia(deps)
       await cleanupCardActivity(deps)
+      await cleanupKnowledgeFiles(deps)
     }),
   )
   // C2 — métricas oficiais do Instagram
@@ -293,6 +298,8 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   await boss.work('carousel_photo_cleanup', each(async () => void (await cleanupCarouselPhotos(deps))))
   // LinkedIn só com o botão
   await boss.work<MatchLinkedInData>('match_linkedin_profile', each((j) => matchLinkedInProfile(deps, j.data)))
+  // Base de conhecimento
+  await boss.work<CollectKnowledgeData>('collect_knowledge', { localConcurrency: 2 }, each((j) => collectKnowledge(deps, j.data)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
@@ -302,7 +309,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     },
   )
   // Reanálise que esgotou as tentativas (o payload traz `postId`): o post sai do `pending`.
-  await boss.work<{ jobId?: string; companyId?: string; postId?: string; cardId?: string }, void, { includeMetadata: true }>(
+  await boss.work<{ jobId?: string; companyId?: string; postId?: string; cardId?: string; itemId?: string }, void, { includeMetadata: true }>(
     'job_failed',
     { includeMetadata: true },
     async (jobs) => {
@@ -318,11 +325,17 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
  */
 export async function onJobFailed(
   deps: JobDeps,
-  data: { jobId?: string; companyId?: string; postId?: string; cardId?: string },
+  data: { jobId?: string; companyId?: string; postId?: string; cardId?: string; itemId?: string },
   error: string,
   source = error,
 ): Promise<void> {
-  const { jobId, companyId, postId, cardId } = data
+  const { jobId, companyId, postId, cardId, itemId } = data
+  // Base de conhecimento: o item não fica "lendo…" para sempre.
+  if (itemId && companyId) {
+    await deps.sql`
+      update public.knowledge_item set status = 'failed', error = 'download_failed', processed_at = now()
+      where id = ${itemId} and company_id = ${companyId} and status = 'processing'`
+  }
   if (postId && companyId) await markAnalysisFailed(deps, { postId, companyId, jobId: null }, error)
   if (cardId && jobId) await markPublishFailedFromJob(deps, cardId, jobId, source)
   if (jobId) await failJob(deps.sql, jobId, error)

@@ -146,3 +146,19 @@ export const JOB_ITEM_RAW_MAX_BYTES = 256 * 1024
 export const CAROUSEL_PHOTO_CLEANUP_CRON = '50 3 * * *'
 /** A URL de upload vence em 2 h; com 24 h nenhum reenvio tardio sobra no bucket. */
 export const CAROUSEL_PHOTO_PENDING_HOURS = 24
+
+// Base de conhecimento (collect_knowledge)
+/** Teto do arquivo (o mesmo do bucket `knowledge-files`). */
+export const KNOWLEDGE_MAX_BYTES = 50 * 1024 * 1024
+/** Texto guardado por item; acima disso corta e marca `content_truncated`. */
+export const KNOWLEDGE_CONTENT_MAX_CHARS = 1_000_000
+/** Resumo gerado quando o documento não tem um. */
+export const KNOWLEDGE_ABSTRACT_MAX_CHARS = 1500
+/** PDF com menos texto que isso é escaneado (`no_text`). */
+export const KNOWLEDGE_MIN_TEXT_CHARS = 200
+/** Quanto da página vai para o Gemini. */
+export const KNOWLEDGE_HTML_PROMPT_CHARS = 30_000
+/** Upload sem conclusão some depois disso. */
+export const KNOWLEDGE_UPLOAD_PENDING_HOURS = 24
+/** Download + Gemini de um PDF grande. */
+export const KNOWLEDGE_EXPIRE_SECONDS = 10 * 60

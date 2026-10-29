@@ -37,6 +37,7 @@ export {
   enqueueVoiceGuide,
   enqueueCollectComments,
   enqueueRenderCarousel,
+  enqueueCollectKnowledge,
   enqueueMatchLinkedIn,
   type EnqueueDeps,
 } from './enqueue.js'
@@ -124,3 +125,6 @@ export { cancelJob } from './cancel.js'
 export { isCanceled } from './store/jobs.js'
 export { saveJobItems, boundedRaw, type JobItem, type JobItemFate } from './store/job-items.js'
 export { cleanupJobItems } from './handlers/job-item-cleanup.js'
+// Base de conhecimento
+export { collectKnowledge, realDocuments, type CollectKnowledgeData, type DocumentsPort } from './handlers/collect-knowledge.js'
+export { cleanupKnowledgeFiles } from './handlers/knowledge-cleanup.js'

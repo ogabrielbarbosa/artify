@@ -35,6 +35,8 @@ export const QUEUES = {
   carousel_photo_cleanup: 'carousel_photo_cleanup',
   // LinkedIn só com o botão
   match_linkedin_profile: 'match_linkedin_profile',
+  // Base de conhecimento
+  collect_knowledge: 'collect_knowledge',
 } as const
 
 export type QueueName = keyof typeof QUEUES

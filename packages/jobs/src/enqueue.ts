@@ -8,6 +8,7 @@ import type { VoiceGuideJobData } from './handlers/voice-guide.js'
 import type { CollectCommentsData } from './handlers/collect-comments.js'
 import type { CarouselDesign } from '@repo/render/hash'
 import type { RenderCarouselData } from './handlers/render-carousel.js'
+import type { CollectKnowledgeData } from './handlers/collect-knowledge.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 import { attachConnectionAccount, disconnectConnection } from './connections/store.js'
@@ -233,6 +234,29 @@ export async function enqueueMatchLinkedIn(deps: EnqueueDeps, a: { companyId: st
   await deps.enqueue('match_linkedin_profile', { companyId: a.companyId, connectionId: a.connectionId })
 }
 
+/**
+ * Base de conhecimento: grava o job `collect_knowledge`, liga ao item (`job_id`; só item `processing`
+ * da company) e envia, numa transação. Item que não está esperando lança (o `core` já conferiu).
+ */
+export function enqueueCollectKnowledge(
+  deps: EnqueueDeps,
+  a: { companyId: string; itemId: string } & JobOrigin,
+): Promise<{ jobId: string }> {
+  const { itemId, ...job } = a
+  return deps.sql.begin(async (tx) => {
+    const { jobId } = await insertAndSend(deps, tx, { ...job, kind: 'collect_knowledge' }, (id): CollectKnowledgeData => ({
+      companyId: a.companyId,
+      jobId: id,
+      itemId,
+    }))
+    const linked = await tx`
+      update public.knowledge_item set job_id = ${jobId}
+      where id = ${itemId} and company_id = ${a.companyId} and status = 'processing' returning id`
+    if (linked.length === 0) throw new Error(`enqueueCollectKnowledge: item ${itemId} não está esperando na company ${a.companyId}`)
+    return { jobId }
+  })
+}
+
 export function createJobsPort(deps: EnqueueDeps) {
   return {
     enqueueIngest: (a: Parameters<typeof enqueueIngest>[1]) => enqueueIngest(deps, a),
@@ -257,5 +281,7 @@ export function createJobsPort(deps: EnqueueDeps) {
     enqueueMatchLinkedIn: (a: { companyId: string; connectionId: string }) => enqueueMatchLinkedIn(deps, a),
     attachConnectionAccount: (a: { companyId: string; platform: Platform; accountId: string }) =>
       attachConnectionAccount(deps.sql, a),
+    // Base de conhecimento
+    enqueueCollectKnowledge: (a: Parameters<typeof enqueueCollectKnowledge>[1]) => enqueueCollectKnowledge(deps, a),
   }
 }
