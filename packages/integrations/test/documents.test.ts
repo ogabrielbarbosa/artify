@@ -171,7 +171,8 @@ describe('extractHtml', () => {
     const t0 = performance.now()
     extractHtml(hostile, 'https://x.org')
     extractHtml(hostile + hostile, 'https://x.org')
-    expect(performance.now() - t0).toBeLessThan(300)
+    // Linear leva ~100 ms (até ~400 ms com a suíte inteira em paralelo); a versão quadrática passava de 10 s.
+    expect(performance.now() - t0).toBeLessThan(2000)
     const huge = '<html><body><p>' + 'a'.repeat(8 * 1024 * 1024) + '</p></body></html>'
     expect(extractHtml(huge, 'https://x.org').text.length).toBeLessThanOrEqual(5 * 1024 * 1024)
   })
