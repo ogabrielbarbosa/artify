@@ -101,6 +101,17 @@ describe('base de conhecimento', () => {
     expect(enqueued.at(-1)).toEqual({ companyId: u.companyId, itemId: r.item.id, origin: 'mcp' })
   })
 
+  it('fila fora do ar: o item não fica lendo para sempre', async () => {
+    const u = await user()
+    const broken = new Proxy({} as JobsPort, {
+      get: () => async () => {
+        throw new Error('fila fora do ar')
+      },
+    })
+    await expect(addKnowledgeLink(deps({ jobs: broken }), ctxOf(u), { url: 'https://x.org/a.pdf' })).rejects.toThrow('fila fora do ar')
+    expect(await adminSql`select 1 from knowledge_item where company_id = ${u.companyId}`).toHaveLength(0)
+  })
+
   it('upload: limites, sem Storage, URL assinada no caminho da company', async () => {
     const u = await user()
     expect(await codeOf(createKnowledgeUpload(deps(), ctxOf(u), { filename: 'a.pdf', bytes: 60 * 1024 * 1024 }))).toBe('invalid_args')

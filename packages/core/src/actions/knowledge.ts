@@ -102,8 +102,14 @@ export async function addKnowledgeLink(
   }
   const id = randomUUID()
   const item = await withUser(deps.sql, ctx.userId, (tx) => insertItem(tx, ctx, { id, input: 'url', url: raw, filePath: null }))
-  const { jobId } = await deps.jobs.enqueueCollectKnowledge({ companyId: ctx.companyId, itemId: id, ...originOf(ctx) })
-  return { item, jobId }
+  try {
+    const { jobId } = await deps.jobs.enqueueCollectKnowledge({ companyId: ctx.companyId, itemId: id, ...originOf(ctx) })
+    return { item, jobId }
+  } catch (err) {
+    // Sem job o item ficaria "lendo…" para sempre.
+    await withUser(deps.sql, ctx.userId, (tx) => tx.execute(dsql`delete from public.knowledge_item where id = ${id}`))
+    throw err
+  }
 }
 
 /** "Enviar PDF": cria o item e devolve a URL assinada para o navegador mandar o arquivo. */
