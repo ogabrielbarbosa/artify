@@ -46,6 +46,10 @@ export type JobsPort = {
   /** Cancela o job (`queued|running` → `canceled`) e o que dele ainda está na fila; já fechado → `canceled: false`. */
   cancelJob(a: { jobId: string; canceledBy: string | null }): Promise<{ canceled: boolean }>
 
+  // Base de conhecimento
+  /** Cria o job `collect_knowledge` e liga ao item `processing` (`job_id`), numa transação. */
+  enqueueCollectKnowledge(a: { companyId: string; itemId: string } & JobOrigin): Promise<{ jobId: string }>
+
   // LinkedIn só com o botão
   /** Enfileira `match_linkedin_profile` (acha o perfil da conexão sem conta). */
   enqueueMatchLinkedIn(a: { companyId: string; connectionId: string }): Promise<void>
@@ -63,8 +67,20 @@ export type CardMediaPort = {
   remove(paths: string[]): Promise<void>
 }
 
+/** Storage da base de conhecimento (bucket `knowledge-files`): o de mídia + a URL de leitura. */
+export type KnowledgeFilesPort = CardMediaPort & { createDownloadUrl(path: string, ttlSeconds: number): Promise<string> }
+
 /** `webUrl` (H): URL pública do app web, sem barra no fim (padrão `DEFAULT_WEB_URL`). */
-export type ActionDeps = { sql: Sql; jobs: JobsPort; ai?: AiPort; media?: CardMediaPort; photos?: CardMediaPort; webUrl?: string }
+export type ActionDeps = {
+  sql: Sql
+  jobs: JobsPort
+  ai?: AiPort
+  media?: CardMediaPort
+  photos?: CardMediaPort
+  webUrl?: string
+  /** Base de conhecimento: sem ele, enviar PDF e abrir o arquivo respondem `not_configured`. */
+  knowledgeFiles?: KnowledgeFilesPort
+}
 
 export type ActionErrorCode =
   | 'invalid_handle'

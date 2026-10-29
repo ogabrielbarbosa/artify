@@ -30,6 +30,7 @@ const KIND: Record<keyof JobsPort, string> = {
   // LinkedIn só com o botão: nunca chamado por estas tools
   enqueueMatchLinkedIn: '',
   attachConnectionAccount: '',
+  enqueueCollectKnowledge: '',
 }
 
 let sql: Sql

@@ -14,6 +14,8 @@ export const CANCELABLE_JOB_KINDS = [
   'sync_profile',
   'collect_comments',
   'research_day',
+  // Base de conhecimento: cancelar apaga o item que esperava a leitura.
+  'collect_knowledge',
 ] as const
 
 const cancelable = (kind: string) => (CANCELABLE_JOB_KINDS as readonly string[]).includes(kind)
@@ -43,5 +45,10 @@ export async function cancelJob(
   }
   const { canceled } = await deps.jobs.cancelJob({ jobId: id, canceledBy: ctx.userId })
   if (!canceled) throw new ActionError('not_cancelable', 'Este job já terminou.')
+  if (job.kind === 'collect_knowledge') {
+    await withUser(deps.sql, ctx.userId, (tx) =>
+      tx.delete(schema.knowledgeItem).where(and(eq(schema.knowledgeItem.jobId, id), eq(schema.knowledgeItem.status, 'processing'))),
+    )
+  }
   return { id, status: 'canceled' }
 }

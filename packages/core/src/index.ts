@@ -8,6 +8,7 @@ export {
   type ActionErrorCode,
   type AiPort,
   type CardMediaPort,
+  type KnowledgeFilesPort,
   type JobOrigin,
   type JobsPort,
 } from './actions/deps.js'
@@ -131,3 +132,16 @@ export {
   listCarouselPhotosTx,
   PHOTO_MAX_BYTES,
 } from './actions/carousel-photos.js'
+export {
+  addKnowledgeLink,
+  completeKnowledgeUpload,
+  createKnowledgeUpload,
+  deleteKnowledgeItem,
+  getKnowledgeItem,
+  KNOWLEDGE_MAX_BYTES,
+  KNOWLEDGE_STATUSES,
+  knowledgeFileUrl,
+  listKnowledge,
+  searchKnowledge,
+} from './actions/knowledge.js'
+export type { KnowledgeItemRead, KnowledgeListItem, KnowledgeStatus } from './actions/knowledge.js'
