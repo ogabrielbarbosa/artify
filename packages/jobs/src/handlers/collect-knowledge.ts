@@ -86,7 +86,14 @@ export async function collectKnowledge(deps: JobDeps, data: CollectKnowledgeData
     }
     path = `${data.companyId}/${data.itemId}.${kind}`
     await store.put(path, bytes, kind === 'pdf' ? 'application/pdf' : 'text/html')
-    await sql`update public.knowledge_item set file_path = ${path}, file_bytes = ${bytes.byteLength} where id = ${data.itemId}`
+    const kept = await sql`
+      update public.knowledge_item set file_path = ${path}, file_bytes = ${bytes.byteLength}
+      where id = ${data.itemId} and company_id = ${data.companyId} returning id`
+    // Apagado (ou cancelado) durante o download: o trigger não viu o arquivo, então ele sai aqui.
+    if (kept.length === 0) {
+      await store.remove([path])
+      return failJob(sql, data.jobId, 'item_deleted')
+    }
   } else {
     path = item.file_path!
     bytes = await streamBytes(await store.open(path))
@@ -104,7 +111,9 @@ export async function collectKnowledge(deps: JobDeps, data: CollectKnowledgeData
     return failItem(sql, data, 'duplicate', { duplicateOf: dupOf, dropFile: true })
   }
 
-  // 3. Texto e metadados.
+  // 3. Texto e metadados (só se o item ainda existe: o Gemini custa).
+  const [alive] = await sql`select 1 from public.knowledge_item where id = ${data.itemId} and company_id = ${data.companyId}`
+  if (!alive) return failJob(sql, data.jobId, 'item_deleted')
   let text: string
   let meta: KnowledgeMetadata
   const tmp = join(deps.tmpDir, `knowledge-${randomUUID()}.pdf`)

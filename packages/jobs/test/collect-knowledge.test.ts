@@ -162,6 +162,26 @@ describe('collectKnowledge', () => {
     expect(await getItem(bad.itemId)).toMatchObject({ status: 'failed', error: 'unsupported_type' })
   })
 
+  it('item apagado durante o download: nada fica no Storage e o Gemini não é chamado', async () => {
+    const u = await newCompany()
+    const { itemId, jobId } = await item(u)
+    let geminiCalls = 0
+    const { d, store } = deps({
+      download: async () => {
+        await adminSql`delete from knowledge_item where id = ${itemId}`
+        return pdfDoc()
+      },
+      structured: async () => {
+        geminiCalls++
+        return META
+      },
+    })
+    await collectKnowledge(d, { companyId: u.companyId, jobId, itemId })
+    expect(store.objects.size).toBe(0)
+    expect(geminiCalls).toBe(0)
+    expect((await getJob(jobId)).status).not.toBe('running')
+  })
+
   it('job cancelado antes: nada muda', async () => {
     const u = await newCompany()
     const { itemId, jobId } = await item(u)

@@ -299,7 +299,8 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   // LinkedIn só com o botão
   await boss.work<MatchLinkedInData>('match_linkedin_profile', each((j) => matchLinkedInProfile(deps, j.data)))
   // Base de conhecimento
-  await boss.work<CollectKnowledgeData>('collect_knowledge', { localConcurrency: 2 }, each((j) => collectKnowledge(deps, j.data)))
+  // Um por vez: um PDF de 50 MB passa de 300 MB em memória na máquina de 1 GB que divide com a api.
+  await boss.work<CollectKnowledgeData>('collect_knowledge', { localConcurrency: 1 }, each((j) => collectKnowledge(deps, j.data)))
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
