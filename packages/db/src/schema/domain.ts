@@ -56,6 +56,7 @@ export const jobKinds = [
   'publish_card',
   'collect_comments',
   'render_carousel',
+  'collect_knowledge',
 ] as const
 
 const tz = { withTimezone: true } as const
@@ -1024,4 +1025,61 @@ export const usagePrice = pgTable(
     validFrom: timestamp('valid_from', tz).notNull(),
   },
   (t) => [primaryKey({ columns: [t.provider, t.sku, t.kind, t.validFrom] })],
+)
+
+// Base de conhecimento (20261029000100_base_de_conhecimento.sql): artigos, PDFs e páginas lidos uma vez.
+export const KNOWLEDGE_STATUSES = ['processing', 'ready', 'failed'] as const
+export const KNOWLEDGE_INPUTS = ['url', 'upload'] as const
+export const KNOWLEDGE_KINDS = ['pdf', 'html'] as const
+
+export const knowledgeItem = pgTable(
+  'knowledge_item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    input: text('input', { enum: KNOWLEDGE_INPUTS }).notNull(),
+    url: text('url'),
+    status: text('status', { enum: KNOWLEDGE_STATUSES }).notNull().default('processing'),
+    error: text('error'),
+    duplicateOfId: uuid('duplicate_of_id').references((): AnyPgColumn => knowledgeItem.id, { onDelete: 'set null' }),
+    kind: text('kind', { enum: KNOWLEDGE_KINDS }),
+    title: text('title'),
+    authors: text('authors').array().notNull().default(sql`'{}'`),
+    year: integer('year'),
+    venue: text('venue'),
+    doi: text('doi'),
+    abstract: text('abstract'),
+    content: text('content'),
+    contentChars: integer('content_chars'),
+    contentTruncated: boolean('content_truncated').notNull().default(false),
+    noText: boolean('no_text').notNull().default(false),
+    filePath: text('file_path'),
+    fileBytes: bigint('file_bytes', { mode: 'number' }),
+    contentSha256: text('content_sha256'),
+    embedding: vector('embedding', { dimensions: 1536 }),
+    jobId: uuid('job_id').references(() => job.id, { onDelete: 'set null' }),
+    ...originColumns(),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+    processedAt: timestamp('processed_at', tz),
+  },
+  (t) => [
+    unique('knowledge_item_file_path_key').on(t.filePath),
+    index('knowledge_item_company_idx').on(t.companyId, t.createdAt),
+    uniqueIndex('knowledge_item_sha_key').on(t.companyId, t.contentSha256).where(sql`status = 'ready'`),
+    check('knowledge_item_input_check', sql`input in ('url', 'upload')`),
+    check('knowledge_item_status_check', sql`status in ('processing', 'ready', 'failed')`),
+    check('knowledge_item_kind_check', sql`kind in ('pdf', 'html')`),
+    check('knowledge_item_url_check', sql`input = 'upload' or url is not null`),
+  ],
+)
+
+export const knowledgeFileTrash = pgTable(
+  'knowledge_file_trash',
+  {
+    path: text('path').primaryKey(),
+    purgeAfter: timestamp('purge_after', tz).notNull().default(sql`now() + interval '2 hours'`),
+  },
+  (t) => [index('knowledge_file_trash_purge_idx').on(t.purgeAfter)],
 )

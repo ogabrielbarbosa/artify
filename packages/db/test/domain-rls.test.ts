@@ -328,6 +328,7 @@ describe('integridade', () => {
   // D: `card_media_trash` (lixeira do Storage) só a rotina `card_media_cleanup` lê, pela conexão privilegiada.
   // E: comentário cru e estado da leitura são só dos workers.
   // Custos: os workers gravam e o superadmin lê pelas funções admin_usage_* (security definer).
+  // Base de conhecimento: `knowledge_file_trash`, como a `card_media_trash`.
   const semPolicy = [
     'social_profile',
     'card_media_trash',
@@ -336,6 +337,7 @@ describe('integridade', () => {
     'comment_media_state',
     'usage_event',
     'usage_price',
+    'knowledge_file_trash',
   ]
 
   it('toda tabela de public tem RLS ligada e ao menos uma policy', async () => {

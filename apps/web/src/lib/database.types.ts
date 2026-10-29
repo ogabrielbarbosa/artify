@@ -675,6 +675,58 @@ isOneToOne: false
       referencedColumns: ["company_id","id"]
     }
                   ]
+                },"knowledge_file_trash": {
+                  Row: {
+                    "path": string,"purge_after": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "path": string,"purge_after"?: string
+                  }
+                  Update: {
+                    "path"?: string,"purge_after"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"knowledge_item": {
+                  Row: {
+                    "abstract": string | null,"authors": (string)[],"company_id": string,"content": string | null,"content_chars": number | null,"content_sha256": string | null,"content_truncated": boolean,"created_at": string,"created_by": string | null,"doi": string | null,"duplicate_of_id": string | null,"embedding": string | null,"error": string | null,"file_bytes": number | null,"file_path": string | null,"id": string,"input": string,"job_id": string | null,"kind": string | null,"no_text": boolean,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"processed_at": string | null,"status": string,"title": string | null,"url": string | null,"venue": string | null,"year": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abstract"?: string | null,"authors"?: (string)[],"company_id": string,"content"?: string | null,"content_chars"?: number | null,"content_sha256"?: string | null,"content_truncated"?: boolean,"created_at"?: string,"created_by"?: string | null,"doi"?: string | null,"duplicate_of_id"?: string | null,"embedding"?: string | null,"error"?: string | null,"file_bytes"?: number | null,"file_path"?: string | null,"id"?: string,"input": string,"job_id"?: string | null,"kind"?: string | null,"no_text"?: boolean,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"processed_at"?: string | null,"status"?: string,"title"?: string | null,"url"?: string | null,"venue"?: string | null,"year"?: number | null
+                  }
+                  Update: {
+                    "abstract"?: string | null,"authors"?: (string)[],"company_id"?: string,"content"?: string | null,"content_chars"?: number | null,"content_sha256"?: string | null,"content_truncated"?: boolean,"created_at"?: string,"created_by"?: string | null,"doi"?: string | null,"duplicate_of_id"?: string | null,"embedding"?: string | null,"error"?: string | null,"file_bytes"?: number | null,"file_path"?: string | null,"id"?: string,"input"?: string,"job_id"?: string | null,"kind"?: string | null,"no_text"?: boolean,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"processed_at"?: string | null,"status"?: string,"title"?: string | null,"url"?: string | null,"venue"?: string | null,"year"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "knowledge_item_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "knowledge_item_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "knowledge_item_duplicate_of_id_fkey"
+      columns: ["duplicate_of_id"]
+isOneToOne: false
+      referencedRelation: "knowledge_item"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "knowledge_item_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "job"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mcp_audit_log": {
                   Row: {
                     "client_id": string | null,"client_name": string | null,"company_id": string,"created_at": string,"duration_ms": number | null,"error_code": string | null,"id": string,"profile_id": string | null,"tool": string
@@ -1374,6 +1426,11 @@ isOneToOne: false
 "search_hooks":
 { Args: { "p_embedding": string,"p_limit": number,"p_source": string,"p_structure": string }; Returns: {
               "hook_id": string,"similarity": number
+            }[]
+                           },
+"search_knowledge":
+{ Args: { "p_company_id": string,"p_embedding": string,"p_limit": number }; Returns: {
+              "item_id": string,"similarity": number
             }[]
                            },
 "search_posts":
