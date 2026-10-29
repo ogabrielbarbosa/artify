@@ -85,9 +85,12 @@ vi.mock('../../src/lib/supabase-browser', () => {
 import ConexoesLayout from '../../src/app/(app)/conexoes/layout'
 import ConexoesPage from '../../src/app/(app)/conexoes/page'
 import ColetasPage from '../../src/app/(app)/conexoes/coletas/page'
-import InspiracaoPage from '../../src/app/(app)/conexoes/inspiracao/page'
+import { RivalsSection } from '../../src/components/connections/RivalsSection'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
+import { useRefreshOnJobChanges } from '../../src/lib/queries/connections'
+import { useActiveJobs } from '../../src/lib/queries/jobs'
+import { useWorkspace } from '../../src/lib/workspace'
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (status: number, body: unknown) =>
@@ -241,6 +244,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** Os perfis de inspiração saíram para a Base de conhecimento (aba Perfis); a seção é a mesma. */
+function Perfis() {
+  const { companyId } = useWorkspace()
+  const { jobs } = useActiveJobs(companyId)
+  useRefreshOnJobChanges(companyId, jobs)
+  return <RivalsSection activeJobs={jobs} />
+}
+
 async function renderPage() {
   const user = userEvent.setup()
   render(
@@ -248,7 +259,7 @@ async function renderPage() {
     <AppProviders>
       <ConexoesLayout>
         <ConexoesPage />
-        <InspiracaoPage />
+        <Perfis />
         <ColetasPage />
       </ConexoesLayout>
     </AppProviders>,
@@ -314,9 +325,9 @@ describe('Conexões', () => {
       'https://www.instagram.com/dra.julianasmile/',
     )
     const rival = db.account.find((a) => a.handle === 'dra.julianasmile')!
-    expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
+    expect(within(drawer).getByRole('link', { name: /Ver posts/ })).toHaveAttribute(
       'href',
-      `/biblioteca?aba=inspiracao&conta=${rival.id}`,
+      `/base?aba=conteudos&conta=${rival.id}`,
     )
   })
 
@@ -340,9 +351,9 @@ describe('Conexões', () => {
     const drawer = await screen.findByRole('dialog', { name: '@marketingodonto' })
     expect(within(drawer).getByText('Marketing para dentistas')).toBeInTheDocument()
     const ref = db.account.find((a) => a.handle === 'marketingodonto')!
-    expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
+    expect(within(drawer).getByRole('link', { name: /Ver posts/ })).toHaveAttribute(
       'href',
-      `/biblioteca?aba=inspiracao&conta=${ref.id}`,
+      `/base?aba=conteudos&conta=${ref.id}`,
     )
   })
 
@@ -844,9 +855,9 @@ describe('Conexões por pessoa', () => {
     expect(within(drawer).getByText('Ajudo empresas a crescer.')).toBeInTheDocument()
     expect(within(drawer).getByText('Head de Growth · Acme')).toBeInTheDocument()
     const own = db.account.find((a) => a.handle === 'ana-silva')!
-    expect(within(drawer).getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute(
+    expect(within(drawer).getByRole('link', { name: /Ver posts/ })).toHaveAttribute(
       'href',
-      `/biblioteca?aba=meus&conta=${own.id}`,
+      `/biblioteca?conta=${own.id}`,
     )
   })
 })

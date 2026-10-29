@@ -13,10 +13,9 @@ describe('ConnectionsTabs', () => {
     nav.pathname = '/conexoes'
   })
 
-  it('quatro abas, cada uma uma rota', () => {
+  it('três abas, cada uma uma rota (Inspiração foi para a Base de conhecimento)', () => {
     expect(CONNECTIONS_TABS).toEqual([
       { href: '/conexoes', label: 'Minhas redes' },
-      { href: '/conexoes/inspiracao', label: 'Inspiração' },
       { href: '/conexoes/assistente', label: 'Assistente' },
       { href: '/conexoes/coletas', label: 'Coletas' },
     ])
@@ -45,5 +44,15 @@ describe('redirects do /conectar', () => {
       ]),
     )
     expect(r.some((x) => x.source.startsWith('/conectar/redes/retorno'))).toBe(false)
+  })
+
+  it('links antigos da Biblioteca e de Conexões → Inspiração vão para a Base (a query segue)', async () => {
+    const r = await nextConfig.redirects!()
+    expect(r).toContainEqual({ source: '/conexoes/inspiracao', destination: '/base?aba=perfis', permanent: false })
+    const lib = r.find((x) => x.source === '/biblioteca')!
+    expect(lib).toMatchObject({ destination: '/base', permanent: false })
+    const value = new RegExp(`^${(lib.has![0] as { value: string }).value}$`)
+    for (const aba of ['pesquisa', 'inspiracao', 'rivais', 'referencias', 'reddit']) expect(value.test(aba)).toBe(true)
+    expect(value.test('meus')).toBe(false)
   })
 })

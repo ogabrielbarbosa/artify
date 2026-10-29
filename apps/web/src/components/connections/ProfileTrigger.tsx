@@ -6,7 +6,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from 'rea
 import { Avatar, Drawer, type AvatarSize } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { cn } from '@/lib/cn'
-import { KIND_TAB } from '@/lib/library-url'
+import { kindTabHref } from '@/lib/library-url'
 import { accountLabel, profileUrl } from '@/lib/platform'
 import type { AccountListItem } from '@/lib/queries/connections'
 import { LinkedInProfile } from './LinkedInProfile'
@@ -17,9 +17,11 @@ const OpenProfile = createContext<(() => void) | null>(null)
 const linkClass =
   'inline-flex items-center gap-1.5 self-start rounded-xs text-caption font-medium text-text-secondary outline-none hover:text-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring'
 
-/** Biblioteca filtrada pela conta, na aba do tipo dela. */
-export const libraryHref = (a: Pick<AccountListItem, 'id' | 'kind'>) =>
-  `/biblioteca?aba=${KIND_TAB[a.kind]}&conta=${encodeURIComponent(a.id)}`
+/** Posts filtrados pela conta, na aba do tipo dela (Meus posts ou Conteúdos dos perfis). */
+export const libraryHref = (a: Pick<AccountListItem, 'id' | 'kind'>) => {
+  const href = kindTabHref(a.kind)
+  return `${href}${href.includes('?') ? '&' : '?'}conta=${encodeURIComponent(a.id)}`
+}
 
 /** Tudo da conta: no LinkedIn o perfil completo (com experiências); no Instagram o cabeçalho e o link. */
 function ProfileDetails({ account }: { account: AccountListItem }) {
@@ -38,7 +40,7 @@ function ProfileDetails({ account }: { account: AccountListItem }) {
       )}
       <Link href={libraryHref(account)} className={linkClass}>
         <LayoutGrid aria-hidden className="size-3.5" />
-        Ver posts na Biblioteca
+        Ver posts
       </Link>
     </div>
   )

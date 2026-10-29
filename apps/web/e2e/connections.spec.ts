@@ -39,7 +39,7 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e o car
     'https://www.instagram.com/studio.norte/',
   )
   await expect(drawer.getByRole('link', { name: 'estudiolumen.com.br/links' })).toHaveAttribute('target', '_blank')
-  await expect(drawer.getByRole('link', { name: /Ver posts na Biblioteca/ })).toHaveAttribute('href', /\/biblioteca\?aba=meus&conta=/)
+  await expect(drawer.getByRole('link', { name: /Ver posts/ })).toHaveAttribute('href', /\/biblioteca\?conta=/)
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
 
@@ -50,7 +50,7 @@ test('Conexões: Minha conta é uma linha por rede, o nome abre o drawer e o car
 })
 
 test('Conexões: cada perfil de inspiração acompanhado é um cartão por pessoa, com "+ LinkedIn" para a rede que falta', async ({ page }) => {
-  await page.goto('/conexoes/inspiracao')
+  await page.goto('/base?aba=perfis')
   const person = page.getByRole('article', { name: 'Marca Aurora' })
   await expect(person.getByRole('button', { name: `@${f.rivals[0]}`, exact: true })).toBeVisible()
   await expect(person.getByRole('button', { name: '+ LinkedIn' })).toBeVisible()
@@ -61,7 +61,7 @@ test('Conexões: cada perfil de inspiração acompanhado é um cartão por pesso
 })
 
 test('Conexões: o perfil só analisado fica em Perfis de inspiração, com Acompanhar', async ({ page }) => {
-  await page.goto('/conexoes/inspiracao')
+  await page.goto('/base?aba=perfis')
   const section = page.getByRole('region', { name: 'Perfis de inspiração' })
   await expect(page.getByRole('heading', { name: 'Referências' })).toHaveCount(0)
   const analyzed = section.getByRole('list', { name: 'Só posts analisados' })
@@ -70,7 +70,7 @@ test('Conexões: o perfil só analisado fica em Perfis de inspiração, com Acom
 })
 
 test('Conexões: adicionar dois perfis de inspiração pelo drawer', async ({ page }) => {
-  await page.goto('/conexoes/inspiracao')
+  await page.goto('/base?aba=perfis')
   const section = page.getByRole('region', { name: 'Perfis de inspiração' })
   await section.getByRole('button', { name: 'Adicionar perfis' }).click()
 
@@ -88,8 +88,8 @@ test('Conexões: adicionar dois perfis de inspiração pelo drawer', async ({ pa
 })
 
 test('Conexões: não tem mais a seção de Subreddits', async ({ page }) => {
-  await page.goto('/conexoes/inspiracao')
-  await expect(page.getByRole('heading', { name: 'Conexões', level: 1 })).toBeVisible()
+  await page.goto('/base?aba=perfis')
+  await expect(page.getByRole('heading', { name: 'Base de conhecimento', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Perfis de inspiração' })).toBeVisible()
   await expect(page.getByText(/subreddit/i)).toHaveCount(0)
 })

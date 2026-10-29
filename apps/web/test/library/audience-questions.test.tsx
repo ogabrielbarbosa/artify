@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), params: new URLSearchParams() }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/biblioteca',
+  usePathname: () => '/base',
   useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
   useSearchParams: () => nav.params,
 }))
@@ -62,7 +62,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
-import BibliotecaPage from '../../src/app/(app)/biblioteca/page'
+import BasePage from '../../src/app/(app)/base/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
 
@@ -150,10 +150,10 @@ async function renderPage(query = 'aba=pesquisa') {
   const user = userEvent.setup()
   render(
     <AppProviders>
-      <BibliotecaPage />
+      <BasePage />
     </AppProviders>,
   )
-  await screen.findByRole('heading', { name: 'Biblioteca' })
+  await screen.findByRole('heading', { name: 'Base de conhecimento' })
   return user
 }
 const panel = () => screen.findByRole('region', { name: 'Perguntas do seu público' })

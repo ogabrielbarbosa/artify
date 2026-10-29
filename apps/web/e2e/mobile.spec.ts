@@ -25,13 +25,14 @@ async function expectNoHorizontalScroll(page: Page) {
 
 const ROUTES = [
   { path: '/dashboard', title: 'Dashboard' },
-  { path: '/biblioteca', title: 'Biblioteca' },
-  { path: '/biblioteca?aba=meus', title: 'Biblioteca' },
-  { path: '/biblioteca?aba=inspiracao&vista=tabela', title: 'Biblioteca' },
-  { path: '/biblioteca?aba=pesquisa', title: 'Biblioteca' },
+  { path: '/biblioteca', title: 'Meus posts' },
+  { path: '/biblioteca?vista=tabela', title: 'Meus posts' },
+  { path: '/base?aba=pesquisa', title: 'Base de conhecimento' },
+  { path: '/base?aba=perfis', title: 'Base de conhecimento' },
+  { path: '/base?aba=conteudos&vista=tabela', title: 'Base de conhecimento' },
+  { path: '/base?aba=artigos', title: 'Base de conhecimento' },
   { path: '/pipeline', title: 'Pipeline' },
   { path: '/conexoes', title: 'Conexões' },
-  { path: '/conexoes/inspiracao', title: 'Conexões' },
   { path: '/conexoes/assistente', title: 'Conexões' },
   { path: '/conexoes/coletas', title: 'Conexões' },
   { path: '/configuracoes', title: 'Configurações' },
@@ -42,7 +43,7 @@ test('celular: barra inferior navega e nenhuma página tem rolagem horizontal', 
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
 
   const nav = page.getByRole('navigation', { name: 'Principal' })
-  for (const name of ['Dashboard', 'Biblioteca', 'Pipeline', 'Conexões']) {
+  for (const name of ['Dashboard', 'Posts', 'Base', 'Pipeline', 'Conexões']) {
     await expect(nav.getByRole('link', { name })).toBeVisible()
   }
   await nav.getByRole('link', { name: 'Pipeline' }).click()

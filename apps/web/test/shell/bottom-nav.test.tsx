@@ -22,11 +22,11 @@ beforeEach(() => {
 })
 
 describe('BottomNav', () => {
-  it('tem os 4 itens principais e marca o da rota (subrotas incluídas)', () => {
+  it('tem os 5 itens principais (rótulos curtos) e marca o da rota (subrotas incluídas)', () => {
     nav.pathname = '/pipeline'
     render(<BottomNav />)
     const nav_ = screen.getByRole('navigation', { name: 'Principal' })
-    expect(nav_.querySelectorAll('a')).toHaveLength(4)
+    expect([...nav_.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Dashboard', 'Posts', 'Base', 'Pipeline', 'Conexões'])
     expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
@@ -40,7 +40,8 @@ describe('BottomNav', () => {
   it('preserva o filtro de rede', () => {
     nav.search = 'rede=linkedin'
     render(<BottomNav />)
-    expect(screen.getByRole('link', { name: 'Biblioteca' })).toHaveAttribute('href', '/biblioteca?rede=linkedin')
+    expect(screen.getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/biblioteca?rede=linkedin')
+    expect(screen.getByRole('link', { name: 'Base' })).toHaveAttribute('href', '/base?rede=linkedin')
   })
 
   it('some no editor de carrossel (ele tem a barra dele)', () => {

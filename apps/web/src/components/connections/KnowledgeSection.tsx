@@ -134,7 +134,7 @@ export function KnowledgeSection({ activeJobs }: { activeJobs: JobRow[] }) {
     <section aria-labelledby="conexoes-base" className="flex flex-col gap-4">
       <SectionHeader
         id="conexoes-base"
-        title="Base de conhecimento"
+        title="Artigos e PDFs"
         description="Artigos, PDFs e páginas para usar na criação. Cada link é lido uma vez e fica guardado."
       />
 

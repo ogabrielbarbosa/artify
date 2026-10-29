@@ -505,8 +505,9 @@ Spec `docs/superpowers/specs/2026-10-23-d-conexao-oficial-e-publicacao-design.md
 ### Conexões unificada (F)
 
 - `/conexoes` tem abas por rota (`app/(app)/conexoes/layout.tsx`): Minhas redes (`/conexoes`),
-  Inspiração (`/conexoes/inspiracao`), Assistente (`/conexoes/assistente`, o antigo `/conectar`) e
-  Coletas (`/conexoes/coletas`); volta do OAuth em `/conexoes/retorno`. `/conectar` e
+  Assistente (`/conexoes/assistente`, o antigo `/conectar`) e Coletas (`/conexoes/coletas`); volta do
+  OAuth em `/conexoes/retorno`. A antiga aba Inspiração foi para a Base de conhecimento
+  (`/conexoes/inspiracao` → `/base?aba=perfis`, redirect 307). `/conectar` e
   `/conectar/redes` são redirects (307) no `next.config.ts`, com a query. Não há mais CTA
   "Conectar assistente" na sidebar.
 - A conta própria entra **só** pela conexão oficial (`NetworkAccountCard`, um cartão por rede): o
@@ -595,7 +596,12 @@ Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
 
 Spec `docs/superpowers/specs/2026-10-29-base-de-conhecimento-design.md`.
 
-- Em **Conexões → Inspiração**, abaixo dos perfis, a `KnowledgeSection`: a pessoa cola o link de um artigo,
+- **Menu (2026-10-29):** Dashboard, **Meus posts** (`/biblioteca`, só os posts próprios, sem abas),
+  **Base de conhecimento** (`/base?aba=pesquisa|perfis|conteudos|artigos`: Pesquisa do dia, Perfis de
+  inspiração, Conteúdos dos perfis e Artigos e PDFs), Pipeline e Conexões. As duas telas são o
+  `LibraryScreen` (`components/library/`) com `page="meus"|"base"`; o estado vive em `lib/library-url.ts`.
+  `/biblioteca?aba=pesquisa|inspiracao|rivais|referencias|reddit` redireciona para `/base` (307, com a query).
+- Na aba **Artigos e PDFs**, a `KnowledgeSection`: a pessoa cola o link de um artigo,
   PDF ou página (Scholar, SciELO, CAPES, blog) ou usa "Enviar PDF". Cada item é lido **uma vez**: sem tema,
   busca nem sincronização.
 - `knowledge_item` (company + RLS; o `app_user` só insere o pedido e apaga, o resto é do worker): arquivo no

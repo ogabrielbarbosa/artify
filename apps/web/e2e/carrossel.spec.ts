@@ -20,7 +20,7 @@ test('Perguntas do público: aparecem e "Descartar" tira das Abertas', async ({ 
       'v1.e2e', now() + interval '50 days', 'web')
     on conflict (company_id, platform) do update set status = 'active', scopes = excluded.scopes, expires_at = excluded.expires_at`
   try {
-    await page.goto('/biblioteca?aba=pesquisa')
+    await page.goto('/base?aba=pesquisa')
     const panel = page.getByRole('region', { name: 'Perguntas do seu público' })
     await expect(panel.getByText('Como conectar o Claude no WhatsApp?')).toBeVisible()
     await expect(panel.getByText('Conteúdo muito bom')).toHaveCount(0)

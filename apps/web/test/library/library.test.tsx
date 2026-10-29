@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -65,6 +65,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
+import BasePage from '../../src/app/(app)/base/page'
 import BibliotecaPage from '../../src/app/(app)/biblioteca/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
@@ -144,13 +145,15 @@ afterEach(() => {
 
 async function renderPage(query = '') {
   nav.params = new URLSearchParams(query)
+  // Meus posts é a /biblioteca; o resto (Pesquisa do dia, Conteúdos dos perfis) é a /base.
+  const mine = nav.params.get('aba') === 'meus'
   const user = userEvent.setup()
   render(
     <AppProviders>
-      <BibliotecaPage />
+      {mine ? <BibliotecaPage /> : <BasePage />}
     </AppProviders>,
   )
-  await screen.findByRole('heading', { name: 'Biblioteca' })
+  await screen.findByRole('heading', { name: mine ? 'Meus posts' : 'Base de conhecimento' })
   return user
 }
 
@@ -171,7 +174,7 @@ describe('Biblioteca', () => {
     const user = await renderPage('aba=inspiracao&formato=reel&ordem=views')
 
     // Da URL para a tela: aba, formato e ordenação.
-    expect(screen.getByRole('tab', { name: 'Perfis de inspiração' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Conteúdos dos perfis' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: /Filtros/ })).toHaveTextContent('1')
     expect(screen.getByRole('button', { name: /Filtros/ })).toHaveAccessibleName(/Mais views/)
     const applied = screen.getByRole('list', { name: 'Filtros aplicados' })
@@ -187,12 +190,13 @@ describe('Biblioteca', () => {
     expect(within(sort).getByRole('radio', { name: 'Mais views' })).toBeChecked()
     await user.click(within(sort).getByRole('radio', { name: 'Mais comentários' }))
     await user.click(screen.getByRole('button', { name: 'Aplicar' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=inspiracao&formato=reel&ordem=comentarios', {
+    expect(nav.replace).toHaveBeenLastCalledWith('/base?aba=conteudos&formato=reel&ordem=comentarios', {
       scroll: false,
     })
 
-    await user.click(screen.getByRole('tab', { name: 'Meus posts' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=meus&formato=reel&ordem=views', {
+    // A troca de aba leva os filtros junto.
+    await user.click(screen.getByRole('tab', { name: 'Pesquisa do dia' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/base?aba=pesquisa&formato=reel&ordem=views', {
       scroll: false,
     })
   })
@@ -237,10 +241,10 @@ describe('Biblioteca', () => {
     expect(screen.getByRole('button', { name: /Filtros/ })).toHaveTextContent('3')
 
     await user.click(within(applied).getByRole('button', { name: 'Remover filtro Reel' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=meus&formato=carousel&periodo=7d', { scroll: false })
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?formato=carousel&periodo=7d', { scroll: false })
 
     await user.click(within(applied).getByRole('button', { name: 'Limpar' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=meus', { scroll: false })
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca', { scroll: false })
   })
 
   it('seleção múltipla → Apagar pede confirmação e chama deletePosts', async () => {
@@ -332,9 +336,22 @@ describe('Biblioteca', () => {
     expect(await screen.findByText('Adicione um perfil de inspiração em Conexões')).toBeInTheDocument()
   })
 
-  it('abas: Pesquisa do dia, Meus posts e Perfis de inspiração', async () => {
+  it('Meus posts não tem abas; a Base tem Pesquisa do dia, Perfis, Conteúdos dos perfis e Artigos e PDFs', async () => {
     await renderPage('aba=meus')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pesquisa do dia', 'Meus posts', 'Perfis de inspiração'])
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    cleanup()
+    await renderPage('aba=conteudos')
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pesquisa do dia', 'Perfis', 'Conteúdos dos perfis', 'Artigos e PDFs'])
+  })
+
+  it('aba Perfis mostra a lista de perfis de inspiração e Artigos e PDFs a base de artigos', async () => {
+    await renderPage('aba=perfis')
+    expect(await screen.findByRole('heading', { name: 'Perfis de inspiração' })).toBeInTheDocument()
+    cleanup()
+    db.tables.knowledge_item = []
+    await renderPage('aba=artigos')
+    expect(await screen.findByRole('heading', { name: 'Artigos e PDFs' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Enviar PDF/ })).toBeInTheDocument()
   })
 
   it('aba de inspiração mostra posts de rival e de reference, não os próprios', async () => {
@@ -345,7 +362,7 @@ describe('Biblioteca', () => {
     )
     await renderPage('aba=referencias')
 
-    expect(screen.getByRole('tab', { name: 'Perfis de inspiração' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Conteúdos dos perfis' })).toHaveAttribute('aria-selected', 'true')
     await screen.findByRole('article', { name: /@dra\.marina/ })
     expect(screen.getByRole('article', { name: /@avulso\.perfil/ })).toBeInTheDocument()
     expect(screen.queryByRole('article', { name: /@clinicasorriso/ })).not.toBeInTheDocument()

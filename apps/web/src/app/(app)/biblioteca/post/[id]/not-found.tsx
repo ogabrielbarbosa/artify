@@ -14,7 +14,7 @@ export default function PostNotFound() {
         <Button variant="outline" asChild>
           <Link href="/biblioteca">
             <ArrowLeft aria-hidden />
-            Voltar para a Biblioteca
+            Voltar para Meus posts
           </Link>
         </Button>
       </div>

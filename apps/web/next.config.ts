@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
       // A lista de Carrosséis saiu: o editor (`/carrosseis/<id>`) abre pelo card da pipeline.
       { source: '/carrosseis', destination: '/pipeline', permanent: false },
       { source: '/carrosseis/templates/:path*', destination: '/pipeline', permanent: false },
+      // Base de conhecimento (2026-10-29): a Pesquisa do dia e os perfis de inspiração saíram da
+      // Biblioteca (agora Meus posts) e de Conexões → Inspiração. A query (`aba`, `conta`, filtros) segue.
+      {
+        source: '/biblioteca',
+        has: [{ type: 'query', key: 'aba', value: '(pesquisa|inspiracao|rivais|referencias|reddit)' }],
+        destination: '/base',
+        permanent: false,
+      },
+      { source: '/conexoes/inspiracao', destination: '/base?aba=perfis', permanent: false },
     ]
   },
   // Consentimento OAuth não pode ir num iframe (clickjacking no "Permitir").

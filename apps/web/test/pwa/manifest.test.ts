@@ -24,7 +24,7 @@ describe('manifest', () => {
     for (const i of icons) expect(i.src).toMatch(/^\/icons\/.+\.png$/)
   })
 
-  it('tem atalhos para Pipeline e Biblioteca', () => {
-    expect((m.shortcuts ?? []).map((s) => s.url)).toEqual(['/pipeline', '/biblioteca'])
+  it('tem atalhos para Pipeline, Meus posts e Base de conhecimento', () => {
+    expect((m.shortcuts ?? []).map((s) => s.url)).toEqual(['/pipeline', '/biblioteca', '/base'])
   })
 })

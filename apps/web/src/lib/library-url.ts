@@ -3,14 +3,17 @@ import type { Platform, PlatformFilter } from './platform'
 import type { PeriodValue } from './period'
 
 /**
- * Estado da Biblioteca na URL, para os links de outras telas (Conexões, Dashboard) abrirem
- * a aba e os filtros certos: `?aba=inspiracao&conta=<id>&formato=reel,carousel&periodo=30d&...`
- * ou `?aba=pesquisa&dia=2026-10-18`.
+ * Estado de Meus posts (`/biblioteca`) e da Base de conhecimento (`/base`) na URL, para os links de
+ * outras telas abrirem a aba e os filtros certos: `/base?aba=conteudos&conta=<id>&formato=reel&periodo=30d`,
+ * `/base?aba=pesquisa&dia=2026-10-18` ou `/biblioteca?ordem=views`.
  */
 
-export type LibraryTab = 'pesquisa' | 'meus' | 'inspiracao'
+/** Telas: Meus posts (só a aba `meus`) e a Base (as outras). */
+export type LibraryPage = 'meus' | 'base'
+export type BaseTab = 'pesquisa' | 'perfis' | 'conteudos' | 'artigos'
+export type LibraryTab = 'meus' | BaseTab
 /** Abas de posts (as que têm kinds de conta). */
-export type PostTab = Exclude<LibraryTab, 'pesquisa'>
+export type PostTab = 'meus' | 'conteudos'
 export type PostKind = 'own' | 'rival' | 'reference'
 export type PostSort = 'recent' | 'views' | 'outlier' | 'comments'
 export type ViewMode = 'grid' | 'table'
@@ -33,20 +36,26 @@ export type LibraryState = {
 /** Kinds de conta de cada aba: perfis de inspiração juntam os acompanhados (`rival`) e os só analisados (`reference`). */
 export const TAB_KINDS: Record<PostTab, PostKind[]> = {
   meus: ['own'],
-  inspiracao: ['rival', 'reference'],
+  conteudos: ['rival', 'reference'],
 }
 
 export const KIND_TAB: Record<PostKind, PostTab> = {
   own: 'meus',
-  rival: 'inspiracao',
-  reference: 'inspiracao',
+  rival: 'conteudos',
+  reference: 'conteudos',
 }
 
-const TABS: LibraryTab[] = ['pesquisa', 'meus', 'inspiracao']
-/** Abas antigas (links e bookmarks de antes dos perfis de inspiração e da pesquisa do dia). */
-const TAB_ALIAS = new Map<string, LibraryTab>([
-  ['rivais', 'inspiracao'],
-  ['referencias', 'inspiracao'],
+export const isPostTab = (tab: LibraryTab): tab is PostTab => tab === 'meus' || tab === 'conteudos'
+
+/** Caminho da tela de cada aba. */
+export const tabPath = (tab: LibraryTab): string => (tab === 'meus' ? '/biblioteca' : '/base')
+
+const BASE_TABS: BaseTab[] = ['pesquisa', 'perfis', 'conteudos', 'artigos']
+/** Abas antigas (links e bookmarks de antes da Base de conhecimento). */
+const TAB_ALIAS = new Map<string, BaseTab>([
+  ['inspiracao', 'conteudos'],
+  ['rivais', 'conteudos'],
+  ['referencias', 'conteudos'],
   ['reddit', 'pesquisa'],
 ])
 /** Formatos de cada rede, na ordem dos filtros. */
@@ -92,9 +101,9 @@ function period(params: URLSearchParams): PeriodValue | undefined {
   return undefined
 }
 
-export function parseLibraryState(params: URLSearchParams): LibraryState {
+export function parseLibraryState(params: URLSearchParams, page: LibraryPage): LibraryState {
   const aba = params.get('aba') ?? ''
-  const tab = TABS.find((t) => t === aba) ?? TAB_ALIAS.get(aba) ?? 'pesquisa'
+  const tab: LibraryTab = page === 'meus' ? 'meus' : (BASE_TABS.find((t) => t === aba) ?? TAB_ALIAS.get(aba) ?? 'pesquisa')
   const sortParam = params.get('ordem')
   const sort = (Object.keys(SORT_PARAM) as PostSort[]).find((s) => SORT_PARAM[s] === sortParam) ?? 'recent'
   const dia = params.get('dia')
@@ -115,7 +124,7 @@ export function parseLibraryState(params: URLSearchParams): LibraryState {
 /** Só o que difere do padrão vai para a URL (links curtos). */
 export function libraryQueryString(s: LibraryState): string {
   const p = new URLSearchParams()
-  p.set('aba', s.tab)
+  if (s.tab !== 'meus') p.set('aba', s.tab)
   if (s.view === 'table') p.set('vista', 'tabela')
   if (s.accountId) p.set('conta', s.accountId)
   if (s.format.length) p.set('formato', s.format.join(','))
@@ -134,24 +143,37 @@ export function libraryQueryString(s: LibraryState): string {
   return p.toString()
 }
 
-const RETURN_KEY = 'biblioteca:query'
+/** Caminho + query do estado (sem `?` quando não há query). */
+export function libraryHref(s: LibraryState): string {
+  const q = libraryQueryString(s)
+  return q ? `${tabPath(s.tab)}?${q}` : tabPath(s.tab)
+}
 
-/** A Biblioteca guarda a própria query (aba e filtros) para o detalhe do post voltar para ela. */
-export function rememberLibraryQuery(query: string): void {
+/** Link da aba de posts do tipo de conta (`/biblioteca` ou `/base?aba=conteudos`). */
+export const kindTabHref = (kind: PostKind): string => {
+  const tab = KIND_TAB[kind]
+  return tab === 'meus' ? '/biblioteca' : `/base?aba=${tab}`
+}
+
+const RETURN_KEY = 'biblioteca:href'
+
+/** A tela de posts guarda o próprio link (aba e filtros) para o detalhe do post voltar para ela. */
+export function rememberLibraryHref(href: string): void {
   try {
-    sessionStorage.setItem(RETURN_KEY, query)
+    sessionStorage.setItem(RETURN_KEY, href)
   } catch {
     // Sem storage (aba privada, bloqueado): volta para a aba do post.
   }
 }
 
-/** Volta do detail: a última query da Biblioteca nesta aba do navegador ou, sem ela, a aba do tipo de conta. */
+/** Volta do detalhe: a última tela de posts nesta aba do navegador, se for a do tipo do post; senão a aba do tipo. */
 export function libraryReturnHref(kind: PostKind): string {
-  let query: string | null = null
+  let href: string | null = null
   try {
-    query = sessionStorage.getItem(RETURN_KEY)
+    href = sessionStorage.getItem(RETURN_KEY)
   } catch {
-    query = null
+    href = null
   }
-  return `/biblioteca?${query || `aba=${KIND_TAB[kind]}`}`
+  const fallback = kindTabHref(kind)
+  return href && href.startsWith(fallback.split('?')[0]!) ? href : fallback
 }

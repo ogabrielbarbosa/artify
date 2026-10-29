@@ -70,6 +70,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
+import BasePage from '../../src/app/(app)/base/page'
 import BibliotecaPage from '../../src/app/(app)/biblioteca/page'
 import { PostDetail } from '../../src/components/library/PostDetail'
 import { AppProviders } from '../../src/components/shell/AppShell'
@@ -186,13 +187,15 @@ afterEach(() => {
 
 async function renderPage(query = '') {
   nav.params = new URLSearchParams(query)
+  // Meus posts é a /biblioteca; o resto (Pesquisa do dia, Conteúdos dos perfis) é a /base.
+  const mine = nav.params.get('aba') === 'meus'
   const user = userEvent.setup()
   render(
     <AppProviders>
-      <BibliotecaPage />
+      {mine ? <BibliotecaPage /> : <BasePage />}
     </AppProviders>,
   )
-  await screen.findByRole('heading', { name: 'Biblioteca' })
+  await screen.findByRole('heading', { name: mine ? 'Meus posts' : 'Base de conhecimento' })
   return user
 }
 
@@ -236,7 +239,7 @@ describe('Biblioteca com LinkedIn', () => {
     expect(within(rede).getByRole('radio', { name: 'Todas' })).toBeChecked()
     await user.click(within(rede).getByRole('radio', { name: 'LinkedIn' }))
     await user.click(screen.getByRole('button', { name: 'Aplicar' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?rede=linkedin&aba=meus&formato=image', { scroll: false })
+    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?rede=linkedin&formato=image', { scroll: false })
   })
 
   it('em Todas com duas redes o card mostra o ícone da rede; o link do post leva ?rede=', async () => {
@@ -259,7 +262,7 @@ describe('Biblioteca com LinkedIn', () => {
     const card = await screen.findByRole('article')
     const link = within(card).getByRole('link', { name: /in\/ana/ })
     expect(link).toHaveAttribute('href', '/biblioteca/post/0b9f6a52-3c1e-4d7a-9a51-6f3f2c1d8e01?rede=linkedin')
-    expect(sessionStorage.getItem('biblioteca:query')).toContain('rede=linkedin')
+    expect(sessionStorage.getItem('biblioteca:href')).toContain('rede=linkedin')
   })
 
   it('a busca semântica manda a rede para a API', async () => {
@@ -357,7 +360,7 @@ describe('Detalhe de post do LinkedIn', () => {
       }),
     )
     expect(screen.getByRole('list', { name: 'Slides' })).toBeInTheDocument()
-    const back = screen.getByRole('link', { name: 'Biblioteca' })
+    const back = screen.getByRole('link', { name: 'Meus posts' })
     expect(back.getAttribute('href')).toContain('rede=linkedin')
   })
 

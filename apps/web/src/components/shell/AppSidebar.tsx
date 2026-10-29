@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   ChevronsUpDown,
   Download,
+  BookOpen,
   LayoutDashboard,
   LibraryBig,
   LogOut,
@@ -25,11 +26,13 @@ import { Logo } from './Logo'
 import { SidebarSpotlight } from './SidebarSpotlight'
 
 /** `scoped`: o link carrega o filtro global de rede (`?rede=`). */
-type NavItem = { href: string; label: string; icon: LucideIcon; scoped?: boolean }
+/** `short`: rótulo da barra de baixo do celular, quando o do menu não cabe. */
+type NavItem = { href: string; label: string; short?: string; icon: LucideIcon; scoped?: boolean }
 
 export const MAIN_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, scoped: true },
-  { href: '/biblioteca', label: 'Biblioteca', icon: LibraryBig, scoped: true },
+  { href: '/biblioteca', label: 'Meus posts', short: 'Posts', icon: LibraryBig, scoped: true },
+  { href: '/base', label: 'Base de conhecimento', short: 'Base', icon: BookOpen, scoped: true },
   { href: '/pipeline', label: 'Pipeline', icon: SquareKanban, scoped: true },
   { href: '/conexoes', label: 'Conexões', icon: Plug, scoped: true },
 ]

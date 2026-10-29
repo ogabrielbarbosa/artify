@@ -21,7 +21,7 @@ export function BottomNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg-deep/95 pb-safe backdrop-blur md:hidden"
     >
-      <ul className="grid h-14 grid-cols-4">
+      <ul className="grid h-14 grid-cols-5">
         {MAIN_NAV.map((item) => {
           const active = isActivePath(pathname, item.href)
           const Icon = item.icon
@@ -37,7 +37,7 @@ export function BottomNav() {
                 )}
               >
                 <Icon aria-hidden className={cn('size-5', active && 'text-brand')} />
-                {item.label}
+                {item.short ?? item.label}
               </Link>
             </li>
           )

@@ -21,7 +21,7 @@ import { PeriodSelect } from '@/components/shell/PeriodSelect'
 import { Alert, Button, EmptyState, PLATFORM_ICON } from '@/components/ui'
 import { avatarUrl } from '@/lib/avatar'
 import { formatRelative } from '@/lib/format'
-import { libraryQueryString, type LibraryState } from '@/lib/library-url'
+import { libraryHref as stateHref, type LibraryState } from '@/lib/library-url'
 import { DEFAULT_PERIOD, periodRange, type PeriodValue } from '@/lib/period'
 import { PLATFORM_LABEL, usePlatformFilter, usePlatforms, withPlatform, type Platform, type PlatformFilter } from '@/lib/platform'
 import { useAccounts } from '@/lib/queries/connections'
@@ -41,9 +41,9 @@ import { useDailyResearch } from '@/lib/queries/research'
 import { useWorkspace } from '@/lib/workspace'
 
 const libraryHref = (s: Partial<LibraryState> & Pick<LibraryState, 'tab'>) =>
-  `/biblioteca?${libraryQueryString({ view: 'grid', format: [], tier: [], analysis: [], sort: 'recent', ...s })}`
+  stateHref({ view: 'grid', format: [], tier: [], analysis: [], sort: 'recent', ...s })
 
-const OUTLIERS_HREF = libraryHref({ tab: 'inspiracao', tier: ['viral', 'hit'], period: { preset: '30d' } })
+const OUTLIERS_HREF = libraryHref({ tab: 'conteudos', tier: ['viral', 'hit'], period: { preset: '30d' } })
 
 /** Dashboard (mapa §3). A rede vem do seletor global (`?rede=`), que pede um limite de Suspense. */
 export default function DashboardPage() {
@@ -176,7 +176,7 @@ function Dashboard({
   const topSort = platform === 'linkedin' ? 'outlier' : 'views'
   const topMetric = platform === 'linkedin' ? 'engajamento' : 'views'
   const topHref = withPlatform(
-    libraryHref(isOwn ? { tab: 'meus', period, sort: topSort } : { tab: 'inspiracao', accountId, period, sort: topSort }),
+    libraryHref(isOwn ? { tab: 'meus', period, sort: topSort } : { tab: 'conteudos', accountId, period, sort: topSort }),
     platform,
   )
   const topDescription = isOwn

@@ -24,7 +24,8 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'Pipeline', url: '/pipeline' },
-      { name: 'Biblioteca', url: '/biblioteca' },
+      { name: 'Meus posts', url: '/biblioteca' },
+      { name: 'Base de conhecimento', url: '/base' },
     ],
   }
 }

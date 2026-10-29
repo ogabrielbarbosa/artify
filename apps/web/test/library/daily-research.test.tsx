@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), params: new URLSearchParams() }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/biblioteca',
+  usePathname: () => '/base',
   useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
   useSearchParams: () => nav.params,
 }))
@@ -62,7 +62,7 @@ vi.mock('../../src/lib/supabase-browser', () => {
   }
 })
 
-import BibliotecaPage from '../../src/app/(app)/biblioteca/page'
+import BasePage from '../../src/app/(app)/base/page'
 import { AppProviders } from '../../src/components/shell/AppShell'
 import { setActingCompany } from '../../src/lib/api'
 
@@ -187,10 +187,10 @@ async function renderPage(query = 'aba=pesquisa') {
   const user = userEvent.setup()
   render(
     <AppProviders>
-      <BibliotecaPage />
+      <BasePage />
     </AppProviders>,
   )
-  await screen.findByRole('heading', { name: 'Biblioteca' })
+  await screen.findByRole('heading', { name: 'Base de conhecimento' })
   return user
 }
 
@@ -198,7 +198,7 @@ describe('Pesquisa do dia', () => {
   it('é a primeira aba e a padrão', async () => {
     seedToday()
     await renderPage('')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pesquisa do dia', 'Meus posts', 'Perfis de inspiração'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pesquisa do dia', 'Perfis', 'Conteúdos dos perfis', 'Artigos e PDFs'])
     expect(screen.getByRole('tab', { name: 'Pesquisa do dia' })).toHaveAttribute('aria-selected', 'true')
     await screen.findByRole('article', { name: /Dev monta agente/ })
   })
@@ -415,9 +415,9 @@ describe('Pesquisa do dia', () => {
     await screen.findByRole('article', { name: /Dev monta agente/ })
 
     await user.click(screen.getByRole('button', { name: 'Dia anterior' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=pesquisa&dia=2026-10-18', { scroll: false })
+    expect(nav.replace).toHaveBeenLastCalledWith('/base?aba=pesquisa&dia=2026-10-18', { scroll: false })
     await user.click(screen.getByRole('button', { name: 'Próximo dia' }))
-    expect(nav.replace).toHaveBeenLastCalledWith('/biblioteca?aba=pesquisa&dia=2026-10-21', { scroll: false })
+    expect(nav.replace).toHaveBeenLastCalledWith('/base?aba=pesquisa&dia=2026-10-21', { scroll: false })
   })
 
   it('no primeiro dia não há anterior', async () => {

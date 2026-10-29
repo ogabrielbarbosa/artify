@@ -7,7 +7,6 @@ import { cn } from '@/lib/cn'
 /** Abas de Conexões (F): cada uma é uma rota (link direto, voltar do navegador e `returnTo` do OAuth). */
 export const CONNECTIONS_TABS = [
   { href: '/conexoes', label: 'Minhas redes' },
-  { href: '/conexoes/inspiracao', label: 'Inspiração' },
   { href: '/conexoes/assistente', label: 'Assistente' },
   { href: '/conexoes/coletas', label: 'Coletas' },
 ] as const

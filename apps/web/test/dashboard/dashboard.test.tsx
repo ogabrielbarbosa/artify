@@ -340,7 +340,7 @@ describe('Dashboard', () => {
       expect(within(panel).getByText('Ideia 2')).toBeInTheDocument()
       expect(within(panel).getByText('Ideia 3')).toBeInTheDocument()
       expect(within(panel).queryByText('Ideia 4')).not.toBeInTheDocument()
-      expect(within(panel).getByRole('link', { name: /Ver todos/ })).toHaveAttribute('href', '/biblioteca?aba=pesquisa')
+      expect(within(panel).getByRole('link', { name: /Ver todos/ })).toHaveAttribute('href', '/base?aba=pesquisa')
       expect(screen.queryByRole('region', { name: 'Reddit hoje' })).not.toBeInTheDocument()
     })
 

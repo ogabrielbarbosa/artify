@@ -9,7 +9,7 @@ import { Button, ConfirmDialog, Skeleton, useToast } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { mediaKind } from '@/lib/format'
 import { LABELS, type CardFormat } from '@/lib/labels'
-import { KIND_TAB, libraryReturnHref } from '@/lib/library-url'
+import { KIND_TAB, kindTabHref, libraryReturnHref } from '@/lib/library-url'
 import { accountLabel, PLATFORM_LABEL, platformOf, usePlatformFilter, withPlatform } from '@/lib/platform'
 import {
   useCreateCardFromSource,
@@ -132,12 +132,16 @@ function Breadcrumb({ post }: { post: PostDetailData }) {
     <nav aria-label="Caminho" className="flex min-w-0 items-center gap-2 text-sm text-text-secondary">
       <ArrowLeft aria-hidden className="size-4 shrink-0" />
       <Link href={withPlatform(libraryReturnHref(kind), platform)} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
-        Biblioteca
+        {tab === 'meus' ? tabLabel(tab) : 'Base de conhecimento'}
       </Link>
-      <span aria-hidden>/</span>
-      <Link href={withPlatform(`/biblioteca?aba=${tab}`, platform)} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
-        {tabLabel(tab)}
-      </Link>
+      {tab !== 'meus' && (
+        <>
+          <span aria-hidden>/</span>
+          <Link href={withPlatform(kindTabHref(kind), platform)} className="shrink-0 rounded-xs outline-none hover:text-text-primary focus-visible:outline-2 focus-visible:outline-ring">
+            {tabLabel(tab)}
+          </Link>
+        </>
+      )}
       <span aria-hidden>/</span>
       <span aria-current="page" className="min-w-0 truncate font-medium text-text-primary">
         {handle} · {LABELS.postFormat[post.format]}

@@ -5,15 +5,11 @@ test.use({ storageState: storageStateFor('creator') })
 
 // F — Conexões unificada: abas-rota e os links antigos de /conectar.
 
-test('as quatro abas navegam e marcam a atual', async ({ page }) => {
+test('as três abas navegam e marcam a atual', async ({ page }) => {
   await page.goto('/conexoes')
   const tabs = page.getByRole('navigation', { name: 'Conexões' })
   await expect(tabs.getByRole('link', { name: 'Minhas redes' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('region', { name: 'Minha conta' })).toBeVisible()
-
-  await tabs.getByRole('link', { name: 'Inspiração' }).click()
-  await expect(page).toHaveURL('/conexoes/inspiracao')
-  await expect(page.getByRole('region', { name: 'Perfis de inspiração' })).toBeVisible()
 
   await tabs.getByRole('link', { name: 'Assistente' }).click()
   await expect(page).toHaveURL('/conexoes/assistente')

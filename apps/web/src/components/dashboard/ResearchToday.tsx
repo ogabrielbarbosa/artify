@@ -24,7 +24,7 @@ export function ResearchToday({
     <Panel
       title="Pesquisa do dia"
       description={stale ? `Ainda não há pesquisa de hoje. Mostrando a de ${stale}.` : 'As 3 primeiras ideias de hoje'}
-      aside={<SeeAll href="/biblioteca?aba=pesquisa" />}
+      aside={<SeeAll href="/base?aba=pesquisa" />}
       className={className}
     >
       {loading ? (

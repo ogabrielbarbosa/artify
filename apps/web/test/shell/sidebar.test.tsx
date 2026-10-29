@@ -43,7 +43,8 @@ describe('AppSidebar', () => {
     nav.search = 'rede=linkedin'
     render(<AppSidebar />)
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard?rede=linkedin')
-    expect(screen.getByRole('link', { name: 'Biblioteca' })).toHaveAttribute('href', '/biblioteca?rede=linkedin')
+    expect(screen.getByRole('link', { name: 'Meus posts' })).toHaveAttribute('href', '/biblioteca?rede=linkedin')
+    expect(screen.getByRole('link', { name: 'Base de conhecimento' })).toHaveAttribute('href', '/base?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/pipeline?rede=linkedin')
     expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/configuracoes')
   })
@@ -69,7 +70,7 @@ describe('AppSidebar', () => {
   it('marca o item da rota atual (inclusive subrotas)', () => {
     nav.pathname = '/biblioteca/post/123'
     render(<AppSidebar />)
-    expect(screen.getByRole('link', { name: 'Biblioteca' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Meus posts' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
 

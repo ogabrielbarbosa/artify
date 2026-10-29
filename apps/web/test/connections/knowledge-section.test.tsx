@@ -66,7 +66,7 @@ describe('KnowledgeSection', () => {
   it('vazio convida a colar um link e filtra pela company', async () => {
     renderSection()
     expect(await screen.findByText(/Nada na base ainda/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Base de conhecimento' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Artigos e PDFs' })).toBeInTheDocument()
     expect(db.filters).toContainEqual(['company_id', 'c1'])
   })
 

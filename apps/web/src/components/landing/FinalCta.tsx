@@ -7,7 +7,7 @@ import { ArrowLink, PillLink } from './parts'
 /** `to`: para onde o link do passo leva quem já tem conta (sem conta, vai ao cadastro). */
 const STEPS: { icon: LucideIcon; n: string; title: string; desc: string; link: string; to: string }[] = [
   { icon: InstagramIcon, n: '01', title: 'Conecte seu Instagram', desc: 'Login seguro via Meta. Puxamos seus posts para criar a sua linha de base.', link: 'Conectar conta', to: '/conexoes' },
-  { icon: Users, n: '02', title: 'Adicione até 5 rivais', desc: 'Cole os @ dos concorrentes e receba o primeiro radar em poucos minutos.', link: 'Escolher rivais', to: '/conexoes/inspiracao' },
+  { icon: Users, n: '02', title: 'Adicione até 5 rivais', desc: 'Cole os @ dos concorrentes e receba o primeiro radar em poucos minutos.', link: 'Escolher rivais', to: '/base?aba=perfis' },
   { icon: Bot, n: '03', title: 'Conecte seu assistente', desc: 'Use seus dados dentro do ChatGPT ou do Claude via MCP, sem copiar e colar.', link: 'Ver integrações', to: '/conexoes/assistente' },
 ]
 
