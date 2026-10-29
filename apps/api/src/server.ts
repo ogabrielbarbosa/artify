@@ -84,6 +84,10 @@ const cardMedia = env.SUPABASE_SERVICE_ROLE_KEY
 const carouselPhotos = env.SUPABASE_SERVICE_ROLE_KEY
   ? createCardMediaStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY, bucket: 'carousel-photos' })
   : undefined
+// Base de conhecimento: arquivos (PDF e HTML) no bucket privado `knowledge-files`.
+const knowledgeFiles = env.SUPABASE_SERVICE_ROLE_KEY
+  ? createCardMediaStore({ supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY, bucket: 'knowledge-files' })
+  : undefined
 
 // O pg-boss sobe sempre: mesmo sem workers, a api enfileira.
 const boss = createBoss(env.DATABASE_URL, { max: env.BOSS_POOL_MAX })
@@ -116,6 +120,7 @@ if (env.ENABLE_WORKERS) {
     ...(connections ? { connections } : {}),
     ...(cardMedia ? { cardMedia } : {}),
     ...(carouselPhotos ? { carouselPhotos } : {}),
+    ...(knowledgeFiles ? { knowledgeFiles } : {}),
     // LinkedIn só com o botão: o worker acha o perfil e liga pelo caso de uso do core, como quem conectou.
     linkedinSearch: createLinkedInProfileSearch(env.APIFY_TOKEN!),
     attachLinkedInProfile: async ({ companyId, userId, handle }) => {
@@ -158,6 +163,7 @@ const app = createApp({
   webUrl: env.WEB_PUBLIC_URL,
   ...(cardMedia ? { media: cardMedia } : {}),
   ...(carouselPhotos ? { photos: carouselPhotos } : {}),
+  ...(knowledgeFiles ? { knowledgeFiles } : {}),
   ...(connections
     ? {
         oauth: {

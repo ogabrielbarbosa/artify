@@ -1,4 +1,4 @@
-import type { ActionDeps, AiPort, CardMediaPort, JobsPort, RequestContext } from '@repo/core'
+import type { ActionDeps, AiPort, CardMediaPort, JobsPort, KnowledgeFilesPort, RequestContext } from '@repo/core'
 import type { Sql } from '@repo/db'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
@@ -16,6 +16,7 @@ import { postRoutes } from './routes/posts.js'
 import { researchRoutes } from './routes/research.js'
 import { workspaceRoutes } from './routes/workspace.js'
 import { cardMediaRoutes } from './routes/card-media.js'
+import { knowledgeRoutes } from './routes/knowledge.js'
 import { publishingRoutes } from './routes/publishing.js'
 import { connectionRoutes, PUBLIC_CONNECTION_PATHS, type OAuthHttpDeps } from './routes/connections.js'
 import { audienceRoutes } from './routes/audience.js'
@@ -48,6 +49,8 @@ export type AppDeps = {
   media?: CardMediaPort
   /** Storage das fotos do carrossel (bucket `carousel-photos`); sem ele as rotas de foto respondem `503 not_configured`. */
   photos?: CardMediaPort
+  /** Storage da base de conhecimento (bucket `knowledge-files`); sem ele enviar PDF e abrir o arquivo respondem `503 not_configured`. */
+  knowledgeFiles?: KnowledgeFilesPort
 }
 
 /** Gera o magic link do e-mail sem enviá-lo e devolve só o hash do token (`verifyOtp({ token_hash, type: 'magiclink' })`). */
@@ -91,6 +94,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     ...(deps.ai ? { ai: deps.ai } : {}),
     ...(deps.media ? { media: deps.media } : {}),
     ...(deps.photos ? { photos: deps.photos } : {}),
+    ...(deps.knowledgeFiles ? { knowledgeFiles: deps.knowledgeFiles } : {}),
     ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
   }
   app.route('/v1', accountRoutes(actions))
@@ -107,6 +111,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     connectionRoutes({ sql: deps.sql, actions, oauth: deps.oauth, webOrigins: [...allowed], media: Boolean(deps.media) }),
   )
   app.route('/v1', cardMediaRoutes(actions))
+  app.route('/v1', knowledgeRoutes(actions))
   app.route('/v1', publishingRoutes(actions))
   // E — comentários e carrossel
   app.route('/v1', audienceRoutes(actions))
