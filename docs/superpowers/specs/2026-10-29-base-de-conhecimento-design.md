@@ -41,7 +41,7 @@ Migration `supabase/migrations/20261029000100_base_de_conhecimento.sql`.
 | `input` | text not null check in (`url`,`upload`) | como entrou |
 | `url` | text null | link original (obrigatório se `input = url`; pode expirar) |
 | `status` | text not null default `processing` check in (`processing`,`ready`,`failed`) | |
-| `error` | text null | código: `login_required`, `not_found`, `too_large`, `unsupported_type`, `download_failed`, `duplicate`, `extract_failed` |
+| `error` | text null | código: `login_required`, `not_found`, `too_large`, `unsupported_type`, `download_failed`, `duplicate`, `extract_failed`, `blocked_url` (endereço interno/privado) |
 | `duplicate_of_id` | uuid null → knowledge_item on delete set null | com `error = duplicate` |
 | `kind` | text null check in (`pdf`,`html`) | sabido depois do download |
 | `title` | text null | |
@@ -73,8 +73,9 @@ Migration `supabase/migrations/20261029000100_base_de_conhecimento.sql`.
 ### Bucket `knowledge-files`
 
 Privado, 50 MB, `application/pdf` e `text/html`. Upload do navegador por URL assinada (só PDF); o
-worker escreve com a service role. Apagar o item apaga o objeto (no `delete` do core, via JobsPort
-`deleteKnowledgeFile`, privilegiado).
+worker escreve com a service role. Apagar o item joga o arquivo na lixeira `knowledge_file_trash`
+(trigger, como a `card_media_trash`), que a rotina `card_media_cleanup` das 3h30 esvazia: o MCP não
+tem service role, então ninguém fora dos workers apaga objeto.
 
 ## Fluxo
 
@@ -82,10 +83,11 @@ worker escreve com a service role. Apagar o item apaga o objeto (no `delete` do 
    insere `knowledge_item` (`input = url`, `processing`) e chama `JobsPort.enqueueCollectKnowledge`.
 2. **Enviar PDF:** `POST /v1/knowledge/upload` → core cria o item (`input = upload`, `processing`) e
    devolve URL assinada de upload para `<company>/<id>.pdf`; o navegador faz `PUT`; `POST
-   /v1/knowledge/:id/complete` enfileira o mesmo job. Upload não concluído em 24 h: o cron existente
-   `carousel_photo_cleanup` ganha também essa limpeza (apaga linha e objeto `processing` sem job).
+   /v1/knowledge/:id/complete` enfileira o mesmo job. Upload não concluído em 24 h: a rotina
+   `card_media_cleanup` apaga o item `processing` sem job (o arquivo vai para a lixeira).
 3. **Worker `collect_knowledge`** (`packages/jobs/src/handlers/collect-knowledge.ts`), exclusivo por item:
-   - `input = url`: baixa com timeout de 60 s e teto de 50 MB (`too_large`), segue redirects.
+   - `input = url`: recusa host que resolve para endereço privado/interno, em cada redirect (`blocked_url`);
+     baixa com timeout de 60 s e teto de 50 MB (`too_large`), segue redirects.
      `content-type` PDF (ou bytes `%PDF-`) → `pdf`; HTML → `html`; outro → `unsupported_type`.
      HTML com cara de login (formulário de senha, título "login"/"sign in"/"CAFe", ou 401/403) →
      `login_required`. 404/410 → `not_found`.
