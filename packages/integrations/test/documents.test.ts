@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
 import { DocumentError, downloadDocument, extractHtml, extractPdfText, isPrivateAddress } from '../src/index.js'
 
@@ -39,6 +41,13 @@ describe('isPrivateAddress', () => {
     }
     for (const ip of ['8.8.8.8', '93.184.216.34', '2606:4700::1111']) expect(isPrivateAddress(ip), ip).toBe(false)
   })
+
+  it('reconhece IPv4 embutido em IPv6 na forma hexadecimal (a que o parser de URL produz)', () => {
+    for (const ip of ['::ffff:7f00:1', '::ffff:a9fe:a9fe', '::7f00:1', '64:ff9b::7f00:1', '2002:7f00:1::', 'fec0::1', '::ffff:0:7f00:1']) {
+      expect(isPrivateAddress(ip), ip).toBe(true)
+    }
+    expect(isPrivateAddress('::ffff:808:808'), '8.8.8.8 mapeado').toBe(false)
+  })
 })
 
 describe('downloadDocument', () => {
@@ -47,7 +56,28 @@ describe('downloadDocument', () => {
     expect(await codeOf(downloadDocument('http://localhost/x', { fetch: f, lookup: async () => ['127.0.0.1'] }))).toBe('blocked_url')
     expect(await codeOf(downloadDocument('http://169.254.169.254/latest', { fetch: f }))).toBe('blocked_url')
     expect(await codeOf(downloadDocument('ftp://exemplo.org/a.pdf', { fetch: f, lookup: PUBLIC }))).toBe('blocked_url')
+    expect(await codeOf(downloadDocument('http://[::ffff:127.0.0.1]:8787/x', { fetch: f }))).toBe('blocked_url')
+    expect(await codeOf(downloadDocument('http://[::ffff:169.254.169.254]/latest', { fetch: f }))).toBe('blocked_url')
     expect(f).not.toHaveBeenCalled()
+  })
+
+  it('DNS rebinding: a conexão de verdade também recusa IP interno', async () => {
+    let hits = 0
+    const server = createServer((_req, res) => {
+      hits++
+      res.end('segredo interno')
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as AddressInfo
+    try {
+      const code = await codeOf(
+        downloadDocument(`http://rebind.test:${port}/a.pdf`, { lookup: PUBLIC, connectLookup: async () => ['127.0.0.1'] }),
+      )
+      expect(code).toBe('blocked_url')
+      expect(hits).toBe(0)
+    } finally {
+      server.close()
+    }
   })
 
   it('recusa redirect para endereço interno', async () => {
@@ -133,6 +163,17 @@ describe('extractHtml', () => {
     expect(r.text).not.toContain('NAO_DEVE_APARECER')
     expect(r.text).not.toContain('Periódicos')
     expect(r.looksLikeLogin).toBe(false)
+  })
+
+  it('página hostil com tags sem fechar não trava (tempo linear) e o HTML enorme é cortado', () => {
+    const hostile =
+      '<html><body>' + '<form x>'.repeat(32_000) + '<script>'.repeat(32_000) + '<title>'.repeat(32_000) + '<article>'.repeat(32_000) + '<main>'.repeat(32_000) + '<p>fim</p>' + '<meta '.repeat(32_000) + '<input '.repeat(32_000) + 'a<'.repeat(32_000)
+    const t0 = performance.now()
+    extractHtml(hostile, 'https://x.org')
+    extractHtml(hostile + hostile, 'https://x.org')
+    expect(performance.now() - t0).toBeLessThan(300)
+    const huge = '<html><body><p>' + 'a'.repeat(8 * 1024 * 1024) + '</p></body></html>'
+    expect(extractHtml(huge, 'https://x.org').text.length).toBeLessThanOrEqual(5 * 1024 * 1024)
   })
 
   it('reconhece página de login', () => {
