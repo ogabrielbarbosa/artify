@@ -316,6 +316,9 @@ importers:
       apify-client:
         specifier: ^2.12.0
         version: 2.25.0
+      unpdf:
+        specifier: ^2.0.0
+        version: 2.0.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5225,6 +5228,15 @@ packages:
       oxc-parser:
         optional: true
       rolldown:
+        optional: true
+
+  unpdf@2.0.0:
+    resolution: {integrity: sha512-dh6HL3IqnKzJFJ8KWblwd0yd4BC+GgOa7GIs514htpmMlfkOZjbZYDQKuQwm2DxsVvaoOomXfzVR3+/pf+jJnQ==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
         optional: true
 
   unpipe@1.0.0:
@@ -10443,6 +10455,8 @@ snapshots:
       - unloader
       - vite
       - webpack
+
+  unpdf@2.0.0: {}
 
   unpipe@1.0.0: {}
 

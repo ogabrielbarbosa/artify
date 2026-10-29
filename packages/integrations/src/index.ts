@@ -63,3 +63,6 @@ export type {
   LiPostInput,
   UploadSource,
 } from './official/linkedin.js'
+
+// Base de conhecimento: download seguro e extração de PDF/HTML
+export * from './documents/index.js'
