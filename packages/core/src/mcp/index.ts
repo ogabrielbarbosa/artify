@@ -51,6 +51,13 @@ import {
 } from './tools/business-profile.js'
 // D — conexão oficial e publicação
 import { cancelPublicationTool, listCardMediaTool, publishNowTool, schedulePublicationTool } from './tools/publishing.js'
+import {
+  addKnowledgeLinkTool,
+  deleteKnowledgeItemTool,
+  getKnowledgeItemTool,
+  listKnowledgeTool,
+  searchKnowledgeTool,
+} from './tools/knowledge.js'
 
 export * from './define.js'
 export { checkCollectRate, COLLECT_LIMIT_PER_MINUTE } from './rate-limit.js'
@@ -149,4 +156,10 @@ export const TOOLS: ToolDef<any, any>[] = [
   removeCarouselSlideTool,
   reorderCarouselSlidesTool,
   setCarouselDesignTool,
+  // Base de conhecimento
+  listKnowledgeTool,
+  searchKnowledgeTool,
+  getKnowledgeItemTool,
+  addKnowledgeLinkTool,
+  deleteKnowledgeItemTool,
 ]

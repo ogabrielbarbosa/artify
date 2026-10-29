@@ -8,7 +8,7 @@ Você vai propor {{quantidade}} ideias de conteúdo a partir do que já funciono
 
 ## Roteiro
 
-0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. As ideias têm de servir ao público, às dores e aos pilares da pessoa e levar à oferta dela; se o perfil não estiver preenchido, siga com o nicho e avise que as ideias ficam mais certeiras com ele. Chame também `get_content_brief` (com a rede): o que funciona na conta orienta formato, duração e estrutura das ideias.
+0. Leia o perfil: logo depois do `get_workspace` do passo 1, chame `get_business_profile`. As ideias têm de servir ao público, às dores e aos pilares da pessoa e levar à oferta dela; se o perfil não estiver preenchido, siga com o nicho e avise que as ideias ficam mais certeiras com ele. Chame também `get_content_brief` (com a rede): o que funciona na conta orienta formato, duração e estrutura das ideias. **Base de conhecimento.** Se `get_workspace.knowledge.ready` > 0, rode `search_knowledge` com o tema. Quando um item servir, leia o trecho com `get_knowledge_item` e cite o estudo pelo título e ano. Nunca invente número, estudo ou citação que não esteja no texto.
 1. Chame `get_workspace` para saber o nicho, os perfis da pessoa (`me.profiles`), e os perfis de inspiração, e fixe a rede conforme a seção Rede.
 2. {{passo_outliers}}
 3. {{passo_pesquisa}}

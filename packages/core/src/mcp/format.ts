@@ -69,7 +69,7 @@ export type ToolErrorCode =
 /** O que a mensagem diz ao modelo para fazer (orientações do spec §3). */
 const GUIDANCE: Record<ToolErrorCode, string> = {
   invalid_handle: 'Esse @ não parece válido. Peça ao usuário o @ do Instagram ou o link do perfil (`linkedin.com/in/…`) correto.',
-  invalid_url: 'Esse link não parece um post do Instagram nem do LinkedIn. Peça ao usuário o link correto.',
+  invalid_url: 'Esse link não serve para esta ação (para posts, só Instagram ou LinkedIn). Peça ao usuário o link correto.',
   account_exists: 'Essa conta já está cadastrada. Para atualizar: posts com `sync_account`; foto, nome, bio e seguidores com `sync_profile`.',
   own_exists: 'Já existe uma conta própria nessa rede. Remova-a antes de cadastrar outra, ou cadastre a nova como perfil de inspiração (`rival`).',
   unsupported_platform: 'Rede ou tipo de link não suportado. Só perfis pessoais (`linkedin.com/in/…`) do LinkedIn e contas do Instagram.',

@@ -115,6 +115,9 @@ export const WorkspaceOutput = z.object({
       remaining: z.number().int().nullable().describe('max(target − planned − published, 0); nulo sem meta.'),
     })
     .describe('Cota da semana (seg–dom, São Paulo): use no `planejar_semana` para preencher só o que falta.'),
+  knowledge: z
+    .object({ ready: z.number().int(), processing: z.number().int() })
+    .describe('Base de conhecimento (artigos, PDFs e páginas): com `ready` > 0, use `search_knowledge` ao criar.'),
   playbooks: z
     .array(z.object({ name: z.string(), title: z.string(), when_to_use: z.string() }))
     .describe('Playbooks disponíveis: chame `get_playbook` com o nome certo antes de gerar ideias, roteiros ou análises.'),
@@ -230,6 +233,10 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
     const [q] = await tx.execute<{ week_start: string; week_end: string; target: number | null; planned: number; published: number }>(
       dsql`select week_start::text, week_end::text, target, planned, published from public.week_quota(${cid}::uuid)`,
     )
+    const [kc] = await tx.execute<{ ready: number; processing: number }>(dsql`
+      select count(*) filter (where status = 'ready')::int as ready, count(*) filter (where status = 'processing')::int as processing
+      from public.knowledge_item where company_id = ${cid}::uuid`)
+    const knowledge = { ready: Number(kc?.ready ?? 0), processing: Number(kc?.processing ?? 0) }
     const week_quota = {
       week_start: q!.week_start,
       week_end: q!.week_end,
@@ -345,6 +352,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
         items: [...staleItems].map(({ id, title, status, platform, days_stale }) => ({ id, title, status, platform, days_stale })),
       },
       week_quota,
+      knowledge,
       playbooks: PROMPTS.map((p) => ({ name: p.name, title: p.title, when_to_use: p.whenToUse })),
       connections: [...connectionRows].map((c) => ({
         platform: c.platform,
@@ -410,6 +418,11 @@ export function summarizeWorkspace(w: Workspace): string {
     q.target === null
       ? `Semana ${dm(q.week_start)}–${dm(q.week_end)}: meta não informada (weekly_videos), ${plural(q.published, 'publicado', 'publicados')}, ${plural(q.planned, 'agendado', 'agendados')}.`
       : `Semana ${dm(q.week_start)}–${dm(q.week_end)}: meta ${q.target}, ${plural(q.published, 'publicado', 'publicados')}, ${plural(q.planned, 'agendado', 'agendados')}, falta ${q.remaining}.`,
+  )
+  lines.push(
+    w.knowledge.ready + w.knowledge.processing > 0
+      ? `Base de conhecimento: ${w.knowledge.ready} ${w.knowledge.ready === 1 ? 'item pronto' : 'itens prontos'}${w.knowledge.processing ? ` (${w.knowledge.processing} lendo)` : ''} — use \`search_knowledge\` ao criar.`
+      : 'Base de conhecimento: vazia.',
   )
   lines.push(
     w.business_profile.voice_guide === 'auto'
