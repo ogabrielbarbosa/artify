@@ -50,6 +50,7 @@ describe('LABELS', () => {
         publish_card: 'Publicação',
         collect_comments: 'Comentários',
         render_carousel: 'Imagens do carrossel',
+        collect_knowledge: 'Base de conhecimento',
       },
       researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
       researchDecision: { make: 'Fazer', maybe: 'Talvez' },

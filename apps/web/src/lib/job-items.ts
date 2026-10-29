@@ -11,6 +11,7 @@ export const CANCELABLE_JOB_KINDS: readonly JobKind[] = [
   'sync_profile',
   'collect_comments',
   'research_day',
+  'collect_knowledge',
 ]
 
 /** `job_item.fate` (texto com check no banco). */

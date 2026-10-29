@@ -34,6 +34,7 @@ export type JobKind =
   | 'publish_card'
   | 'collect_comments'
   | 'render_carousel'
+  | 'collect_knowledge'
 
 export const LABELS = {
   platform: { instagram: 'Instagram', linkedin: 'LinkedIn' },
@@ -80,6 +81,7 @@ export const LABELS = {
     publish_card: 'Publicação',
     collect_comments: 'Comentários',
     render_carousel: 'Imagens do carrossel',
+    collect_knowledge: 'Base de conhecimento',
   },
   researchSource: { x: 'X', reddit: 'Reddit', github: 'GitHub', web: 'Notícias' },
   researchDecision: { make: 'Fazer', maybe: 'Talvez' },
