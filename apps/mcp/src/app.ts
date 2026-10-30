@@ -74,7 +74,21 @@ export function allowedHosts(publicUrl: string, port?: number, extra: string[] =
   return [...new Set([url.host, `localhost:${local}`, `127.0.0.1:${local}`, ...extra])]
 }
 
-const SERVER_INFO = { name: 'autor.ai', version: '0.1.0' }
+/**
+ * Nome e logo do conector no assistente. Os ícones são os arquivos de `public/`,
+ * que a Vercel serve antes do rewrite para a função (o mesmo logo do web).
+ */
+export function serverInfo(publicUrl: string) {
+  const base = publicUrl.replace(/\/+$/, '')
+  return {
+    name: 'autor.ai',
+    version: '0.1.0',
+    icons: [
+      { src: `${base}/icon-512.png`, mimeType: 'image/png', sizes: ['512x512'] },
+      { src: `${base}/favicon.png`, mimeType: 'image/png', sizes: ['64x64'] },
+    ],
+  }
+}
 
 /**
  * Um `McpServer` por requisição (transporte sem estado): as tools do
@@ -83,8 +97,8 @@ const SERVER_INFO = { name: 'autor.ai', version: '0.1.0' }
  * e as tools `adminOnly` só apareçam para o superadmin. Prompts e recursos
  * também vêm do `core` (`PROMPTS`, `RESOURCES`).
  */
-export function buildMcpServer(tc: ToolContext): McpServer {
-  const server = new McpServer(SERVER_INFO, {
+export function buildMcpServer(tc: ToolContext, publicUrl: string): McpServer {
+  const server = new McpServer(serverInfo(publicUrl), {
     instructions:
       'Ferramentas do autor.ai: posts próprios, perfis de inspiração, a pesquisa do dia, as perguntas do público ' +
       '(`list_audience_questions`, o que os comentários pedem), a base de conhecimento (artigos, PDFs e páginas ' +
@@ -235,7 +249,7 @@ export function createMcpApp(deps: McpAppDeps): Hono {
       clientName: headerName ?? auth.clientName,
       clientId: auth.clientId,
     }
-    const server = buildMcpServer(tc)
+    const server = buildMcpServer(tc, publicUrl)
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

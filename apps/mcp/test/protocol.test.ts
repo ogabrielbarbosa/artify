@@ -208,6 +208,16 @@ describe('apps/mcp — protocolo', () => {
     expect(ok.status).toBe(200)
   })
 
+  it('initialize devolve o logo do conector (serverInfo.icons na URL pública)', async () => {
+    const res = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'localhost:8788' })
+    const body = (await res.json()) as { result: { serverInfo: { name: string; icons: { src: string }[] } } }
+    expect(body.result.serverInfo.name).toBe('autor.ai')
+    expect(body.result.serverInfo.icons.map((i) => i.src)).toEqual([
+      `${PUBLIC_URL}/icon-512.png`,
+      `${PUBLIC_URL}/favicon.png`,
+    ])
+  })
+
   it('Host extra de MCP_ALLOWED_HOSTS é aceito; os demais seguem barrados', async () => {
     const withAlias = createMcpApp({
       sql,
