@@ -736,7 +736,9 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
   para a função) chamam o app Hono de `src/vercel.ts`, compilado em `dist/`.
   Build: `cd ../.. && pnpm turbo run build --filter=@repo/mcp...`. O pg-boss
   sobe `sendOnly` (sem manutenção, agendamento nem migração): **só enfileira**.
-  Env: `DATABASE_URL` (session pooler 5432), `SUPABASE_URL`,
+  Env: `DATABASE_URL` (**transaction pooler 6543**: o session aceita só 15 clientes e as
+  instâncias da função seguravam as vagas até serem recolhidas, derrubando o MCP a cada deploy;
+  `sqlOptions` desliga os prepared statements na 6543), `SUPABASE_URL`,
   `SUPABASE_ANON_KEY`, `GEMINI_*`, `DB_POOL_MAX=1`, `BOSS_POOL_MAX=1`,
   `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`, `WEB_PUBLIC_URL` = a URL do web
   (`https://autor-ai-umber.vercel.app`; obrigatória em produção, é o `editor_url`).

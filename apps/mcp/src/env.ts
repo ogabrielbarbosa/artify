@@ -6,7 +6,10 @@ import { z } from 'zod'
  * `/mcp`): entra no `resource` do metadata OAuth e no `WWW-Authenticate`.
  * O MCP só enfileira (os workers rodam no `apps/api`); o Gemini é opcional e
  * serve só ao embedding da busca semântica (sem ele, `not_configured`).
- * `DATABASE_URL` segue a regra da api: session pooler (5432) ou conexão direta.
+ * `DATABASE_URL`: na Vercel, o transaction pooler (6543), porque o session (5432)
+ * aceita só 15 clientes e cada instância da função segura os seus até ser
+ * recolhida; o MCP só enfileira (sem LISTEN nem lock de sessão) e o `withUser`
+ * usa `set_config` local da transação. Local, o session ou a conexão direta.
  * Em produção (`NODE_ENV=production`) o `MCP_PUBLIC_URL` é obrigatório: o padrão
  * localhost no metadata OAuth quebraria o login de qualquer cliente.
  * `MCP_ALLOWED_HOSTS` acrescenta valores de `Host` aceitos (`host[:porta]`,
@@ -80,4 +83,12 @@ export function geminiOptions(env: Env): GeminiOptions | undefined {
     apiKey: env.GEMINI_API_KEY,
     models: { analysis: env.GEMINI_MODEL_ANALYSIS ?? '', embedding: env.GEMINI_MODEL_EMBEDDING },
   }
+}
+
+/**
+ * Opções do postgres.js: no transaction pooler (porta 6543) a conexão muda a
+ * cada transação, então nada de prepared statements nomeados.
+ */
+export function sqlOptions(url: string, max: number): { max: number; prepare?: false } {
+  return new URL(url).port === '6543' ? { max, prepare: false } : { max }
 }

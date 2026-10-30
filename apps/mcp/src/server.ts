@@ -5,11 +5,11 @@ import { bossEnqueue, createBoss, createJobsPort, createQueues } from '@repo/job
 import { createClient } from '@supabase/supabase-js'
 import { createMcpApp } from './app.js'
 import { grantsClientName } from './auth.js'
-import { envSchema, geminiOptions } from './env.js'
+import { envSchema, geminiOptions, sqlOptions } from './env.js'
 
 const env = envSchema.parse(process.env)
 
-const sql = createSql(env.DATABASE_URL, { max: env.DB_POOL_MAX })
+const sql = createSql(env.DATABASE_URL, sqlOptions(env.DATABASE_URL, env.DB_POOL_MAX))
 const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 })

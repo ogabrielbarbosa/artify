@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { allowedHosts } from '../src/app.js'
-import { envSchema } from '../src/env.js'
+import { envSchema, sqlOptions } from '../src/env.js'
 
 const base = {
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',
@@ -51,5 +51,12 @@ describe('env do MCP', () => {
   it('WEB_PUBLIC_URL (H) cai em http://localhost:3100 e perde a barra do fim', () => {
     expect(envSchema.parse(base).WEB_PUBLIC_URL).toBe('http://localhost:3100')
     expect(envSchema.parse({ ...base, WEB_PUBLIC_URL: 'https://app.exemplo.dev/' }).WEB_PUBLIC_URL).toBe('https://app.exemplo.dev')
+  })
+
+  it('no transaction pooler (porta 6543) o postgres.js vai sem prepared statements; no session (5432), com', () => {
+    const tx = 'postgresql://postgres.ref:x@aws-1-sa-east-1.pooler.supabase.com:6543/postgres'
+    const session = 'postgresql://postgres.ref:x@aws-1-sa-east-1.pooler.supabase.com:5432/postgres'
+    expect(sqlOptions(tx, 1)).toEqual({ max: 1, prepare: false })
+    expect(sqlOptions(session, 1)).toEqual({ max: 1 })
   })
 })
