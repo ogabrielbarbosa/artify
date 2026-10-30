@@ -87,7 +87,8 @@ export function buildMcpServer(tc: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO, {
     instructions:
       'Ferramentas do autor.ai: posts próprios, perfis de inspiração, a pesquisa do dia, as perguntas do público ' +
-      '(`list_audience_questions`, o que os comentários pedem) e a pipeline de conteúdo. ' +
+      '(`list_audience_questions`, o que os comentários pedem), a base de conhecimento (artigos, PDFs e páginas ' +
+      'que a pessoa salvou: `search_knowledge`, `get_knowledge_item`; cite pelo título e ano) e a pipeline de conteúdo. ' +
       'Comece por `get_workspace` para saber a company, as contas e o que está em andamento. ' +
       'Antes de gerar ideias, roteiros ou posts, chame `get_business_profile` e siga o tom, o sempre/nunca fazer, ' +
       'a oferta e o CTA da pessoa; grave com `update_business_profile` só o que ela confirmar. ' +
