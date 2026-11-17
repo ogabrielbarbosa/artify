@@ -97,7 +97,7 @@ export type EditorTarget = {
 }
 
 /** Texto que "Abrir no seu assistente" copia. */
-export const assistantPrompt = (cardId: string) => `Escreva o roteiro do card ${cardId} no autor.ai`
+export const assistantPrompt = (cardId: string) => `Escreva o roteiro do card ${cardId} no artify`
 
 /** Editor do card (mapa §5.2) em painel lateral, com o quadro esmaecido atrás. */
 export function CardEditor({

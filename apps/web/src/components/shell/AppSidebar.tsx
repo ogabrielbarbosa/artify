@@ -137,7 +137,7 @@ export function AppSidebar() {
   return (
     <aside className="hidden h-full w-60 shrink-0 flex-col border-r border-border bg-bg-deep md:flex">
       <div className="px-5 pt-5.5 pb-4.5">
-        <Link href="/dashboard" aria-label="autor.ai — Dashboard" className="inline-flex rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
+        <Link href="/dashboard" aria-label="artify — Dashboard" className="inline-flex rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
           <Logo />
         </Link>
       </div>

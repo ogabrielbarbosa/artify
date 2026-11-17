@@ -82,7 +82,7 @@ function renderSection(s: VoiceGuidePlatform, posts: Map<string, VoicePost>): st
 }
 
 function renderAll(out: VoiceGuideOutput, today: Date, posts: Map<string, VoicePost>): string {
-  const head = `_Gerado dos seus posts em ${fullDate(today)}. Edite à vontade: depois de editado, o autor.ai não muda mais._`
+  const head = `_Gerado dos seus posts em ${fullDate(today)}. Edite à vontade: depois de editado, o artify não muda mais._`
   return [head, out.summary.trim(), ...out.platforms.map((s) => renderSection(s, posts))].filter(Boolean).join('\n\n')
 }
 

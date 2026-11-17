@@ -44,7 +44,7 @@ export class OAuthStateError extends Error {
   }
 }
 
-const hmacKeyOf = (key: Buffer) => Buffer.from(hkdfSync('sha256', key, Buffer.alloc(0), 'autor.ai oauth v1', 32))
+const hmacKeyOf = (key: Buffer) => Buffer.from(hkdfSync('sha256', key, Buffer.alloc(0), 'artify oauth v1', 32))
 const mac = (key: Buffer, body: string) => createHmac('sha256', hmacKeyOf(key)).update(body).digest()
 
 function sign(p: OAuthPayload): string {

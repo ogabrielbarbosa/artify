@@ -124,7 +124,7 @@ export async function upsertPosts(
         ...(official ? { source: 'official_basic' as const } : {}),
       })),
     )
-    // D: post da conta própria publicado pelo autor.ai (LinkedIn) se liga ao card pelo texto e pela hora.
+    // D: post da conta própria publicado pelo artify (LinkedIn) se liga ao card pelo texto e pela hora.
     await linkPublishedCards(tx, { companyId: a.companyId, accountId: a.accountId, platform: a.platform })
     return result
   })

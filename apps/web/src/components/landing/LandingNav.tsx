@@ -14,7 +14,7 @@ const LINKS = [
 export function LandingNav({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between border-b border-border-strong bg-bg/70 px-4 pt-safe backdrop-blur-xl backdrop-saturate-150 md:px-8 lg:px-32">
-      <Link href="/" aria-label="autor.ai" className="rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
+      <Link href="/" aria-label="artify" className="rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-ring">
         <Logo />
       </Link>
       <nav aria-label="Seções" className="hidden items-center gap-8 md:flex">

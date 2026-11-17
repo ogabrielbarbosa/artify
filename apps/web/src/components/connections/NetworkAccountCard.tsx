@@ -235,7 +235,7 @@ export function NetworkAccountCard(p: NetworkAccountCardProps) {
         open={confirm}
         onOpenChange={setConfirm}
         title={`Desconectar o ${name}?`}
-        description={`${scheduledCount} card(s) agendado(s) no ${name} vão falhar no horário. A conta e os posts ficam; a coleta volta a ser pelo ${platform === 'instagram' ? '@' : 'link'}. O token é apagado do autor.ai; para tirar o acesso também do lado do ${name}, vá em Configurações → Apps e sites.`}
+        description={`${scheduledCount} card(s) agendado(s) no ${name} vão falhar no horário. A conta e os posts ficam; a coleta volta a ser pelo ${platform === 'instagram' ? '@' : 'link'}. O token é apagado do artify; para tirar o acesso também do lado do ${name}, vá em Configurações → Apps e sites.`}
         confirmLabel="Desconectar"
         destructive
         onConfirm={async () => {

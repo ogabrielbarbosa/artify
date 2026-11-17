@@ -4,7 +4,7 @@ import { AuthHeading } from '@/components/auth/AuthCard'
 import { LoginForm } from '@/components/auth/LoginForm'
 import { safeNext } from '@/lib/safe-next'
 
-export const metadata: Metadata = { title: 'Entrar · autor.ai' }
+export const metadata: Metadata = { title: 'Entrar · artify' }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { next } = await searchParams

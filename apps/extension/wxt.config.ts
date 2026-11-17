@@ -26,14 +26,14 @@ const match = (url: string) => {
 
 export default defineConfig({
   manifest: {
-    name: 'autor.ai',
-    description: 'Adicione perfis do Instagram e do LinkedIn à sua inspiração no autor.ai.',
+    name: 'artify',
+    description: 'Adicione perfis do Instagram e do LinkedIn à sua inspiração no artify.',
     key: KEY,
     // `activeTab`: o popup lê a URL da aba aberta (sem aviso de permissão na instalação).
     permissions: ['storage', 'activeTab'],
     host_permissions: [match(API_URL), match(SUPABASE_URL)],
     // Só o app web fala com a extensão (entrega o link de uso único em /extensao/conectar).
     externally_connectable: { matches: [match(WEB_URL)] },
-    action: { default_title: 'autor.ai' },
+    action: { default_title: 'artify' },
   },
 })

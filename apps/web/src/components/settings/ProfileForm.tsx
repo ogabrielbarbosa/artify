@@ -34,7 +34,7 @@ export function ProfileForm() {
   }
 
   return (
-    <SettingsSection title="Perfil" description="Seus dados de acesso ao autor.ai.">
+    <SettingsSection title="Perfil" description="Seus dados de acesso ao artify.">
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         {failed && <Alert tone="error" title="Não foi possível salvar o perfil" description="Tente de novo em instantes." />}
         <Input

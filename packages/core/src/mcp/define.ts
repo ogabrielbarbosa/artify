@@ -19,7 +19,7 @@ export type ToolAnnotations = {
   readOnlyHint?: boolean
   destructiveHint?: boolean
   idempotentHint?: boolean
-  /** Fala com o mundo fora do autor.ai (D: publicar na rede da pessoa). */
+  /** Fala com o mundo fora do artify (D: publicar na rede da pessoa). */
   openWorldHint?: boolean
 }
 

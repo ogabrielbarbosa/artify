@@ -209,7 +209,7 @@ export async function downloadDocument(rawUrl: string, o: DownloadOptions = {}):
         res = await f(url.href, {
           redirect: 'manual',
           signal,
-          headers: { 'user-agent': 'Mozilla/5.0 (compatible; autor.ai)', accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' },
+          headers: { 'user-agent': 'Mozilla/5.0 (compatible; artify)', accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' },
         })
       } catch (err) {
         throw blockedCause(err) ?? new DocumentError('download_failed', (err as Error).message)

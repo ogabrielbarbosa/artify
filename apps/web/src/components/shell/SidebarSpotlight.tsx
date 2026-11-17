@@ -29,7 +29,7 @@ export const PROMOS: Record<PromoId, Promo> = {
     id: 'assistant',
     icon: LogoGlyph,
     title: 'Conecte sua IA',
-    body: 'Use o autor.ai dentro do ChatGPT, do Claude ou da IA que você usa, com os seus dados.',
+    body: 'Use o artify dentro do ChatGPT, do Claude ou da IA que você usa, com os seus dados.',
     cta: 'Conectar',
     action: { kind: 'dialog' },
   },

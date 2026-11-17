@@ -90,7 +90,7 @@ export const WorkspaceOutput = z.object({
       z.object({
         platform: platformArg,
         created_at: z.string(),
-        automatic: z.boolean().describe('Brief semanal gerado pelo autor.ai (`true`) ou guardado numa conversa (`false`).'),
+        automatic: z.boolean().describe('Brief semanal gerado pelo artify (`true`) ou guardado numa conversa (`false`).'),
       }),
     )
     .describe('Redes com brief de desempenho guardado (o mais recente de cada): leia com `get_content_brief` antes de ideias e roteiros.'),

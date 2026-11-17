@@ -62,7 +62,7 @@ export const searchHooksTool: ToolDef<typeof SearchHooksInput, typeof SearchHook
   name: 'search_hooks',
   title: 'Biblioteca de hooks',
   description:
-    'Use ao propor hooks (roteiro, carrossel, post, ideias) para buscar modelos provados na biblioteca de hooks do autor.ai: ' +
+    'Use ao propor hooks (roteiro, carrossel, post, ideias) para buscar modelos provados na biblioteca de hooks do artify: ' +
     'cerca de 500 hooks de vídeos que performaram, cada um com o modelo reutilizável (`framework`), a estrutura e a abertura visual. ' +
     'Passe o tema em `query` (busca por significado, em qualquer língua) e, se quiser, a `structure`. Adapte o modelo ao tema, ' +
     'à língua e ao tom da pessoa; nunca copie o hook original. Complementa os hooks dos outliers da própria conta e dos perfis de inspiração.',
@@ -94,7 +94,7 @@ const Brief = z.object({
   body: z.string(),
   period_days: z.number().nullable(),
   created_at: z.string(),
-  automatic: z.boolean().describe('Gerado sozinho pelo autor.ai às segundas (`true`) ou guardado numa conversa (`false`).'),
+  automatic: z.boolean().describe('Gerado sozinho pelo artify às segundas (`true`) ou guardado numa conversa (`false`).'),
 })
 const toBrief = (b: ContentBrief) => ({
   platform: b.platform,

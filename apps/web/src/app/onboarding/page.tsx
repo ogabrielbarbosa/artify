@@ -69,7 +69,7 @@ function OnboardingFlow() {
       <OnboardingShell
         step={LAST_STEP}
         title="Seu assistente"
-        subtitle="Conecte o autor.ai ao seu Claude ou ChatGPT. É lá que você vai criar ideias e roteiros."
+        subtitle="Conecte o artify ao seu Claude ou ChatGPT. É lá que você vai criar ideias e roteiros."
         onBack={() => setStep(ONBOARDING_STEP.conteudo)}
         onSkip={finish}
         primary={<Button onClick={finish}>Concluir</Button>}

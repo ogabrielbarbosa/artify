@@ -1,4 +1,4 @@
-/** Nome de exibição do perfil aberto (vira o `displayName` da pessoa no autor.ai); null se não achar. */
+/** Nome de exibição do perfil aberto (vira o `displayName` da pessoa no artify); null se não achar. */
 export function profileDisplayName(doc: Document, platform: 'instagram' | 'linkedin'): string | null {
   if (platform === 'instagram') {
     // "Maria Dev (@maria.dev) • Fotos e vídeos do Instagram"

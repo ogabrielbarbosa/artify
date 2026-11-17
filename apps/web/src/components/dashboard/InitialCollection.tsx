@@ -27,7 +27,7 @@ export function InitialCollection({ job }: { job: JobRow }) {
             {count ? `Estamos coletando e analisando seus posts — ${count}` : 'Estamos coletando seus posts'}
           </h2>
           <p className="text-sm text-text-secondary">
-            Os blocos aparecem conforme os dados chegam. Você pode continuar usando o autor.ai enquanto isso.
+            Os blocos aparecem conforme os dados chegam. Você pode continuar usando o artify enquanto isso.
           </p>
         </div>
         {pct !== null && <span className="shrink-0 font-mono text-sm text-brand">{pct}%</span>}

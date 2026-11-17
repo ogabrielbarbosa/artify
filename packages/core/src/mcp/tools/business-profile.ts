@@ -44,7 +44,7 @@ export const BusinessProfileOutput = z.object({
   voice_guide_source: z
     .enum(VOICE_GUIDE_SOURCES)
     .nullable()
-    .describe('`auto` = gerado dos posts dela; `manual` = editado pela pessoa (o autor.ai não muda mais).'),
+    .describe('`auto` = gerado dos posts dela; `manual` = editado pela pessoa (o artify não muda mais).'),
   voice_guide_updated_at: z.string().nullable().describe('Quando o guia mudou por último.'),
 })
 
@@ -73,7 +73,7 @@ export const updateBusinessProfileTool: ToolDef<typeof BusinessProfilePatch, typ
     'Use para gravar no perfil de negócio o que a pessoa disse nesta conversa (ex.: o tom, o público, o CTA). Só grave ' +
     'o que ela confirmou: mostre o que vai salvar e espere o "sim". Mande só os campos que mudam (os outros ficam ' +
     'como estão); `null` limpa um texto, e uma lista enviada substitui a anterior inteira. `voice_guide` só com o ' +
-    '"sim" dela: grava como editado pela pessoa, e o autor.ai não muda mais (`null` volta ao automático). Devolve o perfil completo.',
+    '"sim" dela: grava como editado pela pessoa, e o artify não muda mais (`null` volta ao automático). Devolve o perfil completo.',
   input: BusinessProfilePatch,
   output: BusinessProfileOutput,
   annotations: { idempotentHint: true },

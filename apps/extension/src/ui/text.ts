@@ -9,9 +9,9 @@ export function profileUrl(platform: Platform, handle: string): string {
 export function errorText(code: string): string {
   switch (code) {
     case 'offline':
-      return 'Sem conexão com o autor.ai, tente de novo'
+      return 'Sem conexão com o artify, tente de novo'
     case 'signed_out':
-      return 'Sua sessão acabou: entre no autor.ai de novo'
+      return 'Sua sessão acabou: entre no artify de novo'
     case 'invalid_handle':
       return 'Não deu para reconhecer esse perfil'
     case 'unsupported_platform':

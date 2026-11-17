@@ -56,9 +56,9 @@ export function PublishBadge({ card }: { card: PipelineCardItem }) {
   }
   if (st === 'published') {
     return (
-      <span className="inline-flex items-center gap-1 text-caption text-text-secondary" title={`Publicado no ${LABELS.platform[card.platform]} pelo autor.ai`}>
+      <span className="inline-flex items-center gap-1 text-caption text-text-secondary" title={`Publicado no ${LABELS.platform[card.platform]} pelo artify`}>
         <PlatformIcon platform={card.platform} className="size-3.5" />
-        Publicado pelo autor.ai
+        Publicado pelo artify
       </span>
     )
   }

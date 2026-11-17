@@ -123,7 +123,7 @@ describe('createTrendsSource.fetchGithubTrending', () => {
     const fetch = vi.fn().mockResolvedValue(ok(html))
     await createTrendsSource('t', { fetch: fetch as any }).fetchGithubTrending([''])
     const init = fetch.mock.calls[0]![1]
-    expect(init.headers['user-agent']).toBe('autor-ai-research')
+    expect(init.headers['user-agent']).toBe('artify-research')
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 })

@@ -46,7 +46,7 @@ export function createTrendsSource(
       for (const lang of languages) {
         const url = `https://github.com/trending${lang ? `/${encodeURIComponent(lang)}` : ''}?since=daily`
         const res = await doFetch(url, {
-          headers: { accept: 'text/html', 'user-agent': 'autor-ai-research' },
+          headers: { accept: 'text/html', 'user-agent': 'artify-research' },
           signal: AbortSignal.timeout(15_000),
         })
         if (!res.ok) throw new Error(`GitHub Trending respondeu ${res.status} (${url})`)

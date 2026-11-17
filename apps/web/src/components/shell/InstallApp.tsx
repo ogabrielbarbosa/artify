@@ -20,7 +20,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
       <Modal
         open={iosHelp}
         onOpenChange={setIosHelp}
-        title="Instalar o autor.ai"
+        title="Instalar o artify"
         description="No iPhone e no iPad o app entra na Tela de Início pelo Safari."
         footer={
           <ModalClose asChild>

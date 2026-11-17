@@ -51,26 +51,26 @@ function Steps({ steps }: { steps: Step[] }) {
   )
 }
 
-const ASK = '“Gere 5 ideias de Reels a partir dos meus outliers no autor.ai”'
+const ASK = '“Gere 5 ideias de Reels a partir dos meus outliers no artify”'
 
 const CHATGPT_STEPS: Step[] = [
   {
     title: 'Ligue o Developer Mode e crie o conector',
     body:
       'Em Configurações → Apps e conectores → Avançado, ligue o Developer Mode. Volte em Apps e conectores, clique em ' +
-      'Criar, dê o nome autor.ai, cole a URL do MCP e escolha OAuth.',
+      'Criar, dê o nome artify, cole a URL do MCP e escolha OAuth.',
   },
-  { title: 'Autorize', body: 'O ChatGPT abre o autor.ai: entre com sua conta e clique em Permitir.' },
-  { title: 'Peça', body: `Numa conversa, toque em + → autor.ai e peça: ${ASK}.` },
+  { title: 'Autorize', body: 'O ChatGPT abre o artify: entre com sua conta e clique em Permitir.' },
+  { title: 'Peça', body: `Numa conversa, toque em + → artify e peça: ${ASK}.` },
 ]
 
 const CLAUDE_STEPS: Step[] = [
   {
     title: 'Adicione o conector',
-    body: 'Em Configurações → Conectores, clique em Adicionar conector personalizado, dê o nome autor.ai e cole a URL do MCP.',
+    body: 'Em Configurações → Conectores, clique em Adicionar conector personalizado, dê o nome artify e cole a URL do MCP.',
   },
-  { title: 'Autorize', body: 'Clique em Conectar: o Claude abre o autor.ai. Entre com sua conta e clique em Permitir.' },
-  { title: 'Peça', body: `Numa conversa, ligue o autor.ai no menu de ferramentas e peça: ${ASK}.` },
+  { title: 'Autorize', body: 'Clique em Conectar: o Claude abre o artify. Entre com sua conta e clique em Permitir.' },
+  { title: 'Peça', body: `Numa conversa, ligue o artify no menu de ferramentas e peça: ${ASK}.` },
 ]
 
 function cursorSteps(target: string): Step[] {
@@ -80,10 +80,10 @@ function cursorSteps(target: string): Step[] {
       body: 'Em Cursor Settings → MCP, adicione um servidor, ou cole no ~/.cursor/mcp.json:',
       code: {
         label: 'Copiar a configuração do Cursor',
-        text: JSON.stringify({ mcpServers: { 'autor-ai': { url: target } } }, null, 2),
+        text: JSON.stringify({ mcpServers: { 'artify': { url: target } } }, null, 2),
       },
     },
-    { title: 'Autorize', body: 'O Cursor abre o autor.ai: entre com sua conta e clique em Permitir.' },
+    { title: 'Autorize', body: 'O Cursor abre o artify: entre com sua conta e clique em Permitir.' },
     { title: 'Peça', body: `No chat do Cursor, peça: ${ASK}.` },
   ]
 }
@@ -93,9 +93,9 @@ function claudeCodeSteps(target: string): Step[] {
     {
       title: 'Adicione o servidor',
       body: 'No terminal:',
-      code: { label: 'Copiar o comando do Claude Code', text: `claude mcp add --transport http autor-ai ${target}` },
+      code: { label: 'Copiar o comando do Claude Code', text: `claude mcp add --transport http artify ${target}` },
     },
-    { title: 'Autorize', body: 'Dentro do Claude Code, rode /mcp, escolha autor-ai e entre com sua conta.' },
+    { title: 'Autorize', body: 'Dentro do Claude Code, rode /mcp, escolha artify e entre com sua conta.' },
     { title: 'Peça', body: `Peça: ${ASK}.` },
   ]
 }

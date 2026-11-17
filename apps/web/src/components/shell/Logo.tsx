@@ -13,7 +13,7 @@ export function LogoGlyph({ className }: { className?: string }) {
   )
 }
 
-/** Logo/autor.ai: marca 26×26 r 4 f `brand` + wordmark display 20/600. */
+/** Logo/artify: marca 26×26 r 4 f `brand` + wordmark display 20/600. */
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex h-7 items-center gap-2.5', className)}>
@@ -23,7 +23,7 @@ export function Logo({ className }: { className?: string }) {
         </svg>
       </span>
       <span className="font-display text-[20px] leading-none font-semibold tracking-[-0.4px] text-text-primary">
-        autor.ai
+        artify
       </span>
     </span>
   )

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { ConsentCard } from '@/components/oauth/ConsentCard'
 import { Logo } from '@/components/shell/Logo'
 
-export const metadata: Metadata = { title: 'Conectar assistente · autor.ai' }
+export const metadata: Metadata = { title: 'Conectar assistente · artify' }
 
 /**
  * Consentimento OAuth do MCP (mapa de telas §7.1). Fora do grupo `(app)`: sem

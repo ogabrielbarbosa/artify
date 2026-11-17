@@ -50,7 +50,7 @@ export function ConnectExtension({ extensionId }: { extensionId: string | null }
         </div>
         {!extensionId ? (
           <p className="text-body text-text-secondary">
-            Abra esta página pela extensão: clique no ícone do autor.ai no navegador e em “Entrar no autor.ai”.
+            Abra esta página pela extensão: clique no ícone do artify no navegador e em “Entrar no artify”.
           </p>
         ) : state.step === 'done' ? (
           <Alert tone="success" title="Extensão conectada. Pode fechar esta aba." />

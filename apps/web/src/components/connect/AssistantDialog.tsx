@@ -11,7 +11,7 @@ import { mcpUrl, useCopy } from './McpUrl'
 
 /**
  * IAs que aceitam conector MCP; o ícone é o oficial de cada uma (em `public/ai/`). `x`/`y` é onde fica no
- * desenho do topo (coordenadas do `HERO`), espalhadas em volta do autor.ai.
+ * desenho do topo (coordenadas do `HERO`), espalhadas em volta do artify.
  */
 const ASSISTANTS = [
   { id: 'chatgpt', label: 'ChatGPT', x: 78, y: 42 },
@@ -28,7 +28,7 @@ export const ASSISTANT_NAMES = new Intl.ListFormat('pt-BR', { type: 'conjunction
 /** Tela do desenho do topo (o SVG e as posições usam estas unidades; tudo escala junto). */
 const HERO = { w: 444, h: 196, cx: 222, cy: 98 }
 
-/** Fio do autor.ai até a IA: sai na horizontal do centro e chega na horizontal na IA (curva em S). */
+/** Fio do artify até a IA: sai na horizontal do centro e chega na horizontal na IA (curva em S). */
 function wirePath(x: number, y: number) {
   const dir = x < HERO.cx ? -1 : 1
   const bend = Math.abs(x - HERO.cx) * 0.55
@@ -86,7 +86,7 @@ function Wires() {
   )
 }
 
-/** Topo do diálogo: grade sumindo nas bordas, brilho da marca e o autor.ai ligado às IAs espalhadas. */
+/** Topo do diálogo: grade sumindo nas bordas, brilho da marca e o artify ligado às IAs espalhadas. */
 function Hero() {
   return (
     <div aria-hidden className="relative isolate flex items-center justify-center overflow-hidden border-b border-border bg-bg-deep px-4 py-3">
@@ -163,7 +163,7 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
           </Dialog.Close>
           <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-6">
             <div className="flex flex-col gap-1.5">
-              <Dialog.Title className="font-display text-h3 font-medium text-text-primary">Conecte sua IA ao autor.ai</Dialog.Title>
+              <Dialog.Title className="font-display text-h3 font-medium text-text-primary">Conecte sua IA ao artify</Dialog.Title>
               <Dialog.Description className={modalDescriptionClass}>
                 Sua IA passa a ler sua biblioteca, a pesquisa do dia e a pipeline, e escreve ideias, roteiros e
                 carrosséis direto nos seus cards. Funciona com {ASSISTANT_NAMES}, ou qualquer IA que aceite conector MCP.

@@ -81,7 +81,7 @@ export function allowedHosts(publicUrl: string, port?: number, extra: string[] =
 export function serverInfo(publicUrl: string) {
   const base = publicUrl.replace(/\/+$/, '')
   return {
-    name: 'autor.ai',
+    name: 'artify',
     version: '0.1.0',
     icons: [
       { src: `${base}/icon-512.png`, mimeType: 'image/png', sizes: ['512x512'] },
@@ -100,7 +100,7 @@ export function serverInfo(publicUrl: string) {
 export function buildMcpServer(tc: ToolContext, publicUrl: string): McpServer {
   const server = new McpServer(serverInfo(publicUrl), {
     instructions:
-      'Ferramentas do autor.ai: posts próprios, perfis de inspiração, a pesquisa do dia, as perguntas do público ' +
+      'Ferramentas do artify: posts próprios, perfis de inspiração, a pesquisa do dia, as perguntas do público ' +
       '(`list_audience_questions`, o que os comentários pedem), a base de conhecimento (artigos, PDFs e páginas ' +
       'que a pessoa salvou: `search_knowledge`, `get_knowledge_item`; cite pelo título e ano) e a pipeline de conteúdo. ' +
       'Comece por `get_workspace` para saber a company, as contas e o que está em andamento. ' +
