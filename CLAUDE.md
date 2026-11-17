@@ -29,23 +29,29 @@ herdado por padrão.
 
 ## Supabase
 
-- **O banco de trabalho é a nuvem:** projeto `autor-ai`, ref
-  `nvswhfklyjhkyplpzlop`, região `sa-east-1`. O app (api, mcp e web) roda no
-  seu Mac apontando para ele. Credenciais em `.env.cloud` (gitignored, na raiz
-  do repo principal); o `.env` da raiz e o `apps/web/.env.local` (gitignored)
-  são gerados a partir dele, e os scripts `dev` da api e do mcp carregam o
-  `.env` sozinhos (`--env-file-if-exists`).
+- **O banco é o Supabase auto-hospedado na VPS do Gabriel** (desde 2026-11-17; o Supabase Cloud
+  `nvswhfklyjhkyplpzlop` foi bloqueado por excesso de egress e saiu de uso): serviço Coolify
+  `supa-artify` (uuid `roih772zok28jm80bnk5uyls`, projeto Coolify `artify`), Postgres 17, em
+  https://supa-artify.sharkenapps.com. O Postgres **não tem porta pública**: api e MCP falam com ele
+  pela rede interna do Coolify (`supabase-db-roih772zok28jm80bnk5uyls:5432`, conexão direta). Do Mac,
+  abra um túnel: `ssh -fN -L 55440:<ip do container>:5432 vps` (ip:
+  `docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' supabase-db-roih772zok28jm80bnk5uyls`).
+  Senha do `postgres` e chaves (anon/service) nas variáveis do serviço no Coolify
+  (`SERVICE_PASSWORD_POSTGRES`, `SERVICE_SUPABASEANON_KEY`, `SERVICE_SUPABASESERVICE_KEY`).
 - **Migrations:** escreva em `supabase/migrations/` e aplique com
-  `pnpm exec supabase db push --db-url "$DATABASE_URL"` (a `DATABASE_URL` do
-  `.env.cloud`). Nunca edite o banco remoto à mão.
+  `pnpm exec supabase db push --db-url "postgresql://postgres:<senha>@127.0.0.1:55440/postgres?sslmode=disable"`
+  (pelo túnel). Nunca edite o banco remoto à mão.
 - **Storage:** o bucket público `avatars` (fotos de perfil das contas) é criado
   por migration; só os workers escrevem nele, com a service role.
-- **Config de Auth da nuvem** (redirects, OAuth server): o bloco
-  `[remotes.autor-ai]` no fim do `supabase/config.toml` (confirmação de e-mail e
-  MFA ligados, OAuth server com registro dinâmico e consentimento em
-  `/oauth/consentimento`); a base do arquivo é a do Supabase local dos testes.
-  Aplique pelo painel ou com `supabase config push --project-ref
-  nvswhfklyjhkyplpzlop` (o CLI usa o token do Keychain do macOS).
+- **Config de Auth** (self-hosted não lê o `config.toml`): variáveis do serviço no Coolify
+  (`GOTRUE_SITE_URL`, `ADDITIONAL_REDIRECT_URLS`, `API_EXTERNAL_URL` = `https://supa-artify.sharkenapps.com/auth/v1`,
+  `SMTP_*`) e, no compose do serviço, OAuth server (registro dinâmico, consentimento em
+  `/oauth/consentimento`), MFA TOTP, OTP de 8 dígitos e `GOTRUE_JWT_ISSUER`. As rotas abertas do OAuth
+  (`/auth/v1/oauth`, `/.well-known/oauth-authorization-server/auth/v1` etc.) foram acrescentadas à mão em
+  `/data/coolify/services/roih772zok28jm80bnk5uyls/volumes/api/kong.yml` (igual ao `supa-sharken`).
+  O bloco `[remotes.autor-ai]` do `config.toml` é histórico.
+- **Backup:** `pg_dumpall` diário às 3h15 em `/root/backups/supa-artify/` (14 dias,
+  `/root/backups/supa-artify.sh`). Cópia da nuvem no dia da migração em `/root/backups/artify-migracao/`.
 - **Testes automatizados não rodam na nuvem:** eles criam e apagam usuários e
   dados e fazem `db reset`. Rodam num Supabase local descartável
   (`pnpm exec supabase start`, projeto `creatorhub`, portas 553xx, sem
@@ -720,34 +726,22 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
 | Onde | O quê | URL |
 |---|---|---|
 | Vercel `autor-ai` (Root `apps/web`) | web | https://autor-ai-umber.vercel.app |
-| Fly.io `autor-ai-api` (região `gru`) | api `/v1` + workers + rotinas diárias | https://autor-ai-api.fly.dev |
-| Vercel `autor-ai-mcp` (Root `apps/mcp`) | MCP | https://autor-ai-mcp.vercel.app/mcp |
+| VPS (Coolify, app `artify-api`, uuid `wflpk1kuacblcmznpat7mvfc`) | api `/v1` + workers + rotinas diárias | https://artify-api.sharkenapps.com |
+| VPS (Coolify, app `artify-mcp`, uuid `kamkuxj9ak0ozowg8j5wivvn`) | MCP | https://artify-mcp.sharkenapps.com/mcp |
+| VPS (Coolify, serviço `supa-artify`) | Supabase (Postgres, Auth, Storage, Realtime) | https://supa-artify.sharkenapps.com |
 
-- **api + workers no Fly.io:** `fly.toml` na raiz, imagem de
-  `deploy/workers/Dockerfile` (contexto = raiz, `.dockerignore` tira `.env*` e
-  `node_modules`). Uma máquina `shared-cpu-1x` de 1 GB que nunca dorme
-  (`auto_stop_machines = "off"`), healthcheck em `/v1/health`. Variáveis
-  públicas no `[env]` do `fly.toml` (`ENABLE_WORKERS=true`, `DB_POOL_MAX=3`,
-  `BOSS_POOL_MAX=2`, `WEB_ORIGIN`); segredos (`DATABASE_URL` do session pooler,
-  `SUPABASE_*`, `APIFY_TOKEN`, `GEMINI_*`) por `fly secrets`. Deploy:
-  `fly deploy --remote-only` (manual, não há deploy automático por push).
-  Logs: `fly logs -a autor-ai-api`.
-- **mcp é função da Vercel:** `api/index.js` + `vercel.json` (rewrite de tudo
-  para a função) chamam o app Hono de `src/vercel.ts`, compilado em `dist/`.
-  Build: `cd ../.. && pnpm turbo run build --filter=@repo/mcp...`. O pg-boss
-  sobe `sendOnly` (sem manutenção, agendamento nem migração): **só enfileira**.
-  Env: `DATABASE_URL` (**transaction pooler 6543**: o session aceita só 15 clientes e as
-  instâncias da função seguravam as vagas até serem recolhidas, derrubando o MCP a cada deploy;
-  `sqlOptions` desliga os prepared statements na 6543), `SUPABASE_URL`,
-  `SUPABASE_ANON_KEY`, `GEMINI_*`, `DB_POOL_MAX=1`, `BOSS_POOL_MAX=1`,
-  `MCP_PUBLIC_URL` = o próprio domínio sem `/mcp`, `WEB_PUBLIC_URL` = a URL do web
-  (`https://autor-ai-umber.vercel.app`; obrigatória em produção, é o `editor_url`).
-- O `apps/api` também tem entrada Vercel (`src/vercel.ts`, `ENABLE_WORKERS`
-  forçado `false`), sem projeto na Vercel desde a ida ao Fly (2026-10-22). O
-  session pooler aceita só 15 clientes: cada instância de função
-  soma conexões, por isso a api fica num processo contínuo só.
-- **Supabase Auth da nuvem:** Site URL e redirects do web e OAuth Server ligados,
-  via `[remotes.autor-ai]` do `config.toml` + `supabase config push`.
+- **Migração para a VPS (2026-11-17):** Fly.io (`autor-ai-api`, máquina destruída) e Supabase Cloud
+  saíram de uso; o `fly.toml` e as entradas Vercel do mcp/api (`src/vercel.ts`) ficam no repo sem uso.
+  O projeto Vercel `autor-ai-mcp` não é mais o MCP.
+- **api + workers e MCP no Coolify:** apps Dockerfile do repo privado (deploy key `artify-deploy-key`),
+  `deploy/workers/Dockerfile` (porta 8787, limite 1,5 GB) e `deploy/mcp/Dockerfile` (porta 8788, 512 MB),
+  branch `main`. Variáveis nas apps do Coolify (as mesmas da tabela de env acima; `DATABASE_URL` pela rede
+  interna, sem pooler). Deploy: botão Deploy no Coolify ou `POST /api/v1/deploy?uuid=<app>` com o
+  `COOLIFY_API_TOKEN`. Logs: `ssh vps 'docker logs -f $(docker ps -q --filter name=wflpk1)'`.
+- **web na Vercel:** `NEXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY` do `supa-artify`, `NEXT_PUBLIC_API_URL` e
+  `NEXT_PUBLIC_MCP_URL` da VPS (embutidas no build: mudou → redeploy).
+- **Redirects OAuth das redes:** `https://artify-api.sharkenapps.com/v1/connections/{instagram,linkedin}/callback`
+  (têm de estar cadastrados no app da Meta e no do LinkedIn).
 
 ### Deploy (checklist original, servidor contínuo)
 
