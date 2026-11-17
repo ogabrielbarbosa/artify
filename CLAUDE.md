@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## O que é
 
-**autor.ai** — SaaS que organiza a criação de conteúdo de um criador. Coleta e
+**artify** (antes autor.ai; os nomes de infra `autor-ai` — Supabase, Fly, Vercel — seguem até a migração) — SaaS que organiza a criação de conteúdo de um criador. Coleta e
 analisa fontes de ideia (próprios posts, posts de rivais) e faz toda manhã a
 **pesquisa do dia** (X, Reddit, notícias e GitHub Trending → Top 10 de ideias).
 A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
@@ -299,7 +299,7 @@ pnpm seed:dev                  # só no Supabase local: usuário de teste + supe
   `NEXT_PUBLIC_API_URL` do ambiente também tem de apontar para ela) e o web
   (3000), que precisam estar livres, e não lê o `.env` da raiz.
 - **Landing em `/`** (spec `2026-10-28-landing-e-verde-design.md`): `app/page.tsx` + `components/landing/`, igual ao
-  frame "autor.ai · Landing" do `untitled.pen` (conteúdo incluso); pública (o `proxy.ts` libera só o `/` exato).
+  frame "autor.ai · Landing" (nome antigo) do `untitled.pen` (conteúdo incluso); pública (o `proxy.ts` libera só o `/` exato).
   Deslogado: Entrar + Começar grátis; logado: só "Abrir o app". O **dashboard é `/dashboard`** (`APP_HOME` em
   `lib/safe-next.ts`: destino padrão do login, do onboarding e do PWA `start_url`). Marca verde-limão `#e4ff57`.
 - **Seletor de rede:** global, via `?rede=` (`apps/web/src/lib/platform.ts`);
