@@ -1,4 +1,4 @@
-# Workers do pg-boss (apps/api com ENABLE_WORKERS=true) num servidor contínuo.
+# Workers do pg-boss (apps/api com ENABLE_WORKERS=true) num servidor contínuo (VPS, Coolify).
 # Contexto do build: a raiz do repo (o fly.toml da raiz aponta para este arquivo).
 FROM node:22-bookworm-slim
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
