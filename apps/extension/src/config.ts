@@ -1,4 +1,4 @@
-/** Endereços do autor.ai embutidos no build (`WXT_*` no ambiente do `wxt build`/`wxt zip`); padrão = dev local. */
+/** Endereços do artify embutidos no build (`WXT_*` no ambiente do `wxt build`/`wxt zip`); padrão = dev local. */
 const trim = (v: string | undefined, fallback: string) => (v || fallback).replace(/\/+$/, '')
 
 export const API_URL = trim(import.meta.env.WXT_API_URL, 'http://localhost:8787')

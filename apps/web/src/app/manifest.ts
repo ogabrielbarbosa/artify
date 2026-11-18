@@ -7,8 +7,8 @@ const BG = '#09090b'
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'autor.ai',
-    short_name: 'autor.ai',
+    name: 'artify',
+    short_name: 'artify',
     description: 'Organize a criação de conteúdo com os seus posts, os dos perfis que te inspiram e a pesquisa do dia.',
     lang: 'pt-BR',
     start_url: '/dashboard',

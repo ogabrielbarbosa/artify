@@ -21,7 +21,7 @@ export const getPlaybookTool: ToolDef<typeof GetPlaybookInput, typeof GetPlayboo
   name: 'get_playbook',
   title: 'Ler um playbook',
   description:
-    'Chame ANTES de gerar ideias, roteiros ou análises para ler o passo a passo completo de um método do autor.ai, ' +
+    'Chame ANTES de gerar ideias, roteiros ou análises para ler o passo a passo completo de um método do artify, ' +
     'e siga o texto devolvido à risca. Playbooks:\n' +
     playbookCatalog(),
   input: GetPlaybookInput,

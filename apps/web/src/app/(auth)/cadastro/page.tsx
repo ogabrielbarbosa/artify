@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { AuthHeading } from '@/components/auth/AuthCard'
 import { SignupForm } from '@/components/auth/SignupForm'
 
-export const metadata: Metadata = { title: 'Criar conta · autor.ai' }
+export const metadata: Metadata = { title: 'Criar conta · artify' }
 
 export default function SignupPage() {
   return (

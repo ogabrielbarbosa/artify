@@ -96,7 +96,7 @@ describe('renderVoiceGuide', () => {
       today,
       posts,
     )
-    expect(md.startsWith('_Gerado dos seus posts em 23/10/2026. Edite à vontade: depois de editado, o autor.ai não muda mais._\n\nFala direto.\n\n## Instagram\n')).toBe(true)
+    expect(md.startsWith('_Gerado dos seus posts em 23/10/2026. Edite à vontade: depois de editado, o artify não muda mais._\n\nFala direto.\n\n## Instagram\n')).toBe(true)
     expect(md).toContain('**Ritmo:** Frases curtas.')
     expect(md).toContain('**Como abre:**\n- Pergunta direta')
     expect(md).toContain('**Como fecha:**\n- Chama para comentar')

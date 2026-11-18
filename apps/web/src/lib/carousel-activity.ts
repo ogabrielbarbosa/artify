@@ -8,11 +8,11 @@ function list(fields: string[]): string | null {
   return pt.length > 1 ? `${pt.slice(0, -1).join(', ')} e ${pt.at(-1)}` : pt[0]!
 }
 
-/** Quem fez: a própria pessoa no app, o Claude (MCP), outra pessoa ou o autor.ai. */
+/** Quem fez: a própria pessoa no app, o Claude (MCP), outra pessoa ou o artify. */
 function who(row: ActivityRow, me: string): string {
   if (row.origin === 'mcp') return 'Claude'
   if (row.origin === 'web') return row.created_by === me ? 'Você' : 'Alguém da equipe'
-  return 'O autor.ai'
+  return 'O artify'
 }
 
 /**

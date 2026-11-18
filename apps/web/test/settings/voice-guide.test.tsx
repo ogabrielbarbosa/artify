@@ -134,7 +134,7 @@ describe('Guia de voz', () => {
     db.profile = guide({ voice_guide: 'Meu guia.', voice_guide_source: 'manual', voice_guide_updated_at: '2026-10-23T15:00:00Z' })
     const user = userEvent.setup()
     renderSection()
-    expect(await screen.findByText('Editado por você: o autor.ai não muda mais')).toBeInTheDocument()
+    expect(await screen.findByText('Editado por você: o artify não muda mais')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Gerar de novo' }))
     expect(await screen.findByText('Isso substitui o que você escreveu.')).toBeInTheDocument()
     expect(calls('/v1/business-profile/voice-guide')).toHaveLength(0)

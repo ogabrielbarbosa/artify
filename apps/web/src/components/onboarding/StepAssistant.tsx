@@ -26,7 +26,7 @@ export function StepAssistant({ userId }: { userId: string }) {
         ) : s?.state === 'authorized' ? (
           <>
             <ShieldCheck aria-hidden className="size-4 text-brand" />
-            Autorizado. Agora peça ao assistente: &apos;chame get_workspace do autor.ai&apos;.
+            Autorizado. Agora peça ao assistente: &apos;chame get_workspace do artify&apos;.
           </>
         ) : (
           <>

@@ -149,7 +149,7 @@ export function OwnAccountSection({
         <SectionHeader
           id="conexoes-minha-conta"
           title="Minha conta"
-          description="Conecte suas redes pela API oficial; o autor.ai acompanha cada uma todo dia"
+          description="Conecte suas redes pela API oficial; o artify acompanha cada uma todo dia"
         />
       ) : (
         <h2 id="conexoes-minha-conta" className="sr-only">

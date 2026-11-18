@@ -9,11 +9,11 @@ const roboto = Roboto({ subsets: ['latin'], weight: ['400', '500', '700'], varia
 const robotoMono = Roboto_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-roboto-mono', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'autor.ai',
+  title: 'artify',
   description: 'Organize a criação de conteúdo com os seus posts, os dos perfis que te inspiram e a pesquisa do dia.',
-  applicationName: 'autor.ai',
+  applicationName: 'artify',
   // Instalado no iPhone: tela cheia, nome curto e o conteúdo por baixo da barra de status (o topo usa `pt-safe`).
-  appleWebApp: { capable: true, title: 'autor.ai', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'artify', statusBarStyle: 'black-translucent' },
 }
 
 /** `viewport-fit=cover` libera as áreas seguras do iPhone (`env(safe-area-inset-*)`); a cor é o fundo do app. */

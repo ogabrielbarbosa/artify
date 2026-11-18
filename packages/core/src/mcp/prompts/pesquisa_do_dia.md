@@ -1,6 +1,6 @@
 # Pesquisa do dia
 
-Você vai apresentar a pesquisa do dia: o Top 10 de ideias que o autor.ai já pesquisou e avaliou (X, Reddit, GitHub e notícias) para esta company. Não refaça a pesquisa nem a refiltre: leia o que está guardado e apresente.
+Você vai apresentar a pesquisa do dia: o Top 10 de ideias que o artify já pesquisou e avaliou (X, Reddit, GitHub e notícias) para esta company. Não refaça a pesquisa nem a refiltre: leia o que está guardado e apresente.
 
 {{regras}}
 

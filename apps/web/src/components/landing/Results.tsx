@@ -36,7 +36,7 @@ export function Results() {
           Dados do seu nicho, não do algoritmo.
         </h2>
         <p className="text-[16px] text-text-secondary">
-          Criadores e clínicas usam o autor.ai para decidir a pauta da semana em minutos.
+          Criadores e clínicas usam o artify para decidir a pauta da semana em minutos.
         </p>
       </div>
       <div data-reveal-stagger className="flex w-full flex-col overflow-hidden rounded-[12px] bg-bg-deep outline outline-1 -outline-offset-[0.5px] outline-border md:flex-row">

@@ -59,7 +59,7 @@ export function ConnectedApps({ userId }: { userId: string }) {
     revoke.mutate(target.clientId, {
       onSuccess: () => {
         setTarget(null)
-        toast({ title: 'Acesso revogado', description: `O ${label} não acessa mais o autor.ai.`, tone: 'success' })
+        toast({ title: 'Acesso revogado', description: `O ${label} não acessa mais o artify.`, tone: 'success' })
       },
       onError: () => toast({ title: 'Não deu para revogar', description: 'Tente de novo em instantes.', tone: 'error' }),
     })
@@ -112,7 +112,7 @@ export function ConnectedApps({ userId }: { userId: string }) {
         open={target !== null}
         onOpenChange={(open) => !open && setTarget(null)}
         title={`Revogar o acesso do ${targetLabel}?`}
-        description={`O ${targetLabel} deixa de ler e de alterar seus dados no autor.ai. Para voltar a usar, conecte de novo.`}
+        description={`O ${targetLabel} deixa de ler e de alterar seus dados no artify. Para voltar a usar, conecte de novo.`}
         confirmLabel="Revogar acesso"
         confirmIcon={Unplug}
         destructive

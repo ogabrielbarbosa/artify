@@ -32,7 +32,7 @@ describe('SidebarSpotlight', () => {
     expect(screen.getByRole('heading', { name: 'Conecte sua IA' })).toBeInTheDocument()
     expect(screen.getByText('Mais 1 passo depois deste')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Conectar/ }))
-    expect(await screen.findByRole('dialog', { name: 'Conecte sua IA ao autor.ai' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Conecte sua IA ao artify' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Ver passo a passo/ })).toHaveAttribute('href', '/conexoes/assistente')
   })
 

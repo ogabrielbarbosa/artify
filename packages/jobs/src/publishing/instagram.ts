@@ -39,7 +39,7 @@ async function recover(ctx: PublisherCtx, ig: InstagramOfficial, state: IgState)
   return recent.find((m) => m.timestamp.getTime() >= from && normalizeText(m.caption) === want) ?? null
 }
 
-/** Publicações do autor.ai na mesma conta do Instagram nas últimas 24 h, somando as companies conectadas a ela. */
+/** Publicações do artify na mesma conta do Instagram nas últimas 24 h, somando as companies conectadas a ela. */
 async function ourLast24h(ctx: PublisherCtx): Promise<{ count: number; oldest: Date | null }> {
   const [r] = await ctx.deps.sql<{ n: number; oldest: string | null }[]>`
     select count(*)::int as n, min(c.published_at) as oldest
@@ -125,7 +125,7 @@ async function finish(ctx: PublisherCtx, ig: InstagramOfficial, mediaId: string)
     likes: null,
     comments: null,
     shares: null,
-    platformData: { ig_media_id: m.id, published_by: 'autor.ai' },
+    platformData: { ig_media_id: m.id, published_by: 'artify' },
     media: { videoUrl: null, slideUrls: [] },
   }
   const [up] = await upsertPosts(ctx.deps.sql, {

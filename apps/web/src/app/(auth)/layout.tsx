@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </header>
       <main className="relative flex flex-1 flex-col items-center justify-center gap-7 px-4 py-10">{children}</main>
       <footer className="relative flex h-13.5 items-center justify-between gap-4 px-4 text-caption text-text-tertiary sm:px-10">
-        <span>© 2026 autor.ai</span>
+        <span>© 2026 artify</span>
         <span className="flex gap-5">
           <span>Termos</span>
           <span>Privacidade</span>

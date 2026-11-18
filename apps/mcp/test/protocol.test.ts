@@ -211,7 +211,7 @@ describe('apps/mcp — protocolo', () => {
   it('initialize devolve o logo do conector (serverInfo.icons na URL pública)', async () => {
     const res = await initialize({ authorization: `Bearer ${token.accessToken}`, host: 'localhost:8788' })
     const body = (await res.json()) as { result: { serverInfo: { name: string; icons: { src: string }[] } } }
-    expect(body.result.serverInfo.name).toBe('autor.ai')
+    expect(body.result.serverInfo.name).toBe('artify')
     expect(body.result.serverInfo.icons.map((i) => i.src)).toEqual([
       `${PUBLIC_URL}/icon-512.png`,
       `${PUBLIC_URL}/favicon.png`,
@@ -577,7 +577,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
   it('initialize + tools/list: as 54 tools (55 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
-    expect(client.getServerVersion()).toMatchObject({ name: 'autor.ai' })
+    expect(client.getServerVersion()).toMatchObject({ name: 'artify' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
     const instructions = client.getInstructions()
     expect(instructions).toContain('get_playbook')

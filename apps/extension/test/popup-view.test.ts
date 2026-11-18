@@ -138,10 +138,10 @@ describe('popup', () => {
     expect(text()).toContain('Abra um perfil no Instagram ou no LinkedIn')
   })
 
-  it('sem sessão → só "Entrar no autor.ai"', async () => {
+  it('sem sessão → só "Entrar no artify"', async () => {
     const d = setup({ status: { signedIn: false } })
     await mountPopup(app, d)
-    btn('Entrar no autor.ai').click()
+    btn('Entrar no artify').click()
     await flush()
     expect(d.sent.at(-1)).toEqual({ type: 'login' })
     expect(d.page.info).not.toHaveBeenCalled()

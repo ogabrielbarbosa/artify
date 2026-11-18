@@ -82,7 +82,7 @@ export const addKnowledgeLinkTool: ToolDef<typeof AddInput, typeof AddOutput> = 
   name: 'add_knowledge_link',
   title: 'Guardar link na base de conhecimento',
   description:
-    'Use quando a pessoa quer guardar um artigo, PDF ou página na base de conhecimento dela: o autor.ai lê uma vez e guarda o arquivo, os metadados e o texto. ' +
+    'Use quando a pessoa quer guardar um artigo, PDF ou página na base de conhecimento dela: o artify lê uma vez e guarda o arquivo, os metadados e o texto. ' +
     'A leitura roda em segundo plano: acompanhe com `get_job` ou `list_knowledge`. Link que pede login (CAPES/CAFe, editora) ' +
     'falha com `login_required`: peça para a pessoa baixar o PDF e usar "Enviar PDF" no app.',
   input: AddInput,

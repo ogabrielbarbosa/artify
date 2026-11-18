@@ -6,8 +6,8 @@ describe('manifest', () => {
 
   it('abre como app, na raiz, com a cor do fundo', () => {
     expect(m).toMatchObject({
-      name: 'autor.ai',
-      short_name: 'autor.ai',
+      name: 'artify',
+      short_name: 'artify',
       lang: 'pt-BR',
       start_url: '/dashboard',
       scope: '/',

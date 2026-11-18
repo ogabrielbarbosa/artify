@@ -44,7 +44,7 @@ function avatar(url: string | null, handle: string, size: 'md' | 'sm' = 'sm'): H
 function header(): HTMLElement {
   const logo = el('span', { className: 'logo' })
   logo.innerHTML = logoSvg(28)
-  return el('div', { className: 'header' }, logo, el('span', { className: 'name', textContent: 'autor.ai' }))
+  return el('div', { className: 'header' }, logo, el('span', { className: 'name', textContent: 'artify' }))
 }
 
 const CHECK =
@@ -74,10 +74,10 @@ export async function mountPopup(app: HTMLElement, deps: PopupDeps): Promise<voi
         el('p', { className: 'title', textContent: 'Guarde inspiração enquanto navega' }),
         el('p', {
           className: 'muted',
-          textContent: 'Entre com sua conta do autor.ai para importar perfis do Instagram e do LinkedIn.',
+          textContent: 'Entre com sua conta do artify para importar perfis do Instagram e do LinkedIn.',
         }),
       ),
-      button('Entrar no autor.ai', 'primary', () => void send({ type: 'login' }).then(() => window.close())),
+      button('Entrar no artify', 'primary', () => void send({ type: 'login' }).then(() => window.close())),
     )
     return
   }

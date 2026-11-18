@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 
 /** O 02 fica em destaque, como no .pen (borda verde e texto claro). */
 const STEPS: { icon: LucideIcon; title: string; desc: string; active?: boolean }[] = [
-  { icon: AtSign, title: 'Adicione seus rivais', desc: 'Cole o @ dos perfis que disputam a mesma audiência. O autor.ai coleta os posts automaticamente.' },
+  { icon: AtSign, title: 'Adicione seus rivais', desc: 'Cole o @ dos perfis que disputam a mesma audiência. O artify coleta os posts automaticamente.' },
   { icon: Flame, title: 'Veja o que saiu da curva', desc: 'Cada post é comparado com a média do próprio perfil. Viral, hit ou abaixo — sem achismo.', active: true },
   { icon: ScanSearch, title: 'Entenda o porquê', desc: 'Gancho, tema, formato e duração de cada outlier, analisados por IA.' },
   { icon: PenLine, title: 'Gere o roteiro', desc: 'Leve o padrão vencedor para o seu pipeline e grave com um roteiro no seu tom de voz.' },
@@ -40,7 +40,7 @@ export function HowItWorks() {
           </h2>
         </div>
         <p className="max-w-[400px] text-[16px] leading-6 text-text-secondary">
-          Pare de adivinhar pauta. O autor.ai mostra, com dados, o que o seu nicho já provou que funciona.
+          Pare de adivinhar pauta. O artify mostra, com dados, o que o seu nicho já provou que funciona.
         </p>
       </div>
       <div className="flex flex-col gap-12 lg:flex-row">

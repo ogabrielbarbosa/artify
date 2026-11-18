@@ -3,7 +3,7 @@ import { renderCarousel } from '../../actions/carousel.js'
 import type { ToolDef } from '../define.js'
 import { FOLLOW_JOB } from '../format.js'
 
-/** E/I — carrossel desenhado: o autor.ai desenha os slides do card no visual dele (nunca IA de imagem). */
+/** E/I — carrossel desenhado: o artify desenha os slides do card no visual dele (nunca IA de imagem). */
 const Input = z.object({
   card_id: z.string().min(1).describe('Id do card de carrossel (Instagram) ou documento (LinkedIn).'),
   replace: z.boolean().optional().describe('`true` para substituir imagens que a pessoa subiu à mão no card.'),
@@ -15,7 +15,7 @@ export const renderCarouselTool: ToolDef<typeof Input, typeof Output> = {
   title: 'Gerar as imagens do carrossel',
   description:
     'Use para desenhar as imagens dos slides de um card de carrossel (Instagram) ou documento (LinkedIn) depois que os slides ' +
-    'estiverem escritos e aprovados: o autor.ai gera os JPEGs 1080×1350 (e o PDF do documento) num layout fixo com a marca da ' +
+    'estiverem escritos e aprovados: o artify gera os JPEGs 1080×1350 (e o PDF do documento) num layout fixo com a marca da ' +
     'pessoa, no visual do card. Se o card tiver imagens subidas à mão, só com `replace` e com o "sim" dela.',
   input: Input,
   output: Output,

@@ -137,7 +137,7 @@ describe('Passo 5 — Seu assistente', () => {
     sb.grants = [{ client: { id: 'cl-1', name: 'Claude' }, granted_at: '2026-10-23T17:00:00Z', scopes: [] }]
     await renderStep(5, 'Seu assistente')
     expect(
-      await screen.findByText("Autorizado. Agora peça ao assistente: 'chame get_workspace do autor.ai'."),
+      await screen.findByText("Autorizado. Agora peça ao assistente: 'chame get_workspace do artify'."),
     ).toBeInTheDocument()
   })
 

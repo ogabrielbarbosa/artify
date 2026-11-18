@@ -99,7 +99,7 @@ export const schedulePublicationTool: ToolDef<typeof ScheduleInput, typeof Sched
   name: 'schedule_publication',
   title: 'Agendar a publicação',
   description:
-    'Use para o autor.ai publicar o card sozinho no horário (de 2 minutos a 90 dias a partir de agora), na rede do card, pela ' +
+    'Use para o artify publicar o card sozinho no horário (de 2 minutos a 90 dias a partir de agora), na rede do card, pela ' +
     'conta conectada em Conexões → Minhas redes. Antes, chame `list_card_media` para conferir a mídia. ' +
     CONFIRM_PUBLISH,
   input: ScheduleInput,

@@ -350,7 +350,7 @@ function VoiceGuideEditor({ initial, updatedAt, state }: { initial: string; upda
     empty: 'Assim que 5 posts seus forem analisados, montamos o guia a partir deles. Você também pode escrever o seu.',
     generating: 'Gerando a partir dos seus posts…',
     auto: updatedAt ? `Gerado dos seus posts em ${dayMonth(updatedAt)}` : 'Gerado dos seus posts',
-    manual: 'Editado por você: o autor.ai não muda mais',
+    manual: 'Editado por você: o artify não muda mais',
     failed: 'Ainda não há posts seus com texto suficiente.',
   }[state]
   const canRegenerate = state === 'auto' || state === 'manual'

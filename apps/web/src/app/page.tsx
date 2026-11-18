@@ -11,12 +11,12 @@ import { getSupabaseServer } from '@/lib/supabase-server'
 import '@/components/landing/landing.css'
 
 export const metadata: Metadata = {
-  title: 'autor.ai — descubra o que viraliza no seu nicho',
+  title: 'artify — descubra o que viraliza no seu nicho',
   description:
-    'O autor.ai acompanha os perfis que competem com você, detecta os posts fora da curva e transforma o que funcionou em roteiros prontos para gravar.',
+    'O artify acompanha os perfis que competem com você, detecta os posts fora da curva e transforma o que funcionou em roteiros prontos para gravar.',
 }
 
-/** Landing pública (frame "autor.ai · Landing" do .pen); logado, os CTAs viram "Abrir o app". */
+/** Landing pública (frame "artify · Landing" do .pen); logado, os CTAs viram "Abrir o app". */
 export default async function LandingPage() {
   const supabase = await getSupabaseServer()
   const { data } = await supabase.auth.getClaims()

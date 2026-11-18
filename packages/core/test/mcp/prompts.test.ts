@@ -94,7 +94,7 @@ describe('prompts do MCP', () => {
     const text = getPrompt('analisar_meu_conteudo')!.render({})
     expect(text).toContain('Chame `get_pipeline_results`')
     expect(text).toContain('**De onde vêm os acertos:**')
-    expect(text).toContain('O autor.ai também atualiza este brief sozinho toda segunda; o que você guardar agora vale até a segunda seguinte.')
+    expect(text).toContain('O artify também atualiza este brief sozinho toda segunda; o que você guardar agora vale até a segunda seguinte.')
     expect(text).toMatch(/\n6\. Entregue o diagnóstico/)
     expect(text).toMatch(/\n8\. Ofereça transformar/)
   })

@@ -56,14 +56,14 @@ export function Hero({ signedIn }: { signedIn: boolean }) {
               </span>
               Novo
             </span>
-            <span className="text-[13px] text-text-secondary">Conecte o autor.ai ao ChatGPT e ao Claude</span>
+            <span className="text-[13px] text-text-secondary">Conecte o artify ao ChatGPT e ao Claude</span>
             <ArrowRight aria-hidden className="size-3.5 shrink-0 text-text-secondary transition-transform duration-300 group-hover:translate-x-0.5" />
           </a>
           <h1 className="max-w-[900px] text-center font-display text-[40px] leading-[1.05] font-semibold tracking-[-1.2px] text-text-primary md:text-[56px] lg:text-[68px] lg:leading-[69px] lg:tracking-[-2px]">
             Descubra o que <span className="landing-shine">viraliza</span> no seu nicho antes dos seus rivais.
           </h1>
           <p className="max-w-[640px] text-center text-[16px] leading-[1.5] text-text-secondary md:text-[18px] md:leading-[27px]">
-            O autor.ai acompanha os perfis que competem com você, detecta os posts fora da curva e transforma o que funcionou em
+            O artify acompanha os perfis que competem com você, detecta os posts fora da curva e transforma o que funcionou em
             roteiros prontos para gravar.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

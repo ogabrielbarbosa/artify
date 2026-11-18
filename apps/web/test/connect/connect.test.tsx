@@ -130,7 +130,7 @@ describe('Conexões → Assistente', () => {
     // Os métodos vão no pacote de skills: a tela não lista prompts.
     expect(screen.queryByText('O que pedir')).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Claude Code' }))
-    expect(screen.getByText(/claude mcp add --transport http autor-ai https:\/\/mcp\.exemplo\.dev\/mcp/)).toBeInTheDocument()
+    expect(screen.getByText(/claude mcp add --transport http artify https:\/\/mcp\.exemplo\.dev\/mcp/)).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Cursor' }))
     expect(screen.getByText(/"url": "https:\/\/mcp\.exemplo\.dev\/mcp"/)).toBeInTheDocument()
     expect(screen.getByText(/Outra IA\?/)).toBeInTheDocument()
