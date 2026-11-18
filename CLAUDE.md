@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## O que é
 
-**artify** (antes autor.ai; os nomes de infra `autor-ai` — Supabase, Fly, Vercel — seguem até a migração) — SaaS que organiza a criação de conteúdo de um criador. Coleta e
+**artify** (antes autor.ai; repo GitHub `ogabrielbarbosa/artify`, projeto Vercel `artify`; sobram com o nome antigo só o Supabase Cloud e o Fly, fora de uso) — SaaS que organiza a criação de conteúdo de um criador. Coleta e
 analisa fontes de ideia (próprios posts, posts de rivais) e faz toda manhã a
 **pesquisa do dia** (X, Reddit, notícias e GitHub Trending → Top 10 de ideias).
 A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
@@ -725,7 +725,7 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
 
 | Onde | O quê | URL |
 |---|---|---|
-| Vercel `autor-ai` (Root `apps/web`) | web | https://autor-ai-umber.vercel.app |
+| Vercel `artify` (Root `apps/web`) | web | https://artify.sharkenapps.com (o antigo `autor-ai-umber.vercel.app` segue no ar e liberado no CORS e nos redirects do Auth por enquanto) |
 | VPS (Coolify, app `artify-api`, uuid `wflpk1kuacblcmznpat7mvfc`) | api `/v1` + workers + rotinas diárias | https://artify-api.sharkenapps.com |
 | VPS (Coolify, app `artify-mcp`, uuid `kamkuxj9ak0ozowg8j5wivvn`) | MCP | https://artify-mcp.sharkenapps.com/mcp |
 | VPS (Coolify, serviço `supa-artify`) | Supabase (Postgres, Auth, Storage, Realtime) | https://supa-artify.sharkenapps.com |
@@ -738,7 +738,7 @@ do roadmap). Só a conta `own` de Instagram com `platform_connection` ativa e es
   branch `main`. Variáveis nas apps do Coolify (as mesmas da tabela de env acima; `DATABASE_URL` pela rede
   interna, sem pooler). Deploy: botão Deploy no Coolify ou `POST /api/v1/deploy?uuid=<app>` com o
   `COOLIFY_API_TOKEN`. Logs: `ssh vps 'docker logs -f $(docker ps -q --filter name=wflpk1)'`.
-- **web na Vercel:** `NEXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY` do `supa-artify`, `NEXT_PUBLIC_API_URL` e
+- **web na Vercel:** domínio `artify.sharkenapps.com` (CNAME `cname.vercel-dns.com` no Cloudflare, DNS only); `WEB_ORIGIN`/`WEB_PUBLIC_URL` da api e do MCP e `GOTRUE_SITE_URL` apontam para ele. `NEXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY` do `supa-artify`, `NEXT_PUBLIC_API_URL` e
   `NEXT_PUBLIC_MCP_URL` da VPS (embutidas no build: mudou → redeploy).
 - **Redirects OAuth das redes:** `https://artify-api.sharkenapps.com/v1/connections/{instagram,linkedin}/callback`
   (têm de estar cadastrados no app da Meta e no do LinkedIn).
