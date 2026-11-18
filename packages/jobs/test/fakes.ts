@@ -172,7 +172,7 @@ export function fakeTrends(
 export type FakeAvatars = AvatarStore & {
   reads: string[]
   downloads: string[]
-  puts: { path: string; contentType: string }[]
+  puts: { path: string; contentType: string; bucket?: string }[]
 }
 
 /** Storage em memória: `download` devolve bytes fixos (ou lança com `failDownload`); `put` só registra. */
@@ -193,8 +193,11 @@ export function fakeAvatars(opts: { failDownload?: boolean; readBytes?: Uint8Arr
       if (opts.failDownload) throw new Error('fakeAvatars: download falhou')
       return { bytes: new Uint8Array([0xff, 0xd8, 0xff]), contentType: 'image/jpeg' }
     },
-    async put(path, _bytes, contentType) {
-      puts.push({ path, contentType })
+    async put(path, _bytes, contentType, bucket) {
+      puts.push(bucket ? { bucket, path, contentType } : { path, contentType })
+    },
+    publicUrl(bucket, path) {
+      return `https://storage.test/storage/v1/object/public/${bucket}/${path}`
     },
   }
 }

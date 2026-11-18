@@ -4,7 +4,10 @@
  */
 export type AvatarStore = {
   download(url: string): Promise<{ bytes: Uint8Array; contentType: string }>
-  put(path: string, bytes: Uint8Array, contentType: string): Promise<void>
+  /** Sobe no bucket `avatars` (padrão) ou em outro bucket público, como o `post-thumbs`. */
+  put(path: string, bytes: Uint8Array, contentType: string, bucket?: string): Promise<void>
+  /** URL pública do objeto (bucket público). */
+  publicUrl(bucket: string, path: string): string
   /** E — lê a foto já guardada no bucket público `avatars` (carrossel); qualquer falha → `null`. */
   read(path: string): Promise<Uint8Array | null>
 }
@@ -76,8 +79,12 @@ export function createAvatarStore(o: { supabaseUrl: string; serviceRoleKey: stri
       }
     },
 
-    async put(path, bytes, contentType) {
-      const res = await fetch(`${base}/storage/v1/object/${AVATAR_BUCKET}/${path}`, {
+    publicUrl(bucket, path) {
+      return `${base}/storage/v1/object/public/${bucket}/${path}`
+    },
+
+    async put(path, bytes, contentType, bucket = AVATAR_BUCKET) {
+      const res = await fetch(`${base}/storage/v1/object/${bucket}/${path}`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${o.serviceRoleKey}`,

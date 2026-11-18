@@ -9,6 +9,7 @@ import { failJob, isCanceled, startJob } from '../store/jobs.js'
 import { saveJobItems, type JobItem } from '../store/job-items.js'
 import { refreshProfile } from './profile.js'
 import { upsertPosts } from '../store/posts.js'
+import { storeThumbnails } from '../store/thumbs.js'
 
 export type AccountJobData = { accountId: string; companyId: string; jobId: string }
 
@@ -98,6 +99,7 @@ export async function collectAccount(
     source: officialPosts ? 'official' : 'apify',
     items,
   })
+  await storeThumbnails(deps, { companyId: data.companyId, posts: upserted })
   // Cancelado durante o fetch: o que veio fica (posts e itens); os novos ficam `pending`, sem análise.
   if (await isCanceled(deps.sql, data.jobId)) return
 

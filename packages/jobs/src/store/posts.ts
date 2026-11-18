@@ -3,6 +3,7 @@ import { createServiceDb, schema, type Platform, type Sql } from '@repo/db'
 import type { Post, Profile } from '@repo/integrations'
 import { OFFICIAL_PREFERRED_HOURS } from '../config.js'
 import { linkPublishedCards } from '../publishing/link.js'
+import { THUMB_URL_MARK } from './thumbs.js'
 
 const excluded = (column: string) => dsql.raw(`excluded.${column}`)
 /** Métrica nula no re-fetch (ex.: curtidas ocultadas) não apaga o último valor conhecido. */
@@ -44,7 +45,7 @@ export async function upsertPosts(
      */
     source?: 'apify' | 'official_basic'
   },
-): Promise<{ postId: string; isNew: boolean; post: Post }[]> {
+): Promise<{ postId: string; isNew: boolean; thumbnailUrl: string | null; post: Post }[]> {
   const official = a.source === 'official_basic'
   // Oficial: o número novo vale (nulo mantém o anterior); Apify: a regra de C2 (oficial recente segura).
   const metric = (column: string) => (official ? dsql.raw(keepKnownSql(column)) : officialHolds(column, keepKnownSql(column)))
@@ -83,7 +84,10 @@ export async function upsertPosts(
         set: {
           format: excluded('format'),
           url: excluded('url'),
-          thumbnailUrl: excluded('thumbnail_url'),
+          // Capa já guardada no nosso Storage não volta para o link do CDN (que vence em dias).
+          thumbnailUrl: dsql.raw(
+            `case when post.thumbnail_url like '%${THUMB_URL_MARK}%' then post.thumbnail_url else excluded.thumbnail_url end`,
+          ),
           caption: excluded('caption'),
           postedAt: excluded('posted_at'),
           // F — o oficial não sabe a duração nem se o post está fixado: não apaga o que o Apify trouxe.
@@ -104,11 +108,13 @@ export async function upsertPosts(
         id: schema.post.id,
         externalId: schema.post.externalId,
         firstJobId: schema.post.firstJobId,
+        thumbnailUrl: schema.post.thumbnailUrl,
       })
 
     const result = rows.map((r) => ({
       postId: r.id,
       isNew: r.firstJobId === a.jobId,
+      thumbnailUrl: r.thumbnailUrl,
       post: byExternal.get(r.externalId)!,
     }))
 

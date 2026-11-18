@@ -4,6 +4,7 @@ import type { AnalyzePostData, JobDeps } from '../deps.js'
 import { failJob, isCanceled, startJob } from '../store/jobs.js'
 import { saveJobItems } from '../store/job-items.js'
 import { upsertPosts } from '../store/posts.js'
+import { storeThumbnails } from '../store/thumbs.js'
 
 export type AnalyzeUrlData = {
   companyId: string
@@ -77,6 +78,7 @@ export async function analyzeUrl(deps: JobDeps, data: AnalyzeUrlData): Promise<v
     source: 'apify',
     items: [{ position: 0, externalId: post.externalId, postId, fate: upserted!.isNew ? 'new' : 'existing', raw: post.raw }],
   })
+  await storeThumbnails(deps, { companyId: data.companyId, posts: [upserted!] })
   if (await isCanceled(deps.sql, data.jobId)) return
 
   const [row] = await db
