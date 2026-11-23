@@ -251,20 +251,28 @@ function each<T>(fn: (job: Job<T>) => Promise<void>) {
 export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void> {
   await createQueues(boss)
 
-  await boss.work<AccountJobData>('ingest_account', each((j) => ingestAccount(deps, j.data)))
-  await boss.work<AccountJobData>('sync_account', each((j) => syncAccount(deps, j.data)))
-  await boss.work<AnalyzeUrlData>('analyze_url', each((j) => analyzeUrl(deps, j.data)))
-  await boss.work<ResearchJobData>('research_day', each((j) => researchDay(deps, j.data)))
+  // Coletas: pausadas, o job fecha como `collection_paused` sem rodar (e sem retry).
+  const collect = <T>(fn: (job: Job<T>) => Promise<void>) =>
+    each<T>(async (job) => {
+      if (!deps.collectionPaused) return fn(job)
+      const jobId = (job.data as { jobId?: string } | null)?.jobId
+      if (jobId) await failJob(deps.sql, jobId, 'collection_paused')
+    })
+
+  await boss.work<AccountJobData>('ingest_account', collect((j) => ingestAccount(deps, j.data)))
+  await boss.work<AccountJobData>('sync_account', collect((j) => syncAccount(deps, j.data)))
+  await boss.work<AnalyzeUrlData>('analyze_url', collect((j) => analyzeUrl(deps, j.data)))
+  await boss.work<ResearchJobData>('research_day', collect((j) => researchDay(deps, j.data)))
   await boss.work<ReanalyzePostData>('reanalyze_post', each((j) => reanalyzePost(deps, j.data)))
-  await boss.work<AccountJobData>('sync_profile', each((j) => syncProfile(deps, j.data)))
+  await boss.work<AccountJobData>('sync_profile', collect((j) => syncProfile(deps, j.data)))
   await boss.work<AnalyzePostData>(
     'analyze_post',
     { localConcurrency: ANALYZE_CONCURRENCY },
     each((j) => analyzePost(deps, j.data)),
   )
-  await boss.work('daily_sync', each(() => dailySync(deps)))
-  await boss.work('daily_research', each(() => dailyResearch(deps)))
-  await boss.work('daily_profiles', each(() => dailyProfiles(deps)))
+  await boss.work('daily_sync', collect(() => dailySync(deps)))
+  await boss.work('daily_research', collect(() => dailyResearch(deps)))
+  await boss.work('daily_profiles', collect(() => dailyProfiles(deps)))
   await boss.work('embed_hooks', each(async () => void (await embedHookLibrary(deps))))
   // A — ciclo de aprendizado
   await boss.work('weekly_brief', each(() => weeklyBrief(deps)))
@@ -283,15 +291,15 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     }),
   )
   // C2 — métricas oficiais do Instagram
-  await boss.work('daily_official_insights', each(async () => void (await dailyOfficialInsights(deps))))
+  await boss.work('daily_official_insights', collect(async () => void (await dailyOfficialInsights(deps))))
   await boss.work<OfficialInsightsData>(
     'official_insights',
     { localConcurrency: OFFICIAL_INSIGHTS_CONCURRENCY },
-    each(async (j) => void (await officialInsights(deps, j.data))),
+    collect(async (j) => void (await officialInsights(deps, j.data))),
   )
   // E — comentários e carrossel
-  await boss.work<CollectCommentsData>('collect_comments', each((j) => collectComments(deps, j.data)))
-  await boss.work('daily_comments', each(async () => void (await dailyComments(deps))))
+  await boss.work<CollectCommentsData>('collect_comments', collect((j) => collectComments(deps, j.data)))
+  await boss.work('daily_comments', collect(async () => void (await dailyComments(deps))))
   await boss.work<RenderCarouselData>('render_carousel', { localConcurrency: 1 }, each((j) => renderCarousel(deps, j.data)))
   // I — coletas
   await boss.work('job_item_cleanup', each(async () => void (await cleanupJobItems(deps))))
@@ -359,13 +367,16 @@ const D_CRONS = ['publish_due', 'refresh_connections', 'card_media_cleanup'] as 
 // E — comentários: a leitura depende da conexão oficial.
 const E_CRONS = ['daily_comments'] as const
 
+/** Rotinas que buscam conteúdo: saem da agenda com as coletas pausadas. */
+const COLLECTION_CRONS = ['daily_sync', 'daily_research', 'daily_profiles', 'daily_comments', 'daily_official_insights'] as const
+
 /**
  * Rotinas diárias no fuso de São Paulo. As de D (publicação, renovação de
  * tokens, limpeza da mídia) só com `deps.connections` e `deps.cardMedia`.
  */
 export async function scheduleCrons(
   boss: PgBoss,
-  deps?: Pick<JobDeps, 'connections' | 'cardMedia' | 'carouselPhotos'>,
+  deps?: Pick<JobDeps, 'connections' | 'cardMedia' | 'carouselPhotos' | 'collectionPaused'>,
 ): Promise<void> {
   if (deps?.connections && deps.cardMedia) {
     await boss.schedule('publish_due', PUBLISH_DUE_CRON, null, { tz: CRON_TZ })
@@ -424,6 +435,17 @@ export async function scheduleCrons(
     await boss.unschedule('daily_reddit')
   } catch (err) {
     if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
+  }
+  // Por último: pausar desfaz o que foi agendado acima e o que ficou de uma subida anterior.
+  if (deps?.collectionPaused) {
+    for (const name of COLLECTION_CRONS) {
+      try {
+        await boss.unschedule(name)
+      } catch (err) {
+        if (!/not found|does not exist|no such/i.test(String((err as Error)?.message))) throw err
+      }
+    }
+    console.log('coletas pausadas (COLLECTION_PAUSED)')
   }
   // Biblioteca de hooks: completa os embeddings que faltam (nada a fazer quando já estão todos).
   await boss.send('embed_hooks', null)

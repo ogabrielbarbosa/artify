@@ -12,6 +12,7 @@ import {
   createPlatforms,
   createRedditSource,
   createTrendsSource,
+  setCollectionPaused,
   setUsageListener,
 } from '@repo/integrations'
 import {
@@ -102,12 +103,15 @@ const ai = gemini ? createGemini(gemini) : undefined
 // Custos: cada run do Apify e chamada do Gemini deste processo vira `usage_event` (o worker diz de quem é).
 setUsageListener(createUsageRecorder(sql))
 
+setCollectionPaused(env.COLLECTION_PAUSED)
+
 const jobsPort = createJobsPort({ sql, enqueue })
 
 if (env.ENABLE_WORKERS) {
   // O superRefine do env garante as chaves quando ENABLE_WORKERS é true.
   const deps: JobDeps = {
     sql,
+    collectionPaused: env.COLLECTION_PAUSED,
     platforms: createPlatforms({ apifyToken: env.APIFY_TOKEN! }),
     reddit: createRedditSource(env.APIFY_TOKEN!),
     trends: createTrendsSource(env.APIFY_TOKEN!),

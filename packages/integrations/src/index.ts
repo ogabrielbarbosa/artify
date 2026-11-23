@@ -1,6 +1,6 @@
 export { emitUsage, setUsageListener } from './usage.js'
 export type { UsageEvent } from './usage.js'
-export { APIFY_ACTOR_TIMEOUT_SECS, ApifyRunError, runActor } from './apify/client.js'
+export { APIFY_ACTOR_TIMEOUT_SECS, ApifyRunError, CollectionPausedError, runActor, setCollectionPaused } from './apify/client.js'
 export type { RunActor } from './apify/client.js'
 export {
   avatarSourceId,

@@ -28,6 +28,8 @@ export type Enqueue = (
  * funções de store usam o drizzle acoplado a ela (`createServiceDb`).
  */
 export type JobDeps = {
+  /** Coletas pausadas (`COLLECTION_PAUSED`): as filas de coleta não rodam e as rotinas delas não são agendadas. */
+  collectionPaused?: boolean
   sql: Sql
   /** Registro de adaptadores por rede; os handlers escolhem por `account.platform`. */
   platforms: Platforms

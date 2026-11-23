@@ -22,6 +22,21 @@ export const APIFY_ACTOR_TIMEOUT_SECS = 25 * 60
 /** Folga da espera do client sobre o timeout do run, para receber o `TIMED-OUT` do próprio Apify. */
 const WAIT_MARGIN_SECS = 60
 
+/** Coletas pausadas (`COLLECTION_PAUSED` na api): nenhum actor roda. */
+export class CollectionPausedError extends Error {
+  constructor() {
+    super('collection_paused')
+    this.name = 'CollectionPausedError'
+  }
+}
+
+let collectionPaused = false
+
+/** Trava global deste processo: com `true`, `runActor` recusa antes de falar com o Apify. */
+export function setCollectionPaused(paused: boolean): void {
+  collectionPaused = paused
+}
+
 /** Subconjunto do ApifyClient usado aqui (injetável em testes). */
 export interface ApifyLike {
   actor(id: string): {
@@ -44,6 +59,7 @@ export async function runActor<T = unknown>(
   input: object,
   opts: { client?: ApifyLike } = {},
 ): Promise<T[]> {
+  if (collectionPaused) throw new CollectionPausedError()
   const client: ApifyLike = opts.client ?? (new ApifyClient({ token }) as unknown as ApifyLike)
   const run = await client
     .actor(actorId)

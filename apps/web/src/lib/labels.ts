@@ -123,6 +123,7 @@ export const ARCHETYPE_LABELS: Record<number, string> = {
  */
 export function researchErrorLabel(error: string | null): string {
   if (error === 'no_context') return 'Falta contexto para pesquisar: preencha o nicho em Configurações.'
+  if (error === 'collection_paused') return 'As coletas estão pausadas.'
   if (error?.includes('all_sources_failed')) return 'Nenhuma fonte respondeu. Tente de novo em alguns minutos.'
   return 'A pesquisa falhou depois de várias tentativas. Tente de novo em alguns minutos.'
 }
@@ -168,6 +169,7 @@ export function jobErrorLabel(kind: JobKind, error: string | null, short = false
     if (kind === 'analyze_url' || kind === 'reanalyze_post') return 'Post não encontrado'
     return short ? 'Conta privada' : 'Conta privada ou inexistente'
   }
+  if (error === 'collection_paused') return 'Coletas pausadas'
   if (error === 'account_deleted') return 'Conta removida'
   if (error === 'not_enough_posts') return 'Ainda não há posts seus com texto suficiente.'
   return short ? 'Erro na coleta' : 'A coleta falhou depois de várias tentativas'

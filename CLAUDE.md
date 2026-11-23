@@ -169,6 +169,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `EXTENSION_ORIGINS` | Origens da extensão (`chrome-extension://<id>`) liberadas no CORS de `/v1/*`, separadas por vírgula (padrão nenhuma) |
 | `WEB_PUBLIC_URL` | URL pública do app web (padrão `http://localhost:3100`): o link do editor de carrossel (`editor_url`). Também no MCP, onde é obrigatória com `NODE_ENV=production` |
 | `ENABLE_WORKERS` | Padrão `true`: sobem os workers do pg-boss e as rotinas diárias, e as cinco abaixo viram obrigatórias. O `.env.example` vem com `false` (a api ainda enfileira) |
+| `COLLECTION_PAUSED` | Padrão `false`. `true` na api pausa toda busca (Apify, pesquisa do dia, comentários, métricas oficiais), automática ou manual: os jobs fecham como `collection_paused`. Publicação e o resto seguem. Mudou → reinicie a api |
 | `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |

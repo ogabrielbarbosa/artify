@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APIFY_ACTOR_TIMEOUT_SECS, ApifyRunError, runActor, type ApifyLike } from '../src/apify/client.js'
+import { APIFY_ACTOR_TIMEOUT_SECS, ApifyRunError, CollectionPausedError, runActor, setCollectionPaused, type ApifyLike } from '../src/apify/client.js'
 
 const fake = (status: string): ApifyLike => ({
   actor: () => ({ call: async () => ({ id: 'run1', status, defaultDatasetId: 'ds1' }) }),
@@ -7,6 +7,20 @@ const fake = (status: string): ApifyLike => ({
 })
 
 describe('runActor', () => {
+  it('pausado não chega ao Apify; despausado volta a rodar', async () => {
+    let calls = 0
+    const base = fake('SUCCEEDED')
+    const client: ApifyLike = { ...base, actor: (id) => (calls++, base.actor(id)) }
+    setCollectionPaused(true)
+    try {
+      await expect(runActor('t', 'x/y', {}, { client })).rejects.toBeInstanceOf(CollectionPausedError)
+      expect(calls).toBe(0)
+    } finally {
+      setCollectionPaused(false)
+    }
+    expect(await runActor('t', 'x/y', {}, { client })).toEqual([{ a: 1 }])
+  })
+
   it('SUCCEEDED devolve os itens', async () => {
     expect(await runActor('t', 'x/y', {}, { client: fake('SUCCEEDED') })).toEqual([{ a: 1 }])
   })

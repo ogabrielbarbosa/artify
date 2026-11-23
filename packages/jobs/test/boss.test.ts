@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PgBoss } from 'pg-boss'
 import { adminSql, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { bossEnqueue, createBoss, createQueues, onJobFailed, registerWorkers, scheduleCrons, txDb } from '../src/boss.js'
+import { QUEUES, bossEnqueue, createBoss, createQueues, onJobFailed, registerWorkers, scheduleCrons, txDb } from '../src/boss.js'
 import {
   ANALYZE_EXPIRE_SECONDS,
   BRIEF_EXPIRE_SECONDS,
@@ -155,6 +155,42 @@ describe('pg-boss', () => {
     expect(jobs).toHaveLength(1)
     expect(jobs[0]!.singletonKey).toBe(`${data.jobId}:${data.postId}`)
   })
+
+  it('coletas pausadas: scheduleCrons tira as rotinas de busca e mantém as outras', async () => {
+    await createQueues(boss)
+    const on = { connections: { instagram: {} } as never, cardMedia: {} as never }
+    const names = async () => new Set((await boss.getSchedules()).map((s) => s.name))
+    const searches = ['daily_sync', 'daily_research', 'daily_profiles', 'daily_comments', 'daily_official_insights']
+    await scheduleCrons(boss, on)
+    for (const n of searches) expect(await names()).toContain(n)
+    await scheduleCrons(boss, { ...on, collectionPaused: true })
+    for (const n of searches) expect(await names()).not.toContain(n)
+    for (const n of ['publish_due', 'refresh_connections', 'weekly_brief']) expect(await names()).toContain(n)
+  })
+
+  it('coletas pausadas: o job manual fecha como collection_paused sem chamar a fonte', async () => {
+    const u = await newCompany()
+    const accountId = await insertAccount(u)
+    const instagram = fakeInstagram()
+    let calls = 0
+    instagram.fetchProfile = async () => {
+      calls++
+      throw new Error('não deveria chamar')
+    }
+    const deps = { ...fakeDeps({ instagram, enqueue: bossEnqueue(boss) }), collectionPaused: true }
+    await registerWorkers(boss, deps)
+    const { jobId } = await enqueueIngest(deps, {
+      companyId: u.companyId,
+      accountId,
+      origin: 'web',
+      originDetail: null,
+      createdBy: u.userId,
+    })
+    const job = await waitFor(() => getJob(jobId), (j) => j.status === 'failed')
+    expect(job.error).toBe('collection_paused')
+    expect(calls).toBe(0)
+    for (const q of Object.values(QUEUES)) await boss.offWork(q)
+  }, 45_000)
 
   it('ingest que falha em todas as tentativas deixa o job failed', async () => {
     const u = await newCompany()

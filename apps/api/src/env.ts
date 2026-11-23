@@ -28,6 +28,8 @@ export const envSchema = z
     SUPABASE_ANON_KEY: z.string().min(1),
     PORT: z.coerce.number().int().positive().default(8787),
     ENABLE_WORKERS: z.stringbool().default(true),
+    /** Pausa toda busca de conteúdo (Apify, pesquisa do dia, comentários e métricas oficiais), automática ou manual. */
+    COLLECTION_PAUSED: z.stringbool().default(false),
     APIFY_TOKEN: z.string().optional(),
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL_ANALYSIS: z.string().optional(),
