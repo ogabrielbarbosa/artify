@@ -46,7 +46,7 @@ const twitter: CanvasStyle = {
     ),
     content: page(
       profile(96, 120),
-      text('title', { x: 96, y: 300, w: 888, h: 250, size: 60 }),
+      text('title', { x: 96, y: 300, w: 888, h: 250, size: 60, valign: 'bottom' }),
       text('body', { x: 96, y: 580, w: 888, h: 580, size: 44, line_height: 1.3 }),
       counter(),
     ),
@@ -68,7 +68,7 @@ const editorial: CanvasStyle = {
     ),
     content: page(
       text('counter', { x: 120, y: 140, w: 300, h: 130, size: 110, text: '{n}', color: '$accent', font: '$title', weight: 700, fit: 'fixed' }),
-      text('title', { x: 120, y: 320, w: 840, h: 300, size: 64, line_height: 1.1 }),
+      text('title', { x: 120, y: 320, w: 840, h: 300, size: 64, line_height: 1.1, valign: 'bottom' }),
       text('body', { x: 120, y: 660, w: 840, h: 540, size: 40, line_height: 1.45 }),
     ),
     end: page(
@@ -91,7 +91,7 @@ const bold: CanvasStyle = {
     ),
     content: page(
       text('counter', { x: 80, y: 90, w: 400, h: 60, size: 34, text: '{n}/{total}', color: '$accent', weight: 700, fit: 'fixed' }),
-      text('title', { x: 80, y: 200, w: 920, h: 420, size: 84, line_height: 1.02, uppercase: true }),
+      text('title', { x: 80, y: 200, w: 920, h: 420, size: 84, line_height: 1.02, uppercase: true, valign: 'bottom' }),
       text('body', { x: 80, y: 660, w: 920, h: 560, size: 44, line_height: 1.3, color: '$muted' }),
     ),
     end: page(
@@ -112,7 +112,7 @@ const minimal: CanvasStyle = {
       text('kicker', { x: 140, y: 1150, w: 800, h: 44, size: 28, color: '$muted', align: 'center', text: 'Arrasta →', fit: 'fixed' }),
     ),
     content: page(
-      text('title', { x: 140, y: 260, w: 800, h: 260, size: 54, line_height: 1.15 }),
+      text('title', { x: 140, y: 260, w: 800, h: 260, size: 54, line_height: 1.15, valign: 'bottom' }),
       text('body', { x: 140, y: 560, w: 800, h: 560, size: 38, line_height: 1.5, color: '#3A3A3A' }),
       counter({ x: 740, y: 1180, size: 26 }),
     ),
