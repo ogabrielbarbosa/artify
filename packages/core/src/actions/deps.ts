@@ -107,6 +107,13 @@ export type ActionErrorCode =
   | 'own_account_required'
   // I — coletas
   | 'not_cancelable'
+  // Canva
+  | 'invalid_canvas'
+  | 'not_canvas'
+  | 'use_canvas'
+  | 'already_exists'
+  | 'canvas_not_exported'
+  | 'stale_export'
 
 /**
  * Erro de regra que o transporte traduz (HTTP: `invalid_*` e `company_required`

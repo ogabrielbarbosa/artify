@@ -12,6 +12,7 @@ import {
 } from '@repo/render/hash'
 import type { RequestContext } from '../context.js'
 import { isSlideCard, lockSlideCard } from './carousel-card.js'
+import { assertNotCanvas } from './canvas.js'
 import { loadDesignTx } from './carousel-design.js'
 import { listCarouselPhotosTx } from './carousel-photos.js'
 import { cardRenderInfo, type CardRenderInfo } from './carousel.js'
@@ -309,6 +310,7 @@ export async function getCarouselKit(deps: ActionDeps, ctx: RequestContext, a: {
     if (!isUuid(a.cardId)) throw new ActionError('not_found')
     const card = await lockCard(tx, ctx, a.cardId)
     if (!isSlideCard(card)) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn têm slides')
+    assertNotCanvas(card)
     const { base, slides, cta } = contentOf(card)
     const { caption, slides: raw } = slidesOf(card.content)
     if (raw.some((s) => !s.id) && !LOCKED_PUBLISH.has(card.publishStatus)) await save(tx, ctx, card, { ...base, slides })

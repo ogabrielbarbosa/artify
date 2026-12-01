@@ -126,6 +126,22 @@ export {
 } from './actions/carousel-editor.js'
 export { loadDesignTx, setCarouselDesign } from './actions/carousel-design.js'
 export {
+  applyCanvasOps,
+  assertCanvasExported,
+  canvasExportState,
+  completeCanvasExport,
+  createCanvas,
+  deleteCanvasStyle,
+  enableCanvas,
+  getCanvas,
+  isCanvasFormat,
+  listCanvasStyles,
+  saveCanvasStyle,
+  type CanvasCardInfo,
+  type CanvasExportState,
+  type CanvasWarning,
+} from './actions/canvas.js'
+export {
   completeCarouselPhoto,
   createCarouselPhoto,
   deleteCarouselPhoto,

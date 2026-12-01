@@ -1,3 +1,4 @@
+import { assertNotCanvas } from './canvas.js'
 import type { Tx } from '@repo/db'
 import type { RequestContext } from '../context.js'
 import { ActionError } from './deps.js'
@@ -13,6 +14,7 @@ const LOCKED = new Set(['scheduled', 'publishing', 'published'])
 export async function lockSlideCard(tx: Tx, ctx: RequestContext, cardId: string) {
   const card = await lockCard(tx, ctx, cardId)
   if (!isSlideCard(card)) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn têm slides')
+  assertNotCanvas(card)
   if (LOCKED.has(card.publishStatus)) throw new ActionError('conflict', 'cancele a publicação para editar os slides')
   return card
 }

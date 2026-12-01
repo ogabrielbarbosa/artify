@@ -1,3 +1,4 @@
+import { assertCanvasExported } from './canvas.js'
 import { and, asc, eq, sql as dsql } from 'drizzle-orm'
 import { schema, withUser, type Platform, type Tx } from '@repo/db'
 import { checkPublishable, type PublishPlatform } from '@repo/db/publishing'
@@ -123,6 +124,7 @@ export async function schedulePublication(
   const given = parsePlannedFor(a.plannedFor)
   const { plannedFor, warnings } = await withUser(deps.sql, ctx.userId, async (tx) => {
     const r = await readyToPublish(tx, ctx, cardId)
+    assertCanvasExported(r.card)
     if (r.card.publishStatus === 'publishing') throw new ActionError('conflict', 'o card já está publicando')
     if (r.card.publishStatus === 'published') throw new ActionError('conflict', 'o card já foi publicado')
     const when = given ?? r.card.plannedFor
@@ -150,6 +152,7 @@ export async function publishNow(
   if (!isUuid(cardId)) throw new ActionError('not_found')
   const accountId = await withUser(deps.sql, ctx.userId, async (tx) => {
     const r = await readyToPublish(tx, ctx, cardId)
+    assertCanvasExported(r.card)
     if (r.card.publishStatus === 'publishing') throw new ActionError('conflict', 'o card já está publicando')
     if (r.card.publishStatus === 'published') throw new ActionError('conflict', 'o card já foi publicado')
     if (r.card.publishErrorCode === 'publish_unconfirmed' && !a.force) throw new ActionError('conflict', UNCONFIRMED)

@@ -65,6 +65,12 @@ export type ToolErrorCode =
   | 'own_account_required'
   // I — coletas
   | 'not_cancelable'
+  | 'invalid_canvas'
+  | 'not_canvas'
+  | 'use_canvas'
+  | 'already_exists'
+  | 'canvas_not_exported'
+  | 'stale_export'
 
 /** O que a mensagem diz ao modelo para fazer (orientações do spec §3). */
 const GUIDANCE: Record<ToolErrorCode, string> = {
@@ -93,6 +99,12 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   account_mismatch: 'A conta em que a pessoa entrou na rede não é a conta própria cadastrada. Siga o detalhe.',
   own_account_required: 'Peça à pessoa para informar o link do perfil e conectar em Conexões → Minhas redes no app.',
   not_cancelable: 'Esse job não pode ser cancelado (já terminou, ou o tipo não é uma coleta). Confira com `get_job`.',
+  invalid_canvas: 'O carrossel do Canva ficaria inválido (o detalhe diz o campo). Confira com `get_canvas_kit` os estilos, layouts, papéis e limites e tente de novo.',
+  not_canvas: 'Esse card não tem carrossel do Canva (ou não é carrossel do Instagram nem documento do LinkedIn). Crie com `create_canvas`, ou use as ferramentas do carrossel antigo.',
+  use_canvas: 'Esse carrossel é do Canva: use `get_canvas_kit`, `set_canvas_page` e `edit_canvas` no lugar das ferramentas de slide.',
+  already_exists: 'O card já tem carrossel do Canva. Edite com `set_canvas_page`/`edit_canvas`; para recomeçar do zero, `create_canvas` com `replace: true` (confirme com o usuário).',
+  canvas_not_exported: 'As imagens deste carrossel do Canva ainda não foram geradas para a versão atual. Peça ao usuário para abrir o carrossel no app artify (aba Canva): as imagens saem sozinhas em segundos; depois tente de novo.',
+  stale_export: 'O carrossel mudou durante a exportação. O app gera de novo sozinho.',
 }
 
 export function toolErrorMessage(code: ToolErrorCode, detail?: string): string {

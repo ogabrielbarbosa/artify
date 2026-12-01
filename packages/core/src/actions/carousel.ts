@@ -1,3 +1,4 @@
+import { assertNotCanvas } from './canvas.js'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
 import { deckStale, renderContentProblem, type SlideWarning } from '@repo/render/hash'
@@ -25,6 +26,7 @@ export async function renderCarousel(
 ): Promise<{ jobId: string; slideCount: number }> {
   const { design, slideCount, cardId } = await withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockCard(tx, ctx, a.cardId)
+    assertNotCanvas(card)
     const ok = (card.platform === 'instagram' && card.format === 'carousel') || (card.platform === 'linkedin' && card.format === 'document')
     if (!ok) throw new ActionError('invalid_format', 'só carrossel do Instagram ou documento do LinkedIn viram imagens')
     const { slides } = slidesOf(card.content)
