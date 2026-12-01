@@ -1,3 +1,4 @@
+import { canvasExportState } from '../../actions/canvas.js'
 import { cardRenderInfo } from '../../actions/carousel.js'
 import { isSlideCard } from '../../actions/carousel-card.js'
 import { cardEditorUrl } from '../../actions/carousel-editor.js'
@@ -386,6 +387,10 @@ const GetCardOutput = CardItem.extend(PublishFields).extend({
     .describe('Imagens geradas por `render_carousel` (carrossel e documento), ou null.'),
   // Editor de carrossel
   editor_url: z.string().nullable().describe('Editor do carrossel no app, para a pessoa acompanhar ao vivo; null em outros formatos.'),
+  canvas: z
+    .object({ pages: z.number().int(), export: z.enum(['fresh', 'stale', 'none']) })
+    .nullable()
+    .describe('Carrossel do Canva (app de desktop): páginas e se as imagens são do doc atual (`fresh`); null se não for do Canva.'),
 })
 
 export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOutput> = {
@@ -411,12 +416,14 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_research_idea_id: string | null
           published_post_id: string | null
           carousel_design: unknown
+          canvas: unknown
+          canvas_export: { hash?: string } | null
         }
       >(dsql`
         select c.id, c.title, c.status, c.platform, c.format, c.source_type, c.origin, c.origin_detail, c.parent_card_id,
           (btrim(c.research) <> '') as has_research, c.updated_at,
           c.updated_at::text as sort_t, c.content, c.research, c.created_at, c.source_post_id, c.source_reddit_post_id,
-          c.source_research_idea_id, c.published_post_id, c.planned_for, c.carousel_design, ${CARD_RESULT_COLUMNS},
+          c.source_research_idea_id, c.published_post_id, c.planned_for, c.carousel_design, c.canvas, c.canvas_export, ${CARD_RESULT_COLUMNS},
           ${PUBLISH_COLUMNS}
         from public.pipeline_card c
         ${cardResultJoin('c')}
@@ -469,8 +476,16 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         source_research_idea_id,
         published_post_id,
         carousel_design: _design,
+        canvas: canvasDoc,
+        canvas_export: canvasExport,
         ...withPublish
       } = c
+      const canvas = canvasDoc
+        ? {
+            pages: Array.isArray((canvasDoc as { pages?: unknown[] }).pages) ? (canvasDoc as { pages: unknown[] }).pages.length : 0,
+            export: canvasExportState({ canvas: canvasDoc as Record<string, unknown>, canvasExport: canvasExport as never }),
+          }
+        : null
       const { rest, extra } = splitPublish(withPublish)
       const item = { ...toItem(rest), ...extra }
       const result = item.result
@@ -492,7 +507,11 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
         ...(source_research_idea ? researchIdeaLines(source_research_idea) : []),
         ...(!source_post && !source_reddit_post && !source_research_idea ? ['Sem post de origem.'] : []),
         ...(render ? renderLines(render) : []),
-        ...(editor_url ? [`Editor ao vivo: ${editor_url}`] : []),
+        ...(canvas
+          ? [`Canva (app artify): ${canvas.pages} páginas; imagens ${canvas.export === 'fresh' ? 'atualizadas' : 'por gerar (saem quando a pessoa abre no app)'}.`]
+          : editor_url
+            ? [`Editor ao vivo: ${editor_url}`]
+            : []),
       ]
       return {
         summary: lines.join('\n'),
@@ -511,6 +530,7 @@ export const getPipelineCardTool: ToolDef<typeof GetCardInput, typeof GetCardOut
           source_research_idea,
           render,
           editor_url,
+          canvas,
         },
       }
     })

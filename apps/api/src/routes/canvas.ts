@@ -7,6 +7,7 @@ import {
   getCanvas,
   listCanvasStyles,
   saveCanvasStyle,
+  startCanvasExport,
   type ActionDeps,
 } from '@repo/core'
 import { Hono } from 'hono'
@@ -40,6 +41,10 @@ export function canvasRoutes(deps: ActionDeps) {
       if (!body) return invalidBody(c)
       // As operações são validadas pelo core (`applyOps` + `parseCanvas`).
       return c.json(await applyCanvasOps(deps, c.get('ctx'), { cardId: c.req.param('id'), ops: body.ops as never, baseRev: body.baseRev }))
+    })
+    .post('/pipeline/:id/canvas/export/start', async (c) => {
+      await startCanvasExport(deps, c.get('ctx'), { cardId: c.req.param('id') })
+      return c.body(null, 204)
     })
     .post('/pipeline/:id/canvas/export', async (c) => {
       const body = await readBody(c, ExportBody)

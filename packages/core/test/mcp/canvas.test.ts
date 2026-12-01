@@ -77,6 +77,27 @@ describe('tools do Canva', () => {
     expect(ws.structuredContent.canvas_enabled).toBe(true)
   })
 
+  it('get_pipeline_card diz o estado das imagens do Canva', async () => {
+    const u = await user()
+    const id = await card(u)
+    const plain = await call('get_pipeline_card', { card_id: id }, u)
+    expect(plain.structuredContent.canvas).toBeNull()
+    await call('create_canvas', { card_id: id }, u)
+    const res = await call('get_pipeline_card', { card_id: id }, u)
+    expect(res.structuredContent.canvas).toEqual({ pages: 1, export: 'none' })
+    expect(res.content[0].text).toMatch(/Canva/)
+  })
+
+  it('el.add malformado → [invalid_canvas], não erro interno', async () => {
+    const u = await user()
+    const id = await card(u)
+    await call('create_canvas', { card_id: id }, u)
+    const kit = await call('get_canvas_kit', { card_id: id }, u)
+    const page = (kit.structuredContent.card as { pages: { id: string }[] }).pages[0]!.id
+    const res = await call('edit_canvas', { card_id: id, ops: [{ op: 'el.add', page }] }, u)
+    expect(res.content[0].text).toMatch(/^\[invalid_canvas\]/)
+  })
+
   it('edit_canvas com op inválida → [invalid_canvas]', async () => {
     const u = await user()
     const id = await card(u)

@@ -13,6 +13,7 @@ import {
   getCanvas,
   listCanvasStyles,
   publishNow,
+  startCanvasExport,
   renderCarousel,
   saveCanvasStyle,
   schedulePublication,
@@ -185,6 +186,27 @@ describe('estilos e ativação', () => {
     expect(r.doc.style).toBe(st.id)
     await deleteCanvasStyle(deps(), ctxOf(u), st.id)
     expect((await listCanvasStyles(deps(), ctxOf(u))).map((s) => s.id)).not.toContain(st.id)
+  })
+
+  it('startCanvasExport limpa a exportação: troca de mídia que falha no meio não fica "fresh"', async () => {
+    const u = await user()
+    const c = await card(u)
+    const { doc } = await createCanvas(deps(), ctxOf(u), { cardId: c })
+    await completeCanvasExport(deps(), ctxOf(u, 'web'), { cardId: c, hash: canvasHash(doc), count: 1 })
+    expect((await getCanvas(deps(), ctxOf(u), c)).export).toBe('fresh')
+    await startCanvasExport(deps(), ctxOf(u, 'web'), { cardId: c })
+    // a mídia foi trocada, mas a conclusão falhou: o doc continua A e o estado não pode dizer "fresh"
+    expect((await getCanvas(deps(), ctxOf(u), c)).export).toBe('none')
+    expect(await codeOf(publishNow(deps(), ctxOf(u), c))).toBe('canvas_not_exported')
+  })
+
+  it('enableCanvas liga a company também para quem é membro (não dono)', async () => {
+    const owner = await user()
+    const m = await user()
+    await adminSql`insert into company_user (company_id, profile_id, role) values (${owner.companyId}, ${m.userId}, 'member')`
+    await enableCanvas(deps(), { ...ctxOf(m, 'web'), companyId: owner.companyId })
+    const [co] = await adminSql`select canvas_enabled from company where id = ${owner.companyId}`
+    expect(co!.canvas_enabled).toBe(true)
   })
 
   it('enableCanvas liga a company', async () => {

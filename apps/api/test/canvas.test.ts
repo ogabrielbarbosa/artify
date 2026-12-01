@@ -124,6 +124,7 @@ describe('Canva na api', () => {
     const list = await (await call(a, 'GET', '/v1/canvas-styles')).json()
     expect(list.styles.map((s: { id: string }) => s.id)).toContain(st.id)
     expect((await call(a, 'DELETE', `/v1/canvas-styles/${st.id}`)).status).toBe(204)
+    expect((await call(a, 'POST', `/v1/pipeline/${id}/canvas/export/start`)).status).toBe(204)
     const stale = await call(a, 'POST', `/v1/pipeline/${id}/canvas/export`, { hash: 'x', count: 1 })
     expect(stale.status).toBe(409)
     expect((await call(a, 'POST', '/v1/canvas/enable')).status).toBe(204)

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql as dsql } from 'drizzle-orm'
 import { schema, withUser, type Tx } from '@repo/db'
 import {
   adaptToRatio,
@@ -267,9 +267,28 @@ export async function completeCanvasExport(
   })
 }
 
-/** A pessoa entrou pelo app de desktop: o assistente passa a criar carrossel no Canva. */
+/**
+ * A pessoa entrou pelo app de desktop: o assistente passa a criar carrossel no Canva. Liga as companies
+ * de que ela é membro (função `enable_canvas`, que vale também para quem não é dono nem admin).
+ */
 export async function enableCanvas(deps: ActionDeps, ctx: RequestContext): Promise<void> {
-  await withUser(deps.sql, ctx.userId, (tx) => tx.update(schema.company).set({ canvasEnabled: true }).where(eq(schema.company.id, ctx.companyId)))
+  await withUser(deps.sql, ctx.userId, (tx) => tx.execute(dsql`select public.enable_canvas()`))
+}
+
+/**
+ * Começo de uma exportação: apaga o registro da anterior, antes de trocar a mídia do card. Se a troca
+ * acabar no meio (ou o doc mudar e a conclusão der `stale_export`), o card fica sem exportação válida em
+ * vez de dizer "atualizada" com imagens de outra versão.
+ */
+export async function startCanvasExport(deps: ActionDeps, ctx: RequestContext, a: { cardId: string }): Promise<void> {
+  await withUser(deps.sql, ctx.userId, async (tx) => {
+    const card = await lockCard(tx, ctx, a.cardId)
+    if (!card.canvas) throw new ActionError('not_canvas', 'o card não tem carrossel do Canva')
+    await tx
+      .update(schema.pipelineCard)
+      .set({ canvasExport: null })
+      .where(and(eq(schema.pipelineCard.id, card.id), eq(schema.pipelineCard.companyId, ctx.companyId)))
+  })
 }
 
 export type CanvasKit = {

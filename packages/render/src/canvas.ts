@@ -393,6 +393,7 @@ export function applyOps(doc: CanvasDoc, ops: CanvasOp[], styles: StyleLookup, p
         break
       }
       case 'el.add': {
+        if (!isObj(o.el)) fail(`ops[${i}].el`)
         const p = pageOf(o.page)
         if (!p) break
         const el = { ...o.el, id: typeof o.el.id === 'string' && EL_ID.test(o.el.id) && !p.elements.some((e) => e.id === o.el.id) ? o.el.id : newElementId() } as CanvasElement

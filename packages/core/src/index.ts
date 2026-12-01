@@ -138,6 +138,7 @@ export {
   isCanvasFormat,
   listCanvasStyles,
   saveCanvasStyle,
+  startCanvasExport,
   type CanvasCardInfo,
   type CanvasExportState,
   type CanvasKit,
