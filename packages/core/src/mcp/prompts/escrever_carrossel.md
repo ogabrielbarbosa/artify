@@ -24,6 +24,15 @@ Você vai escrever o carrossel do card `{{card_id}}` da pipeline com {{slides}} 
 7. **Visual** só se a pessoa pedir: cores, fontes, tamanhos e alinhamento mudam com `set_carousel_design` com `scope` `card` (só este carrossel); "deixe como padrão" é `scope` `company` (com `card_id` e `promote` `true`, o visual deste card vira o da marca). A pessoa também ajusta o visual direto no editor. Foto de fundo num slide: só uma das `photos` do kit (as que ela subiu no app), pelo `photo_id` no `set_carousel_slide`; sem fotos no kit, diga que ela sobe no editor. Nunca gere nem peça imagem por IA.
 8. **Imagens.** Peça para a pessoa olhar os slides no editor e ajustar o que quiser; depois ofereça `render_carousel` com o `card_id` e acompanhe com `get_job`. Se o `get_pipeline_card` mostrar aviso de corte num slide, proponha encurtar esse slide e gerar de novo.
 
+## Canva (app de desktop)
+
+Se o `canvas_enabled` do `get_workspace` for `true`, o carrossel é montado no **Canva** do app artify, e os passos 3, 4, 5, 7 e 8 mudam assim (o resto do roteiro vale igual):
+- No lugar do `get_carousel_kit`, chame `get_canvas_kit` com `card_id` `{{card_id}}`: estilos, layouts e quantos caracteres cabem em cada papel, as fotos e as `rules`. Peça para a pessoa abrir o app artify → Canva nesse card: ela vê cada página nascer.
+- **Plano:** se o card ainda não tem Canva, `create_canvas` (estilo `twitter` se a pessoa não escolher outro; proporção 4:5 no Instagram). A capa já nasce como página 1.
+- **Página a página:** `set_canvas_page`, uma por chamada e na ordem: capa com `page_id` da página 1, `layout` `cover` e `texts.title`; miolo com `layout` `content`, `texts.title` (o item) e `texts.body` (10 a 15 palavras, uma `**palavra**` de destaque); a última com `layout` `end` e `texts.cta` ("pergunta + Comenta **PALAVRA** + o que recebe"). Aviso de texto que não cabe: encurte e chame de novo com o mesmo `page_id`. Página que sobra: `remove_canvas_page` (confirme antes); ordem: `reorder_canvas_pages`.
+- **Visual:** a pessoa ajusta direto no Canva; se ela pedir pelo chat, `edit_canvas` (`style.apply` para trocar o estilo, `doc.set` para cores e fontes do tema). Foto de fundo: `background.photo_id` com uma das `photos`.
+- **Imagens:** saem sozinhas do app em segundos, com o carrossel aberto. Não chame `render_carousel` (ele recusa card do Canva). Para publicar, `schedule_publication`/`publish_now` exigem as imagens atuais: se responderem `canvas_not_exported`, peça para a pessoa abrir o carrossel no app.
+
 {{framework:hook}}
 
 {{framework:carrossel}}

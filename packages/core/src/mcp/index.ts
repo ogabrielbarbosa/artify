@@ -1,3 +1,11 @@
+import {
+  createCanvasTool,
+  editCanvasTool,
+  getCanvasKitTool,
+  removeCanvasPageTool,
+  reorderCanvasPagesTool,
+  setCanvasPageTool,
+} from './tools/canvas.js'
 import { renderCarouselTool } from './tools/carousel.js'
 import {
   getCarouselKitTool,
@@ -156,6 +164,13 @@ export const TOOLS: ToolDef<any, any>[] = [
   removeCarouselSlideTool,
   reorderCarouselSlidesTool,
   setCarouselDesignTool,
+  // Canva (app de desktop)
+  getCanvasKitTool,
+  createCanvasTool,
+  setCanvasPageTool,
+  editCanvasTool,
+  removeCanvasPageTool,
+  reorderCanvasPagesTool,
   // Base de conhecimento
   listKnowledgeTool,
   searchKnowledgeTool,

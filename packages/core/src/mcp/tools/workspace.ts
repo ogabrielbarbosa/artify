@@ -85,6 +85,9 @@ export const WorkspaceOutput = z.object({
         .describe('Guia de voz: `auto` (gerado dos posts), `manual` (editado pela pessoa) ou nulo (ainda não gerado).'),
     })
     .describe('Perfil de negócio: leia inteiro com `get_business_profile` antes de criar ideias ou roteiros.'),
+  canvas_enabled: z
+    .boolean()
+    .describe('A pessoa usa o Canva (app de desktop artify): carrossel novo nasce lá (`get_canvas_kit` → `create_canvas` → `set_canvas_page`).'),
   content_briefs: z
     .array(
       z.object({
@@ -157,7 +160,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
   return withUser(deps.sql, ctx.userId, async (tx) => {
     const cid = ctx.companyId
     const [company] = await tx
-      .select({ id: schema.company.id, name: schema.company.name, niche: schema.company.niche })
+      .select({ id: schema.company.id, name: schema.company.name, niche: schema.company.niche, canvasEnabled: schema.company.canvasEnabled })
       .from(schema.company)
       .where(eq(schema.company.id, cid))
     if (!company) throw new Error(`company ${cid} invisível para o usuário do contexto`)
@@ -341,6 +344,7 @@ export async function getWorkspace(deps: ActionDeps, ctx: RequestContext): Promi
       })),
       pipeline,
       business_profile,
+      canvas_enabled: company.canvasEnabled,
       content_briefs: briefs.map((b) => ({
         platform: b.platform,
         created_at: toSaoPauloIso(b.createdAt)!,
@@ -411,6 +415,7 @@ export function summarizeWorkspace(w: Workspace): string {
       ? `Brief de desempenho: ${w.content_briefs.map((b) => `${NETWORK_PT[b.platform]} (${b.created_at.slice(0, 10)})`).join(', ')} — leia com \`get_content_brief\` antes de ideias e roteiros.`
       : 'Brief de desempenho: nenhum (rode `analisar_meu_conteudo` e guarde o brief).',
   )
+  if (w.canvas_enabled) lines.push('Carrossel: a pessoa usa o Canva do app artify — crie carrossel novo lá (`get_canvas_kit`, `create_canvas`, `set_canvas_page`).')
   const q = w.week_quota
   const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

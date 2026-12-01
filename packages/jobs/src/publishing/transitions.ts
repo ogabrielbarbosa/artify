@@ -20,6 +20,7 @@ export type PublishErrorCode =
   | 'not_connected'
   | 'connection_expired'
   | 'not_publishable'
+  | 'canvas_not_exported'
   | 'media_rejected'
   | 'container_error'
   | 'container_expired'

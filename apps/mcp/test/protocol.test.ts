@@ -487,6 +487,7 @@ describe('apps/mcp — concessão revogada', () => {
 
 const READ_TOOLS = [
   'get_workspace',
+  'get_canvas_kit',
   'get_business_profile',
   'get_daily_research',
   'get_playbook',
@@ -513,8 +514,13 @@ const READ_TOOLS = [
 ]
 /** Leitura que precisa de dado próprio (item da base ou Gemini): conferidas em packages/core/test/mcp/knowledge.test.ts. */
 const OTHER_READ_TOOLS = ['search_knowledge', 'get_knowledge_item']
-const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now', 'remove_carousel_slide', 'set_carousel_outline', 'delete_knowledge_item']
+const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_card', 'publish_now', 'remove_carousel_slide', 'set_carousel_outline', 'delete_knowledge_item', 'remove_canvas_page']
 const WRITE_TOOLS = [
+  'create_canvas',
+  'set_canvas_page',
+  'edit_canvas',
+  'remove_canvas_page',
+  'reorder_canvas_pages',
   'update_business_profile',
   'regenerate_voice_guide',
   'save_content_brief',
@@ -575,7 +581,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 54 tools (55 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 60 tools (61 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'artify' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -586,7 +592,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...OTHER_READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(54)
+    expect(tools).toHaveLength(60)
     expect(tools.map((t) => t.name)).not.toContain('apply_carousel_template')
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
@@ -600,7 +606,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(55)
+    expect(adminTools).toHaveLength(61)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

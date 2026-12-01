@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
 import { OfficialApiError, type IgContainerStatus } from '@repo/integrations'
+import { canvasHash, newCanvas, SYSTEM_STYLES } from '@repo/render/canvas'
 import { publishCard } from '../src/publishing/publish-card.js'
 import { endTestSql } from './fakes.js'
 import { callsTo, fakeInstagramOfficial, fixtureIgMedia, useTestKeys } from './fakes-official.js'
@@ -183,6 +184,21 @@ describe('publishCard (Instagram)', () => {
     s.deps.sleep = async () => {}
     await expect(publishCard(s.deps, data(s))).rejects.toThrow(/lease_busy/)
     expect(s.ig.calls).toHaveLength(0)
+  })
+
+  it('Canva com imagens desatualizadas → canvas_not_exported sem publicar; atualizadas publica', async () => {
+    const jpg = { kind: 'image' as const, mime: 'image/jpeg' }
+    const doc = newCanvas(SYSTEM_STYLES[0]!, '4:5', [{ layout: 'cover', fill: { title: 'Capa' } }, { layout: 'content' }])
+    const stale = await publishSetup({ format: 'carousel', content: { caption: 'C' }, media: [jpg, jpg] })
+    await adminSql`update pipeline_card set canvas = ${adminSql.json(doc as never)}, canvas_export = ${adminSql.json({ hash: 'velho', at: 'x', count: 2 })} where id = ${stale.cardId}`
+    await publishCard(stale.deps, data(stale))
+    expect((await cardRow(stale.cardId)).publish_error_code).toBe('canvas_not_exported')
+    expect(callsTo(stale.ig, 'createContainer')).toHaveLength(0)
+
+    const fresh = await publishSetup({ format: 'carousel', content: { caption: 'C' }, media: [jpg, jpg] })
+    await adminSql`update pipeline_card set canvas = ${adminSql.json(doc as never)}, canvas_export = ${adminSql.json({ hash: canvasHash(doc), at: 'x', count: 2 })} where id = ${fresh.cardId}`
+    await publishCard(fresh.deps, data(fresh))
+    expect((await cardRow(fresh.cardId)).publish_status).toBe('published')
   })
 
   it('desconectou antes do publish → not_connected sem publicar', async () => {

@@ -134,11 +134,13 @@ export {
   deleteCanvasStyle,
   enableCanvas,
   getCanvas,
+  getCanvasKit,
   isCanvasFormat,
   listCanvasStyles,
   saveCanvasStyle,
   type CanvasCardInfo,
   type CanvasExportState,
+  type CanvasKit,
   type CanvasWarning,
 } from './actions/canvas.js'
 export {

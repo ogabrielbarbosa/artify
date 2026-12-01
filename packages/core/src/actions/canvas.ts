@@ -6,10 +6,12 @@ import {
   CanvasError,
   canvasHash,
   estimateOverflow,
+  fillOf,
   newCanvas,
   parseCanvas,
   parseElement,
   ratiosFor,
+  roleCapacity,
   RATIOS,
   SYSTEM_STYLES,
   type CanvasDoc,
@@ -26,6 +28,9 @@ import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, originOf, type ActionDeps } from './deps.js'
 import { lockCard, type PipelineCardRow } from './pipeline.js'
 import { logActivity } from './slides.js'
+import { listCarouselPhotosTx } from './carousel-photos.js'
+import { NOE_RULES } from './carousel-editor.js'
+import { FONTS, type FontKey } from '@repo/render/hash'
 
 /**
  * Canva: o carrossel de elementos soltos (spec 2026-11-30-canva-carrossel-design.md). O doc vive em
@@ -265,6 +270,62 @@ export async function completeCanvasExport(
 /** A pessoa entrou pelo app de desktop: o assistente passa a criar carrossel no Canva. */
 export async function enableCanvas(deps: ActionDeps, ctx: RequestContext): Promise<void> {
   await withUser(deps.sql, ctx.userId, (tx) => tx.update(schema.company).set({ canvasEnabled: true }).where(eq(schema.company.id, ctx.companyId)))
+}
+
+export type CanvasKit = {
+  styles: { id: string; name: string; system: boolean; ratio: Ratio; layouts: { name: string; roles: Record<string, number> }[] }[]
+  fonts: { key: FontKey; label: string }[]
+  photos: { id: string; width: number; height: number }[]
+  rules: string
+  card?: {
+    id: string
+    title: string
+    platform: CanvasPlatform
+    ratios: Ratio[]
+    canvas: boolean
+    ratio: Ratio | null
+    style: string | null
+    export: CanvasExportState
+    pages: { id: string; position: number; layout: string; texts: Fill; background_photo: string | null }[]
+    warnings: CanvasWarning[]
+  }
+}
+
+/** Tudo que o assistente precisa para montar um carrossel no Canva (e, com card, o estado dele). */
+export async function getCanvasKit(deps: ActionDeps, ctx: RequestContext, a: { cardId?: string }): Promise<CanvasKit> {
+  const card = a.cardId ? await getCanvas(deps, ctx, a.cardId) : null
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    const styles = await stylesTx(tx, ctx)
+    const ratio = card?.doc?.ratio ?? '4:5'
+    const photos = await listCarouselPhotosTx(tx, ctx.companyId)
+    const kit: CanvasKit = {
+      styles: styles.all.map((s) => ({
+        id: s.id,
+        name: s.name,
+        system: SYSTEM_STYLES.includes(s),
+        ratio: s.ratio,
+        layouts: Object.keys(s.layouts).map((name) => ({ name, roles: roleCapacity(s, name, ratio) as Record<string, number> })),
+      })),
+      fonts: (Object.keys(FONTS) as FontKey[]).map((key) => ({ key, label: FONTS[key].label })),
+      photos: photos.map((p) => ({ id: p.id, width: p.width, height: p.height })),
+      rules: NOE_RULES,
+    }
+    if (card) {
+      kit.card = {
+        id: card.card.id,
+        title: card.card.title,
+        platform: card.card.platform,
+        ratios: ratiosFor(card.card.platform),
+        canvas: !!card.doc,
+        ratio: card.doc?.ratio ?? null,
+        style: card.doc?.style ?? null,
+        export: card.export,
+        pages: (card.doc?.pages ?? []).map((p, i) => ({ id: p.id, position: i + 1, layout: p.layout, texts: fillOf(p), background_photo: p.background.photo_id })),
+        warnings: card.warnings,
+      }
+    }
+    return kit
+  })
 }
 
 export type { CanvasDoc, CanvasOp, CanvasStyle, CanvasTheme, Ratio }

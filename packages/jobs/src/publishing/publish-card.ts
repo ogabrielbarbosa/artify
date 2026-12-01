@@ -1,4 +1,5 @@
 import type { Platform } from '@repo/db'
+import { canvasHash, parseCanvas } from '@repo/render/canvas'
 import { checkPublishable, composePublishText, type MediaKind, type PublishPlatform } from '@repo/db/publishing'
 import { OfficialApiError } from '@repo/integrations'
 import { PUBLISH_LEASE_SECONDS } from '../config.js'
@@ -10,6 +11,16 @@ import { publishLinkedIn } from './linkedin.js'
 import { markPublishFailed, type PublishCardData, type PublishErrorCode } from './transitions.js'
 
 /** Falha definitiva (sem retry): o card vira `failed` com o código. Qualquer outro erro é transitório. */
+/** Carrossel do Canva: as imagens em `card_media` são do doc atual (hash da última exportação). */
+function canvasFresh(canvas: unknown, exp: { hash?: string } | null): boolean {
+  if (!exp?.hash) return false
+  try {
+    return exp.hash === canvasHash(parseCanvas(canvas))
+  } catch {
+    return false
+  }
+}
+
 export class PublishFailure extends Error {
   readonly code: PublishErrorCode
   constructor(code: PublishErrorCode, message: string) {
@@ -97,10 +108,12 @@ export async function publishCard(deps: JobDeps, data: PublishCardData): Promise
       publish_state: unknown
       external_container_id: string | null
       published_external_id: string | null
+      canvas: unknown
+      canvas_export: { hash?: string } | null
     }[]
   >`
     select id, company_id, platform, format, title, content, publish_status, publish_job_id, publish_state,
-      external_container_id, published_external_id
+      external_container_id, published_external_id, canvas, canvas_export
     from public.pipeline_card where id = ${data.cardId} and company_id = ${data.companyId}`
   if (!row || row.publish_status !== 'publishing' || row.publish_job_id !== data.jobId) {
     await failJob(sql, data.jobId, 'superseded')
@@ -166,6 +179,9 @@ export async function publishCard(deps: JobDeps, data: PublishCardData): Promise
       mediaList.map((m) => ({ ...m, status: 'ready' as const })),
     )
     if (!check.ok) throw new PublishFailure('not_publishable', `O card não pode ser publicado: ${check.problems.join('; ')}`)
+    if (row.canvas && !canvasFresh(row.canvas, row.canvas_export)) {
+      throw new PublishFailure('canvas_not_exported', 'As imagens do carrossel do Canva estão desatualizadas; abra o carrossel no app artify e agende de novo')
+    }
 
     const ctx: PublisherCtx = {
       deps,
