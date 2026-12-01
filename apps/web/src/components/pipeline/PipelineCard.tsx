@@ -2,7 +2,7 @@
 
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Clock, Eye, Heart, LoaderCircle, PencilLine } from 'lucide-react'
+import { Clock, Eye, Heart, LoaderCircle, LayoutTemplate, PencilLine } from 'lucide-react'
 import Link from 'next/link'
 import { useId, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Button, FORMAT_ICONS, Metric, OriginBadge, OutlierBadge, PlatformIcon, SourceBadge } from '@/components/ui'
@@ -170,7 +170,8 @@ export function PipelineCardBody({
 }
 
 /** Editor do conteúdo por formato: carrossel e documento abrem o editor de slides; o de reel vem depois. */
-export function cardEditorHref(card: Pick<PipelineCardItem, 'id' | 'format'>): string | null {
+export function cardEditorHref(card: Pick<PipelineCardItem, 'id' | 'format'> & { has_canvas?: boolean }): string | null {
+  if (card.has_canvas) return null // carrossel do Canva: edita no app de desktop
   return card.format === 'carousel' || card.format === 'document' ? `/carrosseis/${card.id}` : null
 }
 
@@ -237,6 +238,12 @@ export function PipelineCard({
         action={onMoveTo && <MoveToMenu current={card.status} title={card.title} onSelect={(s) => onMoveTo(card.id, s)} />}
       />
       {editorHref && <EditorButton href={editorHref} />}
+      {card.has_canvas && (
+        <p className="flex items-center justify-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-caption text-text-secondary">
+          <LayoutTemplate aria-hidden className="size-3.5" />
+          No Canva do app artify
+        </p>
+      )}
     </li>
   )
 }

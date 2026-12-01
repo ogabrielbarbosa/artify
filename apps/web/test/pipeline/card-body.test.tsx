@@ -38,6 +38,7 @@ function item(over: Partial<PipelineCardItem> = {}): PipelineCardItem {
     sourcePost: null,
     sourceReddit: null,
     publishedPost: null,
+    has_canvas: false,
     ...over,
   }
 }

@@ -37,6 +37,7 @@ function item(over: Partial<PipelineCardItem> = {}): PipelineCardItem {
     sourcePost: null,
     sourceReddit: null,
     publishedPost: null,
+    has_canvas: false,
     ...over,
   }
 }
@@ -68,6 +69,12 @@ describe('PipelineCard: botão do editor', () => {
   it.each(['reel', 'text', 'image', 'video'] as const)('%s ainda não tem editor', (format) => {
     renderCard(item({ format }))
     expect(screen.queryByRole('link', { name: 'Abrir editor' })).not.toBeInTheDocument()
+  })
+
+  it('carrossel do Canva não abre o editor do site: mostra que está no app', () => {
+    renderCard(item({ id: 'k-2', format: 'carousel', has_canvas: true }))
+    expect(screen.queryByRole('link', { name: 'Abrir editor' })).not.toBeInTheDocument()
+    expect(screen.getByText('No Canva do app artify')).toBeInTheDocument()
   })
 
   it('clicar no botão não abre o painel do card', () => {

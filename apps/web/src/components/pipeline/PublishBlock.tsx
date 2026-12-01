@@ -27,6 +27,7 @@ export const PUBLISH_ERROR_LABELS: Record<string, string> = {
   not_connected: 'Rede não conectada',
   connection_expired: 'Conexão vencida',
   not_publishable: 'Card incompleto',
+  canvas_not_exported: 'Imagens do Canva desatualizadas',
   media_rejected: 'Mídia recusada pela rede',
   container_error: 'O Instagram não processou a mídia',
   container_expired: 'O container do Instagram venceu',

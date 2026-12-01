@@ -197,6 +197,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"canvas_style": {
+                  Row: {
+                    "company_id": string,"created_at": string,"created_by": string | null,"doc": NonNullable<Json>,"id": string,"name": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"created_by"?: string | null,"doc": NonNullable<Json>,"id"?: string,"name": string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"created_by"?: string | null,"doc"?: NonNullable<Json>,"id"?: string,"name"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "canvas_style_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "company"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "canvas_style_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profile"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"card_activity": {
                   Row: {
                     "action": string,"card_id": string,"company_id": string,"created_at": string,"created_by": string | null,"fields": (string)[],"id": number,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"slide_id": string | null
@@ -475,14 +501,14 @@ isOneToOne: false
                   ]
                 },"company": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"niche": string | null
+                    "canvas_enabled": boolean,"created_at": string,"id": string,"name": string,"niche": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"niche"?: string | null
+                    "canvas_enabled"?: boolean,"created_at"?: string,"id"?: string,"name": string,"niche"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"niche"?: string | null
+                    "canvas_enabled"?: boolean,"created_at"?: string,"id"?: string,"name"?: string,"niche"?: string | null
                   }
                   Relationships: [
                     
@@ -755,14 +781,14 @@ isOneToOne: false
                   ]
                 },"pipeline_card": {
                   Row: {
-                    "auto_publish": boolean,"carousel_design": Json | null,"carousel_template_id": string | null,"company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"external_container_id": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"parent_card_id": string | null,"planned_for": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"publish_error": string | null,"publish_error_code": string | null,"publish_job_id": string | null,"publish_lease_until": string | null,"publish_requested_at": string | null,"publish_requested_by": string | null,"publish_state": NonNullable<Json>,"publish_status": Database["public"]['Enums']["card_publish_status"],"published_at": string | null,"published_external_id": string | null,"published_post_id": string | null,"published_url": string | null,"research": string,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
+                    "auto_publish": boolean,"canvas": Json | null,"canvas_export": Json | null,"carousel_design": Json | null,"carousel_template_id": string | null,"company_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"external_container_id": string | null,"format": Database["public"]['Enums']["card_format"],"id": string,"origin": Database["public"]['Enums']["origin"],"origin_detail": string | null,"parent_card_id": string | null,"planned_for": string | null,"platform": Database["public"]['Enums']["platform"],"position": number,"publish_error": string | null,"publish_error_code": string | null,"publish_job_id": string | null,"publish_lease_until": string | null,"publish_requested_at": string | null,"publish_requested_by": string | null,"publish_state": NonNullable<Json>,"publish_status": Database["public"]['Enums']["card_publish_status"],"published_at": string | null,"published_external_id": string | null,"published_post_id": string | null,"published_url": string | null,"research": string,"sibling_group_id": string | null,"source_post_id": string | null,"source_reddit_post_id": string | null,"source_research_idea_id": string | null,"source_type": Database["public"]['Enums']["card_source"],"status": Database["public"]['Enums']["card_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_publish"?: boolean,"carousel_design"?: Json | null,"carousel_template_id"?: string | null,"company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"external_container_id"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"planned_for"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"publish_error"?: string | null,"publish_error_code"?: string | null,"publish_job_id"?: string | null,"publish_lease_until"?: string | null,"publish_requested_at"?: string | null,"publish_requested_by"?: string | null,"publish_state"?: NonNullable<Json>,"publish_status"?: Database["public"]['Enums']["card_publish_status"],"published_at"?: string | null,"published_external_id"?: string | null,"published_post_id"?: string | null,"published_url"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
+                    "auto_publish"?: boolean,"canvas"?: Json | null,"canvas_export"?: Json | null,"carousel_design"?: Json | null,"carousel_template_id"?: string | null,"company_id": string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"external_container_id"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin": Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"planned_for"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"publish_error"?: string | null,"publish_error_code"?: string | null,"publish_job_id"?: string | null,"publish_lease_until"?: string | null,"publish_requested_at"?: string | null,"publish_requested_by"?: string | null,"publish_state"?: NonNullable<Json>,"publish_status"?: Database["public"]['Enums']["card_publish_status"],"published_at"?: string | null,"published_external_id"?: string | null,"published_post_id"?: string | null,"published_url"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "auto_publish"?: boolean,"carousel_design"?: Json | null,"carousel_template_id"?: string | null,"company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"external_container_id"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"planned_for"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"publish_error"?: string | null,"publish_error_code"?: string | null,"publish_job_id"?: string | null,"publish_lease_until"?: string | null,"publish_requested_at"?: string | null,"publish_requested_by"?: string | null,"publish_state"?: NonNullable<Json>,"publish_status"?: Database["public"]['Enums']["card_publish_status"],"published_at"?: string | null,"published_external_id"?: string | null,"published_post_id"?: string | null,"published_url"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
+                    "auto_publish"?: boolean,"canvas"?: Json | null,"canvas_export"?: Json | null,"carousel_design"?: Json | null,"carousel_template_id"?: string | null,"company_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"external_container_id"?: string | null,"format"?: Database["public"]['Enums']["card_format"],"id"?: string,"origin"?: Database["public"]['Enums']["origin"],"origin_detail"?: string | null,"parent_card_id"?: string | null,"planned_for"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"position"?: number,"publish_error"?: string | null,"publish_error_code"?: string | null,"publish_job_id"?: string | null,"publish_lease_until"?: string | null,"publish_requested_at"?: string | null,"publish_requested_by"?: string | null,"publish_state"?: NonNullable<Json>,"publish_status"?: Database["public"]['Enums']["card_publish_status"],"published_at"?: string | null,"published_external_id"?: string | null,"published_post_id"?: string | null,"published_url"?: string | null,"research"?: string,"sibling_group_id"?: string | null,"source_post_id"?: string | null,"source_reddit_post_id"?: string | null,"source_research_idea_id"?: string | null,"source_type"?: Database["public"]['Enums']["card_source"],"status"?: Database["public"]['Enums']["card_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

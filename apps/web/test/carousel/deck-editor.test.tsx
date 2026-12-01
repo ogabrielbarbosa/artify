@@ -110,6 +110,13 @@ describe('DeckEditor', () => {
     vi.useRealTimers()
   })
 
+  it('carrossel do Canva: avisa que edita no app, sem os slides', async () => {
+    const s = setup({ ...baseCard(), canvas: true })
+    render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)
+    expect(await screen.findByText('Este carrossel é do Canva')).toBeInTheDocument()
+    expect(screen.queryByText('Slide 1 de 3')).not.toBeInTheDocument()
+  })
+
   it('carrega os slides e troca pelo próximo', async () => {
     const s = setup()
     render(<DeckEditor cardId="k-1" api={s.api} renderApi={s.renderApi} />)

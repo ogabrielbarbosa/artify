@@ -1,5 +1,7 @@
 'use client'
 
+import { canvasHash, parseCanvas } from '@repo/render/canvas'
+
 import {
   useMutation,
   useQuery,
@@ -101,7 +103,12 @@ export type PipelineCardItem = {
   sourceReddit: { id: string; url: string | null; subreddit: string | null } | null
   /** Post publicado ligado (`post_with_score`), com o que o resultado do card mostra. */
   publishedPost: PublishedPostResult | null
+  /** Carrossel do Canva (editado no app de desktop), não no editor do site. */
+  has_canvas: boolean
 }
+
+/** Estado do carrossel do Canva no painel do card: páginas e se as imagens são do doc atual. */
+export type CanvasSummary = { pages: number; state: 'fresh' | 'stale' | 'none' }
 
 export type PipelineCardFull = PipelineCardItem & {
   content: CardContent
@@ -111,6 +118,7 @@ export type PipelineCardFull = PipelineCardItem & {
   parentCard: { id: string; title: string } | null
   /** Quantas variações saíram deste card. */
   childrenCount: number
+  canvas: CanvasSummary | null
 }
 
 export type PipelineColumns = Record<CardStatus, PipelineCardItem[]>
@@ -136,7 +144,7 @@ const boardKey = (companyId: string) => [...pipelineKey(companyId), 'board'] as 
 const CARD_COLUMNS =
   'id, title, format, platform, sibling_group_id, status, position, source_type, origin, origin_detail, created_at, updated_at, ' +
   'source_post_id, source_reddit_post_id, source_research_idea_id, published_post_id, planned_for, ' +
-  'publish_status, auto_publish, publish_error_code, publish_error, published_at, published_url, publish_job_id, ' +
+  'publish_status, auto_publish, publish_error_code, publish_error, published_at, published_url, publish_job_id, has_canvas:canvas->v, ' +
   'source_post:post_with_score!pipeline_card_company_id_source_post_id_fkey(id, thumbnail_url, outlier_tier, outlier_score, ' +
   'account:account!post_company_id_account_id_fkey(handle)), ' +
   'source_reddit:reddit_post!pipeline_card_company_id_source_reddit_post_id_fkey(id, url, ' +
@@ -149,6 +157,9 @@ type CardRow = Omit<PipelineCardItem, 'sourceLabel' | 'sourcePost' | 'sourceRedd
   content?: unknown
   research?: string
   parent_card_id?: string | null
+  canvas?: unknown
+  canvas_export?: { hash?: string } | null
+  has_canvas: unknown
   source_post: {
     id: string
     thumbnail_url: string | null
@@ -173,12 +184,15 @@ function toItem(row: CardRow, siblings: Sibling[] = []): PipelineCardItem {
   delete rest.content
   delete rest.research
   delete rest.parent_card_id
+  delete rest.canvas
+  delete rest.canvas_export
   const handle = source_post?.account?.handle ?? null
   const subreddit = source_reddit?.subreddit?.name ?? null
   return {
     ...rest,
     position: Number(position),
     siblings,
+    has_canvas: row.has_canvas !== null && row.has_canvas !== undefined,
     sourceLabel: sourceLabelOf(row.source_type, handle, subreddit),
     sourcePost: source_post
       ? {
@@ -316,7 +330,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 async function fetchCard(companyId: string, id: string): Promise<PipelineCardFull | null> {
   const { data, error } = await getSupabaseBrowser()
     .from('pipeline_card')
-    .select(`${CARD_COLUMNS}, content, research, parent_card_id`)
+    .select(`${CARD_COLUMNS}, content, research, parent_card_id, canvas, canvas_export`)
     .eq('company_id', companyId)
     .eq('id', id)
     .limit(1)
@@ -349,6 +363,18 @@ async function fetchCard(companyId: string, id: string): Promise<PipelineCardFul
     research: row.research ?? '',
     parentCard: parentRow ? { id: parentRow.id, title: parentRow.title } : null,
     childrenCount: (children.data ?? []).length,
+    canvas: canvasSummaryOf(row.canvas, row.canvas_export ?? null),
+  }
+}
+
+/** Páginas e estado das imagens do Canva (o mesmo hash que o core usa para travar a publicação). */
+export function canvasSummaryOf(canvas: unknown, exp: { hash?: string } | null): CanvasSummary | null {
+  if (!canvas) return null
+  try {
+    const doc = parseCanvas(canvas)
+    return { pages: doc.pages.length, state: !exp?.hash ? 'none' : exp.hash === canvasHash(doc) ? 'fresh' : 'stale' }
+  } catch {
+    return { pages: 0, state: 'stale' }
   }
 }
 

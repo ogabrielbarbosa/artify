@@ -36,6 +36,8 @@ export type DeckCard = {
   caption: string | null
   /** Visual próprio do card (sobre o da marca); null = segue a marca. */
   override: Partial<CarouselDesign> | null
+  /** Carrossel do Canva: edita no app de desktop. */
+  canvas?: boolean
 }
 export type DeckPhoto = { id: string; url: string; width: number; height: number }
 export type DeckSlideSaved = {
@@ -102,7 +104,7 @@ export const deckApi: DeckApi = {
   async loadCard(companyId, cardId) {
     const { data, error } = await getSupabaseBrowser()
       .from('pipeline_card')
-      .select('id, title, platform, format, status, publish_status, content, carousel_design')
+      .select('id, title, platform, format, status, publish_status, content, carousel_design, has_canvas:canvas->v')
       .eq('company_id', companyId)
       .eq('id', cardId)
       .maybeSingle()
@@ -117,6 +119,7 @@ export const deckApi: DeckApi = {
       publishStatus: data.publish_status,
       ...deckOf(data.content),
       override: designOf(data.carousel_design),
+      canvas: data.has_canvas !== null && data.has_canvas !== undefined,
     }
   },
   async loadBrandDesign(companyId) {

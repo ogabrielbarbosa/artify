@@ -616,6 +616,21 @@ export function DeckEditor({
     )
   }
 
+  if (data.canvas) {
+    return (
+      <EmptyState
+        className="m-8"
+        title="Este carrossel é do Canva"
+        description="Ele é editado no app artify (aba Canva), onde o seu assistente também escreve ao vivo."
+        action={
+          <Button variant="secondary" asChild>
+            <Link href={`/pipeline?card=${data.id}`}>Voltar para o card</Link>
+          </Button>
+        }
+      />
+    )
+  }
+
   // Imagens: desatualizadas pelo hash do visual e do conteúdo (render sem `design`, sempre).
   const r = renders.data
   const stale = r?.render

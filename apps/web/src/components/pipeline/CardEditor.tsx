@@ -678,8 +678,8 @@ function EditorBody({
 
         {format === 'reel' && <ReelFields content={content as ReelContent} onChange={changeContent} />}
         {format === 'video' && <ReelFields content={content as ReelContent} onChange={changeContent} title="Conteúdo do Vídeo" />}
-        {format === 'carousel' && <CarouselSummary cardId={savedId} content={content as CarouselContent} />}
-        {format === 'document' && <CarouselSummary cardId={savedId} content={content as DocumentContent} title="Conteúdo do Documento" />}
+        {format === 'carousel' && <CarouselSummary cardId={savedId} content={content as CarouselContent} canvas={card?.canvas ?? null} />}
+        {format === 'document' && <CarouselSummary cardId={savedId} content={content as DocumentContent} title="Conteúdo do Documento" canvas={card?.canvas ?? null} />}
         {format === 'text' && <TextFields content={content as TextContent} onChange={changeContent} />}
         {format === 'image' && <ImageFields content={content as ImageContent} onChange={changeContent} />}
 
