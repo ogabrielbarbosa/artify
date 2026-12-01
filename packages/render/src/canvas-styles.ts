@@ -67,7 +67,7 @@ const editorial: CanvasStyle = {
       text('body', { x: 120, y: 1080, w: 840, h: 140, size: 34, color: '$muted' }),
     ),
     content: page(
-      text('counter', { x: 120, y: 140, w: 300, h: 130, size: 110, text: '{n}', color: '$accent', font: '$title', weight: 700, fit: 'fixed' }),
+      text('counter', { x: 120, y: 130, w: 300, h: 150, size: 110, text: '{n}', color: '$accent', font: '$title', weight: 700, fit: 'fixed' }),
       text('title', { x: 120, y: 320, w: 840, h: 300, size: 64, line_height: 1.1, valign: 'bottom' }),
       text('body', { x: 120, y: 660, w: 840, h: 540, size: 40, line_height: 1.45 }),
     ),
