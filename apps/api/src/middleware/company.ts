@@ -4,6 +4,9 @@ import { createMiddleware } from 'hono/factory'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AppEnv } from '../app.js'
 
+/** Clientes próprios que se identificam pelo header `x-client` (vira `origin_detail`). */
+const CLIENTS = new Set(['extension', 'desktop'])
+
 const STATUS: Record<ContextErrorCode, ContentfulStatusCode> = {
   forbidden: 403,
   no_company: 409,
@@ -26,7 +29,7 @@ export function company(sql: Sql) {
         action: `${c.req.method} ${c.req.path}`,
         origin: 'web',
         // A extensão do navegador fala o mesmo `/v1` do web; só o rastro muda.
-        originDetail: c.req.header('x-client') === 'extension' ? 'extension' : null,
+        originDetail: CLIENTS.has(c.req.header('x-client') ?? '') ? c.req.header('x-client')! : null,
         logAccess: !READ_METHODS.has(c.req.method),
       })
       c.set('ctx', ctx)
