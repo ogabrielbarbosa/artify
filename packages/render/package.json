@@ -23,6 +23,10 @@
     "./fit": {
       "types": "./dist/fit.d.ts",
       "default": "./dist/fit.js"
+    },
+    "./canvas": {
+      "types": "./dist/canvas-entry.d.ts",
+      "default": "./dist/canvas-entry.js"
     }
   },
   "files": [
