@@ -316,3 +316,40 @@ describe('createSql e createServiceDb', () => {
     expect(ids).toContain(b.companyId)
   })
 })
+
+describe('Canva: canvas_style e colunas novas', () => {
+  it('estilo da company A não aparece para B; B não apaga; authenticated não grava', async () => {
+    const [st] = await withUser(sql, a.userId, (tx) =>
+      tx
+        .insert(schema.canvasStyle)
+        .values({ companyId: a.companyId, name: 'Meu estilo', doc: { layouts: {} }, origin: 'web', createdBy: a.userId })
+        .returning(),
+    )
+    expect(st!.name).toBe('Meu estilo')
+    const seenByB = await withUser(sql, b.userId, (tx) => tx.select().from(schema.canvasStyle))
+    expect(seenByB).toHaveLength(0)
+    const removed = await withUser(sql, b.userId, (tx) => tx.delete(schema.canvasStyle).where(eq(schema.canvasStyle.id, st!.id)).returning())
+    expect(removed).toHaveLength(0)
+    const msg = await pgErrorOf(
+      asAuthenticated(sql, a.userId, (tx) => tx`insert into canvas_style (company_id, name, doc, origin) values (${a.companyId}, 'x', '{}', 'web')`),
+    )
+    expect(msg).toMatch(/permission denied/)
+  })
+
+  it('app_user grava canvas no card e liga canvas_enabled; authenticated não', async () => {
+    const [card] = await adminSql<{ id: string }[]>`
+      insert into pipeline_card (company_id, title, platform, format, status, origin)
+      values (${a.companyId}, 'C', 'instagram', 'carousel', 'idea', 'web') returning id`
+    await withUser(sql, a.userId, async (tx) => {
+      await tx.update(schema.pipelineCard).set({ canvas: { v: 1 }, canvasExport: { hash: 'h', at: 'x', count: 1 } }).where(eq(schema.pipelineCard.id, card!.id))
+      await tx.update(schema.company).set({ canvasEnabled: true }).where(eq(schema.company.id, a.companyId))
+    })
+    const [row] = await adminSql`select canvas, canvas_export from pipeline_card where id = ${card!.id}`
+    expect(row!.canvas).toEqual({ v: 1 })
+    const [co] = await adminSql`select canvas_enabled from company where id = ${a.companyId}`
+    expect(co!.canvas_enabled).toBe(true)
+    const msg = await pgErrorOf(asAuthenticated(sql, a.userId, (tx) => tx`update pipeline_card set canvas = '{}' where id = ${card!.id}`))
+    expect(msg).toMatch(/permission denied/)
+    await adminSql`insert into card_activity (company_id, card_id, action, origin) values (${a.companyId}, ${card!.id}, 'canvas_set', 'mcp')`
+  })
+})

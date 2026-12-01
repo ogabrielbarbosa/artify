@@ -464,6 +464,9 @@ export const pipelineCard = pgTable(
     carouselTemplateId: uuid('carousel_template_id').references((): AnyPgColumn => carouselTemplate.id, { onDelete: 'set null' }),
     // I — override do visual do carrossel (nulo = sem override).
     carouselDesign: jsonb('carousel_design').$type<Record<string, unknown>>(),
+    // Canva (20261130000100_canva.sql): o documento e a última exportação ({ hash, at, count }).
+    canvas: jsonb('canvas').$type<Record<string, unknown>>(),
+    canvasExport: jsonb('canvas_export').$type<{ hash: string; at: string; count: number }>(),
   },
   (t) => [
     unique().on(t.companyId, t.id),
@@ -897,6 +900,7 @@ export const CARD_ACTIVITY_ACTIONS = [
   'outline_set',
   'design_set',
   'photo_set',
+  'canvas_set',
 ] as const
 export type CardActivityAction = (typeof CARD_ACTIVITY_ACTIONS)[number]
 
@@ -954,6 +958,23 @@ export const carouselPhoto = pgTable(
     unique('carousel_photo_path_key').on(t.path),
     index('carousel_photo_company_idx').on(t.companyId, t.createdAt),
   ],
+)
+
+/** Estilos do Canva criados pela pessoa (os de sistema vivem no código). */
+export const canvasStyle = pgTable(
+  'canvas_style',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => company.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    doc: jsonb('doc').$type<Record<string, unknown>>().notNull(),
+    ...originColumns(),
+    createdAt: timestamp('created_at', tz).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', tz).notNull().defaultNow(),
+  },
+  (t) => [index('canvas_style_company_idx').on(t.companyId, t.createdAt)],
 )
 
 // I — coletas (20261026000701_coletas.sql): itens brutos de cada coleta de posts, 30 dias; só workers gravam.

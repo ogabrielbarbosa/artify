@@ -17,6 +17,8 @@ export const company = pgTable('company', {
   name: text('name').notNull(),
   niche: text('niche'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  // Canva: ligado quando a pessoa entra pelo app de desktop (20261130000100_canva.sql).
+  canvasEnabled: boolean('canvas_enabled').notNull().default(false),
 })
 
 export const companyUser = pgTable(
