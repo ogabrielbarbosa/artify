@@ -93,6 +93,20 @@ describe('applyOps', () => {
     expect(d1.pages[2]!.elements.some((e) => e.kind === 'text' && e.role === 'cta' && e.text === 'Comenta **IA**')).toBe(true)
   })
 
+  it('page.put insere a página inteira (desfazer apagar, duplicar) e substitui a de mesmo id', () => {
+    const d0 = base()
+    const removed = d0.pages[1]!
+    const d1 = run(d0, [{ op: 'page.remove', id: removed.id }])
+    const d2 = run(d1, [{ op: 'page.put', page: removed, to: 1 }])
+    expect(d2.pages.map((p) => p.id)).toEqual(d0.pages.map((p) => p.id))
+    expect(d2.pages[1]).toEqual(removed)
+    const changed = { ...removed, background: { ...removed.background, color: '#FF0000' } }
+    const d3 = run(d2, [{ op: 'page.put', page: changed }])
+    expect(d3.pages).toHaveLength(2)
+    expect(d3.pages[1]!.background.color).toBe('#FF0000')
+    expect(() => run(d3, [{ op: 'page.put', page: { ...changed, id: 'ruim' } }])).toThrow(/invalid_canvas/)
+  })
+
   it('touched lista páginas e elementos mexidos', () => {
     const d0 = base()
     const t = titleOf(d0)

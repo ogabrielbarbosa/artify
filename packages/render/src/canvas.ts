@@ -66,6 +66,8 @@ export type Fill = Partial<Record<Role, string>>
 export type CanvasOp =
   | { op: 'page.add'; after?: string | null; layout: string; fill?: Fill; background?: Partial<PageBackground> }
   | { op: 'page.remove'; id: string }
+  /** A página inteira: substitui a de mesmo id (no lugar, ou em `to`) ou entra em `to` (padrão: no fim). */
+  | { op: 'page.put'; page: CanvasPage; to?: number }
   | { op: 'page.move'; id: string; to: number }
   | { op: 'page.set'; id: string; background?: Partial<PageBackground>; layout?: string; fill?: Fill }
   | { op: 'el.add'; page: string; el: Partial<CanvasElement> & { kind: CanvasElement['kind'] }; to?: number }
@@ -337,6 +339,16 @@ export function applyOps(doc: CanvasDoc, ops: CanvasOp[], styles: StyleLookup, p
         if (o.background) p.background = { ...p.background, ...o.background }
         const at = o.after ? d.pages.findIndex((x) => x.id === o.after) + 1 : d.pages.length
         d.pages.splice(at <= 0 && o.after ? d.pages.length : at, 0, p)
+        pages.add(p.id)
+        break
+      }
+      case 'page.put': {
+        if (!isObj(o.page) || typeof o.page.id !== 'string' || !PAGE_ID.test(o.page.id)) fail(`ops[${i}].page.id`)
+        const p = structuredClone(o.page) as CanvasPage
+        const at = d.pages.findIndex((x) => x.id === p.id)
+        if (at >= 0) d.pages.splice(at, 1)
+        const to = o.to === undefined ? (at >= 0 ? at : d.pages.length) : clampIndex(o.to, d.pages.length)
+        d.pages.splice(to, 0, p)
         pages.add(p.id)
         break
       }
