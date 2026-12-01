@@ -95,7 +95,7 @@ const bold: CanvasStyle = {
       text('body', { x: 80, y: 660, w: 920, h: 560, size: 44, line_height: 1.3, color: '$muted' }),
     ),
     end: page(
-      text('cta', { x: 80, y: 250, w: 920, h: 700, size: 104, line_height: 1.0, uppercase: true, color: '$accent', valign: 'center' }),
+      text('cta', { x: 80, y: 250, w: 920, h: 700, size: 104, line_height: 1.0, uppercase: true, valign: 'center' }),
       text('kicker', { x: 80, y: 1100, w: 920, h: 60, size: 34, text: 'Salva e manda pra alguém', fit: 'fixed' }),
     ),
   },
