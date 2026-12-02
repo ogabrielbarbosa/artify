@@ -69,6 +69,7 @@ Superpowers, abaixo.
 | `apps/web/` | Next.js (App Router) + Supabase Auth + Realtime |
 | `apps/api/` | Hono, servidor contínuo (Fly.io): `/v1` para o web, workers pg-boss |
 | `apps/mcp/` | Servidor MCP (Streamable HTTP), OAuth 2.1 via Supabase Auth |
+| `apps/video-editing/` | App de desktop "artify" (Electron + React/Tailwind, macOS, fora do workspace pnpm): login com a conta do artify, Meus conteúdos (a pipeline, leitura pelo Supabase com o JWT), editor de vídeo (estúdio do HyperFrames com a marca), Voz (motor do VoiceStudio: Kokoro e VoxCPM2, clonar e criar voz) e **Canva** (editor de carrossel, seção abaixo); ver o README dela |
 | `apps/extension/` | Extensão do Chrome (WXT, MV3): adiciona perfis de inspiração do Instagram e do LinkedIn |
 | `packages/core/` | Casos de uso (ações e consultas), tools e prompts do MCP |
 | `packages/jobs/` | Jobs do pg-boss, análise de posts, agendamentos |
@@ -598,6 +599,32 @@ Spec `docs/superpowers/specs/2026-10-28-extensao-inspiracao-design.md`.
 - Teste manual com a conta do Gabriel: conectar, adicionar um perfil do Instagram, um do LinkedIn e importar 3 da
   lista de seguidos; conferir em `/conexoes/inspiracao`. As rotas do Instagram foram conferidas na conta dele em
   2026-10-28 (a lista respondeu; `web_profile_info` deu 429, daí o HTML como reserva).
+
+### Canva (carrossel no app de desktop)
+
+Spec `docs/superpowers/specs/2026-11-30-canva-carrossel-design.md`, plano `docs/superpowers/plans/2026-11-30-canva-carrossel.md`.
+
+- **Doc** em `pipeline_card.canvas` (nulo = carrossel do formato único antigo): páginas com elementos soltos
+  (texto, imagem, forma, perfil) em px de uma página de 1080 de largura; cores e fontes apontam para o tema
+  (`$text`, `$title`…). Módulo puro `@repo/render/canvas` (`canvas.ts`, `canvas-styles.ts`): `parseCanvas`,
+  `applyOps` (operações atômicas; `el.set` mescla por campo; alvo sumido é ignorado), `canvasHash`,
+  `ratiosFor` (Instagram 1:1/4:5), `estimateOverflow`, `SYSTEM_STYLES` (twitter, editorial, bold, minimal).
+  Estilos da pessoa em `canvas_style`; `company.canvas_enabled` liga quando ela entra pelo app (`POST /v1/canvas/enable`).
+- **Core** `actions/canvas.ts`: `createCanvas`, `applyCanvasOps` (card travado, `card_activity` `canvas_set`),
+  `getCanvas`/`getCanvasKit`, `completeCanvasExport` (grava `canvas_export.hash` só se for o do doc atual),
+  estilos. As ferramentas do carrossel antigo recusam card do Canva (`use_canvas`); `schedulePublication`,
+  `publishNow` e o worker `publish_card` recusam imagens desatualizadas (`canvas_not_exported`).
+- **API** `routes/canvas.ts`; **MCP** `get_canvas_kit`, `create_canvas`, `set_canvas_page`, `edit_canvas`,
+  `remove_canvas_page`, `reorder_canvas_pages`; `get_workspace.canvas_enabled` e o playbook `escrever_carrossel`
+  decidem entre Canva e o formato antigo. As imagens só saem do app (com o carrossel aberto); o site só mostra
+  o estado e manda abrir no app.
+
+### Pendente antes de produção (Canva)
+
+- Feito em 2026-11-30: `db push` da `20261130000100` e `0200`, `main` em `a712e9a`, deploy da `artify-api` e depois
+  da `artify-mcp` no Coolify, Vercel publicou o web.
+- Teste manual: entrar no app com a conta real, pedir no Claude.ai "cria o carrossel do card X no Canva" e ver
+  chegando ao vivo; conferir `card_media` e publicar um carrossel de teste.
 
 ### Base de conhecimento
 

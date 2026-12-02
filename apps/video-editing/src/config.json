@@ -1,0 +1,7 @@
+{
+  "_comentario": "Endereços públicos de produção. A anon key é pública (vai no navegador do site); sem login ela não lê nada.",
+  "supabaseUrl": "https://supa-artify.sharkenapps.com",
+  "supabaseAnonKey": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc5NDk1Nzc4MCwiZXhwIjo0OTUwNjMxMzgwLCJyb2xlIjoiYW5vbiJ9.W1VNoubT0t3dJV8kWSis_RSa5xZGw-HqGFPPnva8JR4",
+  "apiUrl": "https://artify-api.sharkenapps.com",
+  "webUrl": "https://artify.sharkenapps.com"
+}

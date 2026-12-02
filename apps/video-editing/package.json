@@ -1,0 +1,52 @@
+{
+  "name": "artify-video",
+  "productName": "artify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "artify de desktop: Meus conteúdos (pipeline), editor de vídeo (HyperFrames) e voz com IA (VoiceStudio)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "npm run ui && electron .",
+    "icon": "electron scripts/make-icon.cjs",
+    "build": "npm run ui && electron-builder --mac --dir",
+    "install-app": "node scripts/install-app.mjs",
+    "ui": "vite build --config renderer/vite.config.mjs",
+    "ui:watch": "vite build --watch --config renderer/vite.config.mjs",
+    "test": "node --test --test-timeout=20000 test/*.test.mjs"
+  },
+  "build": {
+    "appId": "com.sharkenapps.artify.video",
+    "productName": "artify",
+    "mac": {
+      "category": "public.app-category.video",
+      "icon": "build/icon.icns",
+      "target": "dir",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "O artify usa o microfone para gravar a sua voz e clonar com IA, no seu Mac."
+      }
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.2",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "lucide-react": "^1.57.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.117.3",
+    "pdf-lib": "^1.17.1"
+  }
+}
