@@ -50,6 +50,8 @@ export const envSchema = z
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL_ANALYSIS: z.string().optional(),
     GEMINI_MODEL_EMBEDDING: z.string().optional(),
+    /** Só liga o `set_canvas_image` por prompt (o MCP não gera nada: o worker da api gera). */
+    GEMINI_MODEL_IMAGE: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.MCP_PUBLIC_URL) {
@@ -83,6 +85,11 @@ export function geminiOptions(env: Env): GeminiOptions | undefined {
     apiKey: env.GEMINI_API_KEY,
     models: { analysis: env.GEMINI_MODEL_ANALYSIS ?? '', embedding: env.GEMINI_MODEL_EMBEDDING },
   }
+}
+
+/** Gerar imagem do Canva: chave do Gemini e modelo de imagem presentes (vazio conta como ausente). */
+export function imageGenerationEnabled(env: Env): boolean {
+  return Boolean(env.GEMINI_API_KEY && env.GEMINI_MODEL_IMAGE)
 }
 
 /**

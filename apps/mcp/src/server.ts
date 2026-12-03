@@ -5,7 +5,7 @@ import { bossEnqueue, createBoss, createJobsPort, createQueues } from '@repo/job
 import { createClient } from '@supabase/supabase-js'
 import { createMcpApp } from './app.js'
 import { grantsClientName } from './auth.js'
-import { envSchema, geminiOptions, sqlOptions } from './env.js'
+import { envSchema, geminiOptions, imageGenerationEnabled, sqlOptions } from './env.js'
 
 const env = envSchema.parse(process.env)
 
@@ -30,6 +30,7 @@ const app = createMcpApp({
   ...(ai ? { ai } : {}),
   publicUrl: env.MCP_PUBLIC_URL,
   webUrl: env.WEB_PUBLIC_URL,
+  ...(imageGenerationEnabled(env) ? { imageGeneration: true } : {}),
   port: env.PORT,
   extraAllowedHosts: env.MCP_ALLOWED_HOSTS,
   supabaseUrl: env.SUPABASE_URL,

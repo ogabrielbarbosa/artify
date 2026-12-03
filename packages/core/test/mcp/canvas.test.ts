@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
+import type { JobsPort } from '../../src/index.js'
 import { TOOLS } from '../../src/mcp/index.js'
+import { randomUUID } from 'node:crypto'
 import { makeCaller, type U } from './helpers.js'
 
 let sql: Sql
@@ -34,7 +36,7 @@ async function card(u: U) {
 describe('tools do Canva', () => {
   it('registro', () => {
     const names = TOOLS.map((t) => t.name)
-    for (const n of ['get_canvas_kit', 'create_canvas', 'set_canvas_page', 'edit_canvas', 'remove_canvas_page', 'reorder_canvas_pages']) expect(names).toContain(n)
+    for (const n of ['get_canvas_kit', 'create_canvas', 'set_canvas_page', 'edit_canvas', 'remove_canvas_page', 'reorder_canvas_pages', 'set_canvas_image']) expect(names).toContain(n)
   })
 
   it('kit sem card: estilos com layouts, papéis e capacidade', async () => {
@@ -104,5 +106,70 @@ describe('tools do Canva', () => {
     await call('create_canvas', { card_id: id }, u)
     const res = await call('edit_canvas', { card_id: id, ops: [{ op: 'doc.set', ratio: '9:16' }] }, u)
     expect(res.content[0].text).toMatch(/^\[invalid_canvas\]/)
+  })
+
+  it('kit: image_generation, cota e slots do Impacto', async () => {
+    const u = await user()
+    const off = await call('get_canvas_kit', {}, u)
+    expect(off.structuredContent).toMatchObject({ image_generation: false, image_daily_limit: 30, generated_today: 0 })
+    const on = makeCaller(sql, undefined, undefined, { imageGeneration: true })
+    const res = await on('get_canvas_kit', {}, u)
+    expect(res.structuredContent.image_generation).toBe(true)
+    const styles = res.structuredContent.styles as { id: string; layouts: { name: string; slots: unknown[] }[] }[]
+    const impacto = styles.find((s) => s.id === 'impacto')!
+    const slotsOf = (n: string) => impacto.layouts.find((l) => l.name === n)!.slots
+    expect(slotsOf('cover')).toEqual([{ slot: 'hero', required: true, cutout: true, target: 'element' }])
+    expect(slotsOf('cover_photo')).toEqual([{ slot: 'hero', required: false, cutout: false, target: 'background' }])
+    expect(slotsOf('content')).toEqual([{ slot: 'hero', required: false, cutout: false, target: 'element' }])
+    expect(slotsOf('end')).toEqual([])
+  })
+
+  describe('set_canvas_image', () => {
+    const jobId = randomUUID()
+    const seen: unknown[] = []
+    const jobs = new Proxy({} as JobsPort, {
+      get: (_t, name) => async (a: unknown) => {
+        if (name !== 'enqueueCanvasImage') throw new Error(`inesperado: ${String(name)}`)
+        seen.push(a)
+        return { jobId }
+      },
+    })
+
+    it('url e prompt juntos (ou nenhum) → [invalid_args]', async () => {
+      const u = await user()
+      const id = await card(u)
+      const c = makeCaller(sql, jobs)
+      await c('create_canvas', { card_id: id, style: 'impacto' }, u)
+      const page = ((await c('get_canvas_kit', { card_id: id }, u)).structuredContent.card as { pages: { id: string }[] }).pages[0]!.id
+      for (const extra of [{ url: 'https://x.com/a.jpg', prompt: 'um gato' }, {}]) {
+        const res = await c('set_canvas_image', { card_id: id, page_id: page, ...extra }, u)
+        expect(res.isError).toBe(true)
+        expect(res.content[0].text).toMatch(/^\[invalid_args\]/)
+      }
+      expect(seen).toHaveLength(0)
+    })
+
+    it('delega para requestCanvasImage e resume', async () => {
+      const u = await user()
+      const id = await card(u)
+      const c = makeCaller(sql, jobs)
+      await c('create_canvas', { card_id: id, style: 'impacto' }, u)
+      const page = ((await c('get_canvas_kit', { card_id: id }, u)).structuredContent.card as { pages: { id: string }[] }).pages[0]!.id
+      const res = await c('set_canvas_image', { card_id: id, page_id: page, url: 'https://x.com/a.jpg', cutout: true }, u)
+      expect(res.isError).toBeFalsy()
+      expect(res.structuredContent).toMatchObject({ job_id: jobId, target: 'element' })
+      expect(res.content[0].text).toMatch(/get_job/)
+      expect(seen.at(-1)).toMatchObject({ cardId: id, pageId: page, mode: 'url', url: 'https://x.com/a.jpg' })
+    })
+
+    it('prompt sem geração ligada → [not_configured]', async () => {
+      const u = await user()
+      const id = await card(u)
+      const c = makeCaller(sql, jobs)
+      await c('create_canvas', { card_id: id, style: 'impacto' }, u)
+      const page = ((await c('get_canvas_kit', { card_id: id }, u)).structuredContent.card as { pages: { id: string }[] }).pages[0]!.id
+      const res = await c('set_canvas_image', { card_id: id, page_id: page, prompt: 'um gato' }, u)
+      expect(res.content[0].text).toMatch(/^\[not_configured\]/)
+    })
   })
 })

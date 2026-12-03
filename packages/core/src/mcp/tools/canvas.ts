@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { applyCanvasOps, createCanvas, getCanvasKit, type CanvasWarning } from '../../actions/canvas.js'
 import type { CanvasOp } from '@repo/render/canvas'
+import { requestCanvasImage } from '../../actions/canvas-images.js'
 import { ActionError } from '../../actions/deps.js'
 import type { ToolDef } from '../define.js'
 
@@ -39,13 +40,24 @@ function warningLines(ws: CanvasWarning[]): string[] {
 
 const KitInput = z.object({ card_id: z.string().min(1).optional().describe('Card de carrossel (Instagram) ou documento (LinkedIn).') })
 const KitOutput = z.object({
+  image_generation: z.boolean().describe('Gerar imagem por `prompt` está ligado; senão só por `url`.'),
+  image_daily_limit: z.number().int(),
+  generated_today: z.number().int().describe('Imagens geradas hoje (a cota é por dia de São Paulo).'),
   styles: z.array(
     z.object({
       id: z.string(),
       name: z.string(),
       system: z.boolean(),
       ratio: RATIO,
-      layouts: z.array(z.object({ name: z.string(), roles: z.record(z.string(), z.number()) })).describe('`roles`: papel → caracteres que cabem.'),
+      layouts: z
+        .array(
+          z.object({
+            name: z.string(),
+            roles: z.record(z.string(), z.number()),
+            slots: z.array(z.object({ slot: z.string(), required: z.boolean(), cutout: z.boolean(), target: z.enum(['element', 'background']) })),
+          }),
+        )
+        .describe('`roles`: papel → caracteres que cabem. `slots`: espaços de imagem (o `slot` de `set_canvas_image`; `cutout` = já pede recorte; `target` background = a foto é a página inteira).'),
     }),
   ),
   fonts: z.array(z.object({ key: z.string(), label: z.string() })),
@@ -80,6 +92,11 @@ export const getCanvasKitTool: ToolDef<typeof KitInput, typeof KitOutput> = {
   async handler(ctx, args, tc) {
     const kit = await getCanvasKit(tc.deps, ctx, { ...(args.card_id ? { cardId: args.card_id } : {}) })
     const lines = ['Peça para a pessoa abrir o app artify → Canva para acompanhar ao vivo.']
+    lines.push(
+      kit.image_generation
+        ? `Imagens: dá para buscar por URL ou gerar por prompt (${kit.generated_today} de ${kit.image_daily_limit} geradas hoje).`
+        : 'Imagens: só por URL (gerar por prompt não está ligado).',
+    )
     lines.push(`Estilos: ${kit.styles.map((s) => `${s.name} (\`${s.id}\`${s.system ? '' : ', da pessoa'})`).join(', ')}.`)
     const c = kit.card
     if (c) {
@@ -227,5 +244,48 @@ export const reorderCanvasPagesTool: ToolDef<typeof ReorderInput, typeof Reorder
     const ops: CanvasOp[] = args.page_ids.map((id, i) => ({ op: 'page.move', id, to: i }))
     const r = await applyCanvasOps(tc.deps, ctx, { cardId: args.card_id, ops })
     return { summary: `Ordem salva: ${r.doc.pages.map((p, i) => `${i + 1}. [${p.id}]`).join(' ')}`, data: { pages: pagesOut(r.doc) } }
+  },
+}
+
+const ImageInput = z.object({
+  card_id: z.string().min(1),
+  page_id: z.string().min(1),
+  slot: z.string().optional().describe('Espaço de imagem do layout (veja `slots` no `get_canvas_kit`); padrão `hero`.'),
+  element_id: z.string().optional().describe('Em vez do `slot`: uma imagem específica da página.'),
+  url: z.string().optional().describe('Link direto do arquivo da imagem (.jpg/.png). Exclusivo com `prompt`.'),
+  prompt: z.string().optional().describe('O que gerar. Exclusivo com `url`.'),
+  cutout: z.boolean().optional().describe('Tirar o fundo no app (personagem, objeto).'),
+  brief: z.string().optional().describe('Nota curta do que a imagem deve mostrar.'),
+})
+const ImageOutput = z.object({ job_id: z.string(), element_id: z.string().nullable(), target: z.enum(['element', 'background']) })
+
+export const setCanvasImageTool: ToolDef<typeof ImageInput, typeof ImageOutput> = {
+  name: 'set_canvas_image',
+  title: 'Pôr imagem numa página do Canva',
+  description:
+    'Use para pôr a imagem de uma página do Canva: `url` de uma imagem que você achou (o link direto do arquivo .jpg/.png, não a página) ' +
+    'ou `prompt` para gerar (objeto, cena, conceito; o gerador recusa pessoas reais e personagens: busque esses). ' +
+    '`cutout: true` tira o fundo no app. Não espere: escreva as outras páginas e confira com `get_job` no fim.',
+  input: ImageInput,
+  output: ImageOutput,
+  annotations: {},
+  async handler(ctx, args, tc) {
+    if ((args.url === undefined) === (args.prompt === undefined)) {
+      throw new ActionError('invalid_args', 'mande `url` ou `prompt` (um dos dois, não os dois)')
+    }
+    const r = await requestCanvasImage(tc.deps, ctx, {
+      cardId: args.card_id,
+      pageId: args.page_id,
+      ...(args.slot !== undefined ? { slot: args.slot } : {}),
+      ...(args.element_id !== undefined ? { elementId: args.element_id } : {}),
+      source: args.url !== undefined ? { url: args.url } : { prompt: args.prompt! },
+      ...(args.cutout !== undefined ? { cutout: args.cutout } : {}),
+      ...(args.brief !== undefined ? { brief: args.brief } : {}),
+    })
+    const how = args.url !== undefined ? 'buscando a imagem pelo link' : 'gerando a imagem'
+    return {
+      summary: `Pedido enviado (job ${r.jobId}): ${how} para a página ${args.page_id}. Siga com as outras páginas e confira com \`get_job\` no fim.`,
+      data: { job_id: r.jobId, element_id: r.elementId, target: r.target },
+    }
   },
 }

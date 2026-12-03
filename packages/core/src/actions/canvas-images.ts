@@ -75,7 +75,7 @@ function parseSource(source: unknown): { mode: 'url'; url: string } | { mode: 'p
  * Gerações do dia (SP) da company: fotos `generated` já criadas + jobs `canvas_image` na fila ou rodando.
  * O `job` não guarda o modo, então os pedidos por URL em andamento também contam (conservador).
  */
-async function generatedTodayTx(tx: Tx, companyId: string): Promise<number> {
+export async function generatedTodayTx(tx: Tx, companyId: string): Promise<number> {
   const day = dsql`(date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo')`
   const rows = await tx.execute<{ n: number }>(dsql`
     select (

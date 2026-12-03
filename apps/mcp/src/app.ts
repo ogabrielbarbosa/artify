@@ -59,6 +59,8 @@ export type McpAppDeps = {
   extraAllowedHosts?: string[]
   /** H — URL pública do app web (`WEB_PUBLIC_URL`): link do editor de carrossel. */
   webUrl?: string
+  /** Gerar imagem do Canva por prompt está ligado (o worker da api gera; aqui só vira o `image_generation` do kit). */
+  imageGeneration?: boolean
 }
 
 /** Teto do corpo de `/mcp`: um JSON-RPC das tools nunca chega perto disso. */
@@ -195,6 +197,7 @@ export function createMcpApp(deps: McpAppDeps): Hono {
     jobs: deps.jobs,
     ...(deps.ai ? { ai: deps.ai } : {}),
     ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
+    ...(deps.imageGeneration ? { imageGeneration: true } : {}),
   }
   const sessionCheck = deps.sessionCheck ?? activeSession(deps.supabase)
 

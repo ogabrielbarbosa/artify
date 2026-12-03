@@ -4,6 +4,7 @@ import {
   getCanvasKitTool,
   removeCanvasPageTool,
   reorderCanvasPagesTool,
+  setCanvasImageTool,
   setCanvasPageTool,
 } from './tools/canvas.js'
 import { renderCarouselTool } from './tools/carousel.js'
@@ -168,6 +169,7 @@ export const TOOLS: ToolDef<any, any>[] = [
   getCanvasKitTool,
   createCanvasTool,
   setCanvasPageTool,
+  setCanvasImageTool,
   editCanvasTool,
   removeCanvasPageTool,
   reorderCanvasPagesTool,

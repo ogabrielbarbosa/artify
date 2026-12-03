@@ -518,6 +518,7 @@ const DESTRUCTIVE_TOOLS = ['remove_account', 'delete_post', 'delete_pipeline_car
 const WRITE_TOOLS = [
   'create_canvas',
   'set_canvas_page',
+  'set_canvas_image',
   'edit_canvas',
   'remove_canvas_page',
   'reorder_canvas_pages',
@@ -581,7 +582,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     await srv.stop()
   })
 
-  it('initialize + tools/list: as 60 tools (61 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
+  it('initialize + tools/list: as 61 tools (62 com list_companies para superadmin) têm descrição em português, inputSchema e outputSchema', async () => {
     const client = await mcpClient(srv.url, creatorToken)
     expect(client.getServerVersion()).toMatchObject({ name: 'artify' })
     expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {}, resources: {} })
@@ -592,7 +593,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name)).toContain('get_playbook')
     expect(tools.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...OTHER_READ_TOOLS, ...WRITE_TOOLS].sort())
-    expect(tools).toHaveLength(60)
+    expect(tools).toHaveLength(61)
     expect(tools.map((t) => t.name)).not.toContain('apply_carousel_template')
     for (const t of tools) {
       expect(t.description, t.name).toMatch(/^(Use|Chame)\b/)
@@ -606,7 +607,7 @@ describe('apps/mcp — suite pela rede (SDK oficial, porta efêmera, company com
 
     const adminClient = await mcpClient(srv.url, adminToken, 'openai-mcp')
     const adminTools = (await adminClient.listTools()).tools
-    expect(adminTools).toHaveLength(61)
+    expect(adminTools).toHaveLength(62)
     expect(adminTools.map((t) => t.name)).toContain('list_companies')
     await adminClient.close()
   })

@@ -20,6 +20,7 @@ import {
   type CanvasStyle,
   type CanvasTheme,
   type Fill,
+  type ImageEl,
   type LayoutTemplate,
   type Ratio,
   type Touched,
@@ -28,6 +29,7 @@ import type { RequestContext } from '../context.js'
 import { ActionError, isUuid, originOf, type ActionDeps } from './deps.js'
 import { lockCard, type PipelineCardRow } from './pipeline.js'
 import { logActivity } from './slides.js'
+import { CANVAS_IMAGE_DAILY_LIMIT, generatedTodayTx } from './canvas-images.js'
 import { listCarouselPhotosTx } from './carousel-photos.js'
 import { NOE_RULES } from './carousel-editor.js'
 import { FONTS, type FontKey } from '@repo/render/hash'
@@ -300,8 +302,25 @@ export async function startCanvasExport(deps: ActionDeps, ctx: RequestContext, a
   })
 }
 
+/** Espaço de imagem de um layout: o `slot` que `set_canvas_image` pede, se é obrigatório, se já nasce recortado e onde cai. */
+export type CanvasKitSlot = { slot: string; required: boolean; cutout: boolean; target: 'element' | 'background' }
+
+function slotsOf(layout: { background: { slot: string | null }; elements: { kind: string }[] }): CanvasKitSlot[] {
+  const out: CanvasKitSlot[] = []
+  for (const e of layout.elements as ImageEl[]) {
+    if (e.kind === 'image' && e.slot) out.push({ slot: e.slot, required: e.required, cutout: e.cutout, target: 'element' })
+  }
+  if (layout.background.slot) out.push({ slot: layout.background.slot, required: false, cutout: false, target: 'background' })
+  return out
+}
+
 export type CanvasKit = {
-  styles: { id: string; name: string; system: boolean; ratio: Ratio; layouts: { name: string; roles: Record<string, number> }[] }[]
+  /** Gerar imagem por prompt está ligado neste servidor (senão só por URL). */
+  image_generation: boolean
+  image_daily_limit: number
+  /** Gerações do dia (SP) já usadas, contadas como na cota. */
+  generated_today: number
+  styles: { id: string; name: string; system: boolean; ratio: Ratio; layouts: { name: string; roles: Record<string, number>; slots: CanvasKitSlot[] }[] }[]
   fonts: { key: FontKey; label: string }[]
   photos: { id: string; width: number; height: number }[]
   rules: string
@@ -327,12 +346,15 @@ export async function getCanvasKit(deps: ActionDeps, ctx: RequestContext, a: { c
     const ratio = card?.doc?.ratio ?? '4:5'
     const photos = await listCarouselPhotosTx(tx, ctx.companyId)
     const kit: CanvasKit = {
+      image_generation: !!deps.imageGeneration,
+      image_daily_limit: CANVAS_IMAGE_DAILY_LIMIT,
+      generated_today: await generatedTodayTx(tx, ctx.companyId),
       styles: styles.all.map((s) => ({
         id: s.id,
         name: s.name,
         system: SYSTEM_STYLES.includes(s),
         ratio: s.ratio,
-        layouts: Object.keys(s.layouts).map((name) => ({ name, roles: roleCapacity(s, name, ratio) as Record<string, number> })),
+        layouts: Object.keys(s.layouts).map((name) => ({ name, roles: roleCapacity(s, name, ratio) as Record<string, number>, slots: slotsOf(s.layouts[name]!) })),
       })),
       fonts: (Object.keys(FONTS) as FontKey[]).map((key) => ({ key, label: FONTS[key].label })),
       photos: photos.map((p) => ({ id: p.id, width: p.width, height: p.height })),
