@@ -11,7 +11,7 @@ A pessoa usa por **dois canais equivalentes**: o **app web** (criar, editar,
 apagar e visualizar tudo) e o **servidor MCP** conectado ao próprio
 ChatGPT/Claude (as mesmas ações em conversa, e é lá que ideias e roteiros são
 gerados). Não há chat no app. O backend coleta, analisa (Gemini), guarda e
-publica pela API oficial nas contas conectadas; não gera vídeo nem imagem com IA;
+publica pela API oficial nas contas conectadas; não gera vídeo nem imagem com IA, salvo as imagens das páginas do Canva (Gemini, a pedido do assistente);
 slides num formato fixo (os slides de carrossel e documento saem do formato
 único, o Tweet, com a marca e o visual da pessoa, em `packages/render`).
 
@@ -113,7 +113,7 @@ Superpowers, abaixo.
 - **IA é Gemini**, para analisar posts (vídeo inteiro, slides, embeddings de
   1536 dimensões) e, desde 2026-10-20 (decisão do Gabriel), para a pesquisa do
   dia: planejar buscas, pesquisar notícias com Google Search (grounding) e
-  avaliar/ranquear ideias. Nunca gera roteiro nem imagem. Não há OpenAI, Mastra nem
+  avaliar/ranquear ideias. Nunca gera roteiro. Imagem só para as páginas do Canva (`set_canvas_image`, modelo em `GEMINI_MODEL_IMAGE`; exceção por decisão do Gabriel em 2026-12-03); no carrossel do formato único, nunca. Não há OpenAI, Mastra nem
   ffmpeg. Não trocar de provedor sem decisão explícita do Gabriel.
 - **Ações em `packages/core/src/actions`**, recebendo `ActionDeps`; chegam à
   fila só pelo `JobsPort` (o `core` não importa `@repo/jobs`). O transporte liga
@@ -173,6 +173,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `COLLECTION_PAUSED` | Padrão `false`. `true` na api pausa toda busca (Apify, pesquisa do dia, comentários, métricas oficiais), automática ou manual: os jobs fecham como `collection_paused`. Publicação e o resto seguem. Mudou → reinicie a api |
 | `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
+| `GEMINI_MODEL_IMAGE` | Opcional: modelo que gera imagem no Canva. Na api (workers) gera; no MCP só liga/desliga o pedido por prompt (sem ele, `set_canvas_image` aceita só URL). Limite `CANVAS_IMAGE_DAILY_LIMIT = 30` por company por dia |
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
 | `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
 | `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
@@ -618,6 +619,16 @@ Spec `docs/superpowers/specs/2026-11-30-canva-carrossel-design.md`, plano `docs/
   `remove_canvas_page`, `reorder_canvas_pages`; `get_workspace.canvas_enabled` e o playbook `escrever_carrossel`
   decidem entre Canva e o formato antigo. As imagens só saem do app (com o carrossel aberto); o site só mostra
   o estado e manda abrir no app.
+- **Estilo Impacto e imagens** (spec `docs/superpowers/specs/2026-12-03-canva-estilo-com-imagens-design.md`): estilo de
+  sistema `impacto` (fonte de título `archivo-expanded`; layouts `cover`, `cover_photo`, `content`, `end`). Espaços de
+  imagem no doc: elemento de imagem com `slot`, `brief`, `cutout`, `required` e `pending` (o hash do doc ignora
+  `pending`). Tool `set_canvas_image` (URL pública ou prompt) → `POST /v1/pipeline/:id/canvas/images` → job
+  `canvas_image` (download seguro de `@repo/integrations`, ou geração no Gemini com `GEMINI_MODEL_IMAGE`; teto de
+  pixels; uma por vez por card; liga a foto à página pelo worker, `element_gone` se o elemento sumiu). Limite
+  `CANVAS_IMAGE_DAILY_LIMIT = 30` por company/dia. Migration `20261203000100_canva_imagens.sql` (fotos PNG, origem
+  da foto, job). **Recorte no app:** helper Swift/Vision (`apps/video-editing/native/cutout`, macOS 14+,
+  `build/bin/cutout`, `npm run cutout`) recorta o fundo; sem pessoa ou macOS antigo usa a foto original. A
+  exportação espera os recortes ficarem prontos.
 
 ### Pendente antes de produção (Canva)
 
@@ -625,6 +636,15 @@ Spec `docs/superpowers/specs/2026-11-30-canva-carrossel-design.md`, plano `docs/
   da `artify-mcp` no Coolify, Vercel publicou o web.
 - Teste manual: entrar no app com a conta real, pedir no Claude.ai "cria o carrossel do card X no Canva" e ver
   chegando ao vivo; conferir `card_media` e publicar um carrossel de teste.
+
+### Pendente antes de produção (Canva imagens)
+
+- `supabase db push` da `20261203000100_canva_imagens.sql` (só soma); `GEMINI_MODEL_IMAGE` na `artify-api` e na
+  `artify-mcp` (Coolify); deploy da api e depois do MCP (um build por vez na VPS); merge em `main` (web); novo
+  build do app (`apps/video-editing`, que compila o helper `cutout` e precisa do Xcode command line tools).
+- Conferir o preço da geração de imagem no Gemini (ai.google.dev/pricing) e gravar em `usage_price` (migration).
+- Teste manual: no Claude.ai, "cria um carrossel no estilo Impacto sobre landing page lenta", ver as páginas e as
+  imagens chegando no app e o recorte acontecendo; exportar e conferir o JPEG.
 
 ### Base de conhecimento
 
