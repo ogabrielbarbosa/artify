@@ -32,16 +32,19 @@ export function planCutouts(doc, photos) {
 }
 
 /**
- * O que impede exportar agora, na ordem da página. `failed`: chaves `${elementId}:${photoId}` cujo
- * recorte não deu. Tipos:
+ * O que impede exportar agora, na ordem da página. `failed`: Map `${elementId}:${photoId}` → motivo do
+ * recorte que não deu (`no_subject`, `unsupported_os`, `failed`). Tipos:
  * - `image_missing`: imagem obrigatória vazia (recusa);
  * - `photo_unknown`: imagem com "Tirar o fundo" cuja foto a lista ainda não tem (não dá para saber se já
  *   é recorte: espera a lista);
  * - `cutout_pending`: recorte ainda por fazer (espera a fila);
- * - `cutout_failed`: o recorte não deu e a foto segue com fundo (recusa: a pessoa desliga a chave).
+ * - `cutout_failed`: o recorte falhou por um erro passageiro (`failed`) e a foto segue com fundo (recusa:
+ *   tentar de novo ou desligar a chave).
+ * `no_subject` (nada para recortar) e `unsupported_os` (macOS abaixo de 14) não bloqueiam: a imagem sai
+ * com a foto original e o editor mostra o aviso no elemento.
  * @returns {{ kind: 'image_missing'|'photo_unknown'|'cutout_pending'|'cutout_failed', pageIndex: number, elementId: string }[]}
  */
-export function exportBlockers(doc, photos, failed = new Set()) {
+export function exportBlockers(doc, photos, failed = new Map()) {
   if (!doc) return []
   const byId = new Map((photos || []).map((p) => [p.id, p]))
   const out = []
@@ -56,7 +59,11 @@ export function exportBlockers(doc, photos, failed = new Set()) {
       if (!el.cutout) continue
       const p = byId.get(el.photo_id)
       if (!p) out.push({ kind: 'photo_unknown', ...at })
-      else if (!p.cutout_of) out.push({ kind: failed.has(`${el.id}:${el.photo_id}`) ? 'cutout_failed' : 'cutout_pending', ...at })
+      else if (!p.cutout_of) {
+        const reason = failed.get(`${el.id}:${el.photo_id}`)
+        if (!reason) out.push({ kind: 'cutout_pending', ...at })
+        else if (reason === 'failed') out.push({ kind: 'cutout_failed', ...at })
+      }
     }
   })
   return out

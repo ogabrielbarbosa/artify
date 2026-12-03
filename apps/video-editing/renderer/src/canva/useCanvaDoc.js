@@ -18,7 +18,7 @@ const where = (b) => (b.pageIndex === 0 ? 'a capa' : `a página ${b.pageIndex + 
 function blockerText(b) {
   if (b.kind === 'image_missing') return `${b.pageIndex === 0 ? 'A capa' : `A página ${b.pageIndex + 1}`} ainda não tem imagem.`
   if (b.kind === 'photo_unknown') return `A imagem de ${where(b)} ainda não chegou. Tente exportar de novo em instantes.`
-  if (b.kind === 'cutout_failed') return `Não deu para tirar o fundo da imagem de ${where(b)}. Desligue "Tirar o fundo" para exportar com o fundo, ou ligue de novo para tentar.`
+  if (b.kind === 'cutout_failed') return `Não deu para tirar o fundo da imagem de ${where(b)}. Tente de novo (desligue e ligue "Tirar o fundo") ou desligue "Tirar o fundo" para exportar com o fundo.`
   return 'Tirar o fundo está demorando. Tente exportar de novo em instantes.'
 }
 
@@ -47,7 +47,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
   // Recortes: estado só da interface, nunca no doc. elementId → 'working' | 'no_subject' | 'unsupported_os' | 'failed'
   const [cutState, setCutState] = useState({})
   const [waitingCutouts, setWaitingCutouts] = useState(false)
-  const cutQueue = useRef({ running: false, failed: new Set(), done: new Map() }) // done: chave → revs em que já trocou
+  const cutQueue = useRef({ running: false, failed: new Map(), done: new Map() }) // failed: chave → motivo; done: chave → revs em que já trocou
   const cardRef = useRef(null)
   cardRef.current = card
 
@@ -107,7 +107,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
     setMissing(false)
     setError(null)
     setCutState({})
-    cutQueue.current = { running: false, failed: new Set(), done: new Map() }
+    cutQueue.current = { running: false, failed: new Map(), done: new Map() }
     askedPhotos.current = new Set()
     ;(async () => {
       try {
@@ -212,7 +212,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
         }
         if (cutQueue.current !== q) break
         if (!photoId) {
-          q.failed.add(cutKey(next))
+          q.failed.set(cutKey(next), reason || 'failed')
           setCutState((m) => ({ ...m, [next.elementId]: reason || 'failed' }))
           continue
         }
@@ -225,7 +225,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
           const rev = sync.current.doc.rev
           const revs = q.done.get(key) || new Set()
           if (revs.has(rev)) {
-            q.failed.add(key)
+            q.failed.set(key, 'failed')
             setCutState((m) => ({ ...m, [next.elementId]: 'failed' }))
             continue
           }
@@ -266,7 +266,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
     (pageId, el, on) => {
       if (on) {
         const q = cutQueue.current
-        for (const k of [...q.failed]) if (k.startsWith(`${el.id}:`)) q.failed.delete(k)
+        for (const k of [...q.failed.keys()]) if (k.startsWith(`${el.id}:`)) q.failed.delete(k)
         for (const k of [...q.done.keys()]) if (k.startsWith(`${el.id}:`)) q.done.delete(k)
         setCutState((m) => {
           const { [el.id]: _, ...rest } = m

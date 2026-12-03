@@ -58,7 +58,7 @@ test('exportBlockers: obrigatória vazia, foto desconhecida, recorte por fazer e
     page('p1', [img('e1', { required: true, pending: 'r1' })]),
     page('p2', [img('e2', { photo_id: 'novo', cutout: true }), img('e3', { photo_id: 'a', cutout: true }), img('e4', { photo_id: 'b', cutout: true })]),
   )
-  assert.deepEqual(exportBlockers(d, [photo('a'), photo('b')], new Set(['e4:b'])), [
+  assert.deepEqual(exportBlockers(d, [photo('a'), photo('b')], new Map([['e4:b', 'failed']])), [
     { kind: 'image_missing', pageIndex: 0, elementId: 'e1' },
     { kind: 'photo_unknown', pageIndex: 1, elementId: 'e2' },
     { kind: 'cutout_pending', pageIndex: 1, elementId: 'e3' },
@@ -68,5 +68,11 @@ test('exportBlockers: obrigatória vazia, foto desconhecida, recorte por fazer e
 
 test('exportBlockers: a falha de outra foto do mesmo elemento não conta', () => {
   const d = doc(page('p1', [img('e1', { photo_id: 'b', cutout: true })]))
-  assert.deepEqual(exportBlockers(d, [photo('b')], new Set(['e1:a'])), [{ kind: 'cutout_pending', pageIndex: 0, elementId: 'e1' }])
+  assert.deepEqual(exportBlockers(d, [photo('b')], new Map([['e1:a', 'failed']])), [{ kind: 'cutout_pending', pageIndex: 0, elementId: 'e1' }])
+})
+
+test('exportBlockers: no_subject e unsupported_os não bloqueiam (sai a foto original)', () => {
+  const d = doc(page('p1', [img('e1', { photo_id: 'a', cutout: true }), img('e2', { photo_id: 'b', cutout: true })]))
+  const failed = new Map([['e1:a', 'no_subject'], ['e2:b', 'unsupported_os']])
+  assert.deepEqual(exportBlockers(d, [photo('a'), photo('b')], failed), [])
 })
