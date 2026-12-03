@@ -67,6 +67,7 @@ select
     when e.queue = 'collect_comments' then 'comments'
     when e.queue = 'match_linkedin_profile' then 'linkedin_match'
     when e.queue = 'embed_hooks' then 'hook_library'
+    when e.queue = 'canvas_image' then 'canvas_image'
     else 'other'
   end as category,
   case

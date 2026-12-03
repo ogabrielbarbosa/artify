@@ -102,6 +102,12 @@ describe('admin_usage_breakdown', () => {
 })
 
 describe('admin_usage_months e admin_usage_companies', () => {
+  it('imagens do Canva (canvas_image) têm categoria própria', async () => {
+    await event({ provider: 'gemini', operation: 'image', queue: 'canvas_image', jobId: crypto.randomUUID(), input: 1e6, at: '2025-05-10T12:00:00Z' })
+    const rows = await asAdmin((tx) => tx`select * from admin_usage_breakdown('2025-05-01'::date, ${a.companyId}::uuid)`)
+    expect(rows.map((r) => r.category)).toEqual(['canvas_image'])
+  })
+
   it('mês a mês, separado em IA e Apify', async () => {
     const rows = await asAdmin((tx) => tx`select * from admin_usage_months(${a.companyId}::uuid)`)
     const march = rows.find((r) => new Date(r.month).toISOString().startsWith('2025-03'))

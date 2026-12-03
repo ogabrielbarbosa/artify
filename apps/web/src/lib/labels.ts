@@ -258,5 +258,6 @@ export const USAGE_CATEGORY_LABELS: Record<string, string> = {
   comments: 'Leitura de comentários',
   linkedin_match: 'Busca de perfil do LinkedIn',
   hook_library: 'Biblioteca de hooks',
+  canvas_image: 'Imagem do Canva',
   other: 'Outros',
 }
