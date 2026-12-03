@@ -9,7 +9,8 @@
     "start": "npm run ui && electron .",
     "dev": "node scripts/dev.mjs",
     "icon": "electron scripts/make-icon.cjs",
-    "build": "npm run ui && electron-builder --mac --dir",
+    "cutout": "node scripts/build-cutout.mjs",
+    "build": "npm run ui && npm run cutout && electron-builder --mac --dir",
     "install-app": "node scripts/install-app.mjs",
     "ui": "vite build --config renderer/vite.config.mjs",
     "ui:watch": "vite build --watch --config renderer/vite.config.mjs",
@@ -30,6 +31,12 @@
     "files": [
       "src/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/bin",
+        "to": "bin"
+      }
     ],
     "directories": {
       "output": "dist"

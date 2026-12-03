@@ -91,3 +91,10 @@ R=/Applications/VoiceStudio.app/Contents/Resources; P="$HOME/Library/Application
 mkdir -p "$P" && for s in backend config omnivoice pyproject.toml uv.lock README.md LICENSE; do cp -R "$R/$s" "$P/"; done
 cd "$P" && UV_PROJECT_ENVIRONMENT="$P/.venv" "$R/tools/uv" sync --frozen --no-dev --managed-python --python 3.11
 ```
+
+## Recorte de fundo (helper nativo)
+
+`native/cutout/main.swift` é um helper em Swift (Vision, macOS 14+): `cutout <entrada> <saida.png>` recorta o(s)
+sujeito(s) e grava PNG com transparência (lado maior até 1600). Saídas: 0 ok, 2 nada encontrado, 3 macOS antigo,
+1 erro. `npm run cutout` compila para `build/bin/cutout` (o `npm run dev` compila se faltar e o `npm run build` leva
+o binário em `extraResources`). `src/cutout.js` chama o helper com os bytes da imagem.

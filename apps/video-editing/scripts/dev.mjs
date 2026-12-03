@@ -1,12 +1,13 @@
 // Modo dev: interface pelo Vite (mudou em renderer/ → aparece na hora, sem build) e o Electron
 // carregando dela. Mudou o processo principal (src/*.js) → o Electron reinicia sozinho.
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
 
 const root = path.resolve(import.meta.dirname, '..')
+try { execFileSync(process.execPath, [path.join(root, 'scripts/build-cutout.mjs')], { stdio: 'inherit' }) } catch { console.warn('[dev] helper de recorte não compilou; recorte indisponível') }
 const electron = createRequire(import.meta.url)('electron')
 
 const server = await createServer({ configFile: path.join(root, 'renderer/vite.config.mjs') })
