@@ -173,7 +173,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
 | `COLLECTION_PAUSED` | Padrão `false`. `true` na api pausa toda busca (Apify, pesquisa do dia, comentários, métricas oficiais), automática ou manual: os jobs fecham como `collection_paused`. Publicação e o resto seguem. Mudou → reinicie a api |
 | `APIFY_TOKEN` | Apify (Instagram, Reddit e X) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Obrigatória com `ENABLE_WORKERS=true`. Só os workers usam, para subir a foto de perfil no bucket público `avatars` do Storage; nunca o web nem o MCP |
-| `GEMINI_MODEL_IMAGE` | Opcional: modelo que gera imagem no Canva. Na api (workers) gera; no MCP só liga/desliga o pedido por prompt (sem ele, `set_canvas_image` aceita só URL). Limite `CANVAS_IMAGE_DAILY_LIMIT = 30` por company por dia |
+| `GEMINI_MODEL_IMAGE` | Opcional: modelo que gera imagem no Canva. Na api (workers) gera; no MCP só liga/desliga o pedido por prompt (sem ele, `set_canvas_image` aceita só URL). Limite `CANVAS_IMAGE_DAILY_LIMIT = 30` por company por dia (dia de São Paulo) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_EMBEDDING` | Gemini; os nomes de modelo vêm só do env. Com chave e modelo de embedding, a busca semântica funciona mesmo com `ENABLE_WORKERS=false`; sem eles responde `503 not_configured` |
 | `DB_POOL_MAX` (5), `BOSS_POOL_MAX` (4) | Conexões por instância: postgres.js + pool do pg-boss |
 | `DOWNLOAD_MAX_BYTES` (200 MB) | Teto do download de mídia; acima disso o post fica `failed` |
@@ -226,7 +226,7 @@ em `.env.example`). Em produção as variáveis vêm do `fly.toml` e dos `fly se
   que diferem). `parseDesign`/`mergeDesign`/`diffDesign` em `@repo/render/hash`; destaque com
   `**trecho**`. "Desatualizadas" = `deckStale` (igual no core e no web): hash diferente ou render sem
   `design` (de antes do formato único). **Fotos:** biblioteca `carousel_photo` por company (só as com
-  `ready`; o cron `carousel_photo_cleanup` das 3h50 apaga objeto e linha das não concluídas há mais de 24 h), bucket privado `carousel-photos` (5 MB, JPEG), upload só no app por URL assinada
+  `ready`; o cron `carousel_photo_cleanup` das 3h50 apaga objeto e linha das não concluídas há mais de 24 h), bucket privado `carousel-photos` (10 MB, JPEG e PNG), upload só no app por URL assinada
   (`POST /v1/carousel-photos` → PUT → `…/:id/complete`; `DELETE /v1/carousel-photos/:id`); o slide
   guarda `photo_id`. Os templates (`carousel_template`, `carousel_style`, `carousel_template_id`)
   ficam no banco sem leitura nem escrita (a tabela cai num ciclo seguinte); não há tela de lista:
@@ -620,15 +620,22 @@ Spec `docs/superpowers/specs/2026-11-30-canva-carrossel-design.md`, plano `docs/
   decidem entre Canva e o formato antigo. As imagens só saem do app (com o carrossel aberto); o site só mostra
   o estado e manda abrir no app.
 - **Estilo Impacto e imagens** (spec `docs/superpowers/specs/2026-12-03-canva-estilo-com-imagens-design.md`): estilo de
-  sistema `impacto` (fonte de título `archivo-expanded`; layouts `cover`, `cover_photo`, `content`, `end`). Espaços de
+  sistema `impacto` (fonte de título `archivo-expanded`: Black largo e SemiBold, apertados, ver `packages/render/fonts/README.md`;
+  layouts `cover` (personagem recortado, apoio embaixo do título), `cover_lead` (apoio em cima do título e linha menor
+  opcional em `body`), `cover_photo` (foto de fundo escurecida; fundo `$text` sem foto), `content`, `end`; o @ é o
+  perfil `variant: 'handle'`, que desenha o fio até a borda). Espaços de
   imagem no doc: elemento de imagem com `slot`, `brief`, `cutout`, `required` e `pending` (o hash do doc ignora
-  `pending`). Tool `set_canvas_image` (URL pública ou prompt) → `POST /v1/pipeline/:id/canvas/images` → job
+  `pending`); fundo que é espaço (`background.slot`) é sempre obrigatório. Trocar de layout leva foto e `pending` pelo
+  `slot`, inclusive entre elemento e fundo. Tool `set_canvas_image` (URL pública ou prompt) → `POST /v1/pipeline/:id/canvas/images` → job
   `canvas_image` (download seguro de `@repo/integrations`, ou geração no Gemini com `GEMINI_MODEL_IMAGE`; teto de
-  pixels; uma por vez por card; liga a foto à página pelo worker, `element_gone` se o elemento sumiu). Limite
-  `CANVAS_IMAGE_DAILY_LIMIT = 30` por company/dia. Migration `20261203000100_canva_imagens.sql` (fotos PNG, origem
-  da foto, job). **Recorte no app:** helper Swift/Vision (`apps/video-editing/native/cutout`, macOS 14+,
-  `build/bin/cutout`, `npm run cutout`) recorta o fundo; sem pessoa ou macOS antigo usa a foto original. A
-  exportação espera os recortes ficarem prontos.
+  pixels; uma por vez (fila com concorrência 1); liga a foto ao espaço pelo `pending`, `element_gone` se ele sumiu; falha
+  definitiva ou tentativas esgotadas tiram o `pending` pelo `clearCanvasImage`). Limite
+  `CANVAS_IMAGE_DAILY_LIMIT = 30` por company por dia (dia de São Paulo; o `quota_exceeded` volta no próprio pedido).
+  Migration `20261203000100_canva_imagens.sql` (fotos PNG, origem
+  da foto, job, custo na categoria `canvas_image`). **Recorte no app:** helper Swift/Vision (`apps/video-editing/native/cutout`, macOS 14+,
+  `build/bin/cutout`, `npm run cutout`, compilado com `-target <arch>-apple-macos14.0`) recorta o fundo; sem pessoa,
+  macOS antigo ou helper que não abre usa a foto original. A exportação espera os recortes ficarem prontos (não
+  espera com a publicação agendada).
 
 ### Pendente antes de produção (Canva)
 
