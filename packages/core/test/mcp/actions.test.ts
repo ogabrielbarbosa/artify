@@ -31,6 +31,7 @@ const KIND: Record<keyof JobsPort, string> = {
   enqueueMatchLinkedIn: '',
   attachConnectionAccount: '',
   enqueueCollectKnowledge: '',
+  enqueueCanvasImage: '',
 }
 
 let sql: Sql

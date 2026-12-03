@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSql, type Sql } from '@repo/db'
 import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db/testing'
-import { canvasHash, type CanvasDoc, type TextEl } from '@repo/render/canvas'
+import { canvasHash, type CanvasDoc, type ImageEl, type TextEl } from '@repo/render/canvas'
 import {
   ActionError,
   applyCanvasOps,
@@ -214,5 +214,28 @@ describe('estilos e ativação', () => {
     await enableCanvas(deps(), ctxOf(u, 'web'))
     const [co] = await adminSql`select canvas_enabled from company where id = ${u.companyId}`
     expect(co!.canvas_enabled).toBe(true)
+  })
+})
+
+describe('image_missing', () => {
+  it('capa sem imagem e fundo de cover_photo avisam; content vazio não; com foto some', async () => {
+    const u = await user()
+    const c = await card(u)
+    const { doc, warnings } = await createCanvas(deps(), ctxOf(u), { cardId: c, style: 'impacto', pages: ['cover', 'cover_photo', 'content', 'end'].map((layout) => ({ layout })) })
+    const hero = doc.pages[0]!.elements.find((e): e is ImageEl => e.kind === 'image' && e.slot === 'hero')!
+    expect(warnings.filter((w) => w.code === 'image_missing')).toEqual([
+      { page: 1, element: hero.id, code: 'image_missing' },
+      { page: 2, code: 'image_missing' },
+    ])
+    const [p] = await adminSql<{ id: string }[]>`insert into carousel_photo (company_id, path, width, height, bytes, ready, origin)
+      values (${u.companyId}, ${`${u.companyId}/${randomUUID()}.jpg`}, 10, 10, 10, true, 'web') returning id`
+    const r = await applyCanvasOps(deps(), ctxOf(u), {
+      cardId: c,
+      ops: [
+        { op: 'el.set', page: doc.pages[0]!.id, id: hero.id, patch: { photo_id: p!.id } },
+        { op: 'page.set', id: doc.pages[1]!.id, background: { photo_id: p!.id } },
+      ],
+    })
+    expect(r.warnings.filter((w) => w.code === 'image_missing')).toEqual([])
   })
 })

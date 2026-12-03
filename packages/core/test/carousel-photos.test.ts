@@ -131,4 +131,36 @@ describe('fotos do carrossel', () => {
     await expect(createCarouselPhoto(bad, ctxOf(u), { bytes: 10, width: 10, height: 10 })).rejects.toThrow('storage fora')
     expect(await rows(u)).toHaveLength(0)
   })
+
+  it('PNG até 10 MB (.png), JPEG até 5 MB; complete confere o mime gravado', async () => {
+    const u = await user()
+    const png = await createCarouselPhoto(deps(), ctxOf(u), { bytes: 9_000_000, width: 10, height: 10, mime: 'image/png' })
+    expect(png.path).toBe(`${u.companyId}/${png.photoId}.png`)
+    expect(await codeOf(createCarouselPhoto(deps(), ctxOf(u), { bytes: 6_000_000, width: 10, height: 10, mime: 'image/jpeg' }))).toBe('invalid_args')
+    expect(await codeOf(createCarouselPhoto(deps(), ctxOf(u), { bytes: 11_000_000, width: 10, height: 10, mime: 'image/png' }))).toBe('invalid_args')
+    expect(await codeOf(createCarouselPhoto(deps(), ctxOf(u), { bytes: 10, width: 10, height: 10, mime: 'image/gif' as never }))).toBe('invalid_args')
+    objects.set(png.path, { bytes: 9_000_000, mime: 'image/png' })
+    await completeCarouselPhoto(deps(), ctxOf(u), { photoId: png.photoId })
+    const listed = await withUser(sql, u.userId, (tx) => listCarouselPhotosTx(tx, u.companyId))
+    expect(listed).toEqual([expect.objectContaining({ id: png.photoId, mime: 'image/png', cutout_of: null })])
+    const jpgAsPng = await createCarouselPhoto(deps(), ctxOf(u), { bytes: 10, width: 10, height: 10, mime: 'image/png' })
+    objects.set(jpgAsPng.path, { bytes: 10, mime: 'image/jpeg' })
+    expect(await codeOf(completeCarouselPhoto(deps(), ctxOf(u), { photoId: jpgAsPng.photoId }))).toBe('invalid_content')
+  })
+
+  it('cutoutOf: foto pronta da company vira source cutout; de outra company ou não pronta → not_found', async () => {
+    const u = await user()
+    const o = await user()
+    const orig = await createCarouselPhoto(deps(), ctxOf(u), { bytes: 10, width: 10, height: 10 })
+    expect(await codeOf(createCarouselPhoto(deps(), ctxOf(u), { bytes: 10, width: 10, height: 10, mime: 'image/png', cutoutOf: orig.photoId }))).toBe('not_found')
+    objects.set(orig.path, { bytes: 10, mime: 'image/jpeg' })
+    await completeCarouselPhoto(deps(), ctxOf(u), { photoId: orig.photoId })
+    expect(await codeOf(createCarouselPhoto(deps(), ctxOf(o), { bytes: 10, width: 10, height: 10, mime: 'image/png', cutoutOf: orig.photoId }))).toBe('not_found')
+    expect(await codeOf(createCarouselPhoto(deps(), ctxOf(u), { bytes: 10, width: 10, height: 10, mime: 'image/png', cutoutOf: 'nao-uuid' }))).toBe('not_found')
+    const cut = await createCarouselPhoto(deps(), ctxOf(u), { bytes: 10, width: 10, height: 10, mime: 'image/png', cutoutOf: orig.photoId })
+    const [row] = await adminSql<{ source: string; cutout_of: string; mime: string }[]>`select source, cutout_of, mime from carousel_photo where id = ${cut.photoId}`
+    expect(row).toEqual({ source: 'cutout', cutout_of: orig.photoId, mime: 'image/png' })
+    const [up] = await adminSql<{ source: string }[]>`select source from carousel_photo where id = ${orig.photoId}`
+    expect(up!.source).toBe('upload')
+  })
 })

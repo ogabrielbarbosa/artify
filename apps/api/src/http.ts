@@ -21,6 +21,7 @@ const STATUS: Record<ActionErrorCode, ContentfulStatusCode> = {
   company_required: 400,
   forbidden: 403,
   rate_limited: 429,
+  quota_exceeded: 429,
   not_connected: 409,
   not_publishable: 400,
   account_mismatch: 409,

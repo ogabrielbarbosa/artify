@@ -55,6 +55,27 @@ export type JobsPort = {
   enqueueMatchLinkedIn(a: { companyId: string; connectionId: string }): Promise<void>
   /** Liga a conexão da rede à conta própria (`profile_status = 'matched'`). */
   attachConnectionAccount(a: { companyId: string; platform: Platform; accountId: string }): Promise<void>
+
+  // Canva com imagens
+  /** Cria o job `canvas_image` (linha em `job` com `card_id`) que busca ou gera a imagem do espaço. */
+  enqueueCanvasImage(a: CanvasImageRequest & JobOrigin): Promise<{ jobId: string }>
+}
+
+/** Proporções que a geração de imagem aceita. */
+export type ImageAspect = '1:1' | '3:4' | '4:3' | '9:16' | '16:9'
+
+/** Pedido de imagem para um espaço do Canva (`pending` é o id gravado no doc enquanto a imagem não chega). */
+export type CanvasImageRequest = {
+  companyId: string
+  cardId: string
+  pageId: string
+  elementId: string | null
+  target: 'element' | 'background'
+  pending: string
+  mode: 'url' | 'prompt'
+  url?: string
+  prompt?: string
+  aspect: ImageAspect
 }
 
 /** Embedding da busca semântica (Gemini no transporte; ausente = `not_configured`). */
@@ -80,6 +101,8 @@ export type ActionDeps = {
   webUrl?: string
   /** Base de conhecimento: sem ele, enviar PDF e abrir o arquivo respondem `not_configured`. */
   knowledgeFiles?: KnowledgeFilesPort
+  /** Gerar imagem com IA está ligado (`GEMINI_MODEL_IMAGE`); sem ele, pedir imagem por `prompt` dá `not_configured`. */
+  imageGeneration?: boolean
 }
 
 export type ActionErrorCode =
@@ -100,6 +123,7 @@ export type ActionErrorCode =
   | 'company_required'
   | 'forbidden'
   | 'rate_limited'
+  | 'quota_exceeded'
   // D — conexão oficial e publicação
   | 'not_connected'
   | 'not_publishable'
@@ -118,7 +142,7 @@ export type ActionErrorCode =
 /**
  * Erro de regra que o transporte traduz (HTTP: `invalid_*` e `company_required`
  * 400, `forbidden` 403, `*_exists`, `conflict` e `not_cancelable` 409, `not_found` 404,
- * `not_configured` 503, `rate_limited` 429). `detail` é opcional e diz o que corrigir (ex.: o
+ * `not_configured` 503, `rate_limited` e `quota_exceeded` 429). `detail` é opcional e diz o que corrigir (ex.: o
  * caminho do erro Zod em `invalid_content`); `data` leva dados estruturados
  * para quem corrige (ex.: `options` de `company_required` no MCP).
  */

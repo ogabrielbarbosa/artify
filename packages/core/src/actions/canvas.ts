@@ -40,13 +40,13 @@ import { FONTS, type FontKey } from '@repo/render/hash'
  */
 
 export type CanvasExportState = 'fresh' | 'stale' | 'none'
-export type CanvasWarning = { page: number; element?: string; code: 'text_overflow' | 'photo_missing' }
+export type CanvasWarning = { page: number; element?: string; code: 'text_overflow' | 'photo_missing' | 'image_missing' }
 
 const LOCKED_PUBLISH = new Set(['scheduled', 'publishing', 'published'])
 export const isCanvasFormat = (c: { platform: string; format: string }) =>
   (c.platform === 'instagram' && c.format === 'carousel') || (c.platform === 'linkedin' && c.format === 'document')
 
-const guard = <T>(fn: () => T): T => {
+export const guard = <T>(fn: () => T): T => {
   try {
     return fn()
   } catch (e) {
@@ -104,7 +104,7 @@ async function companyStylesTx(tx: Tx, ctx: RequestContext): Promise<CanvasStyle
   return rows.map(parseStyleRow).filter((s): s is CanvasStyle => !!s)
 }
 
-async function stylesTx(tx: Tx, ctx: RequestContext) {
+export async function stylesTx(tx: Tx, ctx: RequestContext) {
   const all = [...SYSTEM_STYLES, ...(await companyStylesTx(tx, ctx))]
   return { all, get: (id: string) => all.find((s) => s.id === id) }
 }
@@ -156,12 +156,21 @@ export async function deleteCanvasStyle(deps: ActionDeps, ctx: RequestContext, i
 
 // --- doc ---
 
-async function warningsTx(tx: Tx, ctx: RequestContext, doc: CanvasDoc): Promise<CanvasWarning[]> {
+/**
+ * Avisos do doc: texto que não cabe, foto que não existe (ou não está pronta) e espaço de imagem
+ * obrigatório vazio (`image_missing`: imagem `required` sem foto, ou fundo que é espaço sem foto).
+ */
+export async function warningsTx(tx: Tx, ctx: RequestContext, doc: CanvasDoc): Promise<CanvasWarning[]> {
   const out: CanvasWarning[] = estimateOverflow(doc)
   const refs: { page: number; element?: string; photo: string }[] = []
   doc.pages.forEach((p, i) => {
     if (p.background.photo_id) refs.push({ page: i + 1, photo: p.background.photo_id })
-    for (const e of p.elements) if (e.kind === 'image' && e.photo_id) refs.push({ page: i + 1, element: e.id, photo: e.photo_id })
+    else if (p.background.slot) out.push({ page: i + 1, code: 'image_missing' })
+    for (const e of p.elements) {
+      if (e.kind !== 'image') continue
+      if (e.photo_id) refs.push({ page: i + 1, element: e.id, photo: e.photo_id })
+      else if (e.required) out.push({ page: i + 1, element: e.id, code: 'image_missing' })
+    }
   })
   if (refs.length) {
     const ok = await tx
@@ -174,14 +183,14 @@ async function warningsTx(tx: Tx, ctx: RequestContext, doc: CanvasDoc): Promise<
   return out
 }
 
-async function lockCanvasCard(tx: Tx, ctx: RequestContext, cardId: string) {
+export async function lockCanvasCard(tx: Tx, ctx: RequestContext, cardId: string) {
   const card = await lockCard(tx, ctx, cardId)
   if (!isCanvasFormat(card)) throw new ActionError('not_canvas', 'só carrossel do Instagram ou documento do LinkedIn')
   if (LOCKED_PUBLISH.has(card.publishStatus)) throw new ActionError('conflict', 'cancele a publicação para editar o carrossel')
   return card
 }
 
-async function save(tx: Tx, ctx: RequestContext, cardId: string, doc: CanvasDoc, touched: Touched) {
+export async function save(tx: Tx, ctx: RequestContext, cardId: string, doc: CanvasDoc, touched: Touched) {
   await tx
     .update(schema.pipelineCard)
     .set({ canvas: doc as unknown as Record<string, unknown> })

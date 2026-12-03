@@ -7,7 +7,9 @@ export {
   type ActionDeps,
   type ActionErrorCode,
   type AiPort,
+  type CanvasImageRequest,
   type CardMediaPort,
+  type ImageAspect,
   type KnowledgeFilesPort,
   type JobOrigin,
   type JobsPort,
@@ -144,12 +146,15 @@ export {
   type CanvasKit,
   type CanvasWarning,
 } from './actions/canvas.js'
+export { aspectOf, CANVAS_IMAGE_DAILY_LIMIT, requestCanvasImage, type CanvasImageSource } from './actions/canvas-images.js'
 export {
   completeCarouselPhoto,
   createCarouselPhoto,
   deleteCarouselPhoto,
   listCarouselPhotosTx,
   PHOTO_MAX_BYTES,
+  PHOTO_PNG_MAX_BYTES,
+  type PhotoMime,
 } from './actions/carousel-photos.js'
 export {
   addKnowledgeLink,

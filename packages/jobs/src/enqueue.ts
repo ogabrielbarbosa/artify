@@ -283,5 +283,9 @@ export function createJobsPort(deps: EnqueueDeps) {
       attachConnectionAccount(deps.sql, a),
     // Base de conhecimento
     enqueueCollectKnowledge: (a: Parameters<typeof enqueueCollectKnowledge>[1]) => enqueueCollectKnowledge(deps, a),
+    // Canva com imagens: o job `canvas_image` chega na task seguinte do plano; até lá, recusa.
+    enqueueCanvasImage: async (_a: unknown): Promise<{ jobId: string }> => {
+      throw new Error('enqueueCanvasImage: not implemented yet')
+    },
   }
 }

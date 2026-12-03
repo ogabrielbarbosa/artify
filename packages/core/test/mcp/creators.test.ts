@@ -32,6 +32,7 @@ const jobs: JobsPort = {
   enqueueMatchLinkedIn: async () => {},
   attachConnectionAccount: async () => {},
   enqueueCollectKnowledge: async () => ({ jobId: randomUUID() }),
+  enqueueCanvasImage: async () => ({ jobId: randomUUID() }),
 }
 
 const NINETY = ['a', 'b', 'c', 'd', 'e', 'f']

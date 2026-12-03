@@ -74,6 +74,7 @@ function fakeDeps(opts: { fail?: boolean; onCall?: (c: PortCall) => Promise<void
     enqueueMatchLinkedIn: async () => {},
     attachConnectionAccount: async () => {},
     enqueueCollectKnowledge: record('enqueueCollectKnowledge'),
+    enqueueCanvasImage: record('enqueueCanvasImage'),
   }
   const deps: ActionDeps = { sql, jobs }
   return { deps, calls }

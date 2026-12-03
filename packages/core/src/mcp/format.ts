@@ -54,6 +54,7 @@ export type ToolErrorCode =
   | 'company_required'
   | 'forbidden'
   | 'rate_limited'
+  | 'quota_exceeded'
   | 'invalid_body'
   | 'missing_argument'
   | 'invalid_args'
@@ -87,6 +88,8 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   company_required: 'Há mais de uma company possível. Passe `company` com o id, o nome ou o @ da conta própria de uma das opções.',
   forbidden: 'Sem acesso a essa company. Informe o usuário.',
   rate_limited: 'Limite de 10 ações de coleta por minuto atingido. Espere 1 minuto antes de tentar de novo.',
+  quota_exceeded:
+    'Limite diário de imagens geradas por IA atingido (volta amanhã às 0h, horário de Brasília). Busque a imagem por URL (`source: { url }`), que não tem limite.',
   invalid_body: 'Os argumentos não seguem o schema da tool. Corrija o campo indicado e tente de novo.',
   missing_argument:
     'Falta um argumento obrigatório do playbook: chame `list_pipeline`, pergunte à pessoa qual card e chame de novo com `args.card_id` (ou o argumento indicado no detalhe).',
