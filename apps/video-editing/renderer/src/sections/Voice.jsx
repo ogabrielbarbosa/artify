@@ -20,7 +20,6 @@ const typeLabel = (v) => {
   if (!isMine(v)) return String(v.desc || '').replace(/^./, (c) => c.toUpperCase())
   return v.origin === 'design' ? 'Voz criada' : 'Voz clonada'
 }
-const previewLine = (v) => `Oi! Eu sou ${v.name === 'Santa' ? 'o Santa' : v.name === 'Alex' ? 'o Alex' : 'a ' + v.name}, uma das vozes do artify.`
 
 export default function Voice({ active }) {
   const toast = useToast()
@@ -33,7 +32,7 @@ export default function Voice({ active }) {
   const [target, setTarget] = useState('')
   const [prefill, setPrefill] = useState(null)
   const booted = useRef(false)
-  const preview = usePreview(toast)
+  const preview = usePreview(toast, !!status?.voxcpm?.installed)
 
   const refresh = useCallback(async () => {
     const [st, vs, hs] = await Promise.all([
@@ -131,7 +130,9 @@ export default function Voice({ active }) {
 }
 
 // ---------------------------------------------------------------- prévia (▶ no avatar)
-function usePreview(toast) {
+function usePreview(toast, voxReadyNow) {
+  const voxReady = useRef(voxReadyNow)
+  voxReady.current = voxReadyNow
   const [cache, setCache] = useState({})
   const [loading, setLoading] = useState(null)
   const [playing, setPlaying] = useState(null)
@@ -144,9 +145,10 @@ function usePreview(toast) {
     if (!src) {
       setLoading(v.id)
       try {
-        src = isMine(v)
+        // A frase de prévia na voz (gerada uma vez e guardada). Voz sua sem o motor de clonagem: a gravação original.
+        src = isMine(v) && !voxReady.current
           ? await unwrap(window.artify.voiceProfileAudio(v.id))
-          : (await unwrap(window.artify.voiceGenerate({ text: previewLine(v), voice: v.id, kind: 'kokoro', ephemeral: true }))).audio
+          : await unwrap(window.artify.voicePreview({ id: v.id, kind: v.kind }))
         setCache((c) => ({ ...c, [v.id]: src }))
       } catch (e) {
         toast(e.message, 'error')

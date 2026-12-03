@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('artify', {
   voiceDesignSave: call('voice:design:save'),
   voiceProfileDelete: call('voice:profile:delete'),
   voiceProfileAudio: call('voice:profile:audio'),
+  voicePreview: call('voice:preview'),
   voiceVoxcpmInstall: call('voice:voxcpm:install'),
   voiceModels: call('voice:models'),
   micAsk: call('mic:ask'),

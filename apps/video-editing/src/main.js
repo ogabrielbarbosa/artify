@@ -351,6 +351,7 @@ ipcMain.handle('voice:insert', wrap((_e, req) => {
 ipcMain.handle('voice:clone', wrap(async (_e, req) => {
   const p = await voice.createProfile({ name: req.name, audio: Buffer.from(req.audio), filename: req.filename || 'gravacao.wav', refText: req.refText || '' })
   setProfileMeta(p && p.id, { origin: 'clone', createdAt: new Date().toISOString() })
+  if (p && p.id) voicePreview(p.id, 'profile').catch(() => {}) // a prévia já fica pronta
   return p
 }))
 ipcMain.handle('voice:design:save', wrap((_e, req) => {
@@ -359,7 +360,30 @@ ipcMain.handle('voice:design:save', wrap((_e, req) => {
   return voice.createProfile({ name: req.name, audio: fs.readFileSync(path.join(vozDir(), h.file)), filename: 'amostra.wav', refText: h.text })
     .then((p) => { setProfileMeta(p && p.id, { origin: 'design', description: h.description || null, createdAt: new Date().toISOString() }); return p })
 }))
-ipcMain.handle('voice:profile:delete', wrap((_e, id) => voice.deleteProfile(String(id))))
+// Prévia: a mesma frase em todas as vozes, para comparar. "Ártifai" é como o motor fala "artify" certo.
+// Gerada uma vez por voz e guardada; o hash da frase no nome do arquivo refaz tudo se a frase mudar.
+const PREVIEW_TEXT = 'O sol é tão amarelo quanto a lua é rosa, do ponto de vista de um flamingo. Por isso o Ártifai é amarelo... ou será que é verde?'
+const PREVIEW_TAG = crypto.createHash('sha1').update(PREVIEW_TEXT).digest('hex').slice(0, 8)
+const previewFile = (id) => path.join(vozDir(), 'previas', `${String(id).replace(/[^\w-]/g, '_')}-${PREVIEW_TAG}.wav`)
+const previewJobs = new Map()
+function voicePreview(id, kind) {
+  const f = previewFile(id)
+  if (fs.existsSync(f)) return Promise.resolve(fs.readFileSync(f))
+  if (!previewJobs.has(f)) {
+    previewJobs.set(f, voice.generate({ text: PREVIEW_TEXT, voice: id, kind }).then((r) => {
+      fs.mkdirSync(path.dirname(f), { recursive: true })
+      fs.writeFileSync(f, r.wav)
+      return r.wav
+    }).finally(() => previewJobs.delete(f)))
+  }
+  return previewJobs.get(f)
+}
+ipcMain.handle('voice:preview', wrap(async (_e, req) => dataUrl(await voicePreview(String(req.id), req.kind))))
+ipcMain.handle('voice:profile:delete', wrap(async (_e, id) => {
+  const r = await voice.deleteProfile(String(id))
+  fs.rmSync(previewFile(id), { force: true })
+  return r
+}))
 ipcMain.handle('voice:profile:audio', wrap(async (_e, id) => dataUrl(await voice.profileAudio(String(id)))))
 ipcMain.handle('voice:voxcpm:install', wrap(() => voice.installVoxcpm()))
 ipcMain.handle('voice:models', () => {
