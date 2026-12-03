@@ -38,10 +38,23 @@ test('saída 3: unsupported_os', async () => {
   assert.deepEqual(await cutout(Buffer.from('x'), { bin }), { ok: false, reason: 'unsupported_os' })
 })
 
-test('saída 1, binário ausente ou saída sem arquivo: failed, sem sobras', async () => {
+test('binário ausente (ENOENT) ou que o dyld não carrega (macOS antigo): unsupported_os', async () => {
+  assert.deepEqual(await cutout(Buffer.from('x'), { bin: '/nao/existe/cutout' }), { ok: false, reason: 'unsupported_os' })
+  const dyld = fakeBin('echo "dyld[123]: Symbol not found: _\$s6Vision; built for macOS 26.0 which is newer than running OS" >&2\nkill -ABRT $$')
+  assert.deepEqual(await cutout(Buffer.from('x'), { bin: dyld.bin }), { ok: false, reason: 'unsupported_os' })
+})
+
+test('sem pasta temporária: failed em vez de rejeitar', async () => {
+  const png = path.join(os.tmpdir(), 'cutout-fixture.png')
+  fs.writeFileSync(png, PNG)
+  const { bin } = fakeBin(`cp "${png}" "$2"`)
+  assert.deepEqual(await cutout(Buffer.from('x'), { bin, tmpDir: '/nao/existe/tmp' }), { ok: false, reason: 'failed' })
+})
+
+test('saída 1, morto por sinal sem dyld ou saída sem arquivo: failed, sem sobras', async () => {
   const before = leftovers().length
   assert.deepEqual(await cutout(Buffer.from('x'), { bin: fakeBin('exit 1').bin }), { ok: false, reason: 'failed' })
-  assert.deepEqual(await cutout(Buffer.from('x'), { bin: '/nao/existe/cutout' }), { ok: false, reason: 'failed' })
+  assert.deepEqual(await cutout(Buffer.from('x'), { bin: fakeBin('kill -TERM $$').bin }), { ok: false, reason: 'failed' })
   assert.deepEqual(await cutout(Buffer.from('x'), { bin: fakeBin('exit 0').bin }), { ok: false, reason: 'failed' })
   assert.equal(leftovers().length, before)
 })
