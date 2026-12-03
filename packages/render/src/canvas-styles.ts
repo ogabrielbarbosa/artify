@@ -27,8 +27,8 @@ const text = (role: Role | null, t: T): CanvasElement => ({
   ...t,
 })
 const profile = (x: number, y: number, w = 888): CanvasElement => ({ id: id(), kind: 'profile', x, y, w, h: 112, rotate: 0, opacity: 1, color: '$text', muted: '$muted', verified: true, variant: 'full' })
-const handle = (x: number, y: number, color = '$text'): CanvasElement => ({ id: id(), kind: 'profile', x, y, w: 300, h: 48, rotate: 0, opacity: 1, color, muted: color, verified: true, variant: 'handle' })
-const line = (x: number, y: number, w: number, fill: string): CanvasElement => ({ id: id(), kind: 'shape', shape: 'line', x, y, w, h: 2, fill, radius: 0, rotate: 0, opacity: 1 })
+/** Só o @ e o selo, com um fio do fim do texto até a borda direita da caixa (padrão: até a borda da página). */
+const handle = (x: number, y: number, color = '$text'): CanvasElement => ({ id: id(), kind: 'profile', x, y, w: 1080 - x, h: 48, rotate: 0, opacity: 1, color, muted: color, verified: true, variant: 'handle' })
 type I = Partial<ImageEl> & Pick<ImageEl, 'x' | 'y' | 'w' | 'h'>
 const image = (i: I): CanvasElement => ({ id: id(), kind: 'image', rotate: 0, opacity: 1, photo_id: null, fit: 'cover', radius: 0, cutout: false, brief: null, slot: null, required: false, pending: null, ...i })
 const rect = (x: number, y: number, w: number, h: number, fill: string, radius = 0): CanvasElement => ({ id: id(), kind: 'shape', shape: 'rect', x, y, w, h, fill, radius, rotate: 0, opacity: 1 })
@@ -125,16 +125,18 @@ const minimal: CanvasStyle = {
 }
 
 /**
- * Impacto: as capas do Gabriel no Instagram. @ com selo e um fio até a borda no alto; título
- * centralizado em caixa alta (Archivo Expanded), o trecho em `**destaque**` no azul; uma linha de
- * apoio menor embaixo; e um personagem recortado subindo do pé da página (`cover`) ou uma foto
- * escurecida de fundo (`cover_photo`).
+ * Impacto: as capas do Gabriel no Instagram. O @ com selo e um fio dele até a borda no alto (o elemento
+ * `handle` desenha o fio); título centralizado em caixa alta (Archivo Expanded Black, apertado), o trecho
+ * em `**destaque**` no azul; a linha de apoio (`kicker`, semibold largo) embaixo (`cover`) ou em cima
+ * (`cover_lead`) do título; e um personagem recortado subindo do pé da página (`cover`, `cover_lead`) ou
+ * uma foto escurecida de fundo (`cover_photo`, fundo escuro enquanto não tem foto).
  */
-const topBar = (color = '$text') => [handle(70, 92, color), line(390, 115, 690, color)]
+const topBar = (color = '$text') => [handle(70, 92, color)]
 const impactTitle = (t: Partial<T> = {}) =>
-  text('title', { x: 60, y: 175, w: 960, h: 250, size: 92, line_height: 1.0, align: 'center', valign: 'bottom', uppercase: true, ...t })
+  text('title', { x: 40, y: 175, w: 1000, h: 200, size: 102, line_height: 0.95, align: 'center', valign: 'bottom', uppercase: true, ...t })
 const impactKicker = (t: Partial<T> = {}) =>
-  text('kicker', { x: 90, y: 440, w: 900, h: 60, size: 40, font: '$title', weight: 400, align: 'center', uppercase: true, ...t })
+  text('kicker', { x: 60, y: 384, w: 960, h: 66, size: 56, line_height: 1.1, font: '$title', weight: 400, align: 'center', uppercase: true, ...t })
+const impactHero = () => image({ x: 40, y: 470, w: 1000, h: 880, fit: 'contain', cutout: true, slot: 'hero', required: true })
 
 const impacto: CanvasStyle = {
   id: 'impacto',
@@ -142,28 +144,31 @@ const impacto: CanvasStyle = {
   ratio: '4:5',
   theme: { background: '#FFFFFF', text: '#111111', muted: '#5B5B5B', accent: '#1D9BF0', title_font: 'archivo-expanded', body_font: 'inter' },
   layouts: {
-    cover: page(
-      image({ x: 90, y: 520, w: 900, h: 830, fit: 'contain', cutout: true, slot: 'hero', required: true }),
+    cover: page(impactHero(), ...topBar(), impactTitle(), impactKicker()),
+    // A linha de apoio em cima do título ("Os seus clientes sabem / O QUE VOCÊ VENDE?") e, opcional, uma linha menor embaixo.
+    cover_lead: page(
+      { ...impactHero(), y: 560, h: 790 },
       ...topBar(),
-      impactTitle(),
-      impactKicker(),
+      impactKicker({ y: 210, h: 60, size: 50 }),
+      impactTitle({ y: 272, valign: 'top' }),
+      text('body', { x: 90, y: 478, w: 900, h: 50, size: 34, line_height: 1.1, font: '$title', align: 'center', uppercase: true }),
     ),
     cover_photo: {
       // Fundo escuro (`$text`): sem foto, o texto branco não some no branco.
-      background: { ...bg, color: '$text', slot: 'hero', dim: 45 },
+      background: { ...bg, color: '$text', slot: 'hero', dim: 35 },
       elements: [...topBar('#FFFFFF'), impactTitle({ color: '#FFFFFF' }), impactKicker({ color: '#FFFFFF' })],
     },
     content: page(
       ...topBar(),
-      impactTitle({ y: 180, h: 200, size: 64, line_height: 1.05 }),
-      text('body', { x: 90, y: 400, w: 900, h: 300, size: 38, line_height: 1.3, align: 'center' }),
+      impactTitle({ y: 190, h: 200, size: 72, line_height: 1.0 }),
+      text('body', { x: 90, y: 410, w: 900, h: 290, size: 40, line_height: 1.3, align: 'center' }),
       image({ x: 140, y: 730, w: 800, h: 520, radius: 28, slot: 'hero' }),
       counter({ y: 1272, h: 44, size: 28 }),
     ),
     end: page(
       ...topBar(),
-      text('cta', { x: 60, y: 330, w: 960, h: 500, size: 92, line_height: 1.0, align: 'center', valign: 'center', uppercase: true }),
-      impactKicker({ y: 880, text: 'Salva e manda pra alguém' }),
+      text('cta', { x: 40, y: 330, w: 1000, h: 470, size: 102, line_height: 0.95, align: 'center', valign: 'bottom', uppercase: true }),
+      impactKicker({ y: 814 }),
     ),
   },
 }

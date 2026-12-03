@@ -13,8 +13,11 @@
   opentype.js leem WOFF (não WOFF2). Licença SIL OFL 1.1 de cada um em
   `OFL-<família>.txt` (o `LICENSE` do pacote).
 - **Archivo Expanded** (chave `archivo-expanded`, título do estilo Impacto do Canva): instâncias
-  estáticas largas (`wdth` 125) do Archivo, TTF do Google Fonts (CSS API,
-  `family=Archivo:wdth,wght@125,500;125,800`). O "400" é o **Medium** (500) e o "700" é o
-  **ExtraBold** (800): é o que mais se aproxima das capas do Gabriel (título pesado e largo, linha de
-  apoio média), comparado lado a lado com Archivo Black, Anton, Bebas Neue, Unbounded, Lexend Exa,
-  Krona One e Dela Gothic One. Licença SIL OFL 1.1 em `OFL-archivo-expanded.txt`.
+  estáticas do Archivo variável (`Archivo[wdth,wght].ttf` do google/fonts, OFL sem nome reservado),
+  feitas com o fontTools e com o espaçamento apertado por `scripts/tighten-font.py`, para chegar às
+  capas do Gabriel (título preto, largo e apertado; linha de apoio semibold larga):
+  - "700" = **Black** largo apertado: `fonttools varLib.instancer Archivo[wdth,wght].ttf wdth=116 wght=900`
+    e `python scripts/tighten-font.py <instância> archivo-expanded-700.ttf -50`;
+  - "400" = **SemiBold** largo: `wdth=125 wght=600` e `tighten-font.py … archivo-expanded-400.ttf -25`.
+  Comparado lado a lado com as capas de referência (e antes com Archivo Black, Anton, Bebas Neue,
+  Unbounded, Lexend Exa, Krona One e Dela Gothic One). Licença SIL OFL 1.1 em `OFL-archivo-expanded.txt`.

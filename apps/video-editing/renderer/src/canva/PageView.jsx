@@ -114,11 +114,17 @@ function Profile({ el, theme, brand }) {
   const avatar = Math.round(h * 0.86)
   const b = brand || { name: 'Seu nome', handle: 'seu.perfil', avatar: null, verified: true }
   if (el.variant === 'handle') {
-    // Só o @ e o selo (estilo Impacto), sem foto nem nome.
+    // Só o @ e o selo (estilo Impacto), sem foto nem nome, e um fio do fim do texto até a borda direita da caixa.
+    const color = resolveColor(el.color, theme)
     return (
-      <div className="flex h-full items-center" style={{ gap: h * 0.18, fontFamily: fontFamily(theme.body_font), fontSize: h * 0.6, fontWeight: 700, color: resolveColor(el.color, theme), lineHeight: 1 }}>
-        <span className="truncate">@{b.handle}</span>
-        {el.verified && b.verified !== false && <Verified size={h * 0.55} />}
+      <div className="flex h-full items-center" style={{ fontFamily: fontFamily(theme.body_font), fontSize: h * 0.6, fontWeight: 700, color, lineHeight: 1 }}>
+        <span className="min-w-0 shrink truncate">@{b.handle}</span>
+        {el.verified && b.verified !== false && (
+          <span className="flex shrink-0" style={{ marginLeft: h * 0.16 }}>
+            <Verified size={Math.round(h * 0.6)} />
+          </span>
+        )}
+        <span className="min-w-0 flex-1" style={{ marginLeft: h * 0.4, height: Math.max(2, Math.round(h * 0.045)), background: color }} />
       </div>
     )
   }

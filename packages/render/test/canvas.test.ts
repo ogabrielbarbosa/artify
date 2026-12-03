@@ -274,7 +274,7 @@ describe('estilo Impacto', () => {
   it('existe com nome Impacto', () => {
     expect(impacto).toMatchObject({ id: 'impacto', name: 'Impacto', ratio: '4:5' })
   })
-  it.each((['cover', 'cover_photo', 'content', 'end'] as const).flatMap((l) => (['4:5', '1:1'] as const).map((r) => [l, r] as const)))(
+  it.each((['cover', 'cover_lead', 'cover_photo', 'content', 'end'] as const).flatMap((l) => (['4:5', '1:1'] as const).map((r) => [l, r] as const)))(
     'Impacto: layout %s monta em %s',
     (layout, r) => {
       const p = buildPage(impacto, layout, r)
@@ -288,8 +288,14 @@ describe('estilo Impacto', () => {
   )
   it('Impacto cover', () => {
     const e = els('cover')
-    expect(e.find((x) => x.kind === 'profile')).toMatchObject({ variant: 'handle' })
-    expect(e.some((x) => x.kind === 'shape' && x.shape === 'line')).toBe(true)
+    // O @ desenha o próprio fio até a borda direita: a caixa vai até a borda da página, sem linha solta.
+    const h = e.find((x) => x.kind === 'profile')!
+    expect(h).toMatchObject({ variant: 'handle' })
+    expect(h.x + h.w).toBe(1080)
+    expect(e.some((x) => x.kind === 'shape' && x.shape === 'line')).toBe(false)
+    expect(role('cover', 'title')).toMatchObject({ size: 102, weight: 700 })
+    expect(role('cover', 'kicker')).toMatchObject({ color: '$text', font: '$title' })
+    expect(role('cover', 'kicker')!.size).toBeGreaterThanOrEqual(48)
     expect(role('cover', 'title')).toMatchObject({ align: 'center', uppercase: true, font: '$title' })
     expect(role('cover', 'kicker')).toMatchObject({ align: 'center' })
     expect(e.find((x) => x.kind === 'image' && x.slot === 'hero')).toMatchObject({ required: true, cutout: true })
@@ -308,8 +314,26 @@ describe('estilo Impacto', () => {
   it('Impacto content', () => {
     expect(els('content').find((x) => x.kind === 'image' && x.slot === 'hero')).toMatchObject({ required: false })
   })
-  it('Impacto end', () => {
+  it('Impacto end: kicker sem texto pronto (o assistente sempre preenche)', () => {
     expect(role('end', 'cta')).toBeDefined()
+    expect(role('end', 'kicker')).toMatchObject({ text: '' })
+  })
+  it('Impacto cover_lead: a linha de apoio em cima do título, imagem recortada obrigatória', () => {
+    const k = role('cover_lead', 'kicker')!
+    const t = role('cover_lead', 'title')!
+    expect(k.y + k.h).toBeLessThanOrEqual(t.y)
+    expect(els('cover_lead').find((x) => x.kind === 'image' && x.slot === 'hero')).toMatchObject({ required: true, cutout: true })
+  })
+  it.each(['cover', 'cover_lead'])('Impacto %s em 1:1: título, linha de apoio e imagem não se sobrepõem', (layout) => {
+    const p = buildPage(impacto, layout, '1:1')
+    const box = (r: string) => p.elements.find((x) => x.kind === 'text' && x.role === r)!
+    const t = box('title')
+    const k = box('kicker')
+    const img = p.elements.find((x) => x.kind === 'image')!
+    const [a, b] = k.y < t.y ? [k, t] : [t, k]
+    expect(a.y + a.h).toBeLessThanOrEqual(b.y)
+    expect(img.y).toBeGreaterThanOrEqual(Math.max(t.y + t.h, k.y + k.h) - 1)
+    expect(img.y + img.h).toBeLessThanOrEqual(1080)
   })
   it('cover ↔ cover_photo leva a foto e o pedido entre elemento e fundo; o fundo não recorta', () => {
     const st = { get: (id: string) => SYSTEM_STYLES.find((s) => s.id === id) }
@@ -319,7 +343,7 @@ describe('estilo Impacto', () => {
     const P = '11111111-1111-4111-8111-111111111111'
     const a = applyOps(doc, [{ op: 'el.set', page: pg.id, id: heroId, patch: { photo_id: P, pending: 'r1', brief: 'o Coringa' } }], st, 'instagram').doc
     const b = applyOps(a, [{ op: 'page.set', id: pg.id, layout: 'cover_photo' }], st, 'instagram').doc
-    expect(b.pages[0]!.background).toMatchObject({ slot: 'hero', photo_id: P, pending: 'r1', dim: 45 })
+    expect(b.pages[0]!.background).toMatchObject({ slot: 'hero', photo_id: P, pending: 'r1', dim: 35 })
     expect(b.pages[0]!.elements.some((e) => e.kind === 'image')).toBe(false)
     const c = applyOps(b, [{ op: 'page.set', id: pg.id, layout: 'cover' }], st, 'instagram').doc
     const back = c.pages[0]!.elements.find((e): e is ImageEl => e.kind === 'image' && e.slot === 'hero')!

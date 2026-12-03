@@ -286,7 +286,9 @@ export function adaptToRatio(page: CanvasPage, from: Ratio, to: Ratio): CanvasPa
     if (e.y <= 0 && e.y + e.h >= H) return { ...e, y: 0, h: H2 } // ocupa a altura toda
     let h = e.h
     let next = { ...e }
-    if (h > H2 * 0.9) {
+    // Página mais baixa: imagem e texto que encolhe (`shrink`) encolhem junto, para os vizinhos não se sobreporem.
+    if (f < 1 && h <= H2 * 0.9 && (e.kind === 'image' || (e.kind === 'text' && e.fit === 'shrink'))) h = Math.round(h * f)
+    else if (h > H2 * 0.9) {
       h = Math.round(h * f)
       if (next.kind === 'text') next = { ...next, size: Math.max(8, Math.round(next.size * Math.min(1, f) * 100) / 100) }
     }
