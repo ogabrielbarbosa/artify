@@ -149,7 +149,8 @@ const impacto: CanvasStyle = {
       impactKicker(),
     ),
     cover_photo: {
-      background: { ...bg, slot: 'hero', dim: 45 },
+      // Fundo escuro (`$text`): sem foto, o texto branco não some no branco.
+      background: { ...bg, color: '$text', slot: 'hero', dim: 45 },
       elements: [...topBar('#FFFFFF'), impactTitle({ color: '#FFFFFF' }), impactKicker({ color: '#FFFFFF' })],
     },
     content: page(

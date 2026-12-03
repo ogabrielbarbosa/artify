@@ -34,7 +34,8 @@ export function planCutouts(doc, photos) {
 /**
  * O que impede exportar agora, na ordem da página. `failed`: Map `${elementId}:${photoId}` → motivo do
  * recorte que não deu (`no_subject`, `unsupported_os`, `failed`). Tipos:
- * - `image_missing`: imagem obrigatória vazia (recusa);
+ * - `image_missing`: imagem obrigatória vazia, ou fundo que é espaço (`background.slot`) sem foto (recusa;
+ *   no fundo, `elementId` é nulo). É a mesma regra do aviso do servidor;
  * - `photo_unknown`: imagem com "Tirar o fundo" cuja foto a lista ainda não tem (não dá para saber se já
  *   é recorte: espera a lista);
  * - `cutout_pending`: recorte ainda por fazer (espera a fila);
@@ -42,13 +43,14 @@ export function planCutouts(doc, photos) {
  *   tentar de novo ou desligar a chave).
  * `no_subject` (nada para recortar) e `unsupported_os` (macOS abaixo de 14) não bloqueiam: a imagem sai
  * com a foto original e o editor mostra o aviso no elemento.
- * @returns {{ kind: 'image_missing'|'photo_unknown'|'cutout_pending'|'cutout_failed', pageIndex: number, elementId: string }[]}
+ * @returns {{ kind: 'image_missing'|'photo_unknown'|'cutout_pending'|'cutout_failed', pageIndex: number, elementId: string|null }[]}
  */
 export function exportBlockers(doc, photos, failed = new Map()) {
   if (!doc) return []
   const byId = new Map((photos || []).map((p) => [p.id, p]))
   const out = []
   doc.pages.forEach((page, pageIndex) => {
+    if (page.background.slot && !page.background.photo_id) out.push({ kind: 'image_missing', pageIndex, elementId: null })
     for (const el of page.elements) {
       if (el.kind !== 'image') continue
       const at = { pageIndex, elementId: el.id }

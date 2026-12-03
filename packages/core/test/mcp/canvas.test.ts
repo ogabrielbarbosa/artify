@@ -119,9 +119,18 @@ describe('tools do Canva', () => {
     const impacto = styles.find((s) => s.id === 'impacto')!
     const slotsOf = (n: string) => impacto.layouts.find((l) => l.name === n)!.slots
     expect(slotsOf('cover')).toEqual([{ slot: 'hero', required: true, cutout: true, target: 'element' }])
-    expect(slotsOf('cover_photo')).toEqual([{ slot: 'hero', required: false, cutout: false, target: 'background' }])
+    expect(slotsOf('cover_photo')).toEqual([{ slot: 'hero', required: true, cutout: false, target: 'background' }])
     expect(slotsOf('content')).toEqual([{ slot: 'hero', required: false, cutout: false, target: 'element' }])
     expect(slotsOf('end')).toEqual([])
+  })
+
+  it('aviso de espaço de imagem obrigatório vazio no resumo', async () => {
+    const u = await user()
+    const id = await card(u)
+    const c = await call('create_canvas', { card_id: id, style: 'impacto', pages: [{ layout: 'cover', texts: { title: 'Oi' } }] }, u)
+    expect(c.isError).toBeFalsy()
+    const kit = await call('get_canvas_kit', { card_id: id }, u)
+    expect(kit.content[0].text).toMatch(/espaço de imagem obrigatório vazio na página 1/)
   })
 
   describe('set_canvas_image', () => {

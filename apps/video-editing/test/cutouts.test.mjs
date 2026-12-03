@@ -76,3 +76,8 @@ test('exportBlockers: no_subject e unsupported_os não bloqueiam (sai a foto ori
   const failed = new Map([['e1:a', 'no_subject'], ['e2:b', 'unsupported_os']])
   assert.deepEqual(exportBlockers(d, [photo('a'), photo('b')], failed), [])
 })
+
+test('exportBlockers: fundo que é espaço e está vazio bloqueia (image_missing, elementId nulo)', () => {
+  const d = doc(page('p1', [], { slot: 'hero' }), page('p2', [], { slot: 'hero', photo_id: 'a' }), page('p3', [], {}))
+  assert.deepEqual(exportBlockers(d, [photo('a')]), [{ kind: 'image_missing', pageIndex: 0, elementId: null }])
+})

@@ -310,7 +310,8 @@ function slotsOf(layout: { background: { slot: string | null }; elements: { kind
   for (const e of layout.elements as ImageEl[]) {
     if (e.kind === 'image' && e.slot) out.push({ slot: e.slot, required: e.required, cutout: e.cutout, target: 'element' })
   }
-  if (layout.background.slot) out.push({ slot: layout.background.slot, required: false, cutout: false, target: 'background' })
+  // Fundo que é espaço é sempre obrigatório: sem foto, a página exporta só a cor (os avisos dão `image_missing`).
+  if (layout.background.slot) out.push({ slot: layout.background.slot, required: true, cutout: false, target: 'background' })
   return out
 }
 
