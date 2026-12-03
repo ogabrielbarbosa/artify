@@ -342,7 +342,7 @@ function rebuild(page: CanvasPage, style: CanvasStyle, layout: string, ratio: Ra
   for (const e of page.elements) if (e.kind === 'image' && e.slot && !old.has(e.slot)) old.set(e.slot, e)
   const elements = next.elements.map((e) => {
     const o = e.kind === 'image' && e.slot ? old.get(e.slot) : undefined
-    return o && e.kind === 'image' ? { ...e, photo_id: o.photo_id, cutout: o.cutout, brief: o.brief } : e
+    return o && e.kind === 'image' ? { ...e, photo_id: o.photo_id, cutout: o.cutout, brief: o.brief, pending: o.pending } : e
   })
   const keepBg = !!next.background.slot && next.background.slot === page.background.slot
   const bgPhoto = page.background.photo_id ?? next.background.photo_id
@@ -518,7 +518,30 @@ export function applyOps(doc: CanvasDoc, ops: CanvasOp[], styles: StyleLookup, p
 // --- hash e medida ---
 
 /** O que define as imagens: tudo menos `rev`, legenda e CTA da legenda. */
-export const canvasHash = (doc: CanvasDoc): string => fnv64(canonical({ ...doc, rev: 0, caption: null, cta: null }))
+export const canvasHash = (doc: CanvasDoc): string => fnv64(canonical({ ...hashable(doc), rev: 0, caption: null, cta: null }))
+
+/**
+ * O doc como era antes dos espaços de imagem: sem `pending` (transitório) e sem os campos novos
+ * quando valem o padrão, para que o hash de um doc antigo não mude.
+ */
+function hashable(doc: CanvasDoc): Record<string, unknown> {
+  const drop = (o: Record<string, unknown>, defaults: Record<string, unknown>) => {
+    const out = { ...o }
+    delete out.pending
+    for (const [k, d] of Object.entries(defaults)) if (out[k] === d) delete out[k]
+    return out
+  }
+  return {
+    ...doc,
+    pages: doc.pages.map((p) => ({
+      ...p,
+      background: drop(p.background, { slot: null }),
+      elements: p.elements.map((e) =>
+        e.kind === 'image' ? drop(e, { cutout: false, brief: null, slot: null, required: false }) : e.kind === 'profile' ? drop(e, { variant: 'full' }) : e,
+      ),
+    })),
+  }
+}
 
 const GLYPH = 0.55 // largura média de um caractere, em fração do tamanho da letra
 const plain = (t: string) => t.replaceAll('**', '')

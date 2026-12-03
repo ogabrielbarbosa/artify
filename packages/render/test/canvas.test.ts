@@ -227,4 +227,40 @@ describe('espaços de imagem', () => {
     expect(findSlot(pg, 'nada')).toBeNull()
     expect(findSlot({ ...pg, background: { ...pg.background, slot: 'fundo' } }, 'fundo')).toEqual({ target: 'background' })
   })
+
+  it('canvasHash de doc antigo é o mesmo de antes (literal do commit 4e47646)', () => {
+    const old = {
+      v: 1, rev: 3, ratio: '4:5', style: 'twitter',
+      theme: { background: '#FFFFFF', text: '#111111', muted: '#5B5B5B', accent: '#1D9BF0', title_font: 'inter', body_font: 'inter' },
+      pages: [{ id: 'p_aaaaaaaa', layout: 'cover', background: { color: '$background', photo_id: null, dim: 0 }, elements: [
+        { id: 'e_aaaaaaaa', kind: 'image', x: 0, y: 0, w: 100, h: 100, rotate: 0, opacity: 1, photo_id: null, fit: 'cover', radius: 0 },
+        { id: 'e_bbbbbbbb', kind: 'profile', x: 0, y: 0, w: 100, h: 100, rotate: 0, opacity: 1, color: '$text', muted: '$muted', verified: true },
+      ] }],
+      caption: null, cta: null,
+    }
+    expect(canvasHash(parseCanvas(old))).toBe('de112afca60b421e')
+  })
+  it('pending não muda o hash, cutout muda', () => {
+    const { doc, styles: st } = withImg()
+    const pg = doc.pages[0]!
+    const id = pg.elements[0]!.id
+    const h0 = canvasHash(doc)
+    const pend = applyOps(doc, [{ op: 'el.set', page: pg.id, id, patch: { pending: 'r1' } }, { op: 'page.set', id: pg.id, background: { pending: 'r2' } }], st, 'instagram').doc
+    expect(canvasHash(pend)).toBe(h0)
+    const cut = applyOps(doc, [{ op: 'el.set', page: pg.id, id, patch: { cutout: true } }], st, 'instagram').doc
+    expect(canvasHash(cut)).not.toBe(h0)
+  })
+  it('rebuild leva pending da imagem e do fundo pelo slot', () => {
+    const { doc, styles: st } = withImg()
+    const pg = doc.pages[0]!
+    const a = applyOps(doc, [{ op: 'el.set', page: pg.id, id: pg.elements[0]!.id, patch: { pending: 'r1' } }], st, 'instagram').doc
+    const b = applyOps(a, [{ op: 'page.set', id: pg.id, layout: 'l2' }], st, 'instagram').doc
+    expect(imgOf(b.pages[0]!, 'hero')!.pending).toBe('r1')
+    const c = applyOps(doc, [{ op: 'page.set', id: pg.id, layout: 'bgslot' }], st, 'instagram').doc
+    const d = applyOps(c, [{ op: 'page.set', id: pg.id, background: { photo_id: P, pending: 'r3' } }], st, 'instagram').doc
+    const e = applyOps(d, [{ op: 'style.apply', style: 'twitter' }], st, 'instagram').doc // refaz a página no mesmo layout
+    expect(e.pages[0]!.background).toMatchObject({ photo_id: P, pending: 'r3', slot: 'fundo' })
+    const f = applyOps(d, [{ op: 'page.set', id: pg.id, layout: 'l3' }], st, 'instagram').doc
+    expect(f.pages[0]!.background.pending).toBeNull()
+  })
 })
