@@ -123,6 +123,7 @@ export function fakeAI(
     structured?: AI['structured']
     embed?: AI['embed']
     searchWeb?: AI['searchWeb']
+    generateImage?: AI['generateImage']
     analysisModel?: string
   } = {},
 ): AI {
@@ -138,6 +139,11 @@ export function fakeAI(
       opts.searchWeb ??
       (async () => {
         throw new Error('fakeAI.searchWeb não configurado')
+      }),
+    generateImage:
+      opts.generateImage ??
+      (async () => {
+        throw new Error('fakeAI.generateImage não configurado')
       }),
   }
 }

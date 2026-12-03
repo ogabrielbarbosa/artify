@@ -24,16 +24,22 @@ describe('generateImage', () => {
     const events: UsageEvent[] = []
     setUsageListener((e) => events.push(e))
     m.generateContent.mockResolvedValue({
-      candidates: [{ content: { parts: [{ text: 'ok' }, { inlineData: { data: Buffer.from([1, 2, 3]).toString('base64'), mimeType: 'image/png' } }] } }],
+      candidates: [{ content: { parts: [{ text: 'ok' }, { inlineData: { data: Buffer.from([0xff, 0xd8, 0xff]).toString('base64'), mimeType: 'image/png' } }] } }],
       usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 1290 },
     })
     const r = await gen().generateImage({ prompt: 'um gato', aspect: '4:3' })
-    expect([...r.bytes]).toEqual([1, 2, 3])
-    expect(r.mime).toBe('image/png')
+    expect([...r.bytes]).toEqual([0xff, 0xd8, 0xff])
+    expect(r.mime).toBe('image/jpeg')
     const req = m.generateContent.mock.calls[0]![0]
     expect(req.model).toBe('img-model')
     expect(req.config).toEqual({ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3' } })
     expect(events[0]).toMatchObject({ provider: 'gemini', operation: 'image', sku: 'img-model', images: 1, inputTokens: 10, outputTokens: 1290 })
+  })
+  it('bytes que não são imagem (mime declarado engana) → ImageGenerationRefused', async () => {
+    m.generateContent.mockResolvedValue({
+      candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('<html>').toString('base64'), mimeType: 'image/png' } }] } }],
+    })
+    await expect(gen().generateImage({ prompt: 'x', aspect: '1:1' })).rejects.toBeInstanceOf(ImageGenerationRefused)
   })
   it('só texto → ImageGenerationRefused', async () => {
     m.generateContent.mockResolvedValue({ candidates: [{ content: { parts: [{ text: 'não posso' }] } }] })

@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createPartFromUri, FileState, GoogleGenAI, type Part } from '@google/genai'
 import { z } from 'zod'
+import { sniffImage } from '../images/download-image.js'
 import { emitUsage } from '../usage.js'
 
 /**
@@ -250,11 +251,14 @@ export function createGemini(opts: GeminiOptions): AI {
         emitTokens('image', model, res.usageMetadata)
         throw new ImageGenerationRefused(String(cand?.finishReason ?? res.promptFeedback?.blockReason ?? 'no_image'))
       }
-      emitTokens('image', model, res.usageMetadata, 0, 1)
-      return {
-        bytes: new Uint8Array(Buffer.from(part.inlineData.data, 'base64')),
-        mime: part.inlineData.mimeType ?? 'image/png',
+      const bytes = new Uint8Array(Buffer.from(part.inlineData.data, 'base64'))
+      const mime = sniffImage(bytes)
+      if (!mime || mime === 'image/gif') {
+        emitTokens('image', model, res.usageMetadata)
+        throw new ImageGenerationRefused('no_image')
       }
+      emitTokens('image', model, res.usageMetadata, 0, 1)
+      return { bytes, mime }
     },
 
     async embed(text) {
