@@ -144,6 +144,15 @@ describe('prompts do MCP', () => {
     }
   })
 
+  it('Impacto no playbook: título curto com destaque, kicker de apoio (sempre no end), quota_exceeded do próprio set_canvas_image', () => {
+    const car = getPrompt('escrever_carrossel')!.render({ card_id: 'c-1' })
+    expect(car).toMatch(/`texts\.kicker`/)
+    expect(car).toMatch(/`end`[^.]*sempre[^.]*`texts\.kicker`/)
+    expect(car).toMatch(/`cover_lead`/)
+    expect(car).toMatch(/`quota_exceeded`[^.]*resposta do próprio `set_canvas_image`/)
+    expect(car).not.toMatch(/`generation_refused` ou `quota_exceeded`/)
+  })
+
   it('nenhum prompt repete um título de seção', () => {
     for (const p of PROMPTS) {
       const headings = p.render({}).split('\n').filter((l) => /^#{1,6} /.test(l))
