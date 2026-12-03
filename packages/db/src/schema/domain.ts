@@ -57,6 +57,7 @@ export const jobKinds = [
   'collect_comments',
   'render_carousel',
   'collect_knowledge',
+  'canvas_image',
 ] as const
 
 const tz = { withTimezone: true } as const
@@ -201,7 +202,7 @@ export const job = pgTable(
     unique().on(t.companyId, t.id),
     check(
       'job_kind_check',
-      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day', 'voice_guide', 'publish_card', 'collect_comments', 'render_carousel')`,
+      sql`kind in ('ingest_account', 'sync_account', 'analyze_url', 'sync_reddit', 'reanalyze_post', 'sync_profile', 'research_day', 'voice_guide', 'publish_card', 'collect_comments', 'render_carousel', 'collect_knowledge', 'canvas_image')`,
     ),
     foreignKey({ columns: [t.companyId, t.accountId], foreignColumns: [account.companyId, account.id] }).onDelete(
       'set null',
@@ -950,6 +951,11 @@ export const carouselPhoto = pgTable(
     height: integer('height').notNull(),
     bytes: integer('bytes').notNull(),
     ready: boolean('ready').notNull().default(false),
+    mime: text('mime', { enum: ['image/jpeg', 'image/png'] }).notNull().default('image/jpeg'),
+    cutoutOf: uuid('cutout_of').references((): AnyPgColumn => carouselPhoto.id, { onDelete: 'cascade' }),
+    source: text('source', { enum: ['upload', 'url', 'generated', 'cutout'] }).notNull().default('upload'),
+    sourceUrl: text('source_url'),
+    prompt: text('prompt'),
     ...originColumns(),
     createdAt: timestamp('created_at', tz).notNull().defaultNow(),
   },
@@ -957,6 +963,7 @@ export const carouselPhoto = pgTable(
     unique('carousel_photo_company_id_id_key').on(t.companyId, t.id),
     unique('carousel_photo_path_key').on(t.path),
     index('carousel_photo_company_idx').on(t.companyId, t.createdAt),
+    index('carousel_photo_source_idx').on(t.companyId, t.source, t.createdAt),
   ],
 )
 
@@ -1015,12 +1022,13 @@ export const usageEvent = pgTable(
     createdAt: timestamp('created_at', tz).notNull().defaultNow(),
     companyId: uuid('company_id').references(() => company.id, { onDelete: 'set null' }),
     provider: text('provider', { enum: ['gemini', 'apify'] }).notNull(),
-    operation: text('operation', { enum: ['structured', 'search', 'embed', 'actor'] }).notNull(),
+    operation: text('operation', { enum: ['structured', 'search', 'embed', 'actor', 'image'] }).notNull(),
     sku: text('sku').notNull(),
     inputTokens: integer('input_tokens').notNull().default(0),
     outputTokens: integer('output_tokens').notNull().default(0),
     cachedTokens: integer('cached_tokens').notNull().default(0),
     searchQueries: integer('search_queries').notNull().default(0),
+    images: integer('images').notNull().default(0),
     costUsd: numeric('cost_usd', { precision: 12, scale: 6 }),
     externalId: text('external_id'),
     queue: text('queue'),
@@ -1041,7 +1049,7 @@ export const usagePrice = pgTable(
   {
     provider: text('provider', { enum: ['gemini', 'apify'] }).notNull(),
     sku: text('sku').notNull(),
-    kind: text('kind', { enum: ['input', 'output', 'cached', 'search'] }).notNull(),
+    kind: text('kind', { enum: ['input', 'output', 'cached', 'search', 'image'] }).notNull(),
     usdPerUnit: numeric('usd_per_unit', { precision: 18, scale: 12 }).notNull(),
     validFrom: timestamp('valid_from', tz).notNull(),
   },

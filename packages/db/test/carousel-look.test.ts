@@ -117,11 +117,11 @@ describe('carousel_photo', () => {
     expect(await adminSql`select 1 from carousel_photo where id = ${id}`).toHaveLength(0)
   })
 
-  it('bucket privado de 5 MB só JPEG e policy por pasta da company', async () => {
+  it('bucket privado de 10 MB só JPEG e PNG e policy por pasta da company', async () => {
     const [bk] = await adminSql`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'carousel-photos'`
     expect(bk).toMatchObject({ public: false })
-    expect(Number(bk!.file_size_limit)).toBe(5242880)
-    expect([...bk!.allowed_mime_types]).toEqual(['image/jpeg'])
+    expect(Number(bk!.file_size_limit)).toBe(10485760)
+    expect([...bk!.allowed_mime_types].sort()).toEqual(['image/jpeg', 'image/png'])
     const mine = `${a.companyId}/${randomUUID()}.jpg`
     const other = `${b.companyId}/${randomUUID()}.jpg`
     objects.push(mine, other)
