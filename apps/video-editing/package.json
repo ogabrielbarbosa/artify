@@ -7,6 +7,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "npm run ui && electron .",
+    "dev": "node scripts/dev.mjs",
     "icon": "electron scripts/make-icon.cjs",
     "build": "npm run ui && electron-builder --mac --dir",
     "install-app": "node scripts/install-app.mjs",

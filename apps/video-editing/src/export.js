@@ -34,7 +34,8 @@ async function renderPages(data) {
   const id = win.webContents.id
   jobs.set(id, { data, waiting: null })
   try {
-    await win.loadFile(path.join(__dirname, 'ui', 'index.html'), { hash: 'render' })
+    if (process.env.ARTIFY_DEV_URL) await win.loadURL(process.env.ARTIFY_DEV_URL.replace(/#.*$/, '') + '#render')
+    else await win.loadFile(path.join(__dirname, 'ui', 'index.html'), { hash: 'render' })
     const out = []
     for (let i = 0; i < data.doc.pages.length; i++) {
       const ready = new Promise((resolve, reject) => {

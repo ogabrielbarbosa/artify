@@ -18,6 +18,8 @@ app.setName('artify')
 app.setPath('userData', path.join(app.getPath('appData'), 'artify-desktop'))
 
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):\d+(\/|$)/
+// Dev (npm run dev): a interface vem do servidor do Vite, com recarga na hora, em vez de src/ui.
+const DEV_URL = process.env.ARTIFY_DEV_URL || ''
 const RECENTS_MAX = 12
 let win = null
 
@@ -107,9 +109,11 @@ function createWindow() {
     prefs.sandbox = true
     if (!LOCAL.test(params.src || '')) e.preventDefault()
   })
-  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  // Em dev, deixa o Vite recarregar a página (location.reload também passa por aqui).
+  win.webContents.on('will-navigate', (e, url) => { if (!(DEV_URL && url.startsWith(DEV_URL))) e.preventDefault() })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.loadFile(path.join(__dirname, 'ui', 'index.html'))
+  if (DEV_URL) win.loadURL(DEV_URL)
+  else win.loadFile(path.join(__dirname, 'ui', 'index.html'))
   win.on('closed', () => { win = null })
 }
 
@@ -445,7 +449,7 @@ function buildMenu() {
 app.whenReady().then(() => {
   // Microfone só para a tela do próprio app (gravar a voz para clonar); o estúdio não pede nada.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-    cb(permission === 'media' && wc === (win && win.webContents) && String(details.requestingUrl || '').startsWith('file://'))
+    cb(permission === 'media' && wc === (win && win.webContents) && (String(details.requestingUrl || '').startsWith('file://') || (DEV_URL && String(details.requestingUrl || '').startsWith(DEV_URL))))
   })
   studios.resolveShellPath()
   buildMenu()

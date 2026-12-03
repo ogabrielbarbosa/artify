@@ -58,6 +58,7 @@ próprios: o Electron não entra no build da Vercel nem nos Dockerfiles da VPS.
 cd apps/video-editing
 npm install
 npm start                 # roda sem empacotar
+npm run dev               # dev: interface pelo Vite (porta 5199) com recarga na hora; mudou src/*.js → o app reinicia
 npm run icon              # refaz build/icon.icns a partir do glifo do logo
 npm run build             # dist/mac-arm64/artify.app (sem assinatura da Apple)
 codesign --force --deep -s - "dist/mac-arm64/artify.app"   # assinatura local (ad-hoc)
