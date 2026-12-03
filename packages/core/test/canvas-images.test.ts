@@ -119,6 +119,11 @@ describe('requestCanvasImage', () => {
     expect(bg).toMatchObject({ target: 'background', elementId: null })
     const after2 = (await getCanvas(deps(), ctxOf(u), c)).doc!
     expect(after2.pages[1]!.background.pending).toBeTruthy()
+    expect(
+      await codeOf(requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId: doc.pages[1]!.id, source: { url: 'http://example.com/f.jpg' }, cutout: true })),
+    ).toBe('invalid_args')
+    const briefed = await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId: doc.pages[1]!.id, source: { url: 'http://example.com/f.jpg' }, brief: 'ignorado' })
+    expect(briefed.target).toBe('background')
     expect(calls[1]).toMatchObject({ target: 'background', elementId: null, aspect: '3:4', pending: after2.pages[1]!.background.pending })
   })
 

@@ -161,6 +161,8 @@ export async function requestCanvasImage(
       const found = findSlot(page, slot)
       if (found?.target === 'element') onElement(found.el)
       else if (found?.target === 'background') {
+        // O fundo não tem `cutout` nem `brief`: recortar não faz sentido nele (recusa); o `brief` é ignorado.
+        if (a.cutout === true) throw new ActionError('invalid_args', 'o fundo da página não aceita cutout: use um espaço de imagem')
         op = { op: 'page.set', id: page.id, background: { pending } }
         target = 'background'
         elementId = null

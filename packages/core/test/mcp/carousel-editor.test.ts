@@ -80,7 +80,8 @@ describe('get_carousel_kit', () => {
     expect(res.isError).toBeFalsy()
     const s = res.structuredContent as any
     expect(s.card).toBeUndefined()
-    expect(s.fonts.length).toBe(10)
+    expect(s.fonts.length).toBe(11)
+    expect(s.fonts.map((f: { key: string }) => f.key)).toContain('archivo-expanded')
     expect(s.rules.length).toBeGreaterThan(50)
   })
 })
