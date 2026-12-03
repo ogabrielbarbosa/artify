@@ -98,17 +98,17 @@ export const envSchema = z
 export type Env = z.infer<typeof envSchema>
 
 /**
- * Opções do Gemini quando há chave e modelo de embedding ou de imagem (vazio conta como
+ * Opções do Gemini quando há chave e modelo de embedding (vazio conta como
  * ausente), com ou sem workers: a busca semântica da api só precisa do
  * embedding. Sem eles, `undefined` (a busca responde `not_configured`).
  */
 export function geminiOptions(env: Env): GeminiOptions | undefined {
-  if (!env.GEMINI_API_KEY || !(env.GEMINI_MODEL_EMBEDDING || env.GEMINI_MODEL_IMAGE)) return undefined
+  if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL_EMBEDDING) return undefined
   return {
     apiKey: env.GEMINI_API_KEY,
     models: {
       analysis: env.GEMINI_MODEL_ANALYSIS ?? '',
-      embedding: env.GEMINI_MODEL_EMBEDDING ?? '',
+      embedding: env.GEMINI_MODEL_EMBEDDING,
       ...(env.GEMINI_MODEL_IMAGE ? { image: env.GEMINI_MODEL_IMAGE } : {}),
     },
   }

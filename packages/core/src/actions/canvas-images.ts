@@ -267,6 +267,7 @@ export async function attachCanvasImage(
       card = await lockCanvasCard(tx, ctx, a.cardId)
     } catch (err) {
       if (err instanceof ActionError && err.code === 'conflict') return 'card_locked' as const
+      // Card apagado ou que não é do Canva entra em `element_gone` de propósito: o conjunto de resultados é fechado e nada mais a fazer.
       if (err instanceof ActionError && (err.code === 'not_found' || err.code === 'not_canvas')) return 'element_gone' as const
       throw err
     }

@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
-import { attachCanvasImage, attachLinkedInProfile, resolveRequestContext } from '@repo/core'
+import { attachCanvasImage, attachLinkedInProfile, ContextError, resolveRequestContext } from '@repo/core'
 import { createSql } from '@repo/db'
 import {
   createGemini,
@@ -139,13 +139,18 @@ if (env.ENABLE_WORKERS) {
     },
     // Canva com imagens: o worker liga a foto pronta ao espaço do doc, como quem pediu.
     applyCanvasImage: async ({ companyId, userId, ...rest }) => {
+      // Quem pediu perdeu o acesso à company: condição permanente, não vale retry; cai no conjunto fechado de resultados.
       const ctx = await resolveRequestContext(sql, {
         userId,
         requestedCompanyId: companyId,
         action: 'canvas_image',
         origin: 'automation',
         originDetail: 'canvas_image',
+      }).catch((err) => {
+        if (err instanceof ContextError) return null
+        throw err
       })
+      if (!ctx) return 'element_gone' as const
       return attachCanvasImage({ sql, jobs: jobsPort, webUrl: env.WEB_PUBLIC_URL }, ctx, rest)
     },
   }

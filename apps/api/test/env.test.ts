@@ -66,10 +66,11 @@ describe('env', () => {
       models: { analysis: 'a', embedding: 'e' },
     })
     expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k' }))).toBeUndefined()
-    // Só o modelo de imagem também cria o client (Canva); o embedding fica vazio.
-    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: 'i' }))).toEqual({
+    // Só o modelo de imagem não cria o client (a busca semântica dependeria do embedding); com os dois, `image` entra.
+    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: 'i' }))).toBeUndefined()
+    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_EMBEDDING: 'e', GEMINI_MODEL_IMAGE: 'i' }))).toEqual({
       apiKey: 'k',
-      models: { analysis: '', embedding: '', image: 'i' },
+      models: { analysis: '', embedding: 'e', image: 'i' },
     })
     expect(imageGenerationEnabled(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: 'i' }))).toBe(true)
     expect(imageGenerationEnabled(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: '' }))).toBe(false)
