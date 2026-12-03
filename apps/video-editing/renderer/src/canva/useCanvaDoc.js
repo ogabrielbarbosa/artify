@@ -6,7 +6,7 @@ import { applyOps, canvasHash, SYSTEM_STYLES } from '@canvas'
 import { createSync } from './sync.mjs'
 import { createHistory } from './history.mjs'
 import { unwrap } from '../lib/util'
-import { exportBlockers, planCutouts } from './cutouts.mjs'
+import { autoExportDelay, cutoutsFrozen, exportBlockers, planCutouts } from './cutouts.mjs'
 
 const AUTO_EXPORT_MS = 3000
 const CLAUDE_GLOW_MS = 3500
@@ -189,7 +189,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
     const q = cutQueue.current
     if (q.running) return
     // publicação agendada ou feita: o carrossel fica só para leitura
-    if (['scheduled', 'publishing', 'published'].includes(cardRef.current?.publish_status)) return
+    if (cutoutsFrozen(cardRef.current?.publish_status)) return
     q.running = true
     try {
       for (;;) {
@@ -292,14 +292,19 @@ export function useCanvaDoc(cardId, { toast, active }) {
       const s = sync.current
       if (!s || !card) return
       const blockers = () => exportBlockers(sync.current?.doc, photosRef.current, cutQueue.current.failed)
-      const say = (b) => !quiet && toast(blockerText(b), 'error')
+      // Bloqueio conta como falha para a exportação automática esperar cada vez mais (não tenta de novo a cada 3 s).
+      const blocked = (b) => {
+        failures.current += 1
+        if (!quiet) toast(blockerText(b), 'error')
+      }
       const empty = blockers().find((b) => b.kind === 'image_missing')
-      if (empty) return say(empty)
+      if (empty) return blocked(empty)
       // URLs assinadas vencem em 1 h e o assistente pode ter usado fotos novas: a lista atual primeiro.
       await loadPhotos()
       // Espera os recortes (e as fotos que a lista ainda não tem): a imagem tem de sair já sem fundo.
       const waiting = () => cutQueue.current.running || blockers().some((b) => b.kind === 'cutout_pending' || b.kind === 'photo_unknown')
-      if (waiting()) {
+      // Com a publicação agendada a fila de recorte não roda: esperar não adianta (cai no bloqueio abaixo).
+      if (waiting() && !cutoutsFrozen(cardRef.current?.publish_status)) {
         setWaitingCutouts(true)
         try {
           pump()
@@ -322,7 +327,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
       const d = s.doc
       // confere de novo no doc que vai sair: nada de imagem com fundo, foto desconhecida ou espaço obrigatório vazio
       const left = exportBlockers(d, photosRef.current, cutQueue.current.failed)
-      if (left.length) return say(left[0])
+      if (left.length) return blocked(left[0])
       const h = canvasHash(d)
       setExporting(true)
       try {
@@ -355,7 +360,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
   useEffect(() => {
     if (!active || !doc || exportState === 'fresh' || exporting || cutting || status !== 'saved' || !card || !brand) return
     if (card.publish_status === 'publishing' || card.publish_status === 'published') return
-    const wait = failures.current ? Math.min(300_000, AUTO_EXPORT_MS * 2 ** failures.current) : AUTO_EXPORT_MS
+    const wait = autoExportDelay(failures.current, AUTO_EXPORT_MS)
     const t = setTimeout(() => exportNow({ quiet: true }), wait)
     return () => clearTimeout(t)
   }, [active, doc, exportState, exporting, cutting, status, card, brand, exportNow])

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { exportBlockers, planCutouts } from '../renderer/src/canva/cutouts.mjs'
+import { autoExportDelay, cutoutsFrozen, exportBlockers, planCutouts } from '../renderer/src/canva/cutouts.mjs'
 
 const img = (id, o = {}) => ({ id, kind: 'image', photo_id: null, cutout: false, brief: null, slot: null, required: false, pending: null, ...o })
 const page = (id, elements, background = {}) => ({ id, layout: 'cover', background: { color: '$background', photo_id: null, dim: 0, slot: null, pending: null, ...background }, elements })
@@ -80,4 +80,16 @@ test('exportBlockers: no_subject e unsupported_os não bloqueiam (sai a foto ori
 test('exportBlockers: fundo que é espaço e está vazio bloqueia (image_missing, elementId nulo)', () => {
   const d = doc(page('p1', [], { slot: 'hero' }), page('p2', [], { slot: 'hero', photo_id: 'a' }), page('p3', [], {}))
   assert.deepEqual(exportBlockers(d, [photo('a')]), [{ kind: 'image_missing', pageIndex: 0, elementId: null }])
+})
+
+test('cutoutsFrozen: agendado, publicando ou publicado não recorta (nem espera recorte)', () => {
+  for (const s of ['scheduled', 'publishing', 'published']) assert.equal(cutoutsFrozen(s), true)
+  for (const s of ['none', 'failed', undefined]) assert.equal(cutoutsFrozen(s), false)
+})
+
+test('autoExportDelay: 3 s e o dobro a cada falha ou bloqueio, até 5 min', () => {
+  assert.equal(autoExportDelay(0), 3000)
+  assert.equal(autoExportDelay(1), 6000)
+  assert.equal(autoExportDelay(3), 24000)
+  assert.equal(autoExportDelay(20), 300000)
 })

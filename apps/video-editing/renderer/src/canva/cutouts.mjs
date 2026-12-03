@@ -70,3 +70,9 @@ export function exportBlockers(doc, photos, failed = new Map()) {
   })
   return out
 }
+
+/** Publicação agendada ou feita: o carrossel fica só para leitura, então nada é recortado (nem esperado). */
+export const cutoutsFrozen = (publishStatus) => ['scheduled', 'publishing', 'published'].includes(publishStatus)
+
+/** Espera da exportação automática: `base` e, depois de cada falha ou bloqueio, o dobro (até 5 min). */
+export const autoExportDelay = (failures, base = 3000) => (failures ? Math.min(300_000, base * 2 ** failures) : base)
