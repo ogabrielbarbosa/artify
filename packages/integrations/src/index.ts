@@ -15,8 +15,8 @@ export { createPlatforms } from './platforms.js'
 export type { Platform, PlatformSource, Platforms, Post, PostFormat, Profile } from './platform.js'
 export { createRedditSource, normalizeRedditPost } from './reddit/apify.js'
 export type { RedditPost, RedditSource } from './reddit/apify.js'
-export { createGemini, EMBEDDING_DIMENSIONS, GEMINI_INLINE_MAX_REQUEST_BYTES } from './gemini/client.js'
-export type { AI, GeminiOptions, MediaInput } from './gemini/client.js'
+export { createGemini, EMBEDDING_DIMENSIONS, GEMINI_INLINE_MAX_REQUEST_BYTES, ImageGenerationRefused } from './gemini/client.js'
+export type { AI, GeminiOptions, ImageAspect, MediaInput } from './gemini/client.js'
 export { createTrendsSource, normalizeTweet, parseGithubTrending } from './trends/source.js'
 export type { TrendingRepo, TrendsSource, Tweet } from './trends/source.js'
 
@@ -66,3 +66,5 @@ export type {
 
 // Base de conhecimento: download seguro e extração de PDF/HTML
 export * from './documents/index.js'
+export { downloadImage, ImageError } from './images/download-image.js'
+export type { ImageErrorCode } from './images/download-image.js'

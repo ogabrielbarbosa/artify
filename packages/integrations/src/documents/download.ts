@@ -182,17 +182,29 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array> {
 const startsWith = (bytes: Uint8Array, text: string) =>
   new TextDecoder().decode(bytes.subarray(0, 1024)).trimStart().toLowerCase().startsWith(text)
 
+export type FetchPublicOptions = {
+  maxBytes: number
+  timeoutMs?: number
+  fetch?: typeof fetch
+  lookup?: (host: string) => Promise<string[]>
+  connectLookup?: (host: string) => Promise<string[]>
+  accept?: string
+}
+
 /**
- * Baixa o documento do link uma vez, para a base de conhecimento. Cada salto (até 5 redirects) só vai
- * para host público (contra SSRF); 401/403 e página de login viram `login_required`; corpo lido em
- * stream e cortado em `maxBytes`. Só PDF e HTML.
+ * Busca a URL só em host público: cada salto (até 5 redirects) passa por `assertPublic`, a conexão
+ * recusa IP interno de novo (DNS rebinding) e o corpo é lido em stream e cortado em `maxBytes`.
+ * Lança `DocumentError` (`blocked_url`, `login_required`, `not_found`, `too_large`, `download_failed`).
  */
-export async function downloadDocument(rawUrl: string, o: DownloadOptions = {}): Promise<DownloadedDocument> {
+export async function fetchPublic(
+  rawUrl: string,
+  o: FetchPublicOptions,
+): Promise<{ bytes: Uint8Array; contentType: string | null; finalUrl: string }> {
   const lookup = o.lookup ?? defaultLookup
   const agent = o.fetch ? null : publicAgent(o.connectLookup ?? lookup)
   const f = o.fetch ?? ((input: string, init: RequestInit) =>
     undiciFetch(input, { ...(init as object), dispatcher: agent! }) as unknown as Promise<Response>)
-  const max = o.maxBytes ?? DOCUMENT_MAX_BYTES
+  const max = o.maxBytes
   let url: URL
   try {
     url = new URL(rawUrl)
@@ -209,7 +221,7 @@ export async function downloadDocument(rawUrl: string, o: DownloadOptions = {}):
         res = await f(url.href, {
           redirect: 'manual',
           signal,
-          headers: { 'user-agent': 'Mozilla/5.0 (compatible; artify)', accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' },
+          headers: { 'user-agent': 'Mozilla/5.0 (compatible; artify)', accept: o.accept ?? '*/*' },
         })
       } catch (err) {
         throw blockedCause(err) ?? new DocumentError('download_failed', (err as Error).message)
@@ -231,17 +243,34 @@ export async function downloadDocument(rawUrl: string, o: DownloadOptions = {}):
         if (err instanceof DocumentError) throw err
         throw new DocumentError('download_failed', (err as Error).message)
       }
-      const type = (res.headers.get('content-type') ?? '').toLowerCase()
-      if (startsWith(bytes, '%pdf-') || type.includes('application/pdf')) {
-        return { kind: 'pdf', bytes, mime: 'application/pdf', finalUrl: url.href }
-      }
-      if (type.includes('text/html') || startsWith(bytes, '<!doctype html') || startsWith(bytes, '<html')) {
-        if (extractHtml(new TextDecoder().decode(bytes), url.href).looksLikeLogin) throw new DocumentError('login_required')
-        return { kind: 'html', bytes, mime: 'text/html', finalUrl: url.href }
-      }
-      throw new DocumentError('unsupported_type', type || 'sem content-type')
+      return { bytes, contentType: res.headers.get('content-type'), finalUrl: url.href }
     }
   } finally {
     await agent?.close()
   }
+}
+
+/**
+ * Baixa o documento do link uma vez, para a base de conhecimento. Cada salto (até 5 redirects) só vai
+ * para host público (contra SSRF); 401/403 e página de login viram `login_required`; corpo lido em
+ * stream e cortado em `maxBytes`. Só PDF e HTML.
+ */
+export async function downloadDocument(rawUrl: string, o: DownloadOptions = {}): Promise<DownloadedDocument> {
+  const { bytes, contentType, finalUrl } = await fetchPublic(rawUrl, {
+    maxBytes: o.maxBytes ?? DOCUMENT_MAX_BYTES,
+    timeoutMs: o.timeoutMs,
+    fetch: o.fetch,
+    lookup: o.lookup,
+    connectLookup: o.connectLookup,
+    accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5',
+  })
+  const type = (contentType ?? '').toLowerCase()
+  if (startsWith(bytes, '%pdf-') || type.includes('application/pdf')) {
+    return { kind: 'pdf', bytes, mime: 'application/pdf', finalUrl }
+  }
+  if (type.includes('text/html') || startsWith(bytes, '<!doctype html') || startsWith(bytes, '<html')) {
+    if (extractHtml(new TextDecoder().decode(bytes), finalUrl).looksLikeLogin) throw new DocumentError('login_required')
+    return { kind: 'html', bytes, mime: 'text/html', finalUrl }
+  }
+  throw new DocumentError('unsupported_type', type || 'sem content-type')
 }

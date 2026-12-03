@@ -15,7 +15,7 @@ export type UsageEvent =
     }
   | {
       provider: 'gemini'
-      operation: 'structured' | 'search' | 'embed'
+      operation: 'structured' | 'search' | 'embed' | 'image'
       /** Modelo */
       sku: string
       inputTokens: number
@@ -24,6 +24,8 @@ export type UsageEvent =
       cachedTokens: number
       /** Buscas do Google Search grounding. */
       searchQueries: number
+      /** Imagens geradas (operation 'image'); padrão 0. */
+      images?: number
     }
 
 type Listener = (e: UsageEvent) => void

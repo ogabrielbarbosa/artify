@@ -40,7 +40,19 @@ export interface AI {
    * qualquer coisa); `sources` vêm só da groundingMetadata, com a URL final já resolvida.
    */
   searchWeb(query: string): Promise<WebSearchResult>
+  /** Gera uma imagem do prompt; lança `ImageGenerationRefused` se o modelo não devolver imagem. */
+  generateImage(a: { prompt: string; aspect: ImageAspect }): Promise<{ bytes: Uint8Array; mime: string }>
   readonly analysisModel: string
+}
+
+export type ImageAspect = '1:1' | '3:4' | '4:3' | '9:16' | '16:9'
+
+/** O modelo não devolveu imagem (bloqueio de segurança ou só texto). */
+export class ImageGenerationRefused extends Error {
+  constructor(readonly reason: string) {
+    super(`image generation refused: ${reason}`)
+    this.name = 'ImageGenerationRefused'
+  }
 }
 
 export type WebSearchResult = {
@@ -50,7 +62,7 @@ export type WebSearchResult = {
 
 export type GeminiOptions = {
   apiKey: string
-  models: { analysis: string; embedding: string }
+  models: { analysis: string; embedding: string; image?: string }
   /** Só para testes: teto da requisição inline (padrão `GEMINI_INLINE_MAX_REQUEST_BYTES`). */
   inlineMaxBytes?: number
   pollIntervalMs?: number
@@ -69,10 +81,11 @@ type UsageMetadata = {
 }
 
 function emitTokens(
-  operation: 'structured' | 'search' | 'embed',
+  operation: 'structured' | 'search' | 'embed' | 'image',
   sku: string,
   u: UsageMetadata | undefined,
   searchQueries = 0,
+  images = 0,
 ): void {
   emitUsage({
     provider: 'gemini',
@@ -82,6 +95,7 @@ function emitTokens(
     outputTokens: (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0),
     cachedTokens: u?.cachedContentTokenCount ?? 0,
     searchQueries,
+    ...(images > 0 ? { images } : {}),
   })
 }
 
@@ -220,6 +234,27 @@ export function createGemini(opts: GeminiOptions): AI {
       const sources = new Map<string, WebSearchResult['sources'][number]>()
       for (const s of resolved) if (s && !sources.has(s.url)) sources.set(s.url, s)
       return { summary: res.text ?? '', sources: [...sources.values()] }
+    },
+
+    async generateImage({ prompt, aspect }) {
+      const model = opts.models.image
+      if (!model) throw new Error('image model not configured')
+      const res = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: aspect } },
+      })
+      const cand = res.candidates?.[0]
+      const part = cand?.content?.parts?.find((p) => p.inlineData?.data)
+      if (!part?.inlineData?.data) {
+        emitTokens('image', model, res.usageMetadata)
+        throw new ImageGenerationRefused(String(cand?.finishReason ?? res.promptFeedback?.blockReason ?? 'no_image'))
+      }
+      emitTokens('image', model, res.usageMetadata, 0, 1)
+      return {
+        bytes: new Uint8Array(Buffer.from(part.inlineData.data, 'base64')),
+        mime: part.inlineData.mimeType ?? 'image/png',
+      }
     },
 
     async embed(text) {
