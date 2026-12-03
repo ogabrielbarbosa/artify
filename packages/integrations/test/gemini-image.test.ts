@@ -10,7 +10,7 @@ vi.mock('@google/genai', () => ({
   createPartFromUri: () => ({}),
 }))
 
-import { createGemini, ImageGenerationRefused, setUsageListener, type UsageEvent } from '../src/index.js'
+import { createGemini, ImageGenerationRefused, ImageModelNotConfigured, setUsageListener, type UsageEvent } from '../src/index.js'
 
 const models = { analysis: 'a', embedding: 'e', image: 'img-model' }
 const gen = () => createGemini({ apiKey: 'k', models })
@@ -51,6 +51,6 @@ describe('generateImage', () => {
   })
   it('sem modelo de imagem lança', async () => {
     const ai = createGemini({ apiKey: 'k', models: { analysis: 'a', embedding: 'e' } })
-    await expect(ai.generateImage({ prompt: 'x', aspect: '1:1' })).rejects.toThrow('image model not configured')
+    await expect(ai.generateImage({ prompt: 'x', aspect: '1:1' })).rejects.toBeInstanceOf(ImageModelNotConfigured)
   })
 })

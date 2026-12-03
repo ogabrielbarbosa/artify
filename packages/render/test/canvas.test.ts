@@ -297,6 +297,7 @@ describe('estilo Impacto', () => {
   it('Impacto cover_photo', () => {
     const p = buildPage(impacto, 'cover_photo', '4:5')
     expect(p.background.slot).toBe('hero')
+    expect(p.background.color).toBe('$text') // fundo escuro: sem foto, o texto branco segue legível
     expect(p.background.dim).toBeGreaterThanOrEqual(35)
     expect(p.background.dim).toBeLessThanOrEqual(55)
     expect(role('cover_photo', 'title')?.color).toBe('#FFFFFF')
@@ -309,6 +310,21 @@ describe('estilo Impacto', () => {
   })
   it('Impacto end', () => {
     expect(role('end', 'cta')).toBeDefined()
+  })
+  it('cover ↔ cover_photo leva a foto e o pedido entre elemento e fundo; o fundo não recorta', () => {
+    const st = { get: (id: string) => SYSTEM_STYLES.find((s) => s.id === id) }
+    const doc = newCanvas(impacto, '4:5', [{ layout: 'cover' }])
+    const pg = doc.pages[0]!
+    const heroId = pg.elements.find((e) => e.kind === 'image' && e.slot === 'hero')!.id
+    const P = '11111111-1111-4111-8111-111111111111'
+    const a = applyOps(doc, [{ op: 'el.set', page: pg.id, id: heroId, patch: { photo_id: P, pending: 'r1', brief: 'o Coringa' } }], st, 'instagram').doc
+    const b = applyOps(a, [{ op: 'page.set', id: pg.id, layout: 'cover_photo' }], st, 'instagram').doc
+    expect(b.pages[0]!.background).toMatchObject({ slot: 'hero', photo_id: P, pending: 'r1', dim: 45 })
+    expect(b.pages[0]!.elements.some((e) => e.kind === 'image')).toBe(false)
+    const c = applyOps(b, [{ op: 'page.set', id: pg.id, layout: 'cover' }], st, 'instagram').doc
+    const back = c.pages[0]!.elements.find((e): e is ImageEl => e.kind === 'image' && e.slot === 'hero')!
+    expect(back).toMatchObject({ photo_id: P, pending: 'r1', cutout: true })
+    expect(c.pages[0]!.background).toMatchObject({ photo_id: null, pending: null })
   })
   it('tema do Impacto', () => {
     expect(impacto.theme).toEqual({ background: '#FFFFFF', text: '#111111', muted: '#5B5B5B', accent: '#1D9BF0', title_font: 'archivo-expanded', body_font: 'inter' })

@@ -10,6 +10,7 @@ import {
   parseCanvas,
   RATIO_HEIGHT,
   type CanvasOp,
+  type CanvasPage,
   type CanvasPlatform,
   type ImageEl,
 } from '@repo/render/canvas'
@@ -220,14 +221,24 @@ export async function requestCanvasImage(
   return { jobId, elementId: placed.elementId, target: placed.target }
 }
 
-/** A fila falhou: tira o `pending` que este pedido gravou (se ainda for o dele), para o espaço não ficar "buscando" para sempre. */
+/**
+ * Onde está o pedido `pending` na página: o elemento de imagem ou o fundo que guarda esse id (único por
+ * pedido). Segue o espaço mesmo que a troca de layout tenha recriado o elemento ou levado o espaço ao fundo.
+ */
+function findPending(page: CanvasPage, pending: string): { target: 'element'; el: ImageEl } | { target: 'background' } | null {
+  if (page.background.pending === pending) return { target: 'background' }
+  const el = page.elements.find((e): e is ImageEl => e.kind === 'image' && e.pending === pending)
+  return el ? { target: 'element', el } : null
+}
+
+/** Tira o `pending` que este pedido gravou (se ainda for o dele), para o espaço não ficar "buscando" para sempre. */
 async function clearPending(deps: ActionDeps, ctx: RequestContext, cardId: string, pageId: string, pending: string) {
-  await withUser(deps.sql, ctx.userId, async (tx) => {
+  return withUser(deps.sql, ctx.userId, async (tx) => {
     const card = await lockCanvasCard(tx, ctx, cardId)
-    if (!card.canvas) return
-    const before = parseCanvas(card.canvas)
+    if (!card.canvas) return 'superseded' as const
+    const before = guard(() => parseCanvas(card.canvas))
     const page = before.pages.find((p) => p.id === pageId)
-    if (!page) return
+    if (!page) return 'superseded' as const
     const ops: CanvasOp[] = []
     if (page.background.pending === pending) ops.push({ op: 'page.set', id: page.id, background: { pending: null } })
     for (const e of page.elements)
@@ -238,10 +249,31 @@ async function clearPending(deps: ActionDeps, ctx: RequestContext, cardId: strin
           id: e.id,
           patch: { pending: null },
         })
-    if (!ops.length) return
-    const { doc, touched } = applyOps(before, ops, await stylesTx(tx, ctx), card.platform as CanvasPlatform)
+    if (!ops.length) return 'superseded' as const
+    const styles = await stylesTx(tx, ctx)
+    const { doc, touched } = guard(() => applyOps(before, ops, styles, card.platform as CanvasPlatform))
     await save(tx, ctx, card.id, doc, touched)
+    return 'cleared' as const
   })
+}
+
+/**
+ * O job `canvas_image` falhou de vez: tira o `pending` do espaço (só se ainda for o deste pedido), como
+ * quem pediu. Card travado (publicação agendada) fica como está (`card_locked`); card ou página que
+ * sumiram, ou pedido já substituído, não mudam nada (`superseded`).
+ */
+export async function clearCanvasImage(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  a: { cardId: string; pageId: string; pending: string },
+): Promise<'cleared' | 'superseded' | 'card_locked'> {
+  try {
+    return await clearPending(deps, ctx, a.cardId, a.pageId, a.pending)
+  } catch (err) {
+    if (err instanceof ActionError && err.code === 'conflict') return 'card_locked'
+    if (err instanceof ActionError && (err.code === 'not_found' || err.code === 'not_canvas')) return 'superseded'
+    throw err
+  }
 }
 
 /**
@@ -275,16 +307,16 @@ export async function attachCanvasImage(
     const before = guard(() => parseCanvas(card.canvas))
     const page = before.pages.find((p) => p.id === a.pageId)
     if (!page) return 'element_gone' as const
-    let op: CanvasOp
-    if (a.target === 'background') {
-      if ((page.background.pending ?? null) !== a.pending) return 'superseded' as const
-      op = { op: 'page.set', id: page.id, background: { photo_id: a.photoId, pending: null } }
-    } else {
-      const el = page.elements.find((e): e is ImageEl => e.id === a.elementId && e.kind === 'image')
-      if (!el) return 'element_gone' as const
-      if ((el.pending ?? null) !== a.pending) return 'superseded' as const
-      op = { op: 'el.set', page: page.id, id: el.id, patch: { photo_id: a.photoId, pending: null } }
+    // Acha o espaço pelo `pending` (a troca de layout recria o elemento com outro id, ou leva o espaço ao fundo).
+    const at = findPending(page, a.pending)
+    if (!at) {
+      if (a.target === 'background') return 'superseded' as const
+      return page.elements.some((e) => e.id === a.elementId && e.kind === 'image') ? ('superseded' as const) : ('element_gone' as const)
     }
+    const op: CanvasOp =
+      at.target === 'background'
+        ? { op: 'page.set', id: page.id, background: { photo_id: a.photoId, pending: null } }
+        : { op: 'el.set', page: page.id, id: at.el.id, patch: { photo_id: a.photoId, pending: null } }
     const styles = await stylesTx(tx, ctx)
     const { doc, touched } = guard(() => applyOps(before, [op], styles, card.platform as CanvasPlatform))
     await save(tx, ctx, card.id, doc, touched)

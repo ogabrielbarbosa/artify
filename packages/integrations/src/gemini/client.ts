@@ -56,6 +56,14 @@ export class ImageGenerationRefused extends Error {
   }
 }
 
+/** Gerar imagem pedido sem `GEMINI_MODEL_IMAGE`: falha de configuração, não adianta tentar de novo. */
+export class ImageModelNotConfigured extends Error {
+  constructor() {
+    super('image model not configured')
+    this.name = 'ImageModelNotConfigured'
+  }
+}
+
 export type WebSearchResult = {
   summary: string
   sources: { url: string; title: string | null; snippet: string | null }[]
@@ -239,7 +247,7 @@ export function createGemini(opts: GeminiOptions): AI {
 
     async generateImage({ prompt, aspect }) {
       const model = opts.models.image
-      if (!model) throw new Error('image model not configured')
+      if (!model) throw new ImageModelNotConfigured()
       const res = await ai.models.generateContent({
         model,
         contents: prompt,

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import sharp, { type OutputInfo } from 'sharp'
-import { downloadImage, ImageError, ImageGenerationRefused, type ImageAspect } from '@repo/integrations'
+import { downloadImage, ImageError, ImageGenerationRefused, ImageModelNotConfigured, type ImageAspect } from '@repo/integrations'
 import {
   CANVAS_IMAGE_FALLBACK_SIDE,
   CANVAS_IMAGE_JPEG_MAX_BYTES,
@@ -35,7 +35,7 @@ export type CanvasImageApplyResult = 'applied' | 'card_locked' | 'element_gone' 
 export type ImagesPort = { download: typeof downloadImage }
 export const realImages: ImagesPort = { download: downloadImage }
 
-type Definitive = ImageError['code'] | 'generation_refused' | 'decode_failed'
+type Definitive = ImageError['code'] | 'generation_refused' | 'decode_failed' | 'not_configured'
 
 type Encoded = { bytes: Uint8Array; mime: 'image/jpeg' | 'image/png'; width: number; height: number }
 
@@ -140,6 +140,7 @@ async function storePhoto(
   } catch (err) {
     if (err instanceof ImageError) return err.code
     if (err instanceof ImageGenerationRefused) return 'generation_refused'
+    if (err instanceof ImageModelNotConfigured) return 'not_configured'
     throw err
   }
 
@@ -178,6 +179,20 @@ async function storePhoto(
  * definitivas (`failed`, sem lançar); Storage e rede do Gemini lançam (retry do pg-boss). O retry
  * reaproveita a foto já gravada pela tentativa anterior (id derivado do job).
  */
+/**
+ * Falha definitiva do pedido: tira o `pending` do espaço (como quem pediu) e só então fecha o job. Sem
+ * pessoa ou sem o port não há como mexer no doc; o job fecha mesmo assim. Erro ao limpar só vai para o
+ * log: o job falhou de qualquer jeito.
+ */
+export async function clearCanvasImagePending(deps: JobDeps, data: Pick<CanvasImageData, 'companyId' | 'cardId' | 'pageId' | 'pending'>, userId: string | null) {
+  if (!userId || !deps.clearCanvasImage) return
+  try {
+    await deps.clearCanvasImage({ companyId: data.companyId, userId, cardId: data.cardId, pageId: data.pageId, pending: data.pending })
+  } catch (err) {
+    console.warn(`canvas_image: não deu para tirar o pending do card ${data.cardId}`, (err as Error)?.message ?? err)
+  }
+}
+
 export async function canvasImage(deps: JobDeps, data: CanvasImageData): Promise<void> {
   const { sql } = deps
   const { jobId, companyId } = data
@@ -185,12 +200,16 @@ export async function canvasImage(deps: JobDeps, data: CanvasImageData): Promise
   const [job] = await sql<JobRow[]>`
     select origin, origin_detail, created_by from public.job where id = ${jobId} and company_id = ${companyId}`
   if (!job) return
+  const fail = async (code: string) => {
+    await clearCanvasImagePending(deps, data, job.created_by)
+    await failJob(sql, jobId, code)
+  }
   const store = deps.carouselPhotos
   const apply = deps.applyCanvasImage
-  if (!store || !apply) return failJob(sql, jobId, 'not_configured')
+  if (!store || !apply) return fail('not_configured')
   // O core liga a foto como quem pediu; pedido sem pessoa (não deveria existir) não tem como.
   if (!job.created_by) return failJob(sql, jobId, 'no_user')
-  if (data.mode === 'url' ? !data.url : !data.prompt) return failJob(sql, jobId, 'invalid_args')
+  if (data.mode === 'url' ? !data.url : !data.prompt) return fail('invalid_args')
   await markJobRunning(sql, jobId)
 
   const photoId = canvasImagePhotoId(jobId)
@@ -198,7 +217,7 @@ export async function canvasImage(deps: JobDeps, data: CanvasImageData): Promise
     select 1 from public.carousel_photo where id = ${photoId} and company_id = ${companyId} and ready`
   if (!stored) {
     const failed = await storePhoto(deps, data, job, store, photoId)
-    if (failed) return failJob(sql, jobId, failed)
+    if (failed) return fail(failed)
   }
 
   // 4. Liga ao espaço.

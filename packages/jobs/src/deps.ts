@@ -80,6 +80,11 @@ export type JobDeps = {
     pending: string
     photoId: string
   }) => Promise<CanvasImageApplyResult>
+  /**
+   * O pedido falhou de vez: tira o `pending` do espaço (só se ainda for o deste pedido), como quem pediu,
+   * para o editor não ficar "buscando imagem…" para sempre. O caso de uso `clearCanvasImage` do core.
+   */
+  clearCanvasImage?: (a: { companyId: string; userId: string; cardId: string; pageId: string; pending: string }) => Promise<void>
   /** Espera entre consultas de status da publicação; nos testes, instantâneo. */
   sleep?: (ms: number) => Promise<void>
 }

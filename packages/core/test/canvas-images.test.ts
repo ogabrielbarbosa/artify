@@ -5,7 +5,9 @@ import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db
 import type { CanvasDoc, ImageEl } from '@repo/render/canvas'
 import {
   ActionError,
+  applyCanvasOps,
   attachCanvasImage,
+  clearCanvasImage,
   CANVAS_IMAGE_DAILY_LIMIT,
   createCanvas,
   getCanvas,
@@ -203,5 +205,62 @@ describe('attachCanvasImage', () => {
 
     await adminSql`update pipeline_card set publish_status = 'scheduled', auto_publish = true, planned_for = now() + interval '1 day' where id = ${c}`
     expect(await attachCanvasImage(deps(), ctxOf(u), { ...base, pending })).toBe('card_locked')
+  })
+})
+
+describe('imagem em voo e troca de layout', () => {
+  it('troca de layout durante o pedido: liga ao elemento novo do mesmo espaço (pelo pending)', async () => {
+    const u = await user()
+    const { c, doc } = await impacto(u)
+    const pageId = doc.pages[0]!.id
+    const el = hero(doc, 0)!
+    await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, source: { url: 'https://example.com/a.png' } })
+    const pending = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending!
+    await applyCanvasOps(deps(), ctxOf(u), { cardId: c, ops: [{ op: 'page.set', id: pageId, layout: 'content' }] })
+    const rebuilt = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!
+    expect(rebuilt.id).not.toBe(el.id)
+    expect(rebuilt.pending).toBe(pending)
+
+    const photoId = randomUUID()
+    expect(await attachCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, elementId: el.id, target: 'element', pending, photoId })).toBe('applied')
+    const done = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!
+    expect(done).toMatchObject({ id: rebuilt.id, photo_id: photoId, pending: null })
+  })
+
+  it('cover → cover_photo durante o pedido: o espaço vira o fundo e a foto cai no fundo', async () => {
+    const u = await user()
+    const { c, doc } = await impacto(u)
+    const pageId = doc.pages[0]!.id
+    const el = hero(doc, 0)!
+    await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, source: { url: 'https://example.com/a.png' } })
+    const pending = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending!
+    await applyCanvasOps(deps(), ctxOf(u), { cardId: c, ops: [{ op: 'page.set', id: pageId, layout: 'cover_photo' }] })
+    expect((await getCanvas(deps(), ctxOf(u), c)).doc!.pages[0]!.background.pending).toBe(pending)
+
+    const photoId = randomUUID()
+    expect(await attachCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, elementId: el.id, target: 'element', pending, photoId })).toBe('applied')
+    const bg = (await getCanvas(deps(), ctxOf(u), c)).doc!.pages[0]!.background
+    expect(bg).toMatchObject({ photo_id: photoId, pending: null })
+  })
+})
+
+describe('clearCanvasImage', () => {
+  it('tira o pending só se ainda for o do pedido; card travado não muda', async () => {
+    const u = await user()
+    const { c, doc } = await impacto(u)
+    const pageId = doc.pages[0]!.id
+    await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, source: { url: 'https://example.com/a.png' } })
+    const pending = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending!
+
+    expect(await clearCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, pending: randomUUID() })).toBe('superseded')
+    expect(hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending).toBe(pending)
+
+    expect(await clearCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, pending })).toBe('cleared')
+    expect(hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending).toBeNull()
+
+    await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, source: { url: 'https://example.com/b.png' } })
+    const p2 = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending!
+    await adminSql`update pipeline_card set publish_status = 'scheduled', auto_publish = true, planned_for = now() + interval '1 day' where id = ${c}`
+    expect(await clearCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, pending: p2 })).toBe('card_locked')
   })
 })

@@ -146,7 +146,7 @@ export {
   type CanvasKit,
   type CanvasWarning,
 } from './actions/canvas.js'
-export { aspectOf, attachCanvasImage, CANVAS_IMAGE_DAILY_LIMIT, requestCanvasImage, type CanvasImageSource } from './actions/canvas-images.js'
+export { aspectOf, attachCanvasImage, CANVAS_IMAGE_DAILY_LIMIT, clearCanvasImage, requestCanvasImage, type CanvasImageSource } from './actions/canvas-images.js'
 export {
   completeCarouselPhoto,
   createCarouselPhoto,

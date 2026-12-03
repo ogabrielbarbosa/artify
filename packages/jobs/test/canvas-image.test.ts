@@ -1,9 +1,10 @@
 import sharp from 'sharp'
 import { afterAll, describe, expect, it } from 'vitest'
 import { adminSql, deleteTestUsers } from '@repo/db/testing'
-import { ImageError, ImageGenerationRefused } from '@repo/integrations'
+import { ImageError, ImageGenerationRefused, ImageModelNotConfigured } from '@repo/integrations'
 import { enqueueCanvasImage } from '../src/enqueue.js'
 import { canvasImage, type CanvasImageData } from '../src/handlers/canvas-image.js'
+import { onJobFailed } from '../src/boss.js'
 import type { JobDeps } from '../src/deps.js'
 import { CANVAS_IMAGE_MAX_PIXELS } from '../src/config.js'
 import { endTestSql, fakeAI, fakeCardMediaStore, fakeDeps, type FakeCardMediaStore } from './fakes.js'
@@ -18,6 +19,7 @@ afterAll(async () => {
 type U = { userId: string; companyId: string }
 type ApplyArgs = Parameters<NonNullable<JobDeps['applyCanvasImage']>>[0]
 type ApplyResult = Awaited<ReturnType<NonNullable<JobDeps['applyCanvasImage']>>>
+type ClearArgs = Parameters<NonNullable<JobDeps['clearCanvasImage']>>[0]
 
 const jpeg = (w: number, h: number) =>
   sharp({ create: { width: w, height: h, channels: 3, background: { r: 200, g: 30, b: 30 } } }).jpeg().toBuffer().then((b) => new Uint8Array(b))
@@ -58,7 +60,11 @@ function deps(o: {
 } = {}) {
   const store = o.store ?? fakeCardMediaStore()
   const applied: ApplyArgs[] = []
+  const cleared: ClearArgs[] = []
   const d = fakeDeps({
+    clearCanvasImage: async (a: ClearArgs) => {
+      cleared.push(a)
+    },
     ai: fakeAI({ generateImage: o.generate ?? (async () => ({ bytes: await jpeg(100, 100), mime: 'image/jpeg' })) }),
     carouselPhotos: store,
     images: {
@@ -76,7 +82,7 @@ function deps(o: {
           },
         }),
   })
-  return { d, store, applied }
+  return { d, store, applied, cleared }
 }
 
 const photosOf = (companyId: string) =>
@@ -233,6 +239,63 @@ describe('canvasImage', () => {
     await canvasImage(d, data(u, s))
     expect(await getJob(s.jobId)).toMatchObject({ status: 'failed', error: 'not_configured' })
     expect(downloads).toBe(0)
+  })
+
+  it.each([
+    ['image_unreachable', () => new ImageError('image_unreachable')],
+    ['not_an_image', () => new ImageError('not_an_image')],
+    ['blocked_url', () => new ImageError('blocked_url')],
+    ['too_large', () => new ImageError('too_large')],
+  ] as const)('falha definitiva %s tira o pending do espaço', async (code, err) => {
+    const u = await newCompany()
+    const s = await setup(u)
+    const { d, cleared } = deps({
+      download: async () => {
+        throw err()
+      },
+    })
+    await canvasImage(d, data(u, s))
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'failed', error: code })
+    expect(cleared).toEqual([{ companyId: u.companyId, userId: u.userId, cardId: s.cardId, pageId: 'p_1', pending: 'pending_abc' }])
+  })
+
+  it('generation_refused e decode_failed também tiram o pending', async () => {
+    const u = await newCompany()
+    const s = await setup(u)
+    const { d, cleared } = deps({
+      generate: async () => {
+        throw new ImageGenerationRefused('SAFETY')
+      },
+    })
+    await canvasImage(d, data(u, s, { mode: 'prompt', url: undefined, prompt: 'x' }))
+    const s2 = await setup(u)
+    const { d: d2, cleared: c2 } = deps({ download: async () => ({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 1, 2]), mime: 'image/jpeg' }) })
+    await canvasImage(d2, data(u, s2))
+    expect(cleared).toHaveLength(1)
+    expect(c2).toHaveLength(1)
+    expect(await getJob(s2.jobId)).toMatchObject({ status: 'failed', error: 'decode_failed' })
+  })
+
+  it('sem modelo de imagem: not_configured definitivo (sem retry) e tira o pending', async () => {
+    const u = await newCompany()
+    const s = await setup(u)
+    const { d, cleared } = deps({
+      generate: async () => {
+        throw new ImageModelNotConfigured()
+      },
+    })
+    await canvasImage(d, data(u, s, { mode: 'prompt', url: undefined, prompt: 'x' }))
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'failed', error: 'not_configured' })
+    expect(cleared).toHaveLength(1)
+  })
+
+  it('tentativas esgotadas (job_failed) tiram o pending e fecham o job', async () => {
+    const u = await newCompany()
+    const s = await setup(u)
+    const { d, cleared } = deps()
+    await onJobFailed(d, data(u, s) as never, 'retries_exhausted: x')
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'failed' })
+    expect(cleared).toEqual([{ companyId: u.companyId, userId: u.userId, cardId: s.cardId, pageId: 'p_1', pending: 'pending_abc' }])
   })
 
   it('PNG com transparência continua PNG', async () => {

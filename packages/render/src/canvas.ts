@@ -334,29 +334,44 @@ export function fillOf(page: CanvasPage): Fill {
   return out
 }
 
-/** Refaz a página com outro layout/estilo, levando os textos por papel e a foto de fundo. */
+/**
+ * Refaz a página com outro layout/estilo, levando os textos por papel e as imagens por espaço (`slot`):
+ * a foto, o pedido em andamento (`pending`) e o `brief` acompanham o espaço mesmo quando ele passa de
+ * elemento a fundo (ou o contrário). O fundo não recorta: o `cutout` só vai de elemento a elemento.
+ * Foto de fundo sem espaço fica onde está.
+ */
 function rebuild(page: CanvasPage, style: CanvasStyle, layout: string, ratio: Ratio): CanvasPage {
   const name = style.layouts[layout] ? layout : style.layouts.content ? 'content' : Object.keys(style.layouts)[0]!
   const next = buildPage(style, name, ratio, fillOf(page))
-  const old = new Map<string, ImageEl>()
-  for (const e of page.elements) if (e.kind === 'image' && e.slot && !old.has(e.slot)) old.set(e.slot, e)
+  type Held = { photo_id: string | null; cutout: boolean; brief: string | null; pending: string | null; dim: number | null; from: 'element' | 'background' }
+  const old = new Map<string, Held>()
+  for (const e of page.elements) {
+    if (e.kind === 'image' && e.slot && !old.has(e.slot)) old.set(e.slot, { photo_id: e.photo_id, cutout: e.cutout, brief: e.brief, pending: e.pending, dim: null, from: 'element' })
+  }
+  const ob = page.background
+  if (ob.slot && !old.has(ob.slot)) old.set(ob.slot, { photo_id: ob.photo_id, cutout: false, brief: null, pending: ob.pending, dim: ob.dim, from: 'background' })
+  const used = new Set<string>()
   const elements = next.elements.map((e) => {
     const o = e.kind === 'image' && e.slot ? old.get(e.slot) : undefined
-    return o && e.kind === 'image' ? { ...e, photo_id: o.photo_id, cutout: o.cutout, brief: o.brief, pending: o.pending } : e
+    if (!o || e.kind !== 'image') return e
+    used.add(e.slot!)
+    return o.from === 'element'
+      ? { ...e, photo_id: o.photo_id, cutout: o.cutout, brief: o.brief, pending: o.pending }
+      : { ...e, photo_id: o.photo_id, pending: o.pending }
   })
-  const keepBg = !!next.background.slot && next.background.slot === page.background.slot
-  const bgPhoto = page.background.photo_id ?? next.background.photo_id
-  return {
-    ...next,
-    id: page.id,
-    elements,
-    background: {
-      ...next.background,
-      photo_id: bgPhoto,
-      dim: page.background.photo_id ? page.background.dim : next.background.dim,
-      pending: keepBg ? page.background.pending : null,
-    },
+  const nb = next.background
+  const held = nb.slot ? old.get(nb.slot) : undefined
+  let background: PageBackground
+  if (held) {
+    used.add(nb.slot!)
+    background = { ...nb, photo_id: held.photo_id ?? nb.photo_id, pending: held.pending, dim: held.photo_id && held.dim !== null ? held.dim : nb.dim }
+  } else {
+    // O fundo antigo era um espaço que foi para um elemento: a foto foi junto e não fica também no fundo.
+    const moved = !!ob.slot && used.has(ob.slot)
+    const photo = moved ? nb.photo_id : (ob.photo_id ?? nb.photo_id)
+    background = { ...nb, photo_id: photo, dim: !moved && ob.photo_id ? ob.dim : nb.dim, pending: null }
   }
+  return { ...next, id: page.id, elements, background }
 }
 
 /** O espaço de imagem com esse nome: o elemento do layout, ou o fundo da página se ele for o espaço. */

@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
-import { attachCanvasImage, attachLinkedInProfile, ContextError, resolveRequestContext } from '@repo/core'
+import { attachCanvasImage, attachLinkedInProfile, clearCanvasImage, ContextError, resolveRequestContext } from '@repo/core'
 import { createSql } from '@repo/db'
 import {
   createGemini,
@@ -152,6 +152,20 @@ if (env.ENABLE_WORKERS) {
       })
       if (!ctx) return 'element_gone' as const
       return attachCanvasImage({ sql, jobs: jobsPort, webUrl: env.WEB_PUBLIC_URL }, ctx, rest)
+    },
+    // O pedido falhou de vez: tira o "buscando imagem…" do espaço, como quem pediu.
+    clearCanvasImage: async ({ companyId, userId, ...rest }) => {
+      const ctx = await resolveRequestContext(sql, {
+        userId,
+        requestedCompanyId: companyId,
+        action: 'canvas_image',
+        origin: 'automation',
+        originDetail: 'canvas_image',
+      }).catch((err) => {
+        if (err instanceof ContextError) return null
+        throw err
+      })
+      if (ctx) await clearCanvasImage({ sql, jobs: jobsPort, webUrl: env.WEB_PUBLIC_URL }, ctx, rest)
     },
   }
   await registerWorkers(boss, deps)

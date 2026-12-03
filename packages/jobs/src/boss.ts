@@ -60,7 +60,7 @@ import { voiceGuide, type VoiceGuideJobData } from './handlers/voice-guide.js'
 import { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
 import { renderCarousel, type RenderCarouselData } from './handlers/render-carousel.js'
 import { collectKnowledge, type CollectKnowledgeData } from './handlers/collect-knowledge.js'
-import { canvasImage, type CanvasImageData } from './handlers/canvas-image.js'
+import { canvasImage, clearCanvasImagePending, type CanvasImageData } from './handlers/canvas-image.js'
 import { cleanupKnowledgeFiles } from './handlers/knowledge-cleanup.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
@@ -329,7 +329,7 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
     },
   )
   // Reanálise que esgotou as tentativas (o payload traz `postId`): o post sai do `pending`.
-  await boss.work<{ jobId?: string; companyId?: string; postId?: string; cardId?: string; itemId?: string }, void, { includeMetadata: true }>(
+  await boss.work<JobFailedData, void, { includeMetadata: true }>(
     'job_failed',
     { includeMetadata: true },
     async (jobs) => {
@@ -343,13 +343,16 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
  * post do `pending`; publicação (traz `cardId`, D) marca o card `failed` se ainda é dele. Sem `jobId`
  * (o `voice_guide` automático não tem linha de job) não há o que fechar.
  */
-export async function onJobFailed(
-  deps: JobDeps,
-  data: { jobId?: string; companyId?: string; postId?: string; cardId?: string; itemId?: string },
-  error: string,
-  source = error,
-): Promise<void> {
-  const { jobId, companyId, postId, cardId, itemId } = data
+type JobFailedData = { jobId?: string; companyId?: string; postId?: string; cardId?: string; itemId?: string; pageId?: string; pending?: string }
+
+export async function onJobFailed(deps: JobDeps, data: JobFailedData, error: string, source = error): Promise<void> {
+  const { jobId, companyId, postId, cardId, itemId, pageId, pending } = data
+  // Canva com imagens (o payload traz `pending`): o espaço não fica "buscando imagem…" para sempre.
+  if (pending && pageId && cardId && companyId && jobId) {
+    const [job] = await deps.sql<{ created_by: string | null }[]>`
+      select created_by from public.job where id = ${jobId} and company_id = ${companyId}`
+    await clearCanvasImagePending(deps, { companyId, cardId, pageId, pending }, job?.created_by ?? null)
+  }
   // Base de conhecimento: o item não fica "lendo…" para sempre.
   if (itemId && companyId) {
     await deps.sql`
