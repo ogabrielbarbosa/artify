@@ -113,7 +113,7 @@ function ElementPanel({ el, doc, onPatch, onElement, onCutout, cut, readOnly }) 
           {el.required && !el.photo_id && <p className="text-caption text-warning">Esta imagem é obrigatória: sem ela o carrossel não exporta.</p>}
           <Segmented value={el.fit} onChange={(v) => !readOnly && onPatch({ fit: v })} options={[{ value: 'cover', label: 'Preencher' }, { value: 'contain', label: 'Inteira' }]} />
           <label className="flex cursor-pointer items-center gap-2 text-caption text-text-secondary">
-            <input type="checkbox" disabled={readOnly} checked={el.cutout} onChange={(e) => onCutout?.(e.target.checked)} className="accent-[#e4ff57]" />
+            <input type="checkbox" disabled={readOnly} checked={!!el.cutout} onChange={(e) => onCutout?.(e.target.checked)} className="accent-[#e4ff57]" />
             <Scissors className="size-3.5" /> Tirar o fundo
           </label>
           {el.cutout && cut && <p className={cn('text-caption', cut === 'working' ? 'text-text-tertiary' : 'text-warning')}>{CUT_NOTE[cut] || CUT_NOTE.failed}</p>}

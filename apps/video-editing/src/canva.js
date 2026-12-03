@@ -23,7 +23,22 @@ function createCanva(account) {
     return new Map((data || []).map((s) => [s.path, s.signedUrl]))
   }
 
-  return {
+  // Tira o fundo de verdade (ver `cutout` abaixo, que junta pedidos iguais em andamento).
+  async function cutoutNow(photoId) {
+    const { data: row, error } = await sb().from('carousel_photo').select('id, path').eq('company_id', cid()).eq('id', photoId).maybeSingle()
+    if (error) throw new Error(error.message)
+    if (!row) throw new Error('Essa imagem não está mais na biblioteca.')
+    const url = (await signed('carousel-photos', [row.path])).get(row.path)
+    if (!url) throw new Error('Não consegui baixar a imagem para tirar o fundo.')
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`Não consegui baixar a imagem para tirar o fundo (${res.status}).`)
+    const r = await cutout(Buffer.from(await res.arrayBuffer()))
+    if (!r.ok) return { reason: r.reason }
+    return { photoId: await self.uploadPhoto({ bytes: r.png, png: true, cutoutOf: photoId }) }
+  }
+
+  const cutting = new Map() // photoId → Promise do recorte em andamento
+  const self = {
     /** Carrosséis e documentos da pipeline, com o doc do Canva (para a miniatura). */
     async list() {
       const { data, error } = await sb()
@@ -104,17 +119,10 @@ function createCanva(account) {
      * ligado a ela (`cutoutOf`). `{ photoId }` do recorte, ou `{ reason }` (`no_subject`,
      * `unsupported_os`, `failed`) quando não deu.
      */
-    async cutout(photoId) {
-      const { data: row, error } = await sb().from('carousel_photo').select('id, path').eq('company_id', cid()).eq('id', photoId).maybeSingle()
-      if (error) throw new Error(error.message)
-      if (!row) throw new Error('Essa imagem não está mais na biblioteca.')
-      const url = (await signed('carousel-photos', [row.path])).get(row.path)
-      if (!url) throw new Error('Não consegui baixar a imagem para tirar o fundo.')
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`Não consegui baixar a imagem para tirar o fundo (${res.status}).`)
-      const r = await cutout(Buffer.from(await res.arrayBuffer()))
-      if (!r.ok) return { reason: r.reason }
-      return { photoId: await this.uploadPhoto({ bytes: r.png, png: true, cutoutOf: photoId }) }
+    cutout(photoId) {
+      // o mesmo recorte pedido duas vezes ao mesmo tempo (dois elementos, duas janelas) roda uma vez só
+      if (!cutting.has(photoId)) cutting.set(photoId, cutoutNow(photoId).finally(() => cutting.delete(photoId)))
+      return cutting.get(photoId)
     },
 
     /** Foto, nome, @ e selo da conta própria da rede (o elemento "perfil"). */
@@ -168,6 +176,7 @@ function createCanva(account) {
       return () => sb().removeChannel(ch)
     },
   }
+  return self
 }
 
 module.exports = { createCanva }

@@ -6,16 +6,20 @@ import { applyOps, canvasHash, SYSTEM_STYLES } from '@canvas'
 import { createSync } from './sync.mjs'
 import { createHistory } from './history.mjs'
 import { unwrap } from '../lib/util'
-import { planCutouts } from './cutouts'
+import { exportBlockers, planCutouts } from './cutouts.mjs'
 
 const AUTO_EXPORT_MS = 3000
 const CLAUDE_GLOW_MS = 3500
 const CUTOUT_WAIT_MS = 180_000
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** A primeira página com imagem obrigatória ainda vazia (ou -1). */
-function missingImage(doc) {
-  return doc.pages.findIndex((p) => p.elements.some((e) => e.kind === 'image' && e.required && !e.photo_id))
+const where = (b) => (b.pageIndex === 0 ? 'a capa' : `a página ${b.pageIndex + 1}`)
+/** O aviso de por que não dá para exportar (ver `exportBlockers`). */
+function blockerText(b) {
+  if (b.kind === 'image_missing') return `${b.pageIndex === 0 ? 'A capa' : `A página ${b.pageIndex + 1}`} ainda não tem imagem.`
+  if (b.kind === 'photo_unknown') return `A imagem de ${where(b)} ainda não chegou. Tente exportar de novo em instantes.`
+  if (b.kind === 'cutout_failed') return `Não deu para tirar o fundo da imagem de ${where(b)}. Desligue "Tirar o fundo" para exportar com o fundo, ou ligue de novo para tentar.`
+  return 'Tirar o fundo está demorando. Tente exportar de novo em instantes.'
 }
 
 export function useCanvaDoc(cardId, { toast, active }) {
@@ -43,7 +47,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
   // Recortes: estado só da interface, nunca no doc. elementId → 'working' | 'no_subject' | 'unsupported_os' | 'failed'
   const [cutState, setCutState] = useState({})
   const [waitingCutouts, setWaitingCutouts] = useState(false)
-  const cutQueue = useRef({ running: false, failed: new Set(), done: new Set() })
+  const cutQueue = useRef({ running: false, failed: new Set(), done: new Map() }) // done: chave → revs em que já trocou
   const cardRef = useRef(null)
   cardRef.current = card
 
@@ -103,7 +107,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
     setMissing(false)
     setError(null)
     setCutState({})
-    cutQueue.current = { running: false, failed: new Set(), done: new Set() }
+    cutQueue.current = { running: false, failed: new Set(), done: new Map() }
     askedPhotos.current = new Set()
     ;(async () => {
       try {
@@ -215,12 +219,19 @@ export function useCanvaDoc(cardId, { toast, active }) {
         // a pessoa (ou o Claude) pode ter mexido na imagem enquanto recortava
         const cur = sync.current?.doc.pages.find((p) => p.id === next.pageId)?.elements.find((e) => e.id === next.elementId)
         if (cur && cur.cutout && cur.photo_id === next.photoId) {
-          // já trocou uma vez e voltou (o servidor recusou a mudança): não insiste
-          if (q.done.has(cutKey(next))) q.failed.add(cutKey(next))
-          else {
-            q.done.add(cutKey(next))
-            change([{ op: 'el.set', page: next.pageId, id: next.elementId, patch: { photo_id: photoId } }], { record: false })
+          // Voltar à foto original é normal (desfazer, o Claude repondo a foto, conflito): troca de novo. Só
+          // desiste se a troca já foi tentada nesta mesma revisão do doc (o servidor recusou e o doc voltou).
+          const key = cutKey(next)
+          const rev = sync.current.doc.rev
+          const revs = q.done.get(key) || new Set()
+          if (revs.has(rev)) {
+            q.failed.add(key)
+            setCutState((m) => ({ ...m, [next.elementId]: 'failed' }))
+            continue
           }
+          revs.add(rev)
+          q.done.set(key, revs)
+          change([{ op: 'el.set', page: next.pageId, id: next.elementId, patch: { photo_id: photoId } }], { record: false })
         }
         setCutState((m) => {
           const { [next.elementId]: _, ...rest } = m
@@ -245,7 +256,9 @@ export function useCanvaDoc(cardId, { toast, active }) {
     const unknown = ids.filter((id) => id && !known.has(id) && !askedPhotos.current.has(id))
     if (!unknown.length) return
     unknown.forEach((id) => askedPhotos.current.add(id))
-    loadPhotos()
+    loadPhotos().then((r) => {
+      if (!r) unknown.forEach((id) => askedPhotos.current.delete(id)) // falhou: tenta de novo na próxima mudança
+    })
   }, [doc, photos, loadPhotos])
 
   /** Liga ou desliga "Tirar o fundo": desligar volta para a foto original do recorte. */
@@ -253,7 +266,8 @@ export function useCanvaDoc(cardId, { toast, active }) {
     (pageId, el, on) => {
       if (on) {
         const q = cutQueue.current
-        for (const set of [q.failed, q.done]) for (const k of [...set]) if (k.startsWith(`${el.id}:`)) set.delete(k)
+        for (const k of [...q.failed]) if (k.startsWith(`${el.id}:`)) q.failed.delete(k)
+        for (const k of [...q.done.keys()]) if (k.startsWith(`${el.id}:`)) q.done.delete(k)
         setCutState((m) => {
           const { [el.id]: _, ...rest } = m
           return rest
@@ -277,32 +291,42 @@ export function useCanvaDoc(cardId, { toast, active }) {
     async ({ toCard = true, toFolder = false, quiet = false } = {}) => {
       const s = sync.current
       if (!s || !card) return
-      const empty = missingImage(s.doc)
-      if (empty >= 0) {
-        if (!quiet) toast(`${empty === 0 ? 'A capa' : `A página ${empty + 1}`} ainda não tem imagem.`, 'error')
-        return
-      }
-      // espera os recortes terminarem: a imagem tem de sair já sem fundo
-      if (cutQueue.current.running || cutPlan().length) {
+      const blockers = () => exportBlockers(sync.current?.doc, photosRef.current, cutQueue.current.failed)
+      const say = (b) => !quiet && toast(blockerText(b), 'error')
+      const empty = blockers().find((b) => b.kind === 'image_missing')
+      if (empty) return say(empty)
+      // URLs assinadas vencem em 1 h e o assistente pode ter usado fotos novas: a lista atual primeiro.
+      await loadPhotos()
+      // Espera os recortes (e as fotos que a lista ainda não tem): a imagem tem de sair já sem fundo.
+      const waiting = () => cutQueue.current.running || blockers().some((b) => b.kind === 'cutout_pending' || b.kind === 'photo_unknown')
+      if (waiting()) {
         setWaitingCutouts(true)
-        pump()
-        const until = Date.now() + CUTOUT_WAIT_MS
-        while ((cutQueue.current.running || cutPlan().length) && Date.now() < until) await sleep(250)
-        setWaitingCutouts(false)
-        if (cutQueue.current.running || cutPlan().length) {
-          if (!quiet) toast('Tirar o fundo está demorando. Tente exportar de novo em instantes.', 'error')
-          return
+        try {
+          pump()
+          const until = Date.now() + CUTOUT_WAIT_MS
+          let reloadAt = Date.now() + 2000
+          while (waiting() && Date.now() < until && sync.current === s) {
+            await sleep(250)
+            if (Date.now() >= reloadAt && blockers().some((b) => b.kind === 'photo_unknown')) {
+              await loadPhotos()
+              reloadAt = Date.now() + 3000
+            }
+            if (!cutQueue.current.running && cutPlan().length) pump()
+          }
+        } finally {
+          setWaitingCutouts(false)
         }
       }
       if (sync.current !== s) return
       if (s.busy) await s.flushNow()
       const d = s.doc
-      if (missingImage(d) >= 0) return
+      // confere de novo no doc que vai sair: nada de imagem com fundo, foto desconhecida ou espaço obrigatório vazio
+      const left = exportBlockers(d, photosRef.current, cutQueue.current.failed)
+      if (left.length) return say(left[0])
       const h = canvasHash(d)
       setExporting(true)
       try {
-        // URLs assinadas vencem em 1 h: pega as atuais (e as fotos que o assistente usou e o app ainda não tinha).
-        const fresh = (await loadPhotos()) || photoMap
+        const fresh = Object.fromEntries(photosRef.current.map((p) => [p.id, p.url]))
         const b = brand || (await unwrap(window.artify.canvaBrand(card.platform)))
         const r = await unwrap(
           window.artify.canvaExport({ cardId, doc: d, hash: h, photos: fresh, brand: b, platform: card.platform, toCard, toFolder, title: card.title }),
@@ -324,7 +348,7 @@ export function useCanvaDoc(cardId, { toast, active }) {
         setExporting(false)
       }
     },
-    [brand, card, cardId, cutPlan, loadPhotos, photoMap, pump, toast],
+    [brand, card, cardId, cutPlan, loadPhotos, pump, toast],
   )
 
   // exportação automática: 3 s depois da última mudança; depois de falhar, espera cada vez mais (até 5 min)

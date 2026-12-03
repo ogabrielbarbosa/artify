@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { planCutouts } from '../renderer/src/canva/cutouts.js'
+import { exportBlockers, planCutouts } from '../renderer/src/canva/cutouts.mjs'
 
 const img = (id, o = {}) => ({ id, kind: 'image', photo_id: null, cutout: false, brief: null, slot: null, required: false, pending: null, ...o })
 const page = (id, elements, background = {}) => ({ id, layout: 'cover', background: { color: '$background', photo_id: null, dim: 0, slot: null, pending: null, ...background }, elements })
@@ -46,4 +46,27 @@ test('sem foto, com pedido em andamento ou foto ainda desconhecida: não entra',
     ]),
   )
   assert.deepEqual(planCutouts(d, [photo('a')]), [])
+})
+
+test('exportBlockers: tudo certo não bloqueia', () => {
+  const d = doc(page('p1', [img('e1', { photo_id: 'a-cut', cutout: true, required: true }), img('e2', { photo_id: 'b' }), img('e3')]))
+  assert.deepEqual(exportBlockers(d, [photo('a'), photo('a-cut', 'a'), photo('b')]), [])
+})
+
+test('exportBlockers: obrigatória vazia, foto desconhecida, recorte por fazer e recorte que falhou', () => {
+  const d = doc(
+    page('p1', [img('e1', { required: true, pending: 'r1' })]),
+    page('p2', [img('e2', { photo_id: 'novo', cutout: true }), img('e3', { photo_id: 'a', cutout: true }), img('e4', { photo_id: 'b', cutout: true })]),
+  )
+  assert.deepEqual(exportBlockers(d, [photo('a'), photo('b')], new Set(['e4:b'])), [
+    { kind: 'image_missing', pageIndex: 0, elementId: 'e1' },
+    { kind: 'photo_unknown', pageIndex: 1, elementId: 'e2' },
+    { kind: 'cutout_pending', pageIndex: 1, elementId: 'e3' },
+    { kind: 'cutout_failed', pageIndex: 1, elementId: 'e4' },
+  ])
+})
+
+test('exportBlockers: a falha de outra foto do mesmo elemento não conta', () => {
+  const d = doc(page('p1', [img('e1', { photo_id: 'b', cutout: true })]))
+  assert.deepEqual(exportBlockers(d, [photo('b')], new Set(['e1:a'])), [{ kind: 'cutout_pending', pageIndex: 0, elementId: 'e1' }])
 })
