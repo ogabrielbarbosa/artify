@@ -47,6 +47,16 @@ async function http(method, route, body, timeout = 15000) {
   return data
 }
 
+/** Alguém já ocupa a porta do motor (mesmo respondendo erro, como o 503 enquanto carrega um modelo). */
+async function answering() {
+  try {
+    await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(5000) })
+    return true
+  } catch (e) {
+    return e?.name === 'TimeoutError' // ocupado demais para responder a tempo: está lá
+  }
+}
+
 async function healthy() {
   try {
     const r = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2000) })
@@ -72,6 +82,16 @@ function start({ onLog } = {}) {
   if (starting) return starting
   starting = (async () => {
     if (await healthy()) return { ok: true, owned: !!child }
+    // Motor de pé mas ocupado (carregando modelo): espera por ele em vez de subir um segundo,
+    // que disputaria a memória e deixaria os dois lentos.
+    if (await answering()) {
+      const until = Date.now() + 180000
+      while (Date.now() < until) {
+        if (await healthy()) return { ok: true, owned: !!child }
+        await new Promise((r) => setTimeout(r, 1000))
+      }
+      return { ok: false, error: 'O motor de voz está ocupado e não respondeu. Tente de novo em instantes.' }
+    }
     if (!installed().runtime) {
       return { ok: false, error: 'O motor de voz (VoiceStudio) não está instalado. Peça ao Claude para instalar.' }
     }

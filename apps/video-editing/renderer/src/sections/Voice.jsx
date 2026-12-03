@@ -145,11 +145,11 @@ function usePreview(toast, voxReadyNow) {
     if (!src) {
       setLoading(v.id)
       try {
-        // A frase de prévia na voz (gerada uma vez e guardada). Voz sua sem o motor de clonagem: a gravação original.
-        src = isMine(v) && !voxReady.current
-          ? await unwrap(window.artify.voiceProfileAudio(v.id))
-          : await unwrap(window.artify.voicePreview({ id: v.id, kind: v.kind }))
-        setCache((c) => ({ ...c, [v.id]: src }))
+        // A frase de prévia na voz (gerada uma vez e guardada). Voz sua ainda sem a frase: a gravação original,
+        // e a frase fica pronta em segundo plano (se o motor de clonagem estiver instalado).
+        const r = await unwrap(window.artify.voicePreview({ id: v.id, kind: v.kind, generate: voxReady.current }))
+        src = r.audio
+        if (r.sample) setCache((c) => ({ ...c, [v.id]: src }))
       } catch (e) {
         toast(e.message, 'error')
         return

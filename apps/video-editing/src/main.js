@@ -378,7 +378,15 @@ function voicePreview(id, kind) {
   }
   return previewJobs.get(f)
 }
-ipcMain.handle('voice:preview', wrap(async (_e, req) => dataUrl(await voicePreview(String(req.id), req.kind))))
+ipcMain.handle('voice:preview', wrap(async (_e, req) => {
+  const id = String(req.id)
+  const f = previewFile(id)
+  if (fs.existsSync(f)) return { audio: dataUrl(fs.readFileSync(f)), sample: true }
+  if (req.kind === 'kokoro') return { audio: dataUrl(await voicePreview(id, 'kokoro')), sample: true }
+  // Voz sua: o VoxCPM2 leva de segundos a minutos para carregar. Toca já a gravação e deixa a frase pronta para a próxima.
+  if (req.generate) voicePreview(id, 'profile').catch(() => {})
+  return { audio: dataUrl(await voice.profileAudio(id)), sample: false }
+}))
 ipcMain.handle('voice:profile:delete', wrap(async (_e, id) => {
   const r = await voice.deleteProfile(String(id))
   fs.rmSync(previewFile(id), { force: true })
