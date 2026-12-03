@@ -172,7 +172,12 @@ export const CANVAS_IMAGE_FALLBACK_SIDE = 1600
 export const CANVAS_IMAGE_JPEG_MAX_BYTES = 5 * 1024 * 1024
 /** Teto do PNG guardado (o do bucket `carousel-photos`). */
 export const CANVAS_IMAGE_PNG_MAX_BYTES = 10 * 1024 * 1024
+/**
+ * Teto de pixels da imagem de entrada (lido do cabeçalho, antes de decodificar): um PNG liso de 15 MB pode
+ * ter 16000×16000 e virar ~1 GB em memória. 40 M pixels ≈ 160 MB RGBA no pior caso. Acima → `too_large`.
+ */
+export const CANVAS_IMAGE_MAX_PIXELS = 40_000_000
 /** Download (ou geração) + sharp + Storage. */
 export const CANVAS_IMAGE_EXPIRE_SECONDS = 5 * 60
-/** Dois por vez por worker: a geração espera o Gemini, quase sem CPU. */
-export const CANVAS_IMAGE_CONCURRENCY = 2
+/** Um por vez: a decodificação pode chegar a ~160 MB e o container de 1,5 GB divide com a api e os outros workers. */
+export const CANVAS_IMAGE_CONCURRENCY = 1

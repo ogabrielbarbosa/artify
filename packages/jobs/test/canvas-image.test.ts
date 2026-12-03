@@ -5,6 +5,7 @@ import { ImageError, ImageGenerationRefused } from '@repo/integrations'
 import { enqueueCanvasImage } from '../src/enqueue.js'
 import { canvasImage, type CanvasImageData } from '../src/handlers/canvas-image.js'
 import type { JobDeps } from '../src/deps.js'
+import { CANVAS_IMAGE_MAX_PIXELS } from '../src/config.js'
 import { endTestSql, fakeAI, fakeCardMediaStore, fakeDeps, type FakeCardMediaStore } from './fakes.js'
 import { created, getJob, newCompany } from './helpers.js'
 
@@ -244,6 +245,46 @@ describe('canvasImage', () => {
     expect(p!.path).toBe(`${u.companyId}/${p!.id}.png`)
     const meta = await sharp(store.objects.get(p!.path)!.bytes).metadata()
     expect(meta).toMatchObject({ format: 'png', hasAlpha: true })
+  })
+
+  it('imagem acima do teto de pixels: too_large sem decodificar nem gravar foto', async () => {
+    const u = await newCompany()
+    const s = await setup(u)
+    // 7000×7000 = 49 M pixels (> CANVAS_IMAGE_MAX_PIXELS): arquivo pequeno, cor lisa.
+    const huge = new Uint8Array(
+      await sharp({ create: { width: 7000, height: 7000, channels: 3, background: { r: 1, g: 2, b: 3 } } }).png().toBuffer(),
+    )
+    expect(7000 * 7000).toBeGreaterThan(CANVAS_IMAGE_MAX_PIXELS)
+    const { d, store, applied } = deps({ download: async () => ({ bytes: huge, mime: 'image/png' }) })
+    await canvasImage(d, data(u, s))
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'failed', error: 'too_large' })
+    expect(await photosOf(u.companyId)).toEqual([])
+    expect(store.objects.size).toBe(0)
+    expect(applied).toEqual([])
+  })
+
+  it('retry depois de gravar a foto: não gera de novo nem duplica a foto', async () => {
+    const u = await newCompany()
+    const s = await setup(u)
+    let generated = 0
+    let applyCalls = 0
+    const { d } = deps({
+      generate: async () => {
+        generated++
+        return { bytes: await jpeg(300, 300), mime: 'image/jpeg' }
+      },
+      apply: async () => {
+        if (++applyCalls === 1) throw new Error('db caiu')
+        return 'applied'
+      },
+    })
+    const job = data(u, s, { mode: 'prompt', url: undefined, prompt: 'lua' })
+    await expect(canvasImage(d, job)).rejects.toThrow('db caiu')
+    await canvasImage(d, job)
+    expect(generated).toBe(1)
+    expect(applyCalls).toBe(2)
+    expect(await photosOf(u.companyId)).toHaveLength(1)
+    expect(await getJob(s.jobId)).toMatchObject({ status: 'succeeded', error: null })
   })
 
   it('JPEG de 4000 px sai com 2160 no lado maior', async () => {
