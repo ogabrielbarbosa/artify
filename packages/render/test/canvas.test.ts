@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   applyOps,
   canvasHash,
+  CanvasError,
+  findSlot,
+  type CanvasStyle,
+  type ImageEl,
   estimateOverflow,
   newCanvas,
   parseCanvas,
@@ -150,5 +154,77 @@ describe('hash, ajuste e estilos', () => {
       expect(e.y + e.h).toBeLessThanOrEqual(RATIO_HEIGHT[r])
       expect(e.x + e.w).toBeLessThanOrEqual(1080)
     }
+  })
+})
+
+describe('espaços de imagem', () => {
+  const P = '11111111-1111-4111-8111-111111111111'
+  const imgOf = (page: CanvasDoc['pages'][number], slot: string) => page.elements.find((e) => e.kind === 'image' && e.slot === slot) as ImageEl | undefined
+  const withImg = (): { doc: CanvasDoc; styles: { get(id: string): CanvasStyle | undefined } } => {
+    const mk = (x: number, y: number, w: number, h: number) =>
+      ({ id: 'e_aaaaaaaa', kind: 'image', x, y, w, h, rotate: 0, opacity: 1, photo_id: null, fit: 'cover', radius: 0, cutout: false, brief: null, slot: 'hero', required: false, pending: null }) as ImageEl
+    const bgd = { color: '$background', photo_id: null, dim: 0, slot: null, pending: null }
+    const st = (id: string, layouts: CanvasStyle['layouts']): CanvasStyle => ({ ...twitter, id, layouts })
+    const a = st('twitter', { l1: { background: bgd, elements: [mk(0, 0, 500, 500)] }, l2: { background: bgd, elements: [mk(100, 200, 300, 400)] }, l3: { background: bgd, elements: [] }, bgslot: { background: { ...bgd, slot: 'fundo' }, elements: [] } })
+    const doc = newCanvas(a, '4:5', [{ layout: 'l1' }])
+    return { doc, styles: { get: (id) => (id === 'twitter' ? a : undefined) } }
+  }
+
+  it('parseCanvas aceita doc antigo sem os campos novos', () => {
+    const d = structuredClone(base()) as any
+    d.pages[0].elements.push({ id: 'e_bbbbbbbb', kind: 'image', x: 0, y: 0, w: 10, h: 10, photo_id: null })
+    d.pages[0].elements.push({ id: 'e_cccccccc', kind: 'profile', x: 0, y: 0, w: 10, h: 10, color: '$text' })
+    delete d.pages[0].background.slot
+    delete d.pages[0].background.pending
+    const out = parseCanvas(d)
+    const img = out.pages[0]!.elements.find((e) => e.id === 'e_bbbbbbbb') as any
+    expect(img).toMatchObject({ cutout: false, brief: null, slot: null, required: false, pending: null })
+    expect((out.pages[0]!.elements.find((e) => e.id === 'e_cccccccc') as any).variant).toBe('full')
+    expect(out.pages[0]!.background).toMatchObject({ slot: null, pending: null })
+  })
+  it('parseCanvas recusa brief com mais de 300 caracteres', () => {
+    const { doc } = withImg()
+    const d = structuredClone(doc) as any
+    d.pages[0].elements[0].brief = 'a'.repeat(301)
+    try {
+      parseCanvas(d)
+      expect.unreachable()
+    } catch (e) {
+      expect(e).toBeInstanceOf(CanvasError)
+      expect((e as CanvasError).detail).toContain('brief')
+    }
+  })
+  it('el.set muda cutout, brief e pending', () => {
+    const { doc, styles: st } = withImg()
+    const pg = doc.pages[0]!
+    const out = applyOps(doc, [{ op: 'el.set', page: pg.id, id: pg.elements[0]!.id, patch: { cutout: true, brief: 'um gato', pending: 'req-1' } }], st, 'instagram').doc
+    expect(out.pages[0]!.elements[0]).toMatchObject({ cutout: true, brief: 'um gato', pending: 'req-1' })
+  })
+  it('page.set background.pending', () => {
+    const { doc, styles: st } = withImg()
+    const out = applyOps(doc, [{ op: 'page.set', id: doc.pages[0]!.id, background: { pending: 'req-2' } }], st, 'instagram').doc
+    expect(out.pages[0]!.background.pending).toBe('req-2')
+  })
+  it('page.set com layout novo leva a imagem pelo slot', () => {
+    const { doc, styles: st } = withImg()
+    const pg = doc.pages[0]!
+    const set = applyOps(doc, [{ op: 'el.set', page: pg.id, id: pg.elements[0]!.id, patch: { photo_id: P, cutout: true, brief: 'x' } }], st, 'instagram').doc
+    const out = applyOps(set, [{ op: 'page.set', id: pg.id, layout: 'l2' }], st, 'instagram').doc
+    const hero = imgOf(out.pages[0]!, 'hero')!
+    expect(hero).toMatchObject({ photo_id: P, cutout: true, brief: 'x', x: 100, y: 200, w: 300, h: 400 })
+  })
+  it('page.set com layout sem o slot descarta a imagem', () => {
+    const { doc, styles: st } = withImg()
+    const pg = doc.pages[0]!
+    const set = applyOps(doc, [{ op: 'el.set', page: pg.id, id: pg.elements[0]!.id, patch: { photo_id: P } }], st, 'instagram').doc
+    const out = applyOps(set, [{ op: 'page.set', id: pg.id, layout: 'l3' }], st, 'instagram').doc
+    expect(imgOf(out.pages[0]!, 'hero')).toBeUndefined()
+  })
+  it('findSlot acha elemento, fundo e null', () => {
+    const { doc } = withImg()
+    const pg = doc.pages[0]!
+    expect(findSlot(pg, 'hero')).toMatchObject({ target: 'element' })
+    expect(findSlot(pg, 'nada')).toBeNull()
+    expect(findSlot({ ...pg, background: { ...pg.background, slot: 'fundo' } }, 'fundo')).toEqual({ target: 'background' })
   })
 })

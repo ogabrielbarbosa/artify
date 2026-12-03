@@ -26,10 +26,10 @@ const text = (role: Role | null, t: T): CanvasElement => ({
   opacity: 1,
   ...t,
 })
-const profile = (x: number, y: number, w = 888): CanvasElement => ({ id: id(), kind: 'profile', x, y, w, h: 112, rotate: 0, opacity: 1, color: '$text', muted: '$muted', verified: true })
+const profile = (x: number, y: number, w = 888): CanvasElement => ({ id: id(), kind: 'profile', x, y, w, h: 112, rotate: 0, opacity: 1, color: '$text', muted: '$muted', verified: true, variant: 'full' })
 const rect = (x: number, y: number, w: number, h: number, fill: string, radius = 0): CanvasElement => ({ id: id(), kind: 'shape', shape: 'rect', x, y, w, h, fill, radius, rotate: 0, opacity: 1 })
 const counter = (t: Partial<T> = {}) => text('counter', { x: 784, y: 1218, w: 200, h: 48, size: 32, text: '{n}/{total}', color: '$muted', align: 'right', fit: 'fixed', ...t })
-const bg = { color: '$background', photo_id: null, dim: 0 }
+const bg = { color: '$background', photo_id: null, dim: 0, slot: null, pending: null }
 const page = (...elements: CanvasElement[]): LayoutTemplate => ({ background: { ...bg }, elements })
 
 const twitter: CanvasStyle = {

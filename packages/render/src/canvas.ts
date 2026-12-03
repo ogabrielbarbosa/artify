@@ -41,12 +41,27 @@ export type TextEl = Base & {
   fit: 'fixed' | 'shrink'
   uppercase: boolean
 }
-export type ImageEl = Base & { kind: 'image'; photo_id: string | null; fit: 'cover' | 'contain'; radius: number }
+export const IMAGE_BRIEF_MAX = 300
+export type ImageEl = Base & {
+  kind: 'image'
+  photo_id: string | null
+  fit: 'cover' | 'contain'
+  radius: number
+  /** Pedir a imagem já com o fundo recortado. */
+  cutout: boolean
+  /** O que a imagem deve mostrar (para quem gera). */
+  brief: string | null
+  /** Nome do espaço no layout; a imagem acompanha o espaço ao trocar de layout. */
+  slot: string | null
+  required: boolean
+  /** Id do pedido de imagem em andamento. */
+  pending: string | null
+}
 export type ShapeEl = Base & { kind: 'shape'; shape: 'rect' | 'ellipse' | 'line'; fill: Color; radius: number }
 /** Foto, nome, @ e selo da conta própria da rede do card. */
-export type ProfileEl = Base & { kind: 'profile'; color: Color; muted: Color; verified: boolean }
+export type ProfileEl = Base & { kind: 'profile'; color: Color; muted: Color; verified: boolean; variant: 'full' | 'handle' }
 export type CanvasElement = TextEl | ImageEl | ShapeEl | ProfileEl
-export type PageBackground = { color: Color; photo_id: string | null; dim: number }
+export type PageBackground = { color: Color; photo_id: string | null; dim: number; slot: string | null; pending: string | null }
 export type CanvasPage = { id: string; layout: string; background: PageBackground; elements: CanvasElement[] }
 export type CanvasDoc = {
   v: 1
@@ -116,6 +131,9 @@ function oneOf<T extends string | number>(v: unknown, k: string, opts: readonly 
 const fontOf = (v: unknown, k: string): FontKey => (typeof v === 'string' && Object.hasOwn(FONTS, v) ? (v as FontKey) : fail(k))
 const fontRefOf = (v: unknown, k: string): FontRef => (v === '$title' || v === '$body' ? v : fontOf(v, k))
 const photoOf = (v: unknown, k: string): string | null => (v === null || v === undefined ? null : typeof v === 'string' && UUID.test(v) ? v : fail(k))
+const SLOT = /^[a-z][a-z0-9_]{0,23}$/
+const slotOf = (v: unknown, k: string): string | null => (v === null || v === undefined ? null : typeof v === 'string' && SLOT.test(v) ? v : fail(k))
+const pendingOf = (v: unknown, k: string): string | null => (v === null || v === undefined ? null : typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : fail(k))
 const boolOf = (v: unknown, k: string, def: boolean): boolean => (v === undefined ? def : typeof v === 'boolean' ? v : fail(k))
 
 function parseTheme(v: unknown): CanvasTheme {
@@ -132,7 +150,7 @@ function parseTheme(v: unknown): CanvasTheme {
 
 function parseBackground(v: unknown, k: string): PageBackground {
   if (!isObj(v)) return fail(k)
-  return { color: colorOf(v.color, `${k}.color`), photo_id: photoOf(v.photo_id, `${k}.photo_id`), dim: numOf(v.dim, `${k}.dim`, 0, 90, 0) }
+  return { color: colorOf(v.color, `${k}.color`), photo_id: photoOf(v.photo_id, `${k}.photo_id`), dim: numOf(v.dim, `${k}.dim`, 0, 90, 0), slot: slotOf(v.slot, `${k}.slot`), pending: pendingOf(v.pending, `${k}.pending`) }
 }
 
 export function parseElement(v: unknown, k: string, height: number, idRule: RegExp = EL_ID): CanvasElement {
@@ -167,11 +185,23 @@ export function parseElement(v: unknown, k: string, height: number, idRule: RegE
       }
     }
     case 'image':
-      return { ...base, kind: 'image', photo_id: photoOf(v.photo_id, `${k}.photo_id`), fit: oneOf(v.fit, `${k}.fit`, ['cover', 'contain'] as const, 'cover'), radius: numOf(v.radius, `${k}.radius`, 0, 2000, 0) }
+      if (v.brief !== null && v.brief !== undefined && (typeof v.brief !== 'string' || [...v.brief].length > IMAGE_BRIEF_MAX)) return fail(`${k}.brief`)
+      return {
+        ...base,
+        kind: 'image',
+        photo_id: photoOf(v.photo_id, `${k}.photo_id`),
+        fit: oneOf(v.fit, `${k}.fit`, ['cover', 'contain'] as const, 'cover'),
+        radius: numOf(v.radius, `${k}.radius`, 0, 2000, 0),
+        cutout: boolOf(v.cutout, `${k}.cutout`, false),
+        brief: typeof v.brief === 'string' ? v.brief : null,
+        slot: slotOf(v.slot, `${k}.slot`),
+        required: boolOf(v.required, `${k}.required`, false),
+        pending: pendingOf(v.pending, `${k}.pending`),
+      }
     case 'shape':
       return { ...base, kind: 'shape', shape: oneOf(v.shape, `${k}.shape`, ['rect', 'ellipse', 'line'] as const), fill: colorOf(v.fill, `${k}.fill`), radius: numOf(v.radius, `${k}.radius`, 0, 2000, 0) }
     case 'profile':
-      return { ...base, kind: 'profile', color: colorOf(v.color, `${k}.color`), muted: colorOf(v.muted ?? '$muted', `${k}.muted`), verified: boolOf(v.verified, `${k}.verified`, true) }
+      return { ...base, kind: 'profile', color: colorOf(v.color, `${k}.color`), muted: colorOf(v.muted ?? '$muted', `${k}.muted`), verified: boolOf(v.verified, `${k}.verified`, true), variant: oneOf(v.variant, `${k}.variant`, ['full', 'handle'] as const, 'full') }
     default:
       return fail(`${k}.kind`)
   }
@@ -308,7 +338,32 @@ export function fillOf(page: CanvasPage): Fill {
 function rebuild(page: CanvasPage, style: CanvasStyle, layout: string, ratio: Ratio): CanvasPage {
   const name = style.layouts[layout] ? layout : style.layouts.content ? 'content' : Object.keys(style.layouts)[0]!
   const next = buildPage(style, name, ratio, fillOf(page))
-  return { ...next, id: page.id, background: { ...next.background, photo_id: page.background.photo_id ?? next.background.photo_id, dim: page.background.photo_id ? page.background.dim : next.background.dim } }
+  const old = new Map<string, ImageEl>()
+  for (const e of page.elements) if (e.kind === 'image' && e.slot && !old.has(e.slot)) old.set(e.slot, e)
+  const elements = next.elements.map((e) => {
+    const o = e.kind === 'image' && e.slot ? old.get(e.slot) : undefined
+    return o && e.kind === 'image' ? { ...e, photo_id: o.photo_id, cutout: o.cutout, brief: o.brief } : e
+  })
+  const keepBg = !!next.background.slot && next.background.slot === page.background.slot
+  const bgPhoto = page.background.photo_id ?? next.background.photo_id
+  return {
+    ...next,
+    id: page.id,
+    elements,
+    background: {
+      ...next.background,
+      photo_id: bgPhoto,
+      dim: page.background.photo_id ? page.background.dim : next.background.dim,
+      pending: keepBg ? page.background.pending : null,
+    },
+  }
+}
+
+/** O espaço de imagem com esse nome: o elemento do layout, ou o fundo da página se ele for o espaço. */
+export function findSlot(page: CanvasPage, slot: string): { target: 'element'; el: ImageEl } | { target: 'background' } | null {
+  const el = page.elements.find((e): e is ImageEl => e.kind === 'image' && e.slot === slot)
+  if (el) return { target: 'element', el }
+  return page.background.slot === slot ? { target: 'background' } : null
 }
 
 // --- operações ---
