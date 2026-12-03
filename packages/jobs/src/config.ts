@@ -162,3 +162,17 @@ export const KNOWLEDGE_HTML_PROMPT_CHARS = 30_000
 export const KNOWLEDGE_UPLOAD_PENDING_HOURS = 24
 /** Download + Gemini de um PDF grande. */
 export const KNOWLEDGE_EXPIRE_SECONDS = 10 * 60
+
+// Canva com imagens (canvas_image)
+/** Lado maior da imagem guardada (2× a página de 1080). */
+export const CANVAS_IMAGE_MAX_SIDE = 2160
+/** Lado maior na segunda tentativa, quando o JPEG passa do teto. */
+export const CANVAS_IMAGE_FALLBACK_SIDE = 1600
+/** Teto do JPEG guardado. */
+export const CANVAS_IMAGE_JPEG_MAX_BYTES = 5 * 1024 * 1024
+/** Teto do PNG guardado (o do bucket `carousel-photos`). */
+export const CANVAS_IMAGE_PNG_MAX_BYTES = 10 * 1024 * 1024
+/** Download (ou geração) + sharp + Storage. */
+export const CANVAS_IMAGE_EXPIRE_SECONDS = 5 * 60
+/** Dois por vez por worker: a geração espera o Gemini, quase sem CPU. */
+export const CANVAS_IMAGE_CONCURRENCY = 2

@@ -86,6 +86,8 @@ describe('pg-boss', () => {
       expect(queues.get(name)).toMatchObject(retries)
       expect(queues.get(name)!.deadLetter ?? null).toBeNull()
     }
+    // Canva com imagens: 1 tentativa + 2 retries; esgotou, `job_failed` fecha o job.
+    expect(queues.get('canvas_image')).toMatchObject({ ...retries, retryLimit: 2, deadLetter: 'job_failed', expireInSeconds: 300 })
   })
 
   it('createQueues corrige a config de fila que já existia', async () => {

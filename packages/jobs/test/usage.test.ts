@@ -88,6 +88,16 @@ describe('createUsageRecorder', () => {
     ])
   })
 
+  it('imagem gerada grava operation image e a contagem em images', async () => {
+    const rec = createUsageRecorder(testSql())
+    setUsageListener(rec)
+    emitUsage({ provider: 'gemini', operation: 'image', sku: 'teste-image', inputTokens: 10, outputTokens: 0, cachedTokens: 0, searchQueries: 0, images: 1 })
+    emitUsage(gemini('teste-sem-image'))
+    await rec.flush()
+    expect(await adminSql`select operation, images from usage_event where sku = 'teste-image'`).toEqual([{ operation: 'image', images: 1 }])
+    expect(await adminSql`select images from usage_event where sku = 'teste-sem-image'`).toEqual([{ images: 0 }])
+  })
+
   it('jobs concorrentes não misturam o contexto', async () => {
     const a = await newCompany()
     const b = await newCompany()

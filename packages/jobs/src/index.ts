@@ -38,6 +38,7 @@ export {
   enqueueCollectComments,
   enqueueRenderCarousel,
   enqueueCollectKnowledge,
+  enqueueCanvasImage,
   enqueueMatchLinkedIn,
   type EnqueueDeps,
 } from './enqueue.js'
@@ -128,3 +129,11 @@ export { cleanupJobItems } from './handlers/job-item-cleanup.js'
 // Base de conhecimento
 export { collectKnowledge, realDocuments, type CollectKnowledgeData, type DocumentsPort } from './handlers/collect-knowledge.js'
 export { cleanupKnowledgeFiles } from './handlers/knowledge-cleanup.js'
+// Canva com imagens
+export {
+  canvasImage,
+  realImages,
+  type CanvasImageApplyResult,
+  type CanvasImageData,
+  type ImagesPort,
+} from './handlers/canvas-image.js'

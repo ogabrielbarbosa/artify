@@ -59,15 +59,18 @@ export async function markJobRunning(sql: Sql, jobId: string): Promise<void> {
     .where(open(jobId))
 }
 
-/** Fecha como `succeeded` sem mexer em `total`/`progress` (jobs sem contagem, como `sync_profile`). */
-export async function finishJob(sql: Sql, jobId: string): Promise<void> {
+/**
+ * Fecha como `succeeded` sem mexer em `total`/`progress` (jobs sem contagem, como `sync_profile`).
+ * `note`: o job deu certo mas não teve efeito (ex.: `canvas_image` com o card travado); vai para `error`.
+ */
+export async function finishJob(sql: Sql, jobId: string, note?: string): Promise<void> {
   await createServiceDb(sql)
     .update(schema.job)
     .set({
       status: 'succeeded',
       startedAt: dsql`coalesce(${schema.job.startedAt}, now())`,
       finishedAt: dsql`now()`,
-      error: null,
+      error: note ?? null,
     })
     .where(open(jobId))
 }

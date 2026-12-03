@@ -20,11 +20,11 @@ export function createUsageRecorder(sql: Sql): UsageRecorder {
     const p = sql`
       insert into public.usage_event (
         company_id, provider, operation, sku, input_tokens, output_tokens, cached_tokens, search_queries,
-        cost_usd, external_id, queue, boss_job_id, job_id, post_id, account_id, content_kind
+        images, cost_usd, external_id, queue, boss_job_id, job_id, post_id, account_id, content_kind
       ) values (
         ${ctx?.companyId ?? null}, ${e.provider}, ${e.operation}, ${e.sku},
         ${gemini?.inputTokens ?? 0}, ${gemini?.outputTokens ?? 0}, ${gemini?.cachedTokens ?? 0},
-        ${gemini?.searchQueries ?? 0},
+        ${gemini?.searchQueries ?? 0}, ${gemini?.images ?? 0},
         ${e.provider === 'apify' ? e.costUsd : null}, ${e.provider === 'apify' ? e.externalId : null},
         ${ctx?.queue ?? null}, ${ctx?.bossJobId ?? null}, ${ctx?.jobId ?? null}, ${ctx?.postId ?? null},
         ${ctx?.accountId ?? null},

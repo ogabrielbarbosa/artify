@@ -9,6 +9,7 @@ import type { CollectCommentsData } from './handlers/collect-comments.js'
 import type { CarouselDesign } from '@repo/render/hash'
 import type { RenderCarouselData } from './handlers/render-carousel.js'
 import type { CollectKnowledgeData } from './handlers/collect-knowledge.js'
+import type { CanvasImageData } from './handlers/canvas-image.js'
 import type { QueueName } from './queues.js'
 import type { JobKind } from './store/jobs.js'
 import { attachConnectionAccount, disconnectConnection } from './connections/store.js'
@@ -257,6 +258,31 @@ export function enqueueCollectKnowledge(
   })
 }
 
+/** Canva com imagens: grava o job `canvas_image` (com `card_id`: a cota e o `get_job` contam por ele) e envia. */
+export function enqueueCanvasImage(
+  deps: EnqueueDeps,
+  a: Omit<CanvasImageData, 'jobId'> & JobOrigin,
+): Promise<{ jobId: string }> {
+  const { origin, originDetail, createdBy, ...req } = a
+  return enqueueJob(
+    deps,
+    { companyId: a.companyId, cardId: a.cardId, kind: 'canvas_image', origin, originDetail, createdBy },
+    (jobId): CanvasImageData => ({
+      companyId: req.companyId,
+      jobId,
+      cardId: req.cardId,
+      pageId: req.pageId,
+      elementId: req.elementId,
+      target: req.target,
+      pending: req.pending,
+      mode: req.mode,
+      ...(req.url !== undefined ? { url: req.url } : {}),
+      ...(req.prompt !== undefined ? { prompt: req.prompt } : {}),
+      aspect: req.aspect,
+    }),
+  )
+}
+
 export function createJobsPort(deps: EnqueueDeps) {
   return {
     enqueueIngest: (a: Parameters<typeof enqueueIngest>[1]) => enqueueIngest(deps, a),
@@ -283,9 +309,7 @@ export function createJobsPort(deps: EnqueueDeps) {
       attachConnectionAccount(deps.sql, a),
     // Base de conhecimento
     enqueueCollectKnowledge: (a: Parameters<typeof enqueueCollectKnowledge>[1]) => enqueueCollectKnowledge(deps, a),
-    // Canva com imagens: o job `canvas_image` chega na task seguinte do plano; até lá, recusa.
-    enqueueCanvasImage: async (_a: unknown): Promise<{ jobId: string }> => {
-      throw new Error('enqueueCanvasImage: not implemented yet')
-    },
+    // Canva com imagens
+    enqueueCanvasImage: (a: Parameters<typeof enqueueCanvasImage>[1]) => enqueueCanvasImage(deps, a),
   }
 }

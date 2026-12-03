@@ -4,6 +4,7 @@ import type { AvatarStore } from './avatars.js'
 import type { CardMediaStore } from './card-media.js'
 import type { ConnectionDeps } from './connections/complete.js'
 import type { DocumentsPort } from './handlers/collect-knowledge.js'
+import type { CanvasImageApplyResult, ImagesPort } from './handlers/canvas-image.js'
 import type { QueueName } from './queues.js'
 
 export type { QueueName }
@@ -62,6 +63,23 @@ export type JobDeps = {
   knowledgeFiles?: CardMediaStore
   /** Download e extração dos documentos (padrão: os reais); os testes injetam. */
   documents?: DocumentsPort
+  // Canva com imagens
+  /** Download de imagem pública (padrão: o real `downloadImage`); os testes injetam. A geração é `ai.generateImage`. */
+  images?: ImagesPort
+  /**
+   * Liga a foto pronta ao espaço do Canva que esperava por ela (`pending`): o caso de uso do core, como quem
+   * pediu (a api liga; o jobs não importa o core). Sem ele, `canvas_image` falha `not_configured`.
+   */
+  applyCanvasImage?: (a: {
+    companyId: string
+    userId: string
+    cardId: string
+    pageId: string
+    elementId: string | null
+    target: 'element' | 'background'
+    pending: string
+    photoId: string
+  }) => Promise<CanvasImageApplyResult>
   /** Espera entre consultas de status da publicação; nos testes, instantâneo. */
   sleep?: (ms: number) => Promise<void>
 }

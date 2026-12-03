@@ -37,6 +37,8 @@ export const QUEUES = {
   match_linkedin_profile: 'match_linkedin_profile',
   // Base de conhecimento
   collect_knowledge: 'collect_knowledge',
+  // Canva com imagens
+  canvas_image: 'canvas_image',
 } as const
 
 export type QueueName = keyof typeof QUEUES

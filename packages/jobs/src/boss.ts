@@ -1,6 +1,8 @@
 import { PgBoss, type Db, type Job, type JobWithMetadata, type Queue, type SendOptions } from 'pg-boss'
 import type { TxSql } from '@repo/db'
 import {
+  CANVAS_IMAGE_CONCURRENCY,
+  CANVAS_IMAGE_EXPIRE_SECONDS,
   ANALYZE_CONCURRENCY,
   ANALYZE_EXPIRE_SECONDS,
   ANALYZE_HEARTBEAT_SECONDS,
@@ -58,6 +60,7 @@ import { voiceGuide, type VoiceGuideJobData } from './handlers/voice-guide.js'
 import { collectComments, type CollectCommentsData } from './handlers/collect-comments.js'
 import { renderCarousel, type RenderCarouselData } from './handlers/render-carousel.js'
 import { collectKnowledge, type CollectKnowledgeData } from './handlers/collect-knowledge.js'
+import { canvasImage, type CanvasImageData } from './handlers/canvas-image.js'
 import { cleanupKnowledgeFiles } from './handlers/knowledge-cleanup.js'
 import { QUEUES, type QueueName } from './queues.js'
 import { failJob } from './store/jobs.js'
@@ -165,6 +168,8 @@ const QUEUE_CONFIG: [QueueName, Omit<Queue, 'name'>][] = [
   ['carousel_photo_cleanup', { ...retries, policy: 'singleton' }],
   // LinkedIn só com o botão: sem linha em `job`; uma busca por conexão na fila ou rodando (`singletonKey`).
   ['match_linkedin_profile', { ...apify, policy: 'exclusive' }],
+  // Canva com imagens: esgotou, `job_failed` fecha o job.
+  ['canvas_image', { ...retries, retryLimit: 2, expireInSeconds: CANVAS_IMAGE_EXPIRE_SECONDS, deadLetter: 'job_failed' }],
 ]
 
 /**
@@ -309,6 +314,12 @@ export async function registerWorkers(boss: PgBoss, deps: JobDeps): Promise<void
   // Base de conhecimento
   // Um por vez: um PDF de 50 MB passa de 300 MB em memória na máquina de 1 GB que divide com a api.
   await boss.work<CollectKnowledgeData>('collect_knowledge', { localConcurrency: 1 }, each((j) => collectKnowledge(deps, j.data)))
+  // Canva com imagens
+  await boss.work<CanvasImageData>(
+    'canvas_image',
+    { localConcurrency: CANVAS_IMAGE_CONCURRENCY },
+    each((j) => canvasImage(deps, j.data)),
+  )
 
   await boss.work<AnalyzePostData, void, { includeMetadata: true }>(
     'analyze_post_failed',
