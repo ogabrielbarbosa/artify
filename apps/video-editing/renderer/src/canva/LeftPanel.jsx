@@ -178,7 +178,7 @@ export default function LeftPanel({ doc, page, styles, photos, brand, onAdd, onA
   )
 }
 
-const SYSTEM = new Set(['twitter', 'editorial', 'bold', 'minimal'])
+const SYSTEM = new Set(['twitter', 'editorial', 'bold', 'minimal', 'impacto'])
 
 const textEl = ({ font, size, weight, h, H, color = '$text', uppercase = false }) => ({
   kind: 'text',

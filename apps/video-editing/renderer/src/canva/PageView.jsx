@@ -113,6 +113,15 @@ function Profile({ el, theme, brand }) {
   const h = el.h
   const avatar = Math.round(h * 0.86)
   const b = brand || { name: 'Seu nome', handle: 'seu.perfil', avatar: null, verified: true }
+  if (el.variant === 'handle') {
+    // Só o @ e o selo (estilo Impacto), sem foto nem nome.
+    return (
+      <div className="flex h-full items-center" style={{ gap: h * 0.18, fontFamily: fontFamily(theme.body_font), fontSize: h * 0.6, fontWeight: 700, color: resolveColor(el.color, theme), lineHeight: 1 }}>
+        <span className="truncate">@{b.handle}</span>
+        {el.verified && b.verified !== false && <Verified size={h * 0.55} />}
+      </div>
+    )
+  }
   return (
     <div className="flex h-full items-center" style={{ gap: h * 0.2, fontFamily: fontFamily(theme.body_font) }}>
       <div className="shrink-0 overflow-hidden rounded-full" style={{ width: avatar, height: avatar, background: resolveColor('$muted', theme) }}>

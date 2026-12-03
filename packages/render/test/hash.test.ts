@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { contrastRatio, DEFAULT_DESIGN, deckHash, DESIGN_PRESETS, FONTS, renderContentProblem } from '../src/hash.js'
 
 describe('fontes e cores', () => {
-  it('10 fontes, as três antigas primeiro', () => {
+  it('11 fontes, as três antigas primeiro', () => {
     expect(Object.keys(FONTS).slice(0, 3)).toEqual(['inter', 'montserrat', 'lora'])
-    expect(Object.keys(FONTS)).toHaveLength(10)
+    expect(Object.keys(FONTS)).toHaveLength(11)
   })
 
   it('contraste WCAG: preto × branco é 21, mesma cor é 1, ordem não importa', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyOps,
+  buildPage,
   canvasHash,
   CanvasError,
   findSlot,
@@ -262,5 +263,54 @@ describe('espaços de imagem', () => {
     expect(e.pages[0]!.background).toMatchObject({ photo_id: P, pending: 'r3', slot: 'fundo' })
     const f = applyOps(d, [{ op: 'page.set', id: pg.id, layout: 'l3' }], st, 'instagram').doc
     expect(f.pages[0]!.background.pending).toBeNull()
+  })
+})
+
+describe('estilo Impacto', () => {
+  const impacto = SYSTEM_STYLES.find((s) => s.id === 'impacto')!
+  const els = (layout: string) => buildPage(impacto, layout, '4:5').elements
+  const role = (layout: string, r: string) => els(layout).find((e) => e.kind === 'text' && e.role === r) as TextEl | undefined
+
+  it('existe com nome Impacto', () => {
+    expect(impacto).toMatchObject({ id: 'impacto', name: 'Impacto', ratio: '4:5' })
+  })
+  it.each((['cover', 'cover_photo', 'content', 'end'] as const).flatMap((l) => (['4:5', '1:1'] as const).map((r) => [l, r] as const)))(
+    'Impacto: layout %s monta em %s',
+    (layout, r) => {
+      const p = buildPage(impacto, layout, r)
+      for (const e of p.elements) {
+        expect(e.x).toBeGreaterThanOrEqual(0)
+        expect(e.y).toBeGreaterThanOrEqual(0)
+        expect(e.x + e.w).toBeLessThanOrEqual(1080)
+        expect(e.y + e.h).toBeLessThanOrEqual(RATIO_HEIGHT[r])
+      }
+    },
+  )
+  it('Impacto cover', () => {
+    const e = els('cover')
+    expect(e.find((x) => x.kind === 'profile')).toMatchObject({ variant: 'handle' })
+    expect(e.some((x) => x.kind === 'shape' && x.shape === 'line')).toBe(true)
+    expect(role('cover', 'title')).toMatchObject({ align: 'center', uppercase: true, font: '$title' })
+    expect(role('cover', 'kicker')).toMatchObject({ align: 'center' })
+    expect(e.find((x) => x.kind === 'image' && x.slot === 'hero')).toMatchObject({ required: true, cutout: true })
+  })
+  it('Impacto cover_photo', () => {
+    const p = buildPage(impacto, 'cover_photo', '4:5')
+    expect(p.background.slot).toBe('hero')
+    expect(p.background.dim).toBeGreaterThanOrEqual(35)
+    expect(p.background.dim).toBeLessThanOrEqual(55)
+    expect(role('cover_photo', 'title')?.color).toBe('#FFFFFF')
+    expect(role('cover_photo', 'kicker')?.color).toBe('#FFFFFF')
+    expect(p.elements.some((x) => x.kind === 'image' && x.required)).toBe(false)
+    expect(findSlot(p, 'hero')).toEqual({ target: 'background' })
+  })
+  it('Impacto content', () => {
+    expect(els('content').find((x) => x.kind === 'image' && x.slot === 'hero')).toMatchObject({ required: false })
+  })
+  it('Impacto end', () => {
+    expect(role('end', 'cta')).toBeDefined()
+  })
+  it('tema do Impacto', () => {
+    expect(impacto.theme).toEqual({ background: '#FFFFFF', text: '#111111', muted: '#5B5B5B', accent: '#1D9BF0', title_font: 'archivo-expanded', body_font: 'inter' })
   })
 })

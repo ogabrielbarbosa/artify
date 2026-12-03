@@ -16,6 +16,7 @@ export type FontKey =
   | 'merriweather'
   | 'archivo'
   | 'ibm-plex-sans'
+  | 'archivo-expanded'
 /** `avatarUrl`: a foto por URL (o web); o worker passa `avatarPng`, que vence. */
 export type Brand = { displayName: string; handle: string; avatarPng: Uint8Array | null; avatarUrl?: string; isVerified: boolean }
 /** `id` é do editor: não desenha nem entra no hash. */
@@ -57,6 +58,7 @@ export const FONTS: Record<FontKey, { label: string; family: string; file400: st
   'merriweather': { label: 'Merriweather', family: 'Merriweather', file400: 'merriweather-400.woff', file700: 'merriweather-700.woff' },
   'archivo': { label: 'Archivo', family: 'Archivo', file400: 'archivo-400.woff', file700: 'archivo-700.woff' },
   'ibm-plex-sans': { label: 'IBM Plex Sans', family: 'IBM Plex Sans', file400: 'ibm-plex-sans-400.woff', file700: 'ibm-plex-sans-700.woff' },
+  'archivo-expanded': { label: 'Archivo Expanded', family: 'Archivo Expanded', file400: 'archivo-expanded-400.ttf', file700: 'archivo-expanded-700.ttf' },
 }
 
 /** JSON com chaves ordenadas e texto em NFC. */

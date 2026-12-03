@@ -3,7 +3,7 @@
  * proporções. Cores e fontes apontam para o tema (`$text`, `$title`…), então trocar o tema não
  * exige reescrever elemento por elemento.
  */
-import type { CanvasElement, CanvasStyle, LayoutTemplate, Role, TextEl } from './canvas.js'
+import type { CanvasElement, CanvasStyle, ImageEl, LayoutTemplate, Role, TextEl } from './canvas.js'
 
 let seq = 0
 const id = () => `e_sys${String(++seq).padStart(5, '0')}`
@@ -27,6 +27,10 @@ const text = (role: Role | null, t: T): CanvasElement => ({
   ...t,
 })
 const profile = (x: number, y: number, w = 888): CanvasElement => ({ id: id(), kind: 'profile', x, y, w, h: 112, rotate: 0, opacity: 1, color: '$text', muted: '$muted', verified: true, variant: 'full' })
+const handle = (x: number, y: number, color = '$text'): CanvasElement => ({ id: id(), kind: 'profile', x, y, w: 300, h: 48, rotate: 0, opacity: 1, color, muted: color, verified: true, variant: 'handle' })
+const line = (x: number, y: number, w: number, fill: string): CanvasElement => ({ id: id(), kind: 'shape', shape: 'line', x, y, w, h: 2, fill, radius: 0, rotate: 0, opacity: 1 })
+type I = Partial<ImageEl> & Pick<ImageEl, 'x' | 'y' | 'w' | 'h'>
+const image = (i: I): CanvasElement => ({ id: id(), kind: 'image', rotate: 0, opacity: 1, photo_id: null, fit: 'cover', radius: 0, cutout: false, brief: null, slot: null, required: false, pending: null, ...i })
 const rect = (x: number, y: number, w: number, h: number, fill: string, radius = 0): CanvasElement => ({ id: id(), kind: 'shape', shape: 'rect', x, y, w, h, fill, radius, rotate: 0, opacity: 1 })
 const counter = (t: Partial<T> = {}) => text('counter', { x: 784, y: 1218, w: 200, h: 48, size: 32, text: '{n}/{total}', color: '$muted', align: 'right', fit: 'fixed', ...t })
 const bg = { color: '$background', photo_id: null, dim: 0, slot: null, pending: null }
@@ -120,4 +124,47 @@ const minimal: CanvasStyle = {
   },
 }
 
-export const SYSTEM_STYLES: readonly CanvasStyle[] = [twitter, editorial, bold, minimal]
+/**
+ * Impacto: as capas do Gabriel no Instagram. @ com selo e um fio até a borda no alto; título
+ * centralizado em caixa alta (Archivo Expanded), o trecho em `**destaque**` no azul; uma linha de
+ * apoio menor embaixo; e um personagem recortado subindo do pé da página (`cover`) ou uma foto
+ * escurecida de fundo (`cover_photo`).
+ */
+const topBar = (color = '$text') => [handle(70, 92, color), line(390, 115, 690, color)]
+const impactTitle = (t: Partial<T> = {}) =>
+  text('title', { x: 60, y: 175, w: 960, h: 250, size: 92, line_height: 1.0, align: 'center', valign: 'bottom', uppercase: true, ...t })
+const impactKicker = (t: Partial<T> = {}) =>
+  text('kicker', { x: 90, y: 440, w: 900, h: 60, size: 40, font: '$title', weight: 400, align: 'center', uppercase: true, ...t })
+
+const impacto: CanvasStyle = {
+  id: 'impacto',
+  name: 'Impacto',
+  ratio: '4:5',
+  theme: { background: '#FFFFFF', text: '#111111', muted: '#5B5B5B', accent: '#1D9BF0', title_font: 'archivo-expanded', body_font: 'inter' },
+  layouts: {
+    cover: page(
+      image({ x: 90, y: 520, w: 900, h: 830, fit: 'contain', cutout: true, slot: 'hero', required: true }),
+      ...topBar(),
+      impactTitle(),
+      impactKicker(),
+    ),
+    cover_photo: {
+      background: { ...bg, slot: 'hero', dim: 45 },
+      elements: [...topBar('#FFFFFF'), impactTitle({ color: '#FFFFFF' }), impactKicker({ color: '#FFFFFF' })],
+    },
+    content: page(
+      ...topBar(),
+      impactTitle({ y: 180, h: 200, size: 64, line_height: 1.05 }),
+      text('body', { x: 90, y: 400, w: 900, h: 300, size: 38, line_height: 1.3, align: 'center' }),
+      image({ x: 140, y: 730, w: 800, h: 520, radius: 28, slot: 'hero' }),
+      counter({ y: 1272, h: 44, size: 28 }),
+    ),
+    end: page(
+      ...topBar(),
+      text('cta', { x: 60, y: 330, w: 960, h: 500, size: 92, line_height: 1.0, align: 'center', valign: 'center', uppercase: true }),
+      impactKicker({ y: 880, text: 'Salva e manda pra alguém' }),
+    ),
+  },
+}
+
+export const SYSTEM_STYLES: readonly CanvasStyle[] = [twitter, editorial, bold, minimal, impacto]
