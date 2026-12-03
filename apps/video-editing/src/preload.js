@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('artify', {
   canvaNewCard: call('canva:new-card'),
   canvaPhotos: call('canva:photos'),
   canvaPhotoUpload: call('canva:photo:upload'),
+  canvaCutout: call('canva:cutout'),
   canvaBrand: call('canva:brand'),
   canvaExport: call('canva:export'),
   canvaWatch: call('canva:watch'),

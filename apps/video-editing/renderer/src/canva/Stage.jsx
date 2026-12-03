@@ -13,7 +13,7 @@ const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 const Stage = forwardRef(function Stage(
-  { doc, photos, brand, selection, onSelect, onChange, editingId, onEditText, claudePage, onPageAction, onZoom, readOnly },
+  { doc, photos, brand, cutState, selection, onSelect, onChange, editingId, onEditText, claudePage, onPageAction, onZoom, readOnly },
   ref,
 ) {
   const root = useRef(null)
@@ -333,6 +333,7 @@ const Stage = forwardRef(function Stage(
               index={i}
               photos={photos}
               brand={brand}
+              cutState={cutState}
               editor
               override={selPi === i ? override : undefined}
               editingId={editingId}

@@ -226,6 +226,8 @@ ipcMain.handle('canva:style:delete', wrap((_e, id) => canva.deleteStyle(str(id))
 ipcMain.handle('canva:new-card', wrap((_e, opts) => canva.newCard(opts || {})))
 ipcMain.handle('canva:photos', wrap(() => canva.photos()))
 ipcMain.handle('canva:photo:upload', wrap((_e, file) => canva.uploadPhoto(file || {})))
+// Tirar o fundo (Vision, no Mac): baixa a foto, recorta e sobe o PNG ligado à original.
+ipcMain.handle('canva:cutout', wrap((_e, req) => canva.cutout(str(req && req.photoId))))
 ipcMain.handle('canva:brand', wrap((_e, platform) => canva.brand(platform === 'linkedin' ? 'linkedin' : 'instagram')))
 
 // Exportar: desenha as páginas e troca a mídia do card (e/ou salva numa pasta do Mac).

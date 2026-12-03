@@ -1,4 +1,5 @@
-// Miniatura de uma página (de um doc ou de um estilo), na escala que couber na largura dada.
+// Miniatura de uma página (de um doc ou de um estilo), na escala que couber na largura dada. Mostra os
+// espaços de imagem vazios (pontilhado), como no editor.
 import { useMemo } from 'react'
 import { buildPage, PAGE_WIDTH, RATIO_HEIGHT } from '@canvas'
 import PageView from './PageView'
@@ -9,7 +10,7 @@ export function Mini({ doc, page, index = 0, width, photos, brand, className }) 
   return (
     <div className={className} style={{ width, height: H * k, overflow: 'hidden', position: 'relative' }}>
       <div style={{ transform: `scale(${k})`, transformOrigin: 'top left', position: 'absolute', top: 0, left: 0 }}>
-        <PageView doc={doc} page={page} index={index} photos={photos} brand={brand} />
+        <PageView doc={doc} page={page} index={index} photos={photos} brand={brand} slots />
       </div>
     </div>
   )

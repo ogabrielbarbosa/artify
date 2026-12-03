@@ -37,9 +37,9 @@ async function seed() {
   const tw = m.SYSTEM_STYLES.find((s) => s.id === 'twitter')
   const ed = m.SYSTEM_STYLES.find((s) => s.id === 'editorial')
   store.photos = [
-    { id: uuid(), width: 1080, height: 1350, url: gradient(270, 338, [255, 122, 69], [126, 34, 206]) },
-    { id: uuid(), width: 1080, height: 1350, url: gradient(270, 338, [14, 165, 233], [16, 185, 129]) },
-    { id: uuid(), width: 1080, height: 1350, url: gradient(270, 338, [24, 24, 27], [82, 82, 91]) },
+    { id: uuid(), width: 1080, height: 1350, mime: 'image/jpeg', cutout_of: null, url: gradient(270, 338, [255, 122, 69], [126, 34, 206]) },
+    { id: uuid(), width: 1080, height: 1350, mime: 'image/jpeg', cutout_of: null, url: gradient(270, 338, [14, 165, 233], [16, 185, 129]) },
+    { id: uuid(), width: 1080, height: 1350, mime: 'image/jpeg', cutout_of: null, url: gradient(270, 338, [24, 24, 27], [82, 82, 91]) },
   ]
   const add = (id, title, doc, extra = {}) =>
     store.cards.set(id, { id, title, platform: 'instagram', format: 'carousel', status: 'script', publish_status: 'none', updated_at: new Date().toISOString(), canvas: doc, canvas_export: null, ...extra })
@@ -174,8 +174,18 @@ module.exports = {
     if (img.isEmpty()) throw new Error('Não consegui abrir essa imagem. Use JPEG, PNG ou HEIC.')
     const { width, height } = img.getSize()
     const id = uuid()
-    store.photos.unshift({ id, width, height, url: `data:image/jpeg;base64,${img.resize({ width: Math.min(width, 1080) }).toJPEG(85).toString('base64')}` })
+    store.photos.unshift({ id, width, height, mime: 'image/jpeg', cutout_of: null, url: `data:image/jpeg;base64,${img.resize({ width: Math.min(width, 1080) }).toJPEG(85).toString('base64')}` })
     return id
+  },
+  async cutout(photoId) {
+    const p = store.photos.find((x) => x.id === photoId)
+    if (!p) throw new Error('Essa imagem não está mais na biblioteca.')
+    const r = await require('./cutout').cutout(Buffer.from(p.url.split(',')[1], 'base64'))
+    if (!r.ok) return { reason: r.reason }
+    const { width, height } = nativeImage.createFromBuffer(r.png).getSize()
+    const id = uuid()
+    store.photos.unshift({ id, width, height, mime: 'image/png', cutout_of: photoId, url: `data:image/png;base64,${r.png.toString('base64')}` })
+    return { photoId: id }
   },
   async brand(platform) {
     return { name: 'Gabriel Barbosa', handle: platform === 'linkedin' ? 'gabriel-barbosa' : 'ogabrielbarbosa', avatar: null, verified: true }

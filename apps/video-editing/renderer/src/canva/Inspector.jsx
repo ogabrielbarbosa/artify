@@ -1,7 +1,7 @@
 // Painel da direita: ajustes do que está selecionado; sem seleção, a página e o carrossel (tema,
 // proporção e legenda).
 import { useEffect, useState } from 'react'
-import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, CaseUpper, Copy, SendToBack, Trash2, Wand2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, CaseUpper, Copy, Scissors, SendToBack, Trash2, Wand2 } from 'lucide-react'
 import { resolveColor } from '@canvas'
 import { FONT_KEYS, fontFamily, fontLabel } from './fonts'
 import { Button, Segmented, Textarea } from '../components/ui'
@@ -14,14 +14,20 @@ const COLOR_TOKENS = [
   ['$background', 'Fundo'],
 ]
 const KIND = { text: 'Texto', image: 'Imagem', shape: 'Forma', profile: 'Perfil' }
+const CUT_NOTE = {
+  working: 'Tirando o fundo…',
+  no_subject: 'Não achei uma pessoa ou objeto para recortar. Ficou a imagem original.',
+  unsupported_os: 'Tirar o fundo precisa do macOS 14 ou mais novo. Ficou a imagem original.',
+  failed: 'Não deu para tirar o fundo. Ficou a imagem original; desligue e ligue para tentar de novo.',
+}
 const ROLE = { title: 'título', body: 'texto', kicker: 'chamada', cta: 'chamada final', counter: 'contador' }
 
-export default function Inspector({ doc, page, pageIndex, selected, platform, ratios, onPatch, onDoc, onElement, readOnly }) {
+export default function Inspector({ doc, page, pageIndex, selected, platform, ratios, onPatch, onDoc, onElement, onCutout, cutState, readOnly }) {
   return (
     <aside className="flex w-[280px] shrink-0 flex-col border-l border-border bg-[#0b0b0d]">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {selected.length === 1 ? (
-          <ElementPanel key={selected[0].id} el={selected[0]} doc={doc} onPatch={(patch, live) => onPatch(selected[0].id, patch, live)} onElement={onElement} readOnly={readOnly} />
+          <ElementPanel key={selected[0].id} el={selected[0]} doc={doc} onPatch={(patch, live) => onPatch(selected[0].id, patch, live)} onElement={onElement} onCutout={(on) => onCutout?.(selected[0], on)} cut={cutState?.[selected[0].id]} readOnly={readOnly} />
         ) : selected.length > 1 ? (
           <div className="flex flex-col gap-3">
             <Title>{selected.length} elementos</Title>
@@ -38,7 +44,7 @@ export default function Inspector({ doc, page, pageIndex, selected, platform, ra
   )
 }
 
-function ElementPanel({ el, doc, onPatch, onElement, readOnly }) {
+function ElementPanel({ el, doc, onPatch, onElement, onCutout, cut, readOnly }) {
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -103,7 +109,14 @@ function ElementPanel({ el, doc, onPatch, onElement, readOnly }) {
 
       {el.kind === 'image' && (
         <Section label="Imagem">
+          {el.brief && <p className="text-caption text-text-tertiary">{el.pending ? 'Buscando: ' : 'Para mostrar: '}{el.brief}</p>}
+          {el.required && !el.photo_id && <p className="text-caption text-warning">Esta imagem é obrigatória: sem ela o carrossel não exporta.</p>}
           <Segmented value={el.fit} onChange={(v) => !readOnly && onPatch({ fit: v })} options={[{ value: 'cover', label: 'Preencher' }, { value: 'contain', label: 'Inteira' }]} />
+          <label className="flex cursor-pointer items-center gap-2 text-caption text-text-secondary">
+            <input type="checkbox" disabled={readOnly} checked={el.cutout} onChange={(e) => onCutout?.(e.target.checked)} className="accent-[#e4ff57]" />
+            <Scissors className="size-3.5" /> Tirar o fundo
+          </label>
+          {el.cutout && cut && <p className={cn('text-caption', cut === 'working' ? 'text-text-tertiary' : 'text-warning')}>{CUT_NOTE[cut] || CUT_NOTE.failed}</p>}
         </Section>
       )}
       {(el.kind === 'image' || (el.kind === 'shape' && el.shape !== 'ellipse')) && (

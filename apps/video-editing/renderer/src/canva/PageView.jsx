@@ -1,7 +1,7 @@
 // Uma página do Canva no tamanho real (1080 × H). O mesmo desenho serve ao editor (com zoom por fora)
 // e à exportação (fotografado na janela escondida), então o que a pessoa vê é o que sai.
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ImageOff } from 'lucide-react'
+import { ImageOff, Loader2, Scissors } from 'lucide-react'
 import { PAGE_WIDTH, RATIO_HEIGHT, resolveColor, resolveFont, resolveText } from '@canvas'
 import { fontFamily } from './fonts'
 
@@ -152,11 +152,41 @@ function Photo({ url, fit = 'cover', editor }) {
 }
 
 /**
+ * Espaço de imagem ainda vazio (só no editor e nas miniaturas; na exportação não aparece): pontilhado,
+ * com o que a imagem deve mostrar (`brief`) e "buscando imagem…" enquanto o pedido anda.
+ */
+function EmptySlot({ brief, pending, label = 'Espaço para imagem', radius = 0, compact }) {
+  const size = compact ? 30 : 34
+  return (
+    <div
+      className="flex size-full flex-col items-center justify-center overflow-hidden text-center"
+      style={{ border: '6px dashed rgba(128,128,128,0.75)', borderRadius: radius, background: 'rgba(128,128,128,0.12)', padding: 32, gap: 18, color: 'rgba(128,128,128,0.95)', fontFamily: 'system-ui, sans-serif', fontSize: size, lineHeight: 1.25 }}
+    >
+      {pending ? <Loader2 className="animate-spin" style={{ width: 72, height: 72 }} /> : <ImageOff style={{ width: 72, height: 72 }} />}
+      <span style={{ fontWeight: 600 }}>{pending ? 'buscando imagem…' : label}</span>
+      {brief && <span style={{ opacity: 0.85, display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{brief}</span>}
+    </div>
+  )
+}
+
+/** Selo sobre a imagem no editor: recortando ou o porquê de não ter recortado. */
+const CUT_TEXT = { working: 'tirando o fundo…', no_subject: 'sem pessoa ou objeto para recortar', unsupported_os: 'tirar o fundo pede macOS 14 ou mais novo', failed: 'não deu para tirar o fundo' }
+function CutBadge({ state }) {
+  return (
+    <div className="absolute flex items-center" style={{ left: 16, top: 16, gap: 12, padding: '10px 18px', borderRadius: 999, background: 'rgba(0,0,0,0.72)', color: '#fff', fontFamily: 'system-ui, sans-serif', fontSize: 30, fontWeight: 600 }}>
+      {state === 'working' ? <Loader2 className="animate-spin" style={{ width: 30, height: 30 }} /> : <Scissors style={{ width: 30, height: 30 }} />}
+      {CUT_TEXT[state] || CUT_TEXT.failed}
+    </div>
+  )
+}
+
+/**
  * `override`: { [elementId]: patch } para mostrar o arraste antes de gravar; `hidden`: ids que não
  * aparecem (ex.: o texto sendo editado é desenhado pelo editor); `onOverflow(id, bool)` avisa texto
- * que não cabe.
+ * que não cabe. `slots`: desenha os espaços de imagem vazios (padrão: no editor); `cutState`:
+ * { [elementId]: estado do recorte } para o selo no editor.
  */
-export default function PageView({ doc, page, index, photos, brand, editor = false, override, editingId, onTextCommit, onOverflow, overflowIds }) {
+export default function PageView({ doc, page, index, photos, brand, editor = false, slots = editor, cutState, override, editingId, onTextCommit, onOverflow, overflowIds }) {
   const H = RATIO_HEIGHT[doc.ratio]
   const theme = doc.theme
   const total = doc.pages.length
@@ -167,6 +197,11 @@ export default function PageView({ doc, page, index, photos, brand, editor = fal
         <div className="absolute inset-0">
           <Photo url={bgUrl} editor={editor} />
           {page.background.dim > 0 && <div className="absolute inset-0" style={{ background: `rgba(0,0,0,${page.background.dim / 100})` }} />}
+        </div>
+      )}
+      {slots && !page.background.photo_id && page.background.slot && (
+        <div className="absolute" style={{ inset: 24 }}>
+          <EmptySlot pending={page.background.pending} label="Espaço para a imagem de fundo" />
         </div>
       )}
       {page.elements.map((raw) => {
@@ -191,11 +226,15 @@ export default function PageView({ doc, page, index, photos, brand, editor = fal
             {el.kind === 'text' && (
               <TextBox el={el} theme={theme} n={index + 1} total={total} editing={editingId === el.id} onCommit={onTextCommit} onOverflow={onOverflow} editor={editor} />
             )}
-            {el.kind === 'image' && (
-              <div className="size-full overflow-hidden" style={{ borderRadius: el.radius }}>
-                <Photo url={el.photo_id ? photos?.[el.photo_id] : null} fit={el.fit} editor={editor} />
-              </div>
-            )}
+            {el.kind === 'image' &&
+              (el.photo_id ? (
+                <div className="size-full overflow-hidden" style={{ borderRadius: el.radius }}>
+                  <Photo url={photos?.[el.photo_id]} fit={el.fit} editor={editor} />
+                </div>
+              ) : slots ? (
+                <EmptySlot brief={el.brief} pending={el.pending} radius={el.radius} compact={el.w < 500} />
+              ) : null)}
+            {el.kind === 'image' && editor && cutState?.[el.id] && <CutBadge state={cutState[el.id]} />}
             {el.kind === 'shape' && (
               <div
                 className="size-full"

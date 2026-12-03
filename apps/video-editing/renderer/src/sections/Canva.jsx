@@ -400,7 +400,9 @@ function Editor({ cardId, active, onBack }) {
     )
   }
 
-  const exportPill = c.exporting ? (
+  const exportPill = c.cutting ? (
+    <Badge tone="neutral"><Loader2 className="size-3 animate-spin" />Tirando o fundo…</Badge>
+  ) : c.exporting ? (
     <Badge tone="neutral"><Loader2 className="size-3 animate-spin" />Gerando imagens…</Badge>
   ) : c.exportState === 'fresh' ? (
     <Badge tone="success"><Check className="size-3" />Imagens prontas</Badge>
@@ -462,6 +464,7 @@ function Editor({ cardId, active, onBack }) {
             doc={doc}
             photos={c.photoMap}
             brand={c.brand}
+            cutState={c.cutState}
             selection={sel}
             onSelect={(s) => { setSel(s); if (editingId && !s.ids.includes(editingId)) setEditingId(null) }}
             onChange={(ops) => c.change(ops)}
@@ -485,6 +488,8 @@ function Editor({ cardId, active, onBack }) {
           onPatch={(id, patch, live) => page && c.change([{ op: 'el.set', page: page.id, id, patch }], { record: !live })}
           onDoc={(op, live) => c.change([op], { record: !live })}
           onElement={elementAction}
+          onCutout={(el, on) => page && c.setCutout(page.id, el, on)}
+          cutState={c.cutState}
         />
       </div>
 

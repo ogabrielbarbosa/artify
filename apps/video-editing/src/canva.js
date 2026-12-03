@@ -6,6 +6,7 @@
 const { nativeImage } = require('electron')
 const config = require('./config.json')
 const { createApi } = require('./api')
+const { cutout } = require('./cutout')
 
 const PHOTO_TTL = 3600
 const LIST_COLUMNS = 'id, title, platform, format, status, publish_status, updated_at, canvas, canvas_export'
@@ -54,29 +55,66 @@ function createCanva(account) {
     async photos() {
       const { data, error } = await sb()
         .from('carousel_photo')
-        .select('id, path, width, height')
+        .select('id, path, width, height, mime, cutout_of')
         .eq('company_id', cid())
         .eq('ready', true)
         .order('created_at', { ascending: false })
       if (error) throw new Error(error.message)
       const urls = await signed('carousel-photos', (data || []).map((r) => r.path))
-      return (data || []).filter((r) => urls.get(r.path)).map((r) => ({ id: r.id, width: r.width, height: r.height, url: urls.get(r.path) }))
+      return (data || [])
+        .filter((r) => urls.get(r.path))
+        .map((r) => ({ id: r.id, width: r.width, height: r.height, mime: r.mime || 'image/jpeg', cutout_of: r.cutout_of || null, url: urls.get(r.path) }))
     },
 
-    /** Sobe uma imagem (qualquer formato que o Mac abre) como JPEG na biblioteca. */
-    async uploadPhoto({ bytes }) {
+    /**
+     * Sobe uma imagem na biblioteca: como JPEG (qualquer formato que o Mac abre) ou, com `png`, como PNG
+     * (o recorte, que precisa da transparência). `cutoutOf`: a foto original de que este é o recorte.
+     */
+    async uploadPhoto({ bytes, png = false, cutoutOf }) {
       let img = nativeImage.createFromBuffer(Buffer.from(bytes))
       if (img.isEmpty()) throw new Error('Não consegui abrir essa imagem. Use JPEG, PNG ou HEIC.')
       const { width } = img.getSize()
       if (width > 2160) img = img.resize({ width: 2160, quality: 'best' })
-      let jpeg = img.toJPEG(88)
-      if (jpeg.length > 5 * 1024 * 1024) jpeg = img.resize({ width: 1600, quality: 'best' }).toJPEG(80)
-      const size = nativeImage.createFromBuffer(jpeg).getSize()
-      const { photoId, uploadUrl } = await api.request('POST', '/v1/carousel-photos', { bytes: jpeg.length, width: size.width, height: size.height })
-      const r = await fetch(uploadUrl, { method: 'PUT', headers: { 'content-type': 'image/jpeg', 'x-upsert': 'false' }, body: jpeg })
+      let data
+      if (png) {
+        data = width > 2160 ? img.toPNG() : Buffer.from(bytes)
+        if (data.length > 10 * 1024 * 1024) data = img.resize({ width: 1600, quality: 'best' }).toPNG()
+        if (data.length > 10 * 1024 * 1024) throw new Error('O recorte ficou grande demais (mais de 10 MB).')
+      } else {
+        data = img.toJPEG(88)
+        if (data.length > 5 * 1024 * 1024) data = img.resize({ width: 1600, quality: 'best' }).toJPEG(80)
+      }
+      const mime = png ? 'image/png' : 'image/jpeg'
+      const size = nativeImage.createFromBuffer(data).getSize()
+      const { photoId, uploadUrl } = await api.request('POST', '/v1/carousel-photos', {
+        bytes: data.length,
+        width: size.width,
+        height: size.height,
+        ...(png ? { mime } : {}),
+        ...(cutoutOf ? { cutoutOf } : {}),
+      })
+      const r = await fetch(uploadUrl, { method: 'PUT', headers: { 'content-type': mime, 'x-upsert': 'false' }, body: data })
       if (!r.ok) throw new Error(`Falha ao enviar a imagem (${r.status}).`)
       await api.request('POST', `/v1/carousel-photos/${photoId}/complete`)
       return photoId
+    },
+
+    /**
+     * Tira o fundo de uma foto da biblioteca no Mac (Vision): baixa a original, recorta e sobe o PNG
+     * ligado a ela (`cutoutOf`). `{ photoId }` do recorte, ou `{ reason }` (`no_subject`,
+     * `unsupported_os`, `failed`) quando não deu.
+     */
+    async cutout(photoId) {
+      const { data: row, error } = await sb().from('carousel_photo').select('id, path').eq('company_id', cid()).eq('id', photoId).maybeSingle()
+      if (error) throw new Error(error.message)
+      if (!row) throw new Error('Essa imagem não está mais na biblioteca.')
+      const url = (await signed('carousel-photos', [row.path])).get(row.path)
+      if (!url) throw new Error('Não consegui baixar a imagem para tirar o fundo.')
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`Não consegui baixar a imagem para tirar o fundo (${res.status}).`)
+      const r = await cutout(Buffer.from(await res.arrayBuffer()))
+      if (!r.ok) return { reason: r.reason }
+      return { photoId: await this.uploadPhoto({ bytes: r.png, png: true, cutoutOf: photoId }) }
     },
 
     /** Foto, nome, @ e selo da conta própria da rede (o elemento "perfil"). */
