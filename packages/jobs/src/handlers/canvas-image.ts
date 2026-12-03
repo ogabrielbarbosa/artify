@@ -172,14 +172,6 @@ async function storePhoto(
 }
 
 /**
- * Busca (URL pública) ou gera (Gemini) a imagem de um espaço do Canva, guarda na biblioteca de fotos
- * (`carousel_photo` pronta, `source` `url`|`generated`) e pede ao core para ligá-la ao espaço que
- * esperava por ela. Não ligar (card travado, elemento sumido, pedido substituído) não é erro: o job
- * fecha `succeeded` com o motivo em `error` e a foto fica na biblioteca. Falhas da imagem são
- * definitivas (`failed`, sem lançar); Storage e rede do Gemini lançam (retry do pg-boss). O retry
- * reaproveita a foto já gravada pela tentativa anterior (id derivado do job).
- */
-/**
  * Falha definitiva do pedido: tira o `pending` do espaço (como quem pediu) e só então fecha o job. Sem
  * pessoa ou sem o port não há como mexer no doc; o job fecha mesmo assim. Erro ao limpar só vai para o
  * log: o job falhou de qualquer jeito.
@@ -193,6 +185,14 @@ export async function clearCanvasImagePending(deps: JobDeps, data: Pick<CanvasIm
   }
 }
 
+/**
+ * Busca (URL pública) ou gera (Gemini) a imagem de um espaço do Canva, guarda na biblioteca de fotos
+ * (`carousel_photo` pronta, `source` `url`|`generated`) e pede ao core para ligá-la ao espaço que
+ * esperava por ela. Não ligar (card travado, elemento sumido, pedido substituído) não é erro: o job
+ * fecha `succeeded` com o motivo em `error` e a foto fica na biblioteca. Falhas da imagem são
+ * definitivas (`failed`, sem lançar); Storage e rede do Gemini lançam (retry do pg-boss). O retry
+ * reaproveita a foto já gravada pela tentativa anterior (id derivado do job).
+ */
 export async function canvasImage(deps: JobDeps, data: CanvasImageData): Promise<void> {
   const { sql } = deps
   const { jobId, companyId } = data
