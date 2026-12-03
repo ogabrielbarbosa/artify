@@ -30,7 +30,7 @@ export default function App() {
   useEffect(() => {
     window.artify.onMenu((a) => {
       if (a.startsWith('go:')) go(a.slice(3))
-      else if (a === 'voice') go('voice')
+      else if (a === 'voice') { go('voice'); bus.emit('voice:open') }
       else bus.emit(`menu:${a}`)
     })
   }, [go])
