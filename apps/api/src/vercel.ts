@@ -6,7 +6,7 @@ import { createGemini } from '@repo/integrations'
 import { bossEnqueue, createBoss, createJobsPort } from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
 import { createApp } from './app.js'
-import { envSchema, geminiOptions } from './env.js'
+import { envSchema, geminiOptions, imageGenerationEnabled } from './env.js'
 
 const env = envSchema.parse({ ...process.env, ENABLE_WORKERS: 'false' })
 
@@ -29,4 +29,5 @@ export default createApp({
   ...(ai ? { ai } : {}),
   webOrigins: env.WEB_ORIGIN,
   webUrl: env.WEB_PUBLIC_URL,
+  ...(imageGenerationEnabled(env) ? { imageGeneration: true } : {}),
 })

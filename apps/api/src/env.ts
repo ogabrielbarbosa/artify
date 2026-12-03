@@ -34,6 +34,8 @@ export const envSchema = z
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL_ANALYSIS: z.string().optional(),
     GEMINI_MODEL_EMBEDDING: z.string().optional(),
+    /** Opcional: modelo que gera imagem (Canva). Sem ele, pedir imagem por `prompt` responde `not_configured`. */
+    GEMINI_MODEL_IMAGE: z.string().optional(),
     /** Só os workers usam: sobem a foto de perfil no bucket `avatars`. Nunca vai para o web nem para o MCP. */
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
     DB_POOL_MAX: z.coerce.number().int().positive().default(5),
@@ -96,16 +98,25 @@ export const envSchema = z
 export type Env = z.infer<typeof envSchema>
 
 /**
- * Opções do Gemini quando há chave e modelo de embedding (vazio conta como
+ * Opções do Gemini quando há chave e modelo de embedding ou de imagem (vazio conta como
  * ausente), com ou sem workers: a busca semântica da api só precisa do
  * embedding. Sem eles, `undefined` (a busca responde `not_configured`).
  */
 export function geminiOptions(env: Env): GeminiOptions | undefined {
-  if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL_EMBEDDING) return undefined
+  if (!env.GEMINI_API_KEY || !(env.GEMINI_MODEL_EMBEDDING || env.GEMINI_MODEL_IMAGE)) return undefined
   return {
     apiKey: env.GEMINI_API_KEY,
-    models: { analysis: env.GEMINI_MODEL_ANALYSIS ?? '', embedding: env.GEMINI_MODEL_EMBEDDING },
+    models: {
+      analysis: env.GEMINI_MODEL_ANALYSIS ?? '',
+      embedding: env.GEMINI_MODEL_EMBEDDING ?? '',
+      ...(env.GEMINI_MODEL_IMAGE ? { image: env.GEMINI_MODEL_IMAGE } : {}),
+    },
   }
+}
+
+/** Gerar imagem do Canva: chave do Gemini e modelo de imagem presentes (vazio conta como ausente). */
+export function imageGenerationEnabled(env: Env): boolean {
+  return Boolean(env.GEMINI_API_KEY && env.GEMINI_MODEL_IMAGE)
 }
 
 /** Uma rede está configurada quando as três variáveis dela **e** a chave de cifra existem. */

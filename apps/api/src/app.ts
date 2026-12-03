@@ -52,6 +52,8 @@ export type AppDeps = {
   photos?: CardMediaPort
   /** Storage da base de conhecimento (bucket `knowledge-files`); sem ele enviar PDF e abrir o arquivo respondem `503 not_configured`. */
   knowledgeFiles?: KnowledgeFilesPort
+  /** Gerar imagem com IA do Canva está ligado (`GEMINI_API_KEY` + `GEMINI_MODEL_IMAGE`); sem ele, pedir por `prompt` responde `503 not_configured`. */
+  imageGeneration?: boolean
 }
 
 /** Gera o magic link do e-mail sem enviá-lo e devolve só o hash do token (`verifyOtp({ token_hash, type: 'magiclink' })`). */
@@ -97,6 +99,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     ...(deps.photos ? { photos: deps.photos } : {}),
     ...(deps.knowledgeFiles ? { knowledgeFiles: deps.knowledgeFiles } : {}),
     ...(deps.webUrl ? { webUrl: deps.webUrl } : {}),
+    ...(deps.imageGeneration ? { imageGeneration: true } : {}),
   }
   app.route('/v1', accountRoutes(actions))
   app.route('/v1', creatorRoutes(actions))

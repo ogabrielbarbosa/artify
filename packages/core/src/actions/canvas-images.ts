@@ -243,3 +243,50 @@ async function clearPending(deps: ActionDeps, ctx: RequestContext, cardId: strin
     await save(tx, ctx, card.id, doc, touched)
   })
 }
+
+/**
+ * O job `canvas_image` terminou: liga a foto ao espaço que esperava por ela, como quem pediu (pelo mesmo
+ * caminho de gravação das operações, então o `card_activity` e o editor ao vivo reagem). Só aplica se o
+ * `pending` gravado no espaço ainda é o deste pedido; senão outro pedido o substituiu (`superseded`) e o doc fica intacto.
+ */
+export async function attachCanvasImage(
+  deps: ActionDeps,
+  ctx: RequestContext,
+  a: {
+    cardId: string
+    pageId: string
+    elementId: string | null
+    target: 'element' | 'background'
+    pending: string
+    photoId: string
+  },
+): Promise<'applied' | 'card_locked' | 'element_gone' | 'superseded'> {
+  return withUser(deps.sql, ctx.userId, async (tx) => {
+    let card: Awaited<ReturnType<typeof lockCanvasCard>>
+    try {
+      card = await lockCanvasCard(tx, ctx, a.cardId)
+    } catch (err) {
+      if (err instanceof ActionError && err.code === 'conflict') return 'card_locked' as const
+      if (err instanceof ActionError && (err.code === 'not_found' || err.code === 'not_canvas')) return 'element_gone' as const
+      throw err
+    }
+    if (!card.canvas) return 'element_gone' as const
+    const before = guard(() => parseCanvas(card.canvas))
+    const page = before.pages.find((p) => p.id === a.pageId)
+    if (!page) return 'element_gone' as const
+    let op: CanvasOp
+    if (a.target === 'background') {
+      if ((page.background.pending ?? null) !== a.pending) return 'superseded' as const
+      op = { op: 'page.set', id: page.id, background: { photo_id: a.photoId, pending: null } }
+    } else {
+      const el = page.elements.find((e): e is ImageEl => e.id === a.elementId && e.kind === 'image')
+      if (!el) return 'element_gone' as const
+      if ((el.pending ?? null) !== a.pending) return 'superseded' as const
+      op = { op: 'el.set', page: page.id, id: el.id, patch: { photo_id: a.photoId, pending: null } }
+    }
+    const styles = await stylesTx(tx, ctx)
+    const { doc, touched } = guard(() => applyOps(before, [op], styles, card.platform as CanvasPlatform))
+    await save(tx, ctx, card.id, doc, touched)
+    return 'applied' as const
+  })
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { connectionsConfigured, envSchema, geminiOptions } from '../src/env.js'
+import { connectionsConfigured, envSchema, geminiOptions, imageGenerationEnabled } from '../src/env.js'
 
 const base = {
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',
@@ -66,6 +66,13 @@ describe('env', () => {
       models: { analysis: 'a', embedding: 'e' },
     })
     expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k' }))).toBeUndefined()
+    // Só o modelo de imagem também cria o client (Canva); o embedding fica vazio.
+    expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: 'i' }))).toEqual({
+      apiKey: 'k',
+      models: { analysis: '', embedding: '', image: 'i' },
+    })
+    expect(imageGenerationEnabled(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: 'i' }))).toBe(true)
+    expect(imageGenerationEnabled(envSchema.parse({ ...off, GEMINI_API_KEY: 'k', GEMINI_MODEL_IMAGE: '' }))).toBe(false)
     // Como no .env.example: variáveis presentes, mas vazias.
     expect(geminiOptions(envSchema.parse({ ...off, GEMINI_API_KEY: '', GEMINI_MODEL_EMBEDDING: '' }))).toBeUndefined()
   })

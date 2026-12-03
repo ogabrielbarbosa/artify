@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import { serve } from '@hono/node-server'
-import { attachLinkedInProfile, resolveRequestContext } from '@repo/core'
+import { attachCanvasImage, attachLinkedInProfile, resolveRequestContext } from '@repo/core'
 import { createSql } from '@repo/db'
 import {
   createGemini,
@@ -31,7 +31,7 @@ import {
 } from '@repo/jobs'
 import { createClient } from '@supabase/supabase-js'
 import { createApp, type MagicLinkPort } from './app.js'
-import { connectionsConfigured, envSchema, geminiOptions } from './env.js'
+import { connectionsConfigured, envSchema, geminiOptions, imageGenerationEnabled } from './env.js'
 
 const env = envSchema.parse(process.env)
 
@@ -137,6 +137,17 @@ if (env.ENABLE_WORKERS) {
       })
       await attachLinkedInProfile({ sql, jobs: jobsPort, webUrl: env.WEB_PUBLIC_URL }, ctx, { handle })
     },
+    // Canva com imagens: o worker liga a foto pronta ao espaço do doc, como quem pediu.
+    applyCanvasImage: async ({ companyId, userId, ...rest }) => {
+      const ctx = await resolveRequestContext(sql, {
+        userId,
+        requestedCompanyId: companyId,
+        action: 'canvas_image',
+        origin: 'automation',
+        originDetail: 'canvas_image',
+      })
+      return attachCanvasImage({ sql, jobs: jobsPort, webUrl: env.WEB_PUBLIC_URL }, ctx, rest)
+    },
   }
   await registerWorkers(boss, deps)
   await scheduleCrons(boss, deps)
@@ -165,6 +176,7 @@ const app = createApp({
   extensionOrigins: env.EXTENSION_ORIGINS,
   ...(magicLink ? { magicLink } : {}),
   webUrl: env.WEB_PUBLIC_URL,
+  ...(imageGenerationEnabled(env) ? { imageGeneration: true } : {}),
   ...(cardMedia ? { media: cardMedia } : {}),
   ...(carouselPhotos ? { photos: carouselPhotos } : {}),
   ...(knowledgeFiles ? { knowledgeFiles } : {}),

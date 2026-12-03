@@ -5,6 +5,7 @@ import { adminSql, createTestUser, databaseUrl, deleteTestUsers } from '@repo/db
 import type { CanvasDoc, ImageEl } from '@repo/render/canvas'
 import {
   ActionError,
+  attachCanvasImage,
   CANVAS_IMAGE_DAILY_LIMIT,
   createCanvas,
   getCanvas,
@@ -165,5 +166,42 @@ describe('requestCanvasImage', () => {
     expect((await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, source: { url: 'https://x.com/i.jpg' } })).target).toBe('element')
     const other = await user()
     expect(await codeOf(requestCanvasImage(deps(), ctxOf(other), { cardId: c, pageId, source: { url: 'https://x.com/i.jpg' } }))).toBe('not_found')
+  })
+})
+
+describe('attachCanvasImage', () => {
+  it('aplica a foto e limpa o pending; pending diferente → superseded e doc intacto; sumiu; travado', async () => {
+    const u = await user()
+    const { c, doc } = await impacto(u)
+    const pageId = doc.pages[0]!.id
+    const el = hero(doc, 0)!
+    await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId, source: { url: 'https://example.com/a.png' } })
+    const pending = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!.pending!
+    const base = { cardId: c, pageId, elementId: el.id, target: 'element' as const, photoId: randomUUID() }
+
+    const rev0 = (await getCanvas(deps(), ctxOf(u), c)).doc!.rev
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...base, pending: randomUUID() })).toBe('superseded')
+    const same = (await getCanvas(deps(), ctxOf(u), c)).doc!
+    expect(same.rev).toBe(rev0)
+    expect(hero(same, 0)!.pending).toBe(pending)
+
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...base, pending })).toBe('applied')
+    const done = hero((await getCanvas(deps(), ctxOf(u), c)).doc!, 0)!
+    expect(done.photo_id).toBe(base.photoId)
+    expect(done.pending ?? null).toBeNull()
+
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...base, elementId: 'e_zzzzzzzz', pending })).toBe('element_gone')
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...base, pageId: 'p_zzzzzzzz', pending })).toBe('element_gone')
+
+    const bg = await requestCanvasImage(deps(), ctxOf(u), { cardId: c, pageId: doc.pages[1]!.id, source: { url: 'http://example.com/f.jpg' } })
+    expect(bg.target).toBe('background')
+    const bgPending = (await getCanvas(deps(), ctxOf(u), c)).doc!.pages[1]!.background.pending!
+    const bgArgs = { cardId: c, pageId: doc.pages[1]!.id, elementId: null, target: 'background' as const, photoId: randomUUID() }
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...bgArgs, pending: randomUUID() })).toBe('superseded')
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...bgArgs, pending: bgPending })).toBe('applied')
+    expect((await getCanvas(deps(), ctxOf(u), c)).doc!.pages[1]!.background.photo_id).toBe(bgArgs.photoId)
+
+    await adminSql`update pipeline_card set publish_status = 'scheduled', auto_publish = true, planned_for = now() + interval '1 day' where id = ${c}`
+    expect(await attachCanvasImage(deps(), ctxOf(u), { ...base, pending })).toBe('card_locked')
   })
 })

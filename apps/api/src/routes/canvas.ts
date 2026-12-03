@@ -6,6 +6,7 @@ import {
   enableCanvas,
   getCanvas,
   listCanvasStyles,
+  requestCanvasImage,
   saveCanvasStyle,
   startCanvasExport,
   type ActionDeps,
@@ -26,6 +27,14 @@ const CreateBody = z.object({
 })
 const OpsBody = z.object({ ops: z.array(z.unknown()).max(200), baseRev: z.number().int().nonnegative().optional() })
 const ExportBody = z.object({ hash: z.string().min(1).max(64), count: z.number().int().nonnegative() })
+const ImageBody = z.object({
+  source: z.union([z.object({ url: z.string() }).strict(), z.object({ prompt: z.string() }).strict()]),
+  pageId: z.string().min(1).max(64),
+  slot: z.string().min(1).max(64).optional(),
+  elementId: z.string().min(1).max(64).optional(),
+  cutout: z.boolean().optional(),
+  brief: z.string().optional(),
+})
 const StyleBody = z.object({ name: z.string(), fromCardId: z.string() })
 
 export function canvasRoutes(deps: ActionDeps) {
@@ -50,6 +59,20 @@ export function canvasRoutes(deps: ActionDeps) {
       const body = await readBody(c, ExportBody)
       if (!body) return invalidBody(c)
       return c.json(await completeCanvasExport(deps, c.get('ctx'), { cardId: c.req.param('id'), ...body }))
+    })
+    .post('/pipeline/:id/canvas/images', async (c) => {
+      const body = await readBody(c, ImageBody)
+      if (!body) return invalidBody(c)
+      const r = await requestCanvasImage(deps, c.get('ctx'), {
+        cardId: c.req.param('id'),
+        pageId: body.pageId,
+        source: body.source,
+        ...(body.slot !== undefined ? { slot: body.slot } : {}),
+        ...(body.elementId !== undefined ? { elementId: body.elementId } : {}),
+        ...(body.cutout !== undefined ? { cutout: body.cutout } : {}),
+        ...(body.brief !== undefined ? { brief: body.brief } : {}),
+      })
+      return c.json(r, 202)
     })
     .get('/canvas-styles', async (c) => c.json({ styles: await listCanvasStyles(deps, c.get('ctx')) }))
     .post('/canvas-styles', async (c) => {

@@ -33,7 +33,13 @@ const DesignPatchBody = z.object({
   promote: z.boolean().optional(),
 })
 const LookBody = z.object({ design: z.record(z.string(), z.unknown()) })
-const PhotoBody = z.object({ bytes: z.number(), width: z.number(), height: z.number() })
+const PhotoBody = z.object({
+  bytes: z.number(),
+  width: z.number(),
+  height: z.number(),
+  mime: z.enum(['image/jpeg', 'image/png']).optional(),
+  cutoutOf: z.string().optional(),
+})
 const FromBody = z.object({ platform: z.enum(['instagram', 'linkedin']).optional() })
 const opt = <T extends Record<string, unknown>>(o: T) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> }
@@ -67,7 +73,7 @@ export function carouselEditorRoutes(deps: ActionDeps) {
     .post('/carousel-photos', async (c) => {
       const body = await readBody(c, PhotoBody)
       if (!body) return invalidBody(c)
-      const { photoId, uploadUrl } = await createCarouselPhoto(deps, c.get('ctx'), body)
+      const { photoId, uploadUrl } = await createCarouselPhoto(deps, c.get('ctx'), opt(body) as typeof body)
       return c.json({ photoId, uploadUrl }, 201)
     })
     .post('/carousel-photos/:id/complete', async (c) =>
