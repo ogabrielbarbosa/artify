@@ -32,9 +32,11 @@ const PageOut = z.object({ id: z.string(), position: z.number().int(), layout: z
 function warningLines(ws: CanvasWarning[]): string[] {
   const over = [...new Set(ws.filter((w) => w.code === 'text_overflow').map((w) => w.page))]
   const photo = [...new Set(ws.filter((w) => w.code === 'photo_missing').map((w) => w.page))]
+  const image = [...new Set(ws.filter((w) => w.code === 'image_missing').map((w) => w.page))]
   const out: string[] = []
   if (over.length) out.push(`Aviso: texto que provavelmente não cabe na página ${over.join(', ')} (encurte ou troque de layout).`)
   if (photo.length) out.push(`Aviso: foto inexistente na página ${photo.join(', ')} (use um id de \`photos\`).`)
+  if (image.length) out.push(`Aviso: espaço de imagem obrigatório vazio na página ${image.join(', ')} (preencha com \`set_canvas_image\`).`)
   return out
 }
 

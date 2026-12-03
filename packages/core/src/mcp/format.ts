@@ -94,7 +94,8 @@ const GUIDANCE: Record<ToolErrorCode, string> = {
   missing_argument:
     'Falta um argumento obrigatório do playbook: chame `list_pipeline`, pergunte à pessoa qual card e chame de novo com `args.card_id` (ou o argumento indicado no detalhe).',
   invalid_args: 'Um argumento do playbook está em formato inválido. Corrija `args` conforme o detalhe e chame de novo.',
-  not_configured: 'Recurso não configurado neste servidor (busca semântica sem Gemini). Use `list_posts` com filtros.',
+  not_configured:
+    'Recurso não configurado neste servidor (o detalhe diz qual). Sem busca semântica, use `list_posts` com filtros; sem geração de imagem, busque a imagem por URL (`set_canvas_image` com `source: { url }`).',
   internal: 'Erro interno ao executar a tool. Tente de novo em instantes; se persistir, informe o usuário.',
   not_connected: 'A rede não está conectada (ou a conexão venceu). Peça à pessoa para conectar em Conexões → Minhas redes no app e tente de novo.',
   not_publishable:
